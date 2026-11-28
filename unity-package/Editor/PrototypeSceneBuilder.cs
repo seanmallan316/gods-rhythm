@@ -178,6 +178,10 @@ namespace GodsRhythm.EditorTools
             BuildBushes(gen, island.transform, m, nature);
             BuildGroundCover(gen, island.transform, m, nature);
 
+            // ---------------- Life: gulls, butterflies, drifting pollen and falling blossom
+            BuildWildlife(gen, island.transform, m);
+            BuildAtmosphereParticles(gen, island.transform, m);
+
             // ---------------- Player
             var player = BuildPlayer(m, spawn + Vector3.up * 0.05f);
 
@@ -198,6 +202,7 @@ namespace GodsRhythm.EditorTools
             var camData = cam.GetUniversalAdditionalCameraData();
             camData.renderPostProcessing = true;
             camData.requiresDepthTexture = true;
+            camData.requiresColorTexture = true;
             camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camData.antialiasingQuality = AntialiasingQuality.High;
             BuildPostProcessing();
@@ -220,7 +225,8 @@ namespace GodsRhythm.EditorTools
         private sealed class Mats
         {
             public readonly Material Island, Skin, Tunic, Hair, Scarf, Eye, Wood, WoodDark, Sail, Stone, Husk, Leaf, LeafGrey, Roof, Glow, Ocean, Sky, Sign;
-            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature;
+            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature, Petal, Spray;
+            public readonly Material[] Butterfly;
 
             public Mats()
             {
@@ -230,6 +236,7 @@ namespace GodsRhythm.EditorTools
                 SetFloat(Island, "_BandThreshold", 0.42f);
                 SetFloat(Island, "_RimStrength", 0f);
                 SetFloat(Island, "_AmbientStrength", 0.22f); // the lit band is already at full sun
+                SetFloat(Island, "_Caustics", 1f);
                 Paint(Island, 0.14f, 0.05f);
 
                 Skin = Toon("Skin", new Color(0.98f, 0.80f, 0.66f));
@@ -257,21 +264,28 @@ namespace GodsRhythm.EditorTools
                 SetFloat(Foliage, "_BandSoftness", 0.06f);
                 SetFloat(Foliage, "_RimStrength", 0.18f);
                 SetFloat(Foliage, "_AmbientStrength", 0.25f);
+                SetFloat(Foliage, "_WindAmount", 0.22f);
+                SetFloat(Foliage, "_WindSpeed", 1.4f);
                 Paint(Foliage, 0.1f, 1.3f);
                 // Thin leaves (palm fronds) are mostly outline at a distance and turn black: no outline.
                 FoliageThin = Toon("FoliageThin", Color.white, vertexColor: true, outline: false);
                 SetColor(FoliageThin, "_ShadeColor", new Color(0.58f, 0.62f, 0.80f));
                 SetFloat(FoliageThin, "_BandSoftness", 0.1f);
                 SetFloat(FoliageThin, "_AmbientStrength", 0.3f);
+                SetFloat(FoliageThin, "_WindAmount", 0.35f);
+                SetFloat(FoliageThin, "_WindSpeed", 2.2f);
                 Grass = Toon("GroundCover", Color.white, vertexColor: true, outline: false);
                 SetColor(Grass, "_ShadeColor", new Color(0.70f, 0.70f, 0.82f));
                 SetFloat(Grass, "_BandSoftness", 0.2f);
                 SetFloat(Grass, "_BandThreshold", 0.42f);
                 SetFloat(Grass, "_RimStrength", 0f);
                 SetFloat(Grass, "_AmbientStrength", 0.22f);
+                SetFloat(Grass, "_WindAmount", 0.16f);
+                SetFloat(Grass, "_WindSpeed", 2.6f);
                 RockMat = Toon("Rock", Color.white, vertexColor: true);
                 SetColor(RockMat, "_ShadeColor", new Color(0.60f, 0.60f, 0.76f));
                 SetFloat(RockMat, "_AmbientStrength", 0.28f);
+                SetFloat(RockMat, "_Caustics", 1f);
                 Paint(RockMat, 0.12f, 0.9f);
                 SailCloth = Toon("SailCloth", Color.white, vertexColor: true, outline: false);
                 SetColor(SailCloth, "_ShadeColor", new Color(0.74f, 0.74f, 0.86f));
@@ -282,6 +296,16 @@ namespace GodsRhythm.EditorTools
                 SetColor(Creature, "_OutlineColor", new Color(0.12f, 0.07f, 0.18f));
                 SetFloat(Creature, "_RimStrength", 0.35f);
                 SetFloat(Creature, "_AmbientStrength", 0.3f);
+                Petal = Toon("Petal", new Color(0.99f, 0.72f, 0.85f), outline: false);
+                SetColor(Petal, "_ShadeColor", new Color(0.86f, 0.56f, 0.76f));
+                Spray = Toon("Spray", new Color(0.97f, 0.99f, 1f), outline: false);
+                SetColor(Spray, "_ShadeColor", new Color(0.78f, 0.86f, 0.95f));
+                Butterfly = new Material[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    var (r, g, bl) = ((Base)i).Color();
+                    Butterfly[i] = Toon("Butterfly" + i, new Color(r, g, bl), outline: false);
+                }
                 Plaster = Toon("Plaster", new Color(0.96f, 0.90f, 0.78f)); Paint(Plaster, 0.08f, 0.9f);
                 Window = Toon("Window", new Color(0.20f, 0.30f, 0.44f));
                 SetColor(Window, "_SpecColor", new Color(0.9f, 0.95f, 1f)); SetFloat(Window, "_SpecSize", 0.12f);
@@ -301,6 +325,10 @@ namespace GodsRhythm.EditorTools
                 SetColor(Ocean, "_SpecColor", new Color(1.25f, 1.15f, 0.95f));
                 SetFloat(Ocean, "_SpecSize", 0.02f);   // wider glint area, broken into glitter by the shader
                 SetFloat(Ocean, "_SpecSoftness", 0.002f);
+                // Clear shallows (the builder turns on the URP Opaque Texture this needs).
+                SetFloat(Ocean, "_Refraction", 0.9f);
+                SetFloat(Ocean, "_Clarity", 2.4f);
+                SetFloat(Ocean, "_RefractionDistortion", 0.035f);
 
                 Sky = Make("Sky", "GodsRhythm/SkyGradient", "Skybox/Procedural", Color.white);
                 SetColor(Sky, "_TopColor", new Color(0.20f, 0.47f, 0.92f));
@@ -492,7 +520,7 @@ namespace GodsRhythm.EditorTools
                 {
                     var col = BaseCol((Base)((f + index) % 3)); // A, T or C (green G would vanish in the leaves)
                     box.Append(PM.Blob(f * 3.3f + index, col * 1.1f, col * 0.7f, 0.25f, 1),
-                        Matrix4x4.TRS(new Vector3(0f, 0f, -0.32f + f * 0.16f), Quaternion.identity, Vector3.one * 0.09f), Color.white);
+                        Matrix4x4.TRS(new Vector3(0f, 0f, -0.32f + f * 0.16f), Quaternion.identity, Vector3.one * 0.09f), Sway(0.12f));
                 }
                 var boxMesh = SaveMesh(box.ToMesh("Flowers"), "WindowFlowers");
                 MeshObj("Flowers", hut, boxMesh, m.Foliage, wp + new Vector3(sx * 0.12f, -0.4f, 0f), Quaternion.identity, Vector3.one, outline: false);
@@ -592,7 +620,7 @@ namespace GodsRhythm.EditorTools
                 float rr = i == 0 ? 0f : RRange(0.55f, 0.95f);
                 Vector3 c = new Vector3(Mathf.Cos(a) * rr, height + 0.6f + RRange(-0.2f, 0.55f) + (i == 0 ? 0.45f : 0f), Mathf.Sin(a) * rr);
                 float s = i == 0 ? RRange(1.25f, 1.5f) : RRange(0.85f, 1.15f);
-                tree.Append(PM.Blob(seed + i * 7.1f, top, bottom), Matrix4x4.TRS(c, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s), Color.white);
+                tree.Append(PM.Blob(seed + i * 7.1f, top, bottom), Matrix4x4.TRS(c, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s), Sway(0.6f));
             }
             PlaceTree(parent, "Tree", p, scale, tree, m.Foliage, 0.28f, height);
         }
@@ -636,7 +664,7 @@ namespace GodsRhythm.EditorTools
             }
             for (int i = 0; i < 3; i++)
                 tree.Append(PM.Blob(seed + i, new Color(0.5f, 0.34f, 0.2f), new Color(0.3f, 0.2f, 0.12f), 0.1f, 1),
-                    Matrix4x4.TRS(crown + new Vector3(Mathf.Cos(i * 2.1f) * 0.2f, -0.2f, Mathf.Sin(i * 2.1f) * 0.2f), Quaternion.identity, Vector3.one * 0.16f), Color.white);
+                    Matrix4x4.TRS(crown + new Vector3(Mathf.Cos(i * 2.1f) * 0.2f, -0.2f, Mathf.Sin(i * 2.1f) * 0.2f), Quaternion.identity, Vector3.one * 0.16f), Sway(0.35f));
             PlaceTree(parent, "Palm", p, scale, tree, m.FoliageThin, 0.2f, height);
         }
 
@@ -708,7 +736,7 @@ namespace GodsRhythm.EditorTools
                 {
                     var off = new Vector3(RRange(-0.5f, 0.5f), 0f, RRange(-0.5f, 0.5f)) * s;
                     all.Append(PM.Blob(RRange(0f, 80f), top, bottom, 0.25f, 1),
-                        Matrix4x4.TRS(p + off + Vector3.up * s * 0.45f, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s * RRange(0.8f, 1.1f)), Color.white);
+                        Matrix4x4.TRS(p + off + Vector3.up * s * 0.45f, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s * RRange(0.8f, 1.1f)), Sway(0.35f));
                 }
                 // Some bushes flower in the Helix colours.
                 if (R01() < 0.45f)
@@ -718,7 +746,7 @@ namespace GodsRhythm.EditorTools
                     {
                         float fa = R01() * Mathf.PI * 2f;
                         var fp = p + new Vector3(Mathf.Cos(fa) * s * 0.75f, s * RRange(0.6f, 1.15f), Mathf.Sin(fa) * s * 0.75f);
-                        all.Append(PM.Blob(f, col * 1.15f, col * 0.8f, 0.2f, 0), Matrix4x4.TRS(fp, Quaternion.identity, Vector3.one * 0.1f), Color.white);
+                        all.Append(PM.Blob(f, col * 1.15f, col * 0.8f, 0.2f, 0), Matrix4x4.TRS(fp, Quaternion.identity, Vector3.one * 0.1f), Sway(0.35f));
                     }
                 }
                 count++;
@@ -777,6 +805,172 @@ namespace GodsRhythm.EditorTools
             }
         }
 
+        // ---------------------------------------------------------------- life
+
+        private static void BuildWildlife(IslandGenerator gen, Transform island, Mats m)
+        {
+            var root = new GameObject("Wildlife").transform;
+
+            // Gulls wheeling over the coast.
+            var gulls = new GameObject("Gulls").transform;
+            gulls.SetParent(root, false);
+            var gullFlock = gulls.gameObject.AddComponent<AmbientFlock>();
+            gullFlock.kind = AmbientFlock.Kind.Gull;
+            gullFlock.center = new Vector3(5f, 0f, -5f);
+            gullFlock.radius = 48f; gullFlock.height = 17f; gullFlock.speed = 7.5f;
+            gullFlock.flapRate = 2.6f; gullFlock.flapAngle = 32f;
+            var body = SaveMesh(PM.Blob(1f, new Color(0.98f, 0.98f, 0.97f), new Color(0.8f, 0.82f, 0.86f), 0.08f, 1).ToMesh("GullBody"), "GullBody");
+            var beak = SaveMesh(PM.Spike(0.035f, 0.16f, new Color(0.98f, 0.7f, 0.2f), new Color(0.98f, 0.6f, 0.15f), 4).ToMesh("GullBeak"), "GullBeak");
+            var wing = new B();
+            wing.Append(PM.Box(new Vector3(0.62f, 0.025f, 0.24f), new Color(0.92f, 0.93f, 0.95f), new Color(0.86f, 0.87f, 0.9f)), Matrix4x4.Translate(new Vector3(0.31f, 0f, 0f)), Color.white);
+            wing.Append(PM.Box(new Vector3(0.2f, 0.026f, 0.18f), new Color(0.22f, 0.22f, 0.26f), new Color(0.2f, 0.2f, 0.24f)), Matrix4x4.Translate(new Vector3(0.7f, 0f, -0.02f)), Color.white);
+            var wingR = SaveMesh(wing.ToMesh("GullWing"), "GullWing");
+            for (int i = 0; i < 7; i++)
+            {
+                var g = new GameObject("Gull").transform;
+                g.SetParent(gulls, false);
+                MeshObj("Body", g, body, m.Creature, Vector3.zero, Quaternion.identity, new Vector3(0.13f, 0.11f, 0.34f), isStatic: false);
+                MeshObj("Head", g, body, m.Creature, new Vector3(0f, 0.06f, 0.3f), Quaternion.identity, Vector3.one * 0.09f, isStatic: false);
+                MeshObj("Beak", g, beak, m.Creature, new Vector3(0f, 0.05f, 0.38f), Quaternion.Euler(90f, 0f, 0f), Vector3.one, isStatic: false);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    var pivot = new GameObject(sx < 0 ? "WingL" : "WingR").transform;
+                    pivot.SetParent(g, false);
+                    pivot.localPosition = new Vector3(sx * 0.08f, 0.03f, 0.02f);
+                    MeshObj("Wing", pivot, wingR, m.Creature, Vector3.zero, Quaternion.identity, new Vector3(sx, 1f, 1f), isStatic: false);
+                }
+            }
+
+            // Butterflies in the Helix colours over two flowery meadows.
+            var wingMesh = SaveMesh(PM.Blob(2f, Color.white, Color.white * 0.85f, 0.05f, 1).ToMesh("ButterflyWing"), "ButterflyWing");
+            Vector2[] meadows = { new Vector2(-22f, -4f), new Vector2(16f, 12f), new Vector2(-4f, -36f) };
+            for (int f = 0; f < meadows.Length; f++)
+            {
+                var ground = Ground(gen, island, new Vector3(meadows[f].x, 0f, meadows[f].y));
+                var flock = new GameObject("Butterflies").transform;
+                flock.SetParent(root, false);
+                var bf = flock.gameObject.AddComponent<AmbientFlock>();
+                bf.kind = AmbientFlock.Kind.Butterfly;
+                bf.center = ground; bf.radius = 3.5f; bf.height = 0.9f; bf.speed = 1.3f;
+                bf.flapRate = 7f; bf.flapAngle = 65f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var b = new GameObject("Butterfly").transform;
+                    b.SetParent(flock, false);
+                    b.position = ground + Vector3.up;
+                    var mat = m.Butterfly[(f + i) % m.Butterfly.Length];
+                    MeshObj("Body", b, wingMesh, m.Creature, Vector3.zero, Quaternion.identity, new Vector3(0.015f, 0.015f, 0.06f), isStatic: false);
+                    foreach (float sx in new[] { -1f, 1f })
+                    {
+                        var pivot = new GameObject(sx < 0 ? "WingL" : "WingR").transform;
+                        pivot.SetParent(b, false);
+                        MeshObj("Wing", pivot, wingMesh, mat, new Vector3(sx * 0.055f, 0f, 0f), Quaternion.identity, new Vector3(0.055f, 0.006f, 0.05f), isStatic: false);
+                    }
+                }
+            }
+        }
+
+        private static void BoatFoam(Transform boat, string name, Vector3 localPos, Quaternion localRot, Mesh mesh, Material mat,
+            float rate, Vector2 speed, Vector2 life, Vector2 size, float gravity, float angle, bool flat = false)
+        {
+            var ps = new GameObject(name).AddComponent<ParticleSystem>();
+            ps.transform.SetParent(boat, false);
+            ps.transform.localPosition = localPos;
+            ps.transform.localRotation = localRot;
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed.x, speed.y);
+            main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+            main.gravityModifier = gravity;
+            main.maxParticles = 300;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            if (flat)
+            {
+                main.startSize3D = true;
+                main.startSizeX = new ParticleSystem.MinMaxCurve(size.x, size.y);
+                main.startSizeY = new ParticleSystem.MinMaxCurve(size.x * 0.15f, size.y * 0.15f);
+                main.startSizeZ = new ParticleSystem.MinMaxCurve(size.x, size.y);
+            }
+            var em = ps.emission; em.rateOverTime = 0f; em.rateOverDistance = rate;
+            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = angle; shape.radius = 0.25f;
+            var sol = ps.sizeOverLifetime; sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.2f, 1f), new Keyframe(1f, 0f)));
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Mesh;
+            r.mesh = mesh;
+            r.sharedMaterial = mat;
+            r.alignment = ParticleSystemRenderSpace.World;
+        }
+
+        private static void BuildAtmosphereParticles(IslandGenerator gen, Transform island, Mats m)
+        {
+            var root = new GameObject("Atmosphere").transform;
+
+            // Pollen and seeds drifting in the sunlight over the island.
+            var pollen = new GameObject("Pollen").AddComponent<ParticleSystem>();
+            pollen.transform.SetParent(root, false);
+            pollen.transform.position = new Vector3(0f, 9f, -5f);
+            var main = pollen.main;
+            main.loop = true; main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(9f, 14f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+            main.startColor = new Color(1f, 0.94f, 0.72f, 0.55f);
+            main.maxParticles = 800;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = pollen.emission; em.rateOverTime = 55f;
+            var shape = pollen.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(110f, 9f, 110f);
+            var noise = pollen.noise; noise.enabled = true; noise.strength = 0.35f; noise.frequency = 0.15f; noise.scrollSpeed = 0.1f;
+            var vel = pollen.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(0.25f); vel.y = new ParticleSystem.MinMaxCurve(0.02f); vel.z = new ParticleSystem.MinMaxCurve(0.05f);
+            var col = pollen.colorOverLifetime; col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                         new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(1f, 0.8f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+            var pr = pollen.GetComponent<ParticleSystemRenderer>();
+            pr.sharedMaterial = m.Glow;
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+
+            // Blossom petals drifting down from the song tree's crown.
+            var treeBase = Ground(gen, island, new Vector3(2f, 0f, -6f));
+            var petals = new GameObject("Blossom Petals").AddComponent<ParticleSystem>();
+            petals.transform.SetParent(root, false);
+            petals.transform.position = treeBase + Vector3.up * 8.2f;
+            var pm = petals.main;
+            pm.loop = true; pm.prewarm = true;
+            pm.startLifetime = new ParticleSystem.MinMaxCurve(8f, 12f);
+            pm.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.25f);
+            pm.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.13f);
+            pm.startRotation3D = true;
+            pm.startRotationX = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            pm.startRotationY = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            pm.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            pm.gravityModifier = 0.025f;
+            pm.maxParticles = 120;
+            pm.simulationSpace = ParticleSystemSimulationSpace.World;
+            var pe = petals.emission; pe.rateOverTime = 4f;
+            var ps = petals.shape; ps.shapeType = ParticleSystemShapeType.Sphere; ps.radius = 3.6f;
+            var pv = petals.velocityOverLifetime; pv.enabled = true; pv.space = ParticleSystemSimulationSpace.World;
+            pv.x = new ParticleSystem.MinMaxCurve(0.45f, 0.8f); pv.y = new ParticleSystem.MinMaxCurve(0f); pv.z = new ParticleSystem.MinMaxCurve(-0.1f, 0.25f);
+            var prot = petals.rotationOverLifetime; prot.enabled = true; prot.separateAxes = true;
+            prot.x = new ParticleSystem.MinMaxCurve(-2f, 2f); prot.y = new ParticleSystem.MinMaxCurve(-1.5f, 1.5f); prot.z = new ParticleSystem.MinMaxCurve(-2f, 2f);
+            var pn = petals.noise; pn.enabled = true; pn.strength = 0.4f; pn.frequency = 0.4f;
+            var petalMesh = SaveMesh(PM.Blob(4f, Color.white, Color.white, 0.1f, 1).ToMesh("Petal"), "Petal");
+            var ppr = petals.GetComponent<ParticleSystemRenderer>();
+            ppr.renderMode = ParticleSystemRenderMode.Mesh;
+            ppr.mesh = petalMesh;
+            ppr.sharedMaterial = m.Petal;
+            petals.transform.localScale = Vector3.one;
+            // Flatten each petal mesh particle: a petal, not a pink pebble.
+            ppr.alignment = ParticleSystemRenderSpace.Local;
+            pm.startSize3D = true;
+            pm.startSizeX = new ParticleSystem.MinMaxCurve(0.09f, 0.13f);
+            pm.startSizeY = new ParticleSystem.MinMaxCurve(0.012f, 0.018f);
+            pm.startSizeZ = new ParticleSystem.MinMaxCurve(0.06f, 0.09f);
+        }
+
         private static void BuildSongTree(IslandGenerator gen, Transform island, Mats m)
         {
             // The island's song-tree, silenced at the start of the story.
@@ -802,7 +996,7 @@ namespace GodsRhythm.EditorTools
                 float rr = i == 0 ? 0f : Mathf.Lerp(1.6f, 3.6f, (i % 4) / 3f);
                 Vector3 c = new Vector3(Mathf.Cos(a) * rr, 7.4f + (i == 0 ? 1.6f : (i % 3) * 0.55f) - rr * 0.18f, Mathf.Sin(a) * rr);
                 float s = i == 0 ? 2.6f : RRange(1.5f, 2.1f);
-                tree.Append(PM.Blob(i * 4.4f, Jitter(pinkTop, 0.12f), pinkBottom), Matrix4x4.TRS(c, Quaternion.Euler(0f, a * 57f, 0f), Vector3.one * s), Color.white);
+                tree.Append(PM.Blob(i * 4.4f, Jitter(pinkTop, 0.12f), pinkBottom), Matrix4x4.TRS(c, Quaternion.Euler(0f, a * 57f, 0f), Vector3.one * s), Sway(0.35f));
             }
             var mesh = SaveMesh(tree.ToMesh("SongTree"), "SongTree");
             var go = MeshObj("Tree", t, mesh, m.Foliage, Vector3.zero, Quaternion.identity, Vector3.one);
@@ -846,6 +1040,23 @@ namespace GodsRhythm.EditorTools
                 float height = blocks[i].h - bottom;
                 Prim(PrimitiveType.Cube, "Ledge " + blocks[i].label, parent, p + Vector3.up * (bottom + height * 0.5f),
                     new Vector3(2.4f, height, 2.4f), m.Stone, collider: true);
+                // Weathering: moss creeping over the top edges and a few stones at the foot (no colliders,
+                // kept off the top face so the labelled climb heights stay exact).
+                var dress = new B();
+                for (int e = 0; e < 8; e++)
+                {
+                    float a = e / 8f * Mathf.PI * 2f + i;
+                    var edge = new Vector3(Mathf.Clamp(Mathf.Cos(a) * 1.6f, -1.2f, 1.2f), blocks[i].h - 0.06f, Mathf.Clamp(Mathf.Sin(a) * 1.6f, -1.2f, 1.2f));
+                    dress.Append(PM.Blob(e + i * 9f, new Color(0.44f, 0.7f, 0.28f), new Color(0.18f, 0.4f, 0.24f), 0.3f, 1),
+                        Matrix4x4.TRS(edge, Quaternion.Euler(0f, a * 40f, 0f), new Vector3(0.32f, 0.12f, 0.32f)), Sway(0.05f));
+                }
+                for (int r = 0; r < 3; r++)
+                {
+                    float a = r * 2.3f + i;
+                    dress.Append(PM.Rock(r + i * 4f, new Color(0.8f, 0.77f, 0.74f), new Color(0.5f, 0.47f, 0.5f)),
+                        Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 1.55f, bottom + 0.35f, Mathf.Sin(a) * 1.55f), Quaternion.Euler(0f, a * 50f, 0f), Vector3.one * 0.25f), Color.white);
+                }
+                MeshObj("Weathering", parent, SaveMesh(dress.ToMesh("LedgeDress"), "LedgeDress"), m.Foliage, p, Quaternion.identity, Vector3.one);
                 Label(parent, blocks[i].label, p + new Vector3(0f, blocks[i].h + 0.9f, -1.3f), m);
             }
         }
@@ -894,7 +1105,7 @@ namespace GodsRhythm.EditorTools
             {
                 float a = i / 9f * Mathf.PI * 2f;
                 dress.Append(PM.Blob(i * 1.7f, new Color(0.46f, 0.72f, 0.28f), new Color(0.16f, 0.4f, 0.24f), 0.3f, 1),
-                    Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 1.35f, 4.4f, Mathf.Sin(a) * 1.35f), Quaternion.Euler(0f, a * 50f, 0f), new Vector3(0.55f, 0.28f, 0.55f)), Color.white);
+                    Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 1.35f, 4.4f, Mathf.Sin(a) * 1.35f), Quaternion.Euler(0f, a * 50f, 0f), new Vector3(0.55f, 0.28f, 0.55f)), Sway(0.08f));
             }
             MeshObj("Moss", null, SaveMesh(dress.ToMesh("PillarMoss"), "PillarMoss"), m.Foliage, basePos, Quaternion.identity, Vector3.one);
             var rubble = new B();
@@ -910,7 +1121,7 @@ namespace GodsRhythm.EditorTools
             var plantGo = new GameObject("Song Plant");
             plantGo.transform.position = Ground(gen, island, new Vector3(-8f, 0f, -12f));
             Reserve(plantGo.transform.position, 2.5f);
-            var seed = PM.Blob(5f, new Color(0.62f, 0.86f, 0.42f), new Color(0.22f, 0.5f, 0.3f), 0.15f, 2);
+            var seed = PM.Blob(5f, new Color(0.62f, 0.86f, 0.42f, 0.15f), new Color(0.22f, 0.5f, 0.3f, 0.15f), 0.15f, 2); // alpha: barely sways
             MeshObj("Seed", plantGo.transform, SaveMesh(seed.ToMesh("Seed"), "Seed"), m.Foliage, new Vector3(0f, 0.3f, 0f), Quaternion.identity, Vector3.one * 0.32f, isStatic: false);
             var grown = new GameObject("Leaf Ramp").transform;
             grown.SetParent(plantGo.transform, false);
@@ -927,7 +1138,7 @@ namespace GodsRhythm.EditorTools
             for (int i = 0; i <= n; i++)
                 foreach (float sx in new[] { -0.85f, 0.85f })
                     vine.Append(PM.Blob(i * 2f + sx, new Color(0.58f, 0.85f, 0.38f), new Color(0.2f, 0.48f, 0.28f), 0.3f, 1),
-                        Matrix4x4.TRS(new Vector3(sx, 0.05f, i * len / n), Quaternion.Euler(0f, i * 40f, 0f), new Vector3(0.38f, 0.22f, 0.38f)), Color.white);
+                        Matrix4x4.TRS(new Vector3(sx, 0.05f, i * len / n), Quaternion.Euler(0f, i * 40f, 0f), new Vector3(0.38f, 0.22f, 0.38f)), Sway(0.2f));
             MeshObj("Vine Leaves", grown, SaveMesh(vine.ToMesh("Vine"), "Vine"), m.Foliage, Vector3.zero, Quaternion.identity, Vector3.one, local: true, isStatic: false);
             var plant = plantGo.AddComponent<SongPlant>();
             plant.grownShape = grown;
@@ -1059,11 +1270,21 @@ namespace GodsRhythm.EditorTools
             boat.sail = sailPivot;
             hull.gameObject.layer = 0;
             Label(go.transform, "Boat (press E)", go.transform.position + Vector3.up * 4.8f, m);
+
+            // Bow spray and a foamy wake. Emission is per metre travelled, so they only appear under way.
+            var dropMesh = SaveMesh(PM.Blob(7f, Color.white, Color.white, 0.2f, 1).ToMesh("Spray"), "Spray");
+            BoatFoam(go.transform, "Bow Spray", new Vector3(0f, 0.15f, 1.85f), Quaternion.Euler(-35f, 0f, 0f), dropMesh, m.Spray,
+                rate: 7f, speed: new Vector2(1.6f, 3.2f), life: new Vector2(0.5f, 0.9f), size: new Vector2(0.07f, 0.16f), gravity: 1.3f, angle: 38f);
+            BoatFoam(go.transform, "Wake", new Vector3(0f, 0.02f, -1.6f), Quaternion.Euler(180f, 0f, 0f), dropMesh, m.Spray,
+                rate: 9f, speed: new Vector2(0.2f, 0.6f), life: new Vector2(1.2f, 2.2f), size: new Vector2(0.12f, 0.28f), gravity: 0.05f, angle: 60f, flat: true);
         }
 
         // =====================================================================
         // Helpers
         // =====================================================================
+
+        /// <summary>Append tint that sets the wind sway weight (vertex alpha) of a piece of foliage.</summary>
+        private static Color Sway(float weight) => new Color(1f, 1f, 1f, weight);
 
         private static Color BaseCol(Base b)
         {
@@ -1223,6 +1444,17 @@ namespace GodsRhythm.EditorTools
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.2f);
             vignette.smoothness.Override(0.45f);
+            // Soft distance blur: far islands and the horizon melt slightly, like a painted backdrop.
+            var dof = profile.Add<DepthOfField>(true);
+            dof.mode.Override(DepthOfFieldMode.Gaussian);
+            dof.gaussianStart.Override(110f);
+            dof.gaussianEnd.Override(500f);
+            dof.gaussianMaxRadius.Override(0.55f);
+            dof.highQualitySampling.Override(true);
+            // Shadows and midtones a touch cooler, highlights warmer: sunlit storybook contrast.
+            var smh = profile.Add<ShadowsMidtonesHighlights>(true);
+            smh.shadows.Override(new Vector4(0.94f, 0.97f, 1.06f, 0f));
+            smh.highlights.Override(new Vector4(1.04f, 1.01f, 0.96f, 0f));
             foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
             EditorUtility.SetDirty(profile);
 
@@ -1243,10 +1475,13 @@ namespace GodsRhythm.EditorTools
             if (urp.shadowDistance < 140f) { urp.shadowDistance = 140f; changed = true; }
             if (urp.shadowCascadeCount < 4) { urp.shadowCascadeCount = 4; changed = true; }
             if (urp.msaaSampleCount < 4) { urp.msaaSampleCount = 4; changed = true; }
+            // The clear shallows refract the scene behind the water, which needs the opaque texture.
+            if (!urp.supportsCameraOpaqueTexture) { urp.supportsCameraOpaqueTexture = true; changed = true; }
+            if (!urp.supportsCameraDepthTexture) { urp.supportsCameraDepthTexture = true; changed = true; }
             if (changed)
             {
                 EditorUtility.SetDirty(urp);
-                Debug.Log("[God's Rhythm] Render quality raised on " + urp.name + ": shadow distance 140 m, 4 cascades, 4x MSAA.");
+                Debug.Log("[God's Rhythm] Render quality raised on " + urp.name + ": shadow distance 140 m, 4 cascades, 4x MSAA, opaque + depth textures.");
             }
         }
 #endif

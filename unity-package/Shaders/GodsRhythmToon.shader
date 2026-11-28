@@ -15,6 +15,11 @@ Shader "GodsRhythm/Toon"
         _PaintStrength ("Painted Variation Strength", Range(0, 0.5)) = 0
         _PaintScale ("Painted Variation Scale (per m)", Float) = 0.15
 
+        [Header(Nature)]
+        _WindAmount ("Wind Sway (m, scaled by vertex alpha)", Range(0, 1)) = 0
+        _WindSpeed ("Wind Sway Speed", Range(0.1, 6)) = 1.8
+        [ToggleUI] _Caustics ("Caustics Below Sea Level", Float) = 0
+
         [Header(Optional Mid Band)]
         [ToggleUI] _UseSecondBand ("Use Second Band", Float) = 0
         _SecondBandThreshold ("Second Band Threshold", Range(0, 1)) = 0.2
@@ -82,6 +87,9 @@ Shader "GodsRhythm/Toon"
             half   _UseVertexColor;
             half   _PaintStrength;
             float  _PaintScale;
+            half   _WindAmount;
+            float  _WindSpeed;
+            half   _Caustics;
             half   _UseSecondBand;
             half   _SecondBandThreshold;
             half4  _SecondBandColor;
@@ -97,6 +105,12 @@ Shader "GodsRhythm/Toon"
             half4  _OutlineColor;
             float  _OutlineWidth;
         CBUFFER_END
+
+        // World position after wind sway. Every pass uses it, so outlines, shadows and depth move with the leaves.
+        float3 GR_ToonPositionWS(float3 positionOS, half sway)
+        {
+            return GR_ApplyWind(TransformObjectToWorld(positionOS), sway, _WindAmount, _WindSpeed);
+        }
         ENDHLSL
 
         // -------------------------------------------------------------------
@@ -181,7 +195,9 @@ Shader "GodsRhythm/Toon"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
-                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
+                VertexPositionInputs posInputs = (VertexPositionInputs)0;
+                posInputs.positionWS = GR_ToonPositionWS(input.positionOS.xyz, input.color.a);
+                posInputs.positionCS = TransformWorldToHClip(posInputs.positionWS);
                 VertexNormalInputs normInputs = GetVertexNormalInputs(input.normalOS);
 
                 output.positionCS = posInputs.positionCS;
@@ -249,7 +265,8 @@ Shader "GodsRhythm/Toon"
                 indirectAO = aoFactor.indirectAmbientOcclusion;
             #endif
 
-                // ---- Main light: banded diffuse ----
+                // ---- Main light: banded diffuse (drifting cloud shadows dim the sun) ----
+                mainLight.shadowAttenuation *= GR_CloudShadowAt(positionWS);
                 half ndl = saturate(dot(normalWS, mainLight.direction));
                 half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation * directAO;
 
@@ -313,8 +330,12 @@ Shader "GodsRhythm/Toon"
                 // Emission shares the Base Map tiling/offset (input.uv is already transformed).
                 color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb * _EmissionColor.rgb;
 
-                // ---- Fog, then grading: material saturation, then global silence ----
-                color = MixFog(color, inputData.fogCoord);
+                // ---- Caustics: sunlight rippling over the sea floor ----
+                if (_Caustics > 0.5h && positionWS.y < 0.0)
+                    color += albedo * mainLight.color * (GR_Caustics(positionWS) * 0.9h * mainLight.shadowAttenuation);
+
+                // ---- Fog (glowing towards the sun), then grading: material saturation, then global silence ----
+                color = GR_MixFog(color, inputData.fogCoord, positionWS);
                 color = GR_ApplySaturation(color, _Saturation);
                 color = GR_ApplySilence(color);
 
@@ -347,6 +368,7 @@ Shader "GodsRhythm/Toon"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                half4  color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -354,6 +376,7 @@ Shader "GodsRhythm/Toon"
             {
                 float4 positionCS : SV_POSITION;
                 float  fogFactor  : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -365,7 +388,8 @@ Shader "GodsRhythm/Toon"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
-                float4 positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionWS = GR_ToonPositionWS(input.positionOS.xyz, input.color.a);
+                float4 positionCS = TransformWorldToHClip(output.positionWS);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 float3 normalCS = TransformWorldToHClipDir(normalWS);
 
@@ -398,7 +422,7 @@ Shader "GodsRhythm/Toon"
                 clip(_OutlineEnabled - 0.5);
 
                 half3 color = _OutlineColor.rgb;
-                color = MixFog(color, input.fogFactor);
+                color = GR_MixFog(color, input.fogFactor, input.positionWS);
                 color = GR_ApplySaturation(color, _Saturation);
                 color = GR_ApplySilence(color);
                 return half4(color, 1.0h);
@@ -434,6 +458,7 @@ Shader "GodsRhythm/Toon"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                half4  color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -449,7 +474,7 @@ Shader "GodsRhythm/Toon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
 
-                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 positionWS = GR_ToonPositionWS(input.positionOS.xyz, input.color.a);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
             #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
                 float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -495,6 +520,7 @@ Shader "GodsRhythm/Toon"
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                half4  color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -511,7 +537,7 @@ Shader "GodsRhythm/Toon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(GR_ToonPositionWS(input.positionOS.xyz, input.color.a));
                 return output;
             }
 
@@ -546,6 +572,7 @@ Shader "GodsRhythm/Toon"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                half4  color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -563,7 +590,7 @@ Shader "GodsRhythm/Toon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(GR_ToonPositionWS(input.positionOS.xyz, input.color.a));
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 return output;
             }

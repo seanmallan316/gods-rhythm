@@ -22,6 +22,8 @@ Do **not** add these to any material's Properties block. A material value would 
 | Global | Type | Set with | Meaning |
 |---|---|---|---|
 | `_GR_Silence` | float 0..1 | `Shader.SetGlobalFloat` | 0 (or never set) gives the normal world. 1 makes the world fully silenced: a cold, overcast grey that keeps 14% of its colour and a little extra contrast, 12% darker. Toon, Ocean and Sky use it; HelixGlow and WorldText ignore it. |
+| `_GR_Wind` | float4 | `WindSystem` | (dirX * strength, dirZ * strength, strength, time). Drives foliage sway and drifts the cloud shadows. When unset (outside Play), shaders use a gentle default so the editor view still moves. |
+| `_GR_CloudShadow` | float 0..1 | `WindSystem` | Darkness of the cloud shadows that drift over land (full toon band) and sea (gentle dimming). |
 | `_GR_WaveTime` | float, seconds | `Shader.SetGlobalFloat` | Wave clock. Use the **same** value the CPU buoyancy code uses, not `_Time`. |
 | `_GR_Wave0`..`_GR_Wave3` | float4 | `Shader.SetGlobalVector` | (dirX, dirZ, wavelength m, amplitude m) |
 | `_GR_WaveSteepness` | float4 | `Shader.SetGlobalVector` | Q for waves 0..3, from 0 to 1 |
@@ -79,6 +81,8 @@ Passes:
 | `_BandThreshold` / `_BandSoftness` | 0.5 / 0.03 | Applied to `NdotL * shadowAtten * distanceAtten` |
 | `_AmbientStrength` | 0.4 | Scales `SampleSH(normal)` ambient light |
 | `_UseVertexColor` | 0 | When 1, base and shade colours are multiplied by the mesh vertex colour. Unity supplies white for meshes without vertex colours, so this is safe on any mesh. |
+| `_WindAmount`, `_WindSpeed` | 0, 1.8 | Wind sway in metres, scaled per vertex by the **vertex colour alpha** (0 = rooted, 1 = free tip). Applied in every pass, so outlines, shadows and depth move with the leaves. |
+| `_Caustics` | 0 | When 1, surfaces below sea level (y < 0) get animated caustic light lines, fading out by ~7 m deep. |
 | `_PaintStrength`, `_PaintScale` | 0, 0.15 | Hand-painted value variation: world-space FBM blotches (warmer where lighter) multiplied into base and shade. Breaks up big flat surfaces with no texture. 0 = off. |
 | `_UseSecondBand`, `_SecondBandThreshold`, `_SecondBandColor` | off, 0.2 | Adds a mid band. Below the lower threshold is shade, between the thresholds is `albedo*SecondBandColor*light`, above the higher threshold is lit. |
 | `_SpecColor`, `_SpecSize`, `_SpecSoftness` | white, 0.03, 0.01 | Stepped Blinn-Phong: `smoothstep` on NdotH around `1 - SpecSize`. Lit band only. |
@@ -110,6 +114,7 @@ Rendering setup:
 | Property | Notes |
 |---|---|
 | `_ShallowColor`, `_DeepColor`, `_DepthFade` | Colour blend by water thickness (scene eye depth minus water eye depth) |
+| `_Refraction`, `_Clarity`, `_RefractionDistortion` | Clear shallows: the opaque scene behind the water is refracted by the wave normals and shows through with exp(-thickness / clarity). Needs **Opaque Texture** on the URP asset (the scene builder turns it on); leave `_Refraction` at 0 otherwise or the shallows go black. Objects in front of the water are never refracted into it. |
 | `_ShadowTint`, `_BandThreshold`, `_BandSoftness`, `_AmbientStrength` | Toon lighting: shadowed water is tinted, lit water is multiplied by light colour |
 | `_HorizonColor`, `_FresnelPower`, `_HorizonStrength` | Fresnel sky tint |
 | `_SpecColor`, `_SpecSize`, `_SpecSoftness` | Stepped sun glint from the main light, masked by shadow |

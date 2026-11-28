@@ -10,6 +10,10 @@ Shader "GodsRhythm/Ocean"
         _ShallowColor ("Shallow Colour", Color) = (0.30, 0.88, 0.85, 1)
         _DeepColor ("Deep Colour", Color) = (0.04, 0.32, 0.60, 1)
         _DepthFade ("Depth Fade Distance (m)", Float) = 5
+        [Header(Clear Shallows)]
+        _Refraction ("See-Through Shallows (needs Opaque Texture)", Range(0, 1)) = 0
+        _Clarity ("Clarity Depth (m)", Float) = 2.2
+        _RefractionDistortion ("Refraction Distortion", Range(0, 0.1)) = 0.03
         _ShadowTint ("Shadow / Shade Tint", Color) = (0.55, 0.62, 0.85, 1)
         _BandThreshold ("Light Band Threshold", Range(0, 1)) = 0.35
         _BandSoftness ("Light Band Softness", Range(0.001, 0.5)) = 0.05
@@ -54,6 +58,7 @@ Shader "GodsRhythm/Ocean"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
         #include "GodsRhythmCommon.hlsl"
         #include "GodsRhythmWaves.hlsl"
 
@@ -61,6 +66,9 @@ Shader "GodsRhythm/Ocean"
             half4 _ShallowColor;
             half4 _DeepColor;
             float _DepthFade;
+            half  _Refraction;
+            float _Clarity;
+            float _RefractionDistortion;
             half4 _ShadowTint;
             half  _BandThreshold;
             half  _BandSoftness;
@@ -193,17 +201,33 @@ Shader "GodsRhythm/Ocean"
                 // ---- Main light, banded ----
                 float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
                 Light mainLight = GetMainLight(shadowCoord, positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
+                // Cloud shadows only dim the water gently (as a band they turned into dark "reefs").
+                half cloud = lerp(1.0h, GR_CloudShadowAt(positionWS), 0.45h);
                 half ndl = saturate(dot(normalWS, mainLight.direction));
                 half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
                 half band = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
                 half3 lightTint = lerp(_ShadowTint.rgb, mainLight.color, band);
 
-                half3 color = waterCol * lightTint;
+                half3 color = waterCol * lightTint * cloud;
                 color += waterCol * SampleSH(normalWS) * _AmbientStrength;
 
                 // ---- Fresnel sky tint ----
                 half fresnel = PositivePow(1.0h - saturate(dot(normalWS, viewDirWS)), _FresnelPower) * _HorizonStrength;
                 color = lerp(color, _HorizonColor.rgb * lerp(_ShadowTint.rgb, half3(1.0h, 1.0h, 1.0h), band), saturate(fresnel));
+
+                // ---- Clear shallows: see the (refracted) sea floor through thin water ----
+                if (_Refraction > 0.001h && depthDiff < 30.0)
+                {
+                    float2 offset = normalWS.xz * _RefractionDistortion * saturate(depthDiff * 0.5);
+                    float2 refrUV = screenUV + offset;
+                    // Don't refract things in front of the water into it (e.g. a leg standing in the shallows).
+                    float refrDiff = GR_SceneEyeDepth(SampleSceneDepth(refrUV)) - input.eyeDepth;
+                    if (refrDiff < 0.0) { refrUV = screenUV; refrDiff = depthDiff; }
+                    half3 floorCol = SampleSceneColor(refrUV) * lerp(half3(1.0h, 1.0h, 1.0h), _ShallowColor.rgb * 1.25h, (half)saturate(refrDiff / 1.5));
+                    half clarity = (half)exp(-max(refrDiff, 0.0) / max(_Clarity, 0.05)) * _Refraction;
+                    clarity *= (half)(1.0 - saturate(fresnel) * 0.7); // grazing views mirror the sky instead
+                    color = lerp(color, floorCol, clarity);
+                }
 
                 // ---- Stepped sun highlight ----
                 half3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
@@ -256,7 +280,7 @@ Shader "GodsRhythm/Ocean"
                 color = lerp(color, foamCol, (half)foam * _FoamColor.a);
 
                 // ---- Fog, then the silence mechanic ----
-                color = MixFog(color, input.fogFactor);
+                color = GR_MixFog(color, input.fogFactor, positionWS);
                 color = GR_ApplySilence(color);
                 return half4(color, 1.0h);
             }

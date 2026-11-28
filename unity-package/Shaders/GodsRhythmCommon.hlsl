@@ -127,6 +127,79 @@ float2 GR_Voronoi(float2 p, float time)
     return float2(f1, f2 - f1);
 }
 
+// ---------------------------------------------------------------------------
+// Wind, cloud shadows and caustics. Globals set by WindSystem:
+//   _GR_Wind        = (dirX * strength, dirZ * strength, strength, time)
+//   _GR_CloudShadow = 0..1, how dark drifting cloud shadows are
+// Outside Play mode nothing sets them, so gentle defaults keep the editor alive too.
+// ---------------------------------------------------------------------------
+float4 _GR_Wind;
+float _GR_CloudShadow;
+
+bool GR_WindIsLive() { return _GR_Wind.z > 0.001; }
+float2 GR_WindVector() { return GR_WindIsLive() ? _GR_Wind.xy : float2(0.42, 0.42); }
+float GR_WindStrength() { return GR_WindIsLive() ? _GR_Wind.z : 0.6; }
+float GR_WindTime() { return GR_WindIsLive() ? _GR_Wind.w : _Time.y; }
+
+// Sways a vertex downwind. sway (vertex colour alpha) is 0 where the plant is rooted and 1 at its
+// tips; amount is the material's sway distance in metres. Gusts roll across the island downwind.
+float3 GR_ApplyWind(float3 positionWS, half sway, half amount, float speed)
+{
+    if (amount <= 0.0001h || sway <= 0.001h) return positionWS;
+    float2 v = GR_WindVector();
+    float strength = GR_WindStrength();
+    float t = GR_WindTime();
+    float2 dir = v / max(length(v), 1e-4);
+    float phase = t * speed + dot(positionWS.xz, float2(0.21, 0.17));
+    float gust = 0.55 + 0.45 * sin(t * 0.6 - dot(positionWS.xz, dir) * 0.05);
+    float s = 0.35 + 0.45 * sin(phase) + 0.2 * sin(phase * 2.7 + 1.3);
+    float w = (float)(sway * amount) * strength;
+    float3 offset;
+    offset.xz = dir * (s * gust * w) + float2(-dir.y, dir.x) * (sin(phase * 1.7) * 0.25 * w);
+    offset.y = -abs(s * gust) * w * 0.2; // bending also pulls the tip down a little
+    return positionWS + offset;
+}
+
+// 1 in sunlight, lower under the drifting cloud shadows.
+half GR_CloudShadowAt(float3 positionWS)
+{
+    float strength = GR_WindIsLive() ? _GR_CloudShadow : 0.5;
+    if (strength <= 0.001) return 1.0h;
+    float2 drift = GR_WindVector() * (GR_WindTime() * 2.2);
+    float n = GR_FBM((positionWS.xz - drift) * 0.011 + 3.7);
+    return (half)(1.0 - smoothstep(0.56, 0.64, n) * strength);
+}
+
+// Bright rippling light lines on the sea floor (0..~1), strongest a little under the surface.
+half GR_Caustics(float3 positionWS)
+{
+    float below = -positionWS.y;
+    if (below <= 0.02) return 0.0h;
+    float t = _Time.y;
+    float2 p = positionWS.xz * 0.7;
+    float2 a = GR_Voronoi(p + float2(t * 0.11, t * 0.07), t * 1.1);
+    float2 b = GR_Voronoi(p * 1.37 + float2(-t * 0.08, t * 0.1) + 7.3, t * 0.8 + 2.0);
+    float lines = (1.0 - smoothstep(0.0, 0.14, a.y)) * 0.6 + (1.0 - smoothstep(0.0, 0.12, b.y)) * 0.5;
+    float fade = smoothstep(0.02, 0.5, below) * (1.0 - smoothstep(2.0, 7.0, below));
+    return (half)(saturate(lines) * fade);
+}
+
+#if defined(UNIVERSAL_LIGHTING_INCLUDED)
+// Fog that glows warmer and brighter towards the sun (sunlight scattering in the haze).
+half3 GR_FogColor(float3 positionWS)
+{
+    float3 view = normalize(positionWS - GetCameraPositionWS());
+    Light sun = GetMainLight();
+    half glow = (half)pow(saturate(dot(view, sun.direction)), 6.0);
+    return unity_FogColor.rgb + sun.color * glow * 0.45h;
+}
+
+half3 GR_MixFog(half3 color, float fogFactor, float3 positionWS)
+{
+    return MixFogColor(color, GR_FogColor(positionWS), fogFactor);
+}
+#endif
+
 // Hand-painted value variation in ~[-1, 1]: slow world-space blotches plus a finer grain.
 // Breaks up large flat-coloured surfaces (ground, stone, wood) without any texture.
 half GR_PaintVariation(float3 positionWS, float scale)

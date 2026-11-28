@@ -138,6 +138,7 @@ namespace GodsRhythm.EditorTools
                 float r = Mathf.Lerp(r0, r1, t) * (1f + (j == 0 ? 0.35f : 0f));
                 Vector3 center = Vector3.up * (height * t) + dir * (bend * t * t);
                 var col = Color.Lerp(c0, c1, t);
+                col.a = t * t * 0.35f; // wind sway weight: rooted at the base, a little give near the top
                 for (int i = 0; i <= sides; i++)
                 {
                     float a = (float)i / sides * Mathf.PI * 2f;
@@ -160,6 +161,7 @@ namespace GodsRhythm.EditorTools
         public static Builder ConeTier(float radius, float height, float seed, Color top, Color rim, int sides = 9)
         {
             var b = new Builder();
+            top.a = 0.35f; rim.a = 0.7f; // sway weights: the drooping rim moves most
             int apex = b.Add(Vector3.up * height, Vector3.up, top);
             var rimIdx = new int[sides + 1];
             for (int i = 0; i <= sides; i++)
@@ -186,6 +188,7 @@ namespace GodsRhythm.EditorTools
                 float w = width * Mathf.Sin(Mathf.PI * Mathf.Lerp(0.15f, 1f, t)) * (1f - t * 0.6f);
                 var p = new Vector3(0f, 0.35f * length * t - droop * t * t * length, length * t);
                 var col = Color.Lerp(c0, c1, t);
+                col.a = 0.3f + 0.7f * t; // sway weight: frond tips flutter most
                 var n = Vector3.up;
                 b.Add(p + new Vector3(-w, -w * 0.25f, 0f), n, col);
                 b.Add(p + new Vector3(0f, 0.04f, 0f), n, col * 1.08f);
@@ -233,6 +236,7 @@ namespace GodsRhythm.EditorTools
         public static Builder GrassTuft(System.Random rng, Color baseCol, Color tipCol, int blades, float height)
         {
             var b = new Builder();
+            baseCol.a = 0f; tipCol.a = 1f; // sway weights: roots stay put, tips move
             for (int i = 0; i < blades; i++)
             {
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -257,9 +261,11 @@ namespace GodsRhythm.EditorTools
         {
             var b = new Builder();
             float h = size * 2.2f;
+            petal.a = 1f; centre.a = 1f;
+            var root = stem; root.a = 0f; stem.a = 1f; // sway weights
             // stem
-            int s0 = b.Add(new Vector3(-0.012f, 0f, 0f), Vector3.up, stem);
-            int s1 = b.Add(new Vector3(0.012f, 0f, 0f), Vector3.up, stem);
+            int s0 = b.Add(new Vector3(-0.012f, 0f, 0f), Vector3.up, root);
+            int s1 = b.Add(new Vector3(0.012f, 0f, 0f), Vector3.up, root);
             int s2 = b.Add(new Vector3(0f, h, 0f), Vector3.up, stem);
             b.Tri(s0, s2, s1); b.Tri(s0, s1, s2);
             // petals: a flat star around the head
