@@ -1,15 +1,32 @@
+using GodsRhythm.Core.Combat;
 using GodsRhythm.Core.Locomotion;
 using UnityEngine;
 
 namespace GodsRhythm.Game
 {
     /// <summary>
-    /// Placeholder Asa built from simple shapes until a real model exists, with
-    /// procedural squash-and-stretch, running bob, lean, roll spin and hurt flash.
-    /// Swap in a rigged model later by replacing the "Body" child.
+    /// Asa's look: procedural squash-and-stretch, running bob, lean, roll spin and hurt flash on a
+    /// "Body" child. The body is either the primitive placeholder from <see cref="Build"/> or the sculpted
+    /// rig from the V2 scene builder (<see cref="sculpted"/>), which also gets a living face: blinking
+    /// lids, moving brows, mouth shapes for each situation and eyes / head that glance at the lock-on
+    /// target, nearby villagers or the camera.
     /// </summary>
     public sealed class PlayerVisual : MonoBehaviour
     {
+        /// <summary>Mouth shapes of the sculpted face (child objects named "Mouth" + the value).</summary>
+        public enum FaceMouth { Neutral, Smile, OpenSmile, Shout, Frown, Wince, Gasp }
+
+        [Header("Sculpted rig (filled in by the V2 scene builder)")]
+        [Tooltip("True when Body is the sculpted rig: Head > EyeWhiteL/R (> EyeL/R irises), LidL/R, BrowL/R, Mouth > Mouth<Shape>.")]
+        public bool sculpted;
+        [Tooltip("Half-width, half-height and half-depth of an eye white (the irises glance inside it).")]
+        public Vector3 eyeWhiteSize = new Vector3(0.056f, 0.072f, 0.012f);
+        [Tooltip("How far the upper lids slide down / forward when the eyes close.")]
+        public float lidDrop = 0.025f;
+        public float lidForward = 0.017f;
+        [Tooltip("Head centre in this transform's space (look-at angles are measured from here).")]
+        public Vector3 headCentre = new Vector3(0f, 1.0f, 0f);
+
         public Material skinMaterial;
         public Material tunicMaterial;
         public Material hairMaterial;
@@ -57,6 +74,64 @@ namespace GodsRhythm.Game
         private static readonly Vector3 NeckPivot = new Vector3(0f, 0.84f, 0f);
         private static readonly Color WaterSplashColor = new Color(0.32f, 0.42f, 0.48f);
 
+        // ---- Sculpted face rig (index 0 = left, 1 = right) ----
+        private readonly Transform[] _whites = new Transform[2], _irises = new Transform[2], _lids = new Transform[2], _brows = new Transform[2];
+        private readonly Vector3[] _whiteScale = new Vector3[2], _irisPos = new Vector3[2], _irisScale = new Vector3[2];
+        private readonly Vector3[] _lidPos = new Vector3[2], _lidScale = new Vector3[2], _browPos = new Vector3[2];
+        private readonly Quaternion[] _lidRot = new Quaternion[2], _browRot = new Quaternion[2];
+        private Transform _mouth;
+        private Vector3 _mouthScale = Vector3.one;
+        private GameObject[] _mouths = new GameObject[0];
+        private Transform _scarfTailB;
+        private float _blinkOpen = 1f;
+
+        // ---- Expression state ----
+        private FaceMouth _mouthNow = FaceMouth.Neutral;
+        private float _browRaise, _browAngry, _eyeOpen = 1f;
+        private float _mouthPop = 1f, _mouthPopVel;
+        private float _jumpFaceT, _hurtFaceT, _oofT, _airTime, _idleTime;
+        private float _overrideT, _overrideRaise, _overrideAngry, _overrideOpen = 1f;
+        private FaceMouth _overrideMouth;
+
+        // ---- Look-at ----
+        private Transform _lookTarget;
+        private Vector3 _lookPoint;
+        private bool _lookIsPoint;
+        private float _lookT;
+        private float _lookYaw, _lookPitch;
+        private Vector2 _eyeLook, _saccade;
+        private float _nextSaccade, _glanceYaw, _nextGlance;
+
+        /// <summary>The mouth shape showing right now (sculpted rig only).</summary>
+        public FaceMouth CurrentMouth => _mouthNow;
+
+        /// <summary>Hold an expression for a while (cutscenes, pickups, dialogue): mouth shape, brow raise (-1..1),
+        /// brow anger (-1 worried .. 1 angry) and eye openness (0.3 squeezed .. 1.2 wide).</summary>
+        public void Emote(FaceMouth mouth, float seconds, float browRaise = 0f, float browAngry = 0f, float eyeOpen = 1f)
+        {
+            _overrideMouth = mouth;
+            _overrideT = Mathf.Max(0f, seconds);
+            _overrideRaise = Mathf.Clamp(browRaise, -1f, 1f);
+            _overrideAngry = Mathf.Clamp(browAngry, -1f, 1f);
+            _overrideOpen = Mathf.Clamp(eyeOpen, 0.2f, 1.3f);
+        }
+
+        /// <summary>Glance at a transform (head and eyes) for a while; it beats the automatic targets.</summary>
+        public void LookAt(Transform target, float seconds)
+        {
+            _lookTarget = target;
+            _lookIsPoint = false;
+            _lookT = target != null ? seconds : 0f;
+        }
+
+        /// <summary>Glance at a world point for a while.</summary>
+        public void LookAtPoint(Vector3 worldPoint, float seconds)
+        {
+            _lookPoint = worldPoint;
+            _lookIsPoint = true;
+            _lookT = seconds;
+        }
+
         // Squash spring: stiff and a little under-damped so it overshoots once and settles (springy, not floaty).
         private const float SpringStiffness = 320f;
         private const float SpringDamping = 15f;
@@ -68,11 +143,15 @@ namespace GodsRhythm.Game
             if (transform.Find("Body") == null) Build();
             _body = transform.Find("Body");
             _scarfTail = _body != null ? _body.Find("ScarfTail") : null;
-            _renderers = GetComponentsInChildren<Renderer>();
+            _scarfTailB = _body != null ? _body.Find("ScarfTailB") : null;
+            // Include inactive parts (the spare mouth shapes) so the hurt flash covers whichever one shows.
+            _renderers = GetComponentsInChildren<Renderer>(true);
             _pc = GetComponentInParent<PlayerController>();
             _sword = GetComponentInParent<SwordController>();
             _prevYaw = transform.eulerAngles.y;
             CollectRig();
+            CollectFace();
+            _nextSaccade = Time.time + Random.Range(0.5f, 2f);
             // Eye parts close together when Asa blinks.
             var names = new[] { "EyeL", "EyeR", "EyeWhiteL", "EyeWhiteR" };
             _eyes = new Transform[names.Length];
@@ -130,6 +209,58 @@ namespace GodsRhythm.Game
             for (int i = 0; i < _headParts.Length; i++) { _headPos[i] = _headParts[i].localPosition; _headRot[i] = _headParts[i].localRotation; }
         }
 
+        /// <summary>Finds the sculpted face parts (anywhere under Body) and remembers their rest pose.</summary>
+        private void CollectFace()
+        {
+            if (!sculpted || _body == null) return;
+            string[] side = { "L", "R" };
+            for (int s = 0; s < 2; s++)
+            {
+                _whites[s] = FindDeep(_body, "EyeWhite" + side[s]);
+                _irises[s] = FindDeep(_body, "Eye" + side[s]);
+                _lids[s] = FindDeep(_body, "Lid" + side[s]);
+                _brows[s] = FindDeep(_body, "Brow" + side[s]);
+                if (_whites[s] != null) _whiteScale[s] = _whites[s].localScale;
+                if (_irises[s] != null) { _irisPos[s] = _irises[s].localPosition; _irisScale[s] = _irises[s].localScale; }
+                if (_lids[s] != null) { _lidPos[s] = _lids[s].localPosition; _lidRot[s] = _lids[s].localRotation; _lidScale[s] = _lids[s].localScale; }
+                if (_brows[s] != null) { _browPos[s] = _brows[s].localPosition; _browRot[s] = _brows[s].localRotation; }
+            }
+            _mouth = FindDeep(_body, "Mouth");
+            if (_mouth != null)
+            {
+                _mouthScale = _mouth.localScale;
+                var names = System.Enum.GetNames(typeof(FaceMouth));
+                _mouths = new GameObject[names.Length];
+                for (int i = 0; i < names.Length; i++)
+                {
+                    var t = _mouth.Find("Mouth" + names[i]);
+                    _mouths[i] = t != null ? t.gameObject : null;
+                }
+                ShowMouth(FaceMouth.Neutral);
+            }
+        }
+
+        private static Transform FindDeep(Transform root, string name)
+        {
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var c = root.GetChild(i);
+                if (c.name == name) return c;
+                var d = FindDeep(c, name);
+                if (d != null) return d;
+            }
+            return null;
+        }
+
+        private void ShowMouth(FaceMouth m)
+        {
+            int want = (int)m;
+            // Fall back to the neutral line if a shape is missing.
+            if (want >= _mouths.Length || _mouths[want] == null) want = (int)FaceMouth.Neutral;
+            for (int i = 0; i < _mouths.Length; i++)
+                if (_mouths[i] != null && _mouths[i].activeSelf != (i == want)) _mouths[i].SetActive(i == want);
+        }
+
         /// <summary>Footstep sound for the surface underfoot: wood on the dock and boards, grass elsewhere, splashes in shallow water.</summary>
         private void Footstep(float speed01)
         {
@@ -174,6 +305,7 @@ namespace GodsRhythm.Game
         private void UpdateBlink()
         {
             if (_eyes == null) return;
+            // Surprise and pain trigger an extra blink straight away.
             if (_blinkT < 0f && Time.time >= _nextBlink) _blinkT = 0f;
             float open = 1f;
             if (_blinkT >= 0f)
@@ -188,6 +320,8 @@ namespace GodsRhythm.Game
                     _nextBlink = Time.time + (Random.value < 0.15f ? 0.18f : Random.Range(2f, 5.5f));
                 }
             }
+            _blinkOpen = open;
+            if (sculpted) return; // the sculpted lids are driven by UpdateFace
             for (int i = 0; i < _eyes.Length; i++)
                 if (_eyes[i] != null) _eyes[i].localScale = new Vector3(_eyeScale[i].x, _eyeScale[i].y * Mathf.Max(open, 0.08f), _eyeScale[i].z);
         }
@@ -273,6 +407,7 @@ namespace GodsRhythm.Game
         {
             _scale = new Vector3(0.82f, 1.25f, 0.82f);
             _scaleVel = new Vector3(0f, 2f, 0f); // keep stretching for a moment as he leaves the ground
+            _jumpFaceT = 0.4f; // a little "hup!"
         }
 
         /// <summary>Landing squash. <paramref name="amount"/> (0..1) comes from the fall height; the impact speed
@@ -284,6 +419,8 @@ namespace GodsRhythm.Game
             _scale = Vector3.Lerp(Vector3.one, new Vector3(1.3f, 0.65f, 1.3f), 0.2f + 0.8f * a);
             _scaleVel = Vector3.zero;
             _lastAirVy = 0f;
+            _jumpFaceT = 0f;
+            if (a > 0.55f) _oofT = Mathf.Lerp(0.25f, 0.5f, a); // a hard landing jars the face
 
             // Landing in shallow water throws up a ring of spray instead of just dust.
             float depth = WaterDepth();
@@ -301,7 +438,13 @@ namespace GodsRhythm.Game
 
         public void Roll(float duration) { _rollTimer = duration; _rollDuration = duration; }
         public void Climb(float duration) { _scale = new Vector3(0.9f, 1.15f, 0.9f); _scaleVel = Vector3.zero; }
-        public void Flash(float duration) => _flashTimer = duration;
+        /// <summary>Hurt: blink the renderers for <paramref name="duration"/>; the face winces and blinks.</summary>
+        public void Flash(float duration)
+        {
+            _flashTimer = duration;
+            _hurtFaceT = 0.7f;
+            _nextBlink = Time.time;
+        }
 
         public void SetMotion(float speed01, MoveState state, float dt)
         {
@@ -401,9 +544,22 @@ namespace GodsRhythm.Game
             _body.localPosition = new Vector3(0f, bob, 0f);
 
             AnimateLimbs(state, s01, vy, dt);
+            UpdateLook(state, s01, dt);
             AnimateHead(state, lean, s01, dt);
+            UpdateFace(state, s01, vy, airborne, dt);
 
-            if (_scarfTail != null)
+            if (sculpted)
+            {
+                // Sculpted tails hang from the knot: swing back with speed, lift in the air, flutter.
+                float stream = Mathf.Clamp01(speed01) * 70f + (airborne ? 25f + Mathf.Clamp(-vy * 3f, 0f, 30f) : 0f);
+                float flutter = Mathf.Sin(Time.time * 9f) * 6f * (0.3f + speed01);
+                float sway = Mathf.Clamp(-_bank * 1.2f, -20f, 20f);
+                if (_scarfTail != null)
+                    _scarfTail.localRotation = Quaternion.Euler(8f + stream + flutter, 0f, sway + Mathf.Sin(Time.time * 6.3f) * 3f);
+                if (_scarfTailB != null)
+                    _scarfTailB.localRotation = Quaternion.Euler(4f + stream * 0.85f + Mathf.Sin(Time.time * 10.7f + 1.3f) * 6f * (0.3f + speed01), 0f, sway * 0.8f - 6f);
+            }
+            else if (_scarfTail != null)
                 _scarfTail.localRotation = Quaternion.Euler(20f - 35f * speed01 + Mathf.Sin(Time.time * 9f) * 6f * (0.3f + speed01), 10f, 0f);
 
             // Hurt flash: blink the renderers during invincibility.
@@ -475,7 +631,8 @@ namespace GodsRhythm.Game
             float pitch = spinning ? 0f : -lean * 0.35f + Mathf.Sin(_bobPhase * 2f) * 3f * _stride;
             float roll = spinning ? 0f : -_bank * 0.6f;
             if (state == MoveState.Stunned) roll += Mathf.Sin(Time.time * 11f) * 10f;
-            Quaternion target = Quaternion.Euler(pitch, 0f, roll);
+            // The look-at turn (already zero while spinning) rides on top.
+            Quaternion target = Quaternion.Euler(pitch + _lookPitch, _lookYaw, roll);
             _headQ = Quaternion.Slerp(_headQ, target, Smooth(16f, dt));
             for (int i = 0; i < _headParts.Length; i++)
             {
@@ -483,6 +640,205 @@ namespace GodsRhythm.Game
                 if (t == null) continue;
                 t.localPosition = NeckPivot + _headQ * (_headPos[i] - NeckPivot);
                 t.localRotation = _headQ * _headRot[i];
+            }
+        }
+
+        // ------------------------------------------------------------------ look-at
+
+        /// <summary>Picks something to look at (a glance override, the lock-on target, a villager close by,
+        /// or the camera after standing still a while) and splits the turn between head and eyes.</summary>
+        private void UpdateLook(MoveState state, float s01, float dt)
+        {
+            bool spinning = _rollTimer > 0f || state == MoveState.Backflip || state == MoveState.Roll || state == MoveState.Swimming;
+            bool idle = state == MoveState.Grounded && s01 < 0.05f;
+            _idleTime = idle ? _idleTime + dt : 0f;
+
+            bool has = false;
+            float yaw = 0f, pitch = 0f;
+            if (_lookT > 0f)
+            {
+                _lookT -= dt;
+                if (_lookIsPoint) has = AnglesTo(_lookPoint, 150f, out yaw, out pitch);
+                else if (_lookTarget != null) has = AnglesTo(_lookTarget.position, 150f, out yaw, out pitch);
+            }
+            if (!has && _pc != null && _pc.CurrentLockTarget != null)
+            {
+                var lt = _pc.CurrentLockTarget;
+                has = AnglesTo(lt.transform.position + Vector3.up * lt.markerHeight * 0.55f, 130f, out yaw, out pitch);
+            }
+            if (!has && TryVillagerHead(out Vector3 vh)) has = AnglesTo(vh, 110f, out yaw, out pitch);
+            if (!has && _idleTime > 2.5f)
+            {
+                // Glance back at the camera when it's not straight behind; otherwise look around a bit.
+                var cam = Camera.main;
+                if (cam != null) has = AnglesTo(cam.transform.position, 120f, out yaw, out pitch);
+                if (!has)
+                {
+                    if (Time.time >= _nextGlance)
+                    {
+                        _glanceYaw = Random.value < 0.35f ? 0f : Random.Range(-45f, 45f);
+                        _nextGlance = Time.time + Random.Range(2.5f, 5.5f);
+                    }
+                    yaw = _glanceYaw;
+                    pitch = -4f;
+                    has = true;
+                }
+            }
+            if (spinning || _body == null) has = false;
+
+            float headYaw = has ? Mathf.Clamp(yaw * 0.6f, -48f, 48f) : 0f;
+            float headPitch = has ? Mathf.Clamp(pitch * 0.5f, -16f, 14f) : 0f;
+            float k = Smooth(has ? 6f : 4f, dt);
+            _lookYaw = Mathf.Lerp(_lookYaw, headYaw, k);
+            _lookPitch = Mathf.Lerp(_lookPitch, headPitch, k);
+
+            // The eyes take the rest of the turn (they lead the head), plus small darting saccades.
+            Vector2 eye = Vector2.zero;
+            if (has) eye = new Vector2(Mathf.Clamp((yaw - _lookYaw) / 30f, -1f, 1f), Mathf.Clamp(-(pitch - _lookPitch) / 25f, -1f, 1f));
+            if (Time.time >= _nextSaccade)
+            {
+                _saccade = Random.insideUnitCircle * (has ? 0.12f : 0.3f);
+                _nextSaccade = Time.time + Random.Range(0.6f, 2.6f);
+            }
+            _eyeLook = Vector2.Lerp(_eyeLook, eye + _saccade, Smooth(22f, dt));
+        }
+
+        /// <summary>Yaw (right +) and pitch (down +) from the head to a world point; false if it's out of view.</summary>
+        private bool AnglesTo(Vector3 world, float maxYaw, out float yaw, out float pitch)
+        {
+            Vector3 d = transform.InverseTransformPoint(world) - headCentre;
+            float flat = Mathf.Sqrt(d.x * d.x + d.z * d.z);
+            yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            pitch = Mathf.Atan2(-d.y, Mathf.Max(flat, 0.01f)) * Mathf.Rad2Deg;
+            if (flat < 0.2f || Mathf.Abs(yaw) > maxYaw) return false;
+            yaw = Mathf.Clamp(yaw, -80f, 80f);
+            pitch = Mathf.Clamp(pitch, -35f, 35f);
+            return true;
+        }
+
+        /// <summary>The head of the nearest villager in front of Asa and within a few metres.</summary>
+        private bool TryVillagerHead(out Vector3 head)
+        {
+            head = Vector3.zero;
+            float best = 4.5f * 4.5f;
+            bool found = false;
+            Vector3 p = transform.position;
+            var all = Villager.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var v = all[i];
+                if (v == null || !v.isActiveAndEnabled) continue;
+                Vector3 d = v.transform.position - p;
+                if (Mathf.Abs(d.y) > 2f) continue;
+                d.y = 0f;
+                float sq = d.sqrMagnitude;
+                if (sq >= best || Vector3.Angle(transform.forward, d) > 100f) continue;
+                best = sq;
+                var col = v.GetComponent<Collider>();
+                float top = col != null ? col.bounds.max.y - 0.22f : v.transform.position.y + 1.1f;
+                head = new Vector3(v.transform.position.x, top, v.transform.position.z);
+                found = true;
+            }
+            return found;
+        }
+
+        // ------------------------------------------------------------------ expressions
+
+        /// <summary>Chooses the face for the moment (hurt, swinging, falling, jumping, straining, locked on,
+        /// playing, running, idle) and drives the lids, irises, brows and mouth of the sculpted rig.</summary>
+        private void UpdateFace(MoveState state, float s01, float vy, bool airborne, float dt)
+        {
+            if (!sculpted) return;
+            if (_jumpFaceT > 0f) _jumpFaceT -= dt;
+            if (_hurtFaceT > 0f) _hurtFaceT -= dt;
+            if (_oofT > 0f) _oofT -= dt;
+            if (_overrideT > 0f) _overrideT -= dt;
+            _airTime = airborne ? _airTime + dt : 0f;
+
+            var combo = _sword != null ? _sword.Combo : null;
+            bool swinging = combo != null && combo.Swinging;
+            bool finisher = swinging && combo.Current.Kind == SwingKind.Finisher;
+            bool falling = state == MoveState.Air && vy < -6.5f && _airTime > 0.35f;
+            bool effort = _pc != null && (_pc.IsHanging || _pc.IsOnLadder);
+            bool locked = _pc != null && _pc.CurrentLockTarget != null;
+            bool playing = HelixController.Instance != null && HelixController.Instance.IsOut;
+
+            FaceMouth m = FaceMouth.Neutral;
+            float raise = 0f, angry = 0f, open = 1f, amp = 1f;
+            if (_overrideT > 0f) { m = _overrideMouth; raise = _overrideRaise; angry = _overrideAngry; open = _overrideOpen; }
+            else if (_hurtFaceT > 0f || state == MoveState.Stunned) { m = FaceMouth.Wince; raise = 0.25f; angry = -0.9f; open = 0.32f; }
+            else if (swinging)
+            {
+                m = FaceMouth.Shout; angry = 1f; raise = -0.35f; open = 0.62f;
+                // The yell is biggest on the fast part of the swing.
+                float u = Mathf.Clamp01(combo.SwingTime / Mathf.Max(combo.CurrentDuration, 0.01f));
+                amp = (finisher ? 1.2f : 1f) * (0.85f + 0.25f * Mathf.Sin(Mathf.Clamp01(u * 1.6f) * Mathf.PI));
+            }
+            else if (falling) { m = FaceMouth.Gasp; raise = 1f; angry = -0.5f; open = 1.2f; }
+            else if (_jumpFaceT > 0f) { m = FaceMouth.OpenSmile; raise = 0.55f; open = 1.1f; }
+            else if (_oofT > 0f) { m = FaceMouth.Wince; angry = -0.4f; open = 0.5f; }
+            else if (effort) { m = FaceMouth.Frown; angry = 0.55f; open = 0.62f; }
+            else if (locked) { m = FaceMouth.Frown; angry = 0.85f; raise = -0.2f; open = 0.85f; }
+            else if (playing) { m = FaceMouth.Smile; raise = 0.25f; open = 0.78f; }
+            else if (state == MoveState.Swimming) { m = FaceMouth.Neutral; raise = 0.2f; open = 0.95f; }
+            else if (state == MoveState.Grounded && s01 > 0.75f) { m = FaceMouth.Neutral; angry = 0.3f; open = 0.92f; }
+            else if (_idleTime > 1.2f) m = FaceMouth.Smile;
+
+            if (m != _mouthNow)
+            {
+                _mouthNow = m;
+                ShowMouth(m);
+                _mouthPop = 0.72f; // the new shape pops in and springs out
+                _mouthPopVel = 0f;
+            }
+            float k = Smooth(16f, dt);
+            _browRaise = Mathf.Lerp(_browRaise, raise, k);
+            _browAngry = Mathf.Lerp(_browAngry, angry, k);
+            _eyeOpen = Mathf.Lerp(_eyeOpen, open, Smooth(20f, dt));
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt * 120f), 1, 12);
+            float h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                _mouthPopVel += ((1f - _mouthPop) * 500f - _mouthPopVel * 22f) * h;
+                _mouthPop += _mouthPopVel * h;
+            }
+
+            // Eyes: whites squash for blinks and squints, stretch when wide; the upper lids follow.
+            float y = Mathf.Max(_eyeOpen * _blinkOpen, 0.08f);
+            float wide = Mathf.Max(0f, _eyeOpen - 1f);
+            float closed = Mathf.Clamp01((1f - y) / 0.92f);
+            float upLid = Mathf.Max(0f, y - 1f);
+            for (int s = 0; s < 2; s++)
+            {
+                float side = s == 0 ? -1f : 1f;
+                if (_whites[s] != null)
+                    _whites[s].localScale = Vector3.Scale(_whiteScale[s], new Vector3(1f + wide * 0.5f, y, 1f));
+                if (_irises[s] != null)
+                {
+                    float dx = _eyeLook.x * eyeWhiteSize.x * 0.32f, dy = _eyeLook.y * eyeWhiteSize.y * 0.22f;
+                    float rho2 = Mathf.Clamp01(dx * dx / (eyeWhiteSize.x * eyeWhiteSize.x) + dy * dy / (eyeWhiteSize.y * eyeWhiteSize.y));
+                    // Slide over the curved white (sink a little toward its edge).
+                    float sink = eyeWhiteSize.z * (1f - Mathf.Sqrt(1f - rho2));
+                    _irises[s].localPosition = _irisPos[s] + new Vector3(dx, dy, -sink);
+                    _irises[s].localScale = _irisScale[s] * (1f - wide * 0.6f); // pupils shrink in a fright
+                }
+                if (_lids[s] != null)
+                {
+                    _lids[s].localPosition = _lidPos[s] + _lidRot[s] * new Vector3(0f, -closed * lidDrop + upLid * eyeWhiteSize.y, closed * lidForward);
+                    _lids[s].localScale = new Vector3(_lidScale[s].x * (1f + wide * 0.5f), _lidScale[s].y * (1f - 0.65f * closed), _lidScale[s].z);
+                }
+                if (_brows[s] != null)
+                {
+                    float squint = Mathf.Clamp01(1f - _eyeOpen) * 0.006f;
+                    _brows[s].localPosition = _browPos[s] + new Vector3(0f, _browRaise * 0.016f - squint, 0f);
+                    _brows[s].localRotation = _browRot[s] * Quaternion.Euler(0f, 0f, side * _browAngry * 14f);
+                }
+            }
+
+            if (_mouth != null)
+            {
+                float pop = _mouthPop;
+                _mouth.localScale = new Vector3(_mouthScale.x * pop * Mathf.Lerp(1f, amp, 0.4f), _mouthScale.y * pop * amp, _mouthScale.z);
             }
         }
     }

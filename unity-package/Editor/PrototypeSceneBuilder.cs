@@ -168,20 +168,20 @@ namespace GodsRhythm.EditorTools
 
             Vector3 huskA = Ground(gen, island.transform, new Vector3(-14f, 0f, 6f));
             Vector3 huskB = Ground(gen, island.transform, new Vector3(-6f, 0f, 12f));
-            BuildHusk(m, huskA, "Silent Husk A");
-            BuildHusk(m, huskB, "Silent Husk B");
+            BuildHuskV2(m, huskA, "Silent Husk A");
+            BuildHuskV2(m, huskB, "Silent Husk B");
             Reserve(huskA, 4f); Reserve(huskB, 4f);
 
             // Mute Wisps: ranged enemies that float near the husks' meadow and the eastern slope.
             Vector3 wispA = Ground(gen, island.transform, new Vector3(-20f, 0f, 14f));
             Vector3 wispB = Ground(gen, island.transform, new Vector3(16f, 0f, 6f));
-            BuildWisp(m, wispA, "Mute Wisp A");
-            BuildWisp(m, wispB, "Mute Wisp B");
+            BuildWispV2(m, wispA, "Mute Wisp A");
+            BuildWispV2(m, wispB, "Mute Wisp B");
             Reserve(wispA, 3f); Reserve(wispB, 3f);
 
             // The Grey Warden kneels in a clearing on the north side: a mini-boss arena kept free of trees.
             Vector3 warden = Ground(gen, island.transform, new Vector3(4f, 0f, 28f));
-            BuildWarden(m, warden, "The Grey Warden");
+            BuildWardenV2(m, warden, "The Grey Warden");
             Reserve(warden, 10f);
 
             // ---------------- Boat at the shore (east side, downwind)
@@ -215,9 +215,12 @@ namespace GodsRhythm.EditorTools
             BuildAudioFeel(gen, island.transform, m, systems);
             BuildLife(gen, island.transform, m, systems);
             BuildEnemies(gen, island.transform, m, systems);
+            BuildFoliage(gen, island.transform, m, systems);
+            BuildSea(gen, island.transform, m, systems);
+            BuildMeta(gen, island.transform, m, systems);
 
             // ---------------- Player
-            var player = BuildPlayer(m, spawn + Vector3.up * 0.05f);
+            var player = BuildPlayerV2(m, spawn + Vector3.up * 0.05f);
 
             // ---------------- Camera
             var camGo = new GameObject("Main Camera");
@@ -1672,9 +1675,57 @@ namespace GodsRhythm.EditorTools
         private static Mesh SaveMesh(Mesh mesh, string name)
         {
             string path = $"{GenMeshes}/{name}_{_meshCount++}.asset";
+            SanitizeMesh(mesh);
             AssetDatabase.CreateAsset(mesh, path);
             return mesh;
         }
+
+        /// <summary>
+        /// Guards against broken procedural geometry: NaN/infinite positions are zeroed, and NaN, infinite
+        /// or zero-length normals are replaced with recalculated ones. A single NaN normal makes the shader
+        /// output NaN, which renders black and spreads into blocky black patches through bloom.
+        /// </summary>
+        private static void SanitizeMesh(Mesh mesh)
+        {
+            var v = mesh.vertices;
+            var n = mesh.normals;
+            int badV = 0, badN = 0;
+            // A bad position copies its nearest valid neighbour in the vertex list (procedural meshes lay
+            // vertices out in rings/rows, so that keeps its triangles collapsed in place, not stretched to 0,0,0).
+            Vector3 lastGood = Vector3.zero;
+            bool haveGood = false;
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (IsFinite(v[i])) { lastGood = v[i]; haveGood = true; continue; }
+                if (!haveGood)
+                    for (int k = i + 1; k < v.Length; k++) if (IsFinite(v[k])) { lastGood = v[k]; haveGood = true; break; }
+                v[i] = lastGood;
+                badV++;
+            }
+            if (badV > 0) mesh.vertices = v;
+            if (n == null || n.Length != v.Length) return;
+            Vector3[] fallback = null;
+            for (int i = 0; i < n.Length; i++)
+            {
+                if (IsFinite(n[i]) && n[i].sqrMagnitude > 1e-8f) continue;
+                if (fallback == null)
+                {
+                    var tmp = Object.Instantiate(mesh);
+                    tmp.RecalculateNormals();
+                    fallback = tmp.normals;
+                    Object.DestroyImmediate(tmp);
+                }
+                Vector3 f = i < fallback.Length ? fallback[i] : Vector3.up;
+                n[i] = IsFinite(f) && f.sqrMagnitude > 1e-8f ? f.normalized : Vector3.up;
+                badN++;
+            }
+            if (badN > 0) mesh.normals = n;
+            if (badV > 0 || badN > 0)
+                Debug.LogWarning($"[God's Rhythm] Mesh '{mesh.name}': fixed {badV} bad positions and {badN} bad normals.");
+        }
+
+        private static bool IsFinite(Vector3 p) =>
+            !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));
 
         /// <param name="isStatic">Only for scenery that never moves: static batching freezes static objects
         /// in Play mode, so anything animated, grown, sailed or pulsed must pass false.</param>
@@ -1823,10 +1874,54 @@ namespace GodsRhythm.EditorTools
             // The clear shallows refract the scene behind the water, which needs the opaque texture.
             if (!urp.supportsCameraOpaqueTexture) { urp.supportsCameraOpaqueTexture = true; changed = true; }
             if (!urp.supportsCameraDepthTexture) { urp.supportsCameraDepthTexture = true; changed = true; }
+            changed |= EnsureSSAO(urp);
             if (changed)
             {
                 EditorUtility.SetDirty(urp);
                 Debug.Log("[God's Rhythm] Render quality raised on " + urp.name + ": shadow distance 140 m, 4 cascades, 4x MSAA, opaque + depth textures.");
+            }
+        }
+#endif
+
+#if GR_URP
+        /// <summary>
+        /// Adds URP's Screen Space Ambient Occlusion feature to the active renderer (soft contact shadows
+        /// under props, in crevices and where buildings meet the ground; the toon shader reads it through
+        /// _SCREEN_SPACE_OCCLUSION). The feature class is internal to URP, so it is found by reflection;
+        /// if anything is missing it just skips.
+        /// </summary>
+        private static bool EnsureSSAO(UniversalRenderPipelineAsset urp)
+        {
+            try
+            {
+                var listField = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var list = listField?.GetValue(urp) as ScriptableRendererData[];
+                var data = list != null && list.Length > 0 ? list[0] : null;
+                if (data == null) return false;
+                foreach (var f in data.rendererFeatures)
+                    if (f != null && f.GetType().Name == "ScreenSpaceAmbientOcclusion") return false;
+                var type = typeof(ScriptableRendererFeature).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
+                if (type == null) return false;
+                var feature = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type);
+                feature.name = "ScreenSpaceAmbientOcclusion";
+                AssetDatabase.AddObjectToAsset(feature, data);
+                data.rendererFeatures.Add(feature);
+                // Keep URP's internal feature-map list in step with the features list.
+                var mapField = typeof(ScriptableRendererData).GetField("m_RendererFeatureMap",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (mapField?.GetValue(data) is List<long> map &&
+                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long localId))
+                    map.Add(localId);
+                data.SetDirty();
+                EditorUtility.SetDirty(data);
+                Debug.Log("[God's Rhythm] Added Screen Space Ambient Occlusion to " + data.name + ".");
+                return true;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[God's Rhythm] Couldn't add SSAO automatically (" + e.Message + "). Add it on the URP renderer by hand if you like.");
+                return false;
             }
         }
 #endif

@@ -53,6 +53,7 @@ namespace GodsRhythm.Game
         private LockOnTarget _lock;
         private MaterialPropertyBlock _mpb;
         private float _flash;
+        private HitReaction _react;
         private static readonly int SatId = Shader.PropertyToID("_Saturation");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
@@ -66,6 +67,8 @@ namespace GodsRhythm.Game
             _height = hoverHeight;
             _beatsUntilShot = 2;
             SetSaturation(0.05f);
+            // Very light: knocked well back, with a jolt upward (the body hops, the hover height is untouched).
+            _react = new HitReaction(transform, bodyRenderers, 1.3f, true);
         }
 
         private void OnEnable() => EnemyRegistry.Register(this);
@@ -74,6 +77,7 @@ namespace GodsRhythm.Game
         private void Update()
         {
             _stateTime += Time.deltaTime;
+            _react.Tick(Time.deltaTime);
             var player = PlayerController.Instance;
             if (Current == State.Freed) { Drift(); Animate(); return; }
             if (player == null) return;
@@ -146,7 +150,7 @@ namespace GodsRhythm.Game
             Enter(State.Charge);
             _chargeBeats = 2;
             _orb = SilenceOrb.Create(this, Muzzle(), orbMaterial, orbHaloMaterial);
-            GameAudio.Play(GameAudio.Sfx.HuskWindup, transform.position, 0.7f, 1.6f);
+            GameAudio.Play(GameAudio.Sfx.ChargeUp, transform.position, 0.6f, 0.8f);
         }
 
         private void Fire(PlayerController player)
@@ -158,7 +162,7 @@ namespace GodsRhythm.Game
             Vector3 target = player.transform.position + Vector3.up * 1.0f;
             _orb.Launch(target, SecondsPerBeat * 2f, orbDamage);
             _orb = null;
-            GameAudio.Play(GameAudio.Sfx.Swing, transform.position, 0.8f, 0.55f);
+            GameAudio.Play(GameAudio.Sfx.WispOrb, transform.position);
             GameFX.Sparks(Muzzle(), transform.position, new Color(0.75f, 0.7f, 0.95f), 10, 3f);
         }
 
@@ -173,7 +177,15 @@ namespace GodsRhythm.Game
             GameFX.Sparks(transform.position, transform.position + Vector3.up, new Color(0.9f, 0.85f, 1f), 26, 6f);
             ThirdPersonCamera.Instance?.Shake(0.06f);
             if (_orb != null) { _orb.Pop(); _orb = null; }
-            if (Damage(damage)) return;
+            Vector3 from = PlayerController.Instance != null ? PlayerController.Instance.transform.position : transform.position - transform.forward;
+            bool freed = Damage(damage);
+            _react.Strike(from, 3f, true, Health01);
+            if (freed)
+            {
+                // Freed by its own batted orb: the finishing-blow beat still plays.
+                CombatFX.FinishingBlow(transform.position);
+                return;
+            }
             Enter(State.Stunned);
             HUD.ShowMessage("It's down! Strike it while it's dazed.", 1.8f);
         }
@@ -185,9 +197,8 @@ namespace GodsRhythm.Game
             if (Current == State.Freed || transform.position.y - _groundY > 2.4f) return false;
             _flash = 1f;
             GameAudio.Play(GameAudio.Sfx.HuskHurt, transform.position, 0.9f, 1.4f);
-            Vector3 away = transform.position - from; away.y = 0f;
-            transform.position += away.normalized * 0.5f;
             killed = Damage(damage);
+            _react.Hit(from, swing, Health01);
             return true;
         }
 
@@ -206,6 +217,7 @@ namespace GodsRhythm.Game
             if (_orb != null) { _orb.Pop(); _orb = null; }
             Enter(State.Freed);
             if (_lock != null) _lock.enabled = false;
+            _react?.Release();
             SetSaturation(1.2f);
         }
 
@@ -221,9 +233,11 @@ namespace GodsRhythm.Game
             GameFX.Notes(transform.position, new Color(1f, 0.9f, 0.6f), 10);
             var zone = SongZone.At(transform.position);
             if (zone != null) zone.Place.RestoreBy(0.08f);
+            float fromSat = _react.Saturation;
+            _react.Release();
             for (float t = 0f; t < 1.4f; t += Time.deltaTime)
             {
-                SetSaturation(Mathf.Lerp(0.05f, 1.2f, t / 1.4f));
+                SetSaturation(Mathf.Lerp(fromSat, 1.2f, t / 1.4f));
                 yield return null;
             }
             HUD.ShowMessage("The wisp sings again.", 2.2f);
@@ -291,6 +305,7 @@ namespace GodsRhythm.Game
                 }
             }
             if (body == null) return;
+            _react.StripPose(body);
             float t = Time.time + GetInstanceID();
             Quaternion rot;
             Vector3 scale = Vector3.one;
@@ -313,6 +328,7 @@ namespace GodsRhythm.Game
             // The tattered tail streams and ripples.
             var tail = body.Find("Tail");
             if (tail != null) tail.localRotation = Quaternion.Euler(Mathf.Sin(t * 3.1f) * 12f, Mathf.Sin(t * 2.3f) * 15f, 0f);
+            _react.ApplyPose(body);
         }
 
         private void SetSaturation(float s)

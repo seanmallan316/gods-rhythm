@@ -63,12 +63,21 @@ namespace GodsRhythm.Game
 
             if (player.IsOnBoat)
             {
-                var boat = WorldQuery.OccupiedBoat();
-                _entries.Add(new Entry(GameInput.InteractKey, "Go ashore"));
-                if (boat != null)
+                if (!SunkenTreasure.HaulInProgress)
                 {
-                    _entries.Add(new Entry(GameInput.SailKey, boat.Model != null && boat.Model.SailUp ? "Lower sail" : "Raise sail"));
-                    _entries.Add(new Entry(GameInput.HopKey, "Hop"));
+                    var boat = WorldQuery.OccupiedBoat();
+                    var sunk = SunkenTreasure.FindHaulable(player);
+                    _entries.Add(sunk != null ? new Entry(GameInput.InteractKey, "Haul up", urgent: true)
+                                              : new Entry(GameInput.InteractKey, "Go ashore"));
+                    if (boat != null)
+                    {
+                        bool sailUp = boat.Model != null && boat.Model.SailUp;
+                        if (sunk == null && sailUp && SunkenTreasure.OverSpot(boat) != null)
+                            _entries.Add(new Entry(GameInput.SailKey, "Lower sail to stop", urgent: true));
+                        else
+                            _entries.Add(new Entry(GameInput.SailKey, sailUp ? "Lower sail" : "Raise sail"));
+                        _entries.Add(new Entry(GameInput.HopKey, "Hop"));
+                    }
                 }
             }
             else if (player.IsOnLadder || player.IsHanging)
@@ -128,7 +137,7 @@ namespace GodsRhythm.Game
 
         private void OnGUI()
         {
-            if (_alpha <= 0.001f || _shown.Count == 0 || TitleScreen.Active || DialogueBox.IsOpen) return;
+            if (_alpha <= 0.001f || _shown.Count == 0 || TitleScreen.Active || DialogueBox.IsOpen || HUD.Hidden) return;
             EnsureStyles();
             float s = Screen.height / 1080f;
             _keyStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(21f * s));

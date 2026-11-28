@@ -6,7 +6,8 @@ namespace GodsRhythm.Game
     /// <summary>
     /// Opening title: the camera glides around the island while the logo fades in, then a menu offers
     /// Continue (when a save exists), New Game (wipes the save), Settings and Quit. Starting sweeps the
-    /// shot down into the gameplay camera behind Asa. Player input stays locked until then. Runs after
+    /// shot down into the gameplay camera behind Asa; New Game instead fades the title and hands the camera
+    /// to the <see cref="IntroCutscene"/>. Player input stays locked until then. Runs after
     /// the gameplay camera so it can override and then blend out of it.
     /// </summary>
     [DefaultExecutionOrder(1000)]
@@ -28,6 +29,12 @@ namespace GodsRhythm.Game
 
         // Survives the scene reload that New Game does, so the fresh scene skips straight into play.
         private static bool _autoStart;
+        // New Game (not Continue): play the intro cutscene once the title has faded.
+        private static bool _introPending;
+
+        [Tooltip("Play the intro cutscene on New Game.")]
+        public bool playIntro = true;
+        private bool _toIntro;
 
         private enum Page { Main, Settings, ConfirmNew }
 
@@ -84,6 +91,15 @@ namespace GodsRhythm.Game
                 return;
             }
 
+            if (_toIntro)
+            {
+                // The intro owns the camera now (it runs after us); just fade the title away.
+                _blend += Time.unscaledDeltaTime / 1.2f;
+                _fade = 1f - Mathf.Clamp01(_blend);
+                if (_blend >= 1f) enabled = false;
+                return;
+            }
+
             // Sweep from the flyover pose down into the gameplay camera (which has already run this frame).
             _blend += Time.unscaledDeltaTime / blendSeconds;
             float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_blend));
@@ -110,9 +126,18 @@ namespace GodsRhythm.Game
             _fromPos = _cam.transform.position;
             _fromRot = _cam.transform.rotation;
             _blend = 0f;
+            bool intro = _introPending && playIntro;
+            _introPending = false;
             Active = false; // the HUD can come back while the camera sweeps in
-            if (_gameplayCam != null) _gameplayCam.enabled = true; // it runs first each frame; we blend out of the flyover into it
             Time.timeScale = 1f;
+            if (intro && IntroCutscene.Play())
+            {
+                // New Game: the intro takes the camera from the flyover and keeps Asa locked until it ends.
+                _toIntro = true;
+                GameInput.LockCursor(true);
+                return;
+            }
+            if (_gameplayCam != null) _gameplayCam.enabled = true; // it runs first each frame; we blend out of the flyover into it
             GameInput.LockCursor(true);
             GameAudio.Play(GameAudio.Sfx.SongLearned, Vector3.zero, 0.7f);
         }
@@ -124,7 +149,9 @@ namespace GodsRhythm.Game
             PlayerPrefs.DeleteKey(SaveSystem.Key);
             MapScreen.ClearDiscoveries();
             QuestTracker.ClearProgress();
+            DemoEnding.ClearProgress();
             PlayerPrefs.Save();
+            _introPending = true;
             if (!hadSave) { BeginGame(); return; } // nothing was loaded: this world is already fresh
 
             // A save was already applied to this scene under the title: reload it clean.

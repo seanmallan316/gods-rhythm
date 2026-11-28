@@ -48,6 +48,9 @@ namespace GodsRhythm.Game
         private float _openT;
         private bool _lockedPlayer;
         private System.Action _onClosed;
+        private bool _auto;            // narration: lines advance on a timer, presses are ignored
+        private float _autoSeconds = 4f;
+        private float _lineT;
 
         private GUIStyle _textStyle, _nameStyle, _arrowStyle;
 
@@ -83,6 +86,7 @@ namespace GodsRhythm.Game
             box._owner = owner;
             box._pitch = voicePitch;
             box._onClosed = onClosed;
+            box._auto = false;
             box._open = true;
             box._openedFrame = Time.frameCount;
             box._openT = 0f;
@@ -91,6 +95,20 @@ namespace GodsRhythm.Game
             var p = PlayerController.Instance;
             box._lockedPlayer = p != null && !p.InputLocked;
             if (p != null) p.InputLocked = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Opens narration for a cutscene: each line stays up for <paramref name="secondsPerLine"/> (from when it
+        /// starts typing) and then the next one follows; the last closes the box. Presses are ignored, so the
+        /// cutscene controls skipping (via <see cref="CloseNow"/>). Returns false if a conversation is already open.
+        /// </summary>
+        public static bool OpenTimed(string speaker, IList<string> lines, Color nameColor, float secondsPerLine, object owner = null, float voicePitch = 1.8f, System.Action onClosed = null)
+        {
+            if (!Open(speaker, lines, nameColor, owner, voicePitch, onClosed)) return false;
+            Instance._auto = true;
+            Instance._autoSeconds = Mathf.Max(1f, secondsPerLine);
+            Instance._lineT = 0f;
             return true;
         }
 
@@ -107,11 +125,13 @@ namespace GodsRhythm.Game
             _shown = 0f;
             _lastBlipChar = 0;
             _pause = 0f;
+            _lineT = 0f;
         }
 
         private void Close()
         {
             _open = false;
+            _auto = false;
             LastClosedFrame = Time.frameCount;
             var p = PlayerController.Instance;
             if (p != null && _lockedPlayer && !TitleScreen.Active) p.InputLocked = false;
@@ -146,6 +166,15 @@ namespace GodsRhythm.Game
 
             Type(dt);
 
+            if (_auto)
+            {
+                _lineT += dt;
+                if (_lineT < _autoSeconds) return;
+                if (_index + 1 < _lines.Count) ShowLine(_index + 1);
+                else Close();
+                return;
+            }
+
             if (Time.frameCount == _openedFrame) return; // the press that opened the box
             var input = GameInput.Current;
             if (!(input.InteractPressed || input.AttackPressed || input.JumpPressed)) return;
@@ -158,7 +187,7 @@ namespace GodsRhythm.Game
             if (_index + 1 < _lines.Count)
             {
                 ShowLine(_index + 1);
-                GameAudio.Play(GameAudio.Sfx.Beat, Vector3.zero, blipVolume * 1.4f, _pitch * 0.75f);
+                GameAudio.Play(GameAudio.Sfx.DialogueBlip, Vector3.zero, blipVolume * 1.4f, Mathf.Lerp(1f, _pitch, 0.3f) * 0.9f);
             }
             else Close();
         }
@@ -177,7 +206,7 @@ namespace GodsRhythm.Game
                 {
                     _lastBlipChar = i;
                     // A soft, high blip with a little wobble in pitch, like a voice.
-                    GameAudio.Play(GameAudio.Sfx.Beat, Vector3.zero, blipVolume, _pitch * Random.Range(0.92f, 1.08f));
+                    GameAudio.Play(GameAudio.Sfx.DialogueBlip, Vector3.zero, blipVolume, Mathf.Lerp(1f, _pitch, 0.3f) * Random.Range(0.94f, 1.06f));
                 }
                 bool endOfWord = i + 1 >= _text.Length || _text[i + 1] == ' ' || _text[i + 1] == '\n';
                 if ((c == '.' || c == '!' || c == '?') && endOfWord && i + 1 < _text.Length)
@@ -206,18 +235,19 @@ namespace GodsRhythm.Game
 
         private void OnGUI()
         {
-            if (!_open || TitleScreen.Active) return;
+            if (!_open || TitleScreen.Active || PhotoMode.Active) return;
             EnsureStyles();
             float s = Screen.height / 1080f;
-            _textStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(30f * s));
-            _nameStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(25f * s));
+            float ts = GameSettings.TextScale; // accessibility text size
+            _textStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(30f * s * ts));
+            _nameStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(25f * s * Mathf.Lerp(1f, ts, 0.6f)));
             _arrowStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(24f * s));
 
             // Pop in: a quick ease-out scale from the bottom.
             float u = Mathf.Clamp01(_openT / 0.18f);
             float pop = 1f - (1f - u) * (1f - u);
-            float w = Mathf.Min(1180f * s, Screen.width - 48f * s);
-            float h = 200f * s;
+            float w = Mathf.Min(1180f * s * Mathf.Lerp(1f, ts, 0.5f), Screen.width - 48f * s);
+            float h = Mathf.Min(200f * s * ts, Screen.height * 0.45f);
             float cx = Screen.width * 0.5f;
             float bottom = Screen.height - 46f * s;
             var box = new Rect(cx - w * 0.5f * (0.9f + 0.1f * pop), bottom - h * pop, w * (0.9f + 0.1f * pop), h * pop);
@@ -254,8 +284,8 @@ namespace GodsRhythm.Game
             _textStyle.normal.textColor = c;
             GUI.Label(textRect, visible + rest, _textStyle);
 
-            // A little bobbing arrow once the line has finished.
-            if (n >= _text.Length)
+            // A little bobbing arrow once the line has finished (narration advances by itself).
+            if (n >= _text.Length && !_auto)
             {
                 float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 6f * s;
                 var ar = new Rect(box.xMax - 64f * s, box.yMax - 50f * s + bob, 36f * s, 30f * s);

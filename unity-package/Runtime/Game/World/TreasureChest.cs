@@ -196,7 +196,7 @@ namespace GodsRhythm.Game
             yield return new WaitForSeconds(0.45f);
 
             // The latch gives: a rattle and a shiver of the lid.
-            GameAudio.Play(GameAudio.Sfx.Bonk, transform.position, 0.5f, 1.45f);
+            GameAudio.Play(GameAudio.Sfx.ChestOpen, transform.position);
             for (float t = 0f; t < 0.3f; t += Time.deltaTime)
             {
                 SetLid(Mathf.Sin(t * 70f) * 2.5f * (1f - t / 0.3f));
@@ -218,7 +218,7 @@ namespace GodsRhythm.Game
                 SetLid(openAngle * e);
                 if (t >= nextCreak && u < 0.75f)
                 {
-                    GameAudio.Play(GameAudio.Sfx.FootstepWood, transform.position, 0.7f, Random.Range(0.42f, 0.55f));
+                    // (the creak is part of the ChestOpen take)
                     nextCreak = t + 0.28f;
                 }
                 float l = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((u - 0.2f) / 0.6f));

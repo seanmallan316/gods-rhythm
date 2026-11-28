@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace GodsRhythm.Game
 {
@@ -377,6 +377,8 @@ namespace GodsRhythm.Game
         private void SetupAudio()
         {
             var clip = loopClip;
+            if (clip == null) clip = GameAudio.GetClip("amb_waterfall");
+            if (clip == null) clip = Resources.Load<AudioClip>("GRAudio/amb_waterfall_1");
             if (clip == null) clip = Resources.Load<AudioClip>("GRAudio/amb_boat");
             if (clip == null) clip = Resources.Load<AudioClip>("GRAudio/amb_ocean");
             if (clip == null) clip = RushClip(4f);

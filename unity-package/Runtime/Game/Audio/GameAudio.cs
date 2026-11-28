@@ -17,6 +17,11 @@ namespace GodsRhythm.Game
         {
             Jump, Land, Roll, Bonk, Climb, Hurt, Swing, Hit, Parry, Splash, SailUp, SongLearned, Restore, Beat,
             Footstep, FootstepWood, HuskAlert, HuskWindup, HuskHurt, HuskFreed,
+            // Round 3: produced one-shots for the round 1–2 features.
+            PotBreak, CrateBreak, ChestOpen, LadderCreak, ShieldBlock,
+            Thunder, ThunderFar, DolphinSplash, FishSplash, GrassCut, BushRustle,
+            DialogueBlip, PickupHeart, PickupShard, WispOrb, WardenRoar, SpinAttack, ChargeUp,
+            UiMove, UiSelect,
         }
 
         public enum VoiceLine { Jump, Attack, Finisher, Hurt, Climb, Roll }
@@ -51,7 +56,7 @@ namespace GodsRhythm.Game
         private AudioSource _pad;
 
         // Ambience
-        private CrossfadeLoop _ocean, _wind, _silence, _boatWater;
+        private CrossfadeLoop _ocean, _wind, _silence, _boatWater, _rain;
         private float _song01 = 1f;
         private float _nextGull;
         private BoatController _boat;
@@ -94,6 +99,7 @@ namespace GodsRhythm.Game
             _wind = new CrossfadeLoop(gameObject, Pick("amb_wind"), 2.5f);
             _silence = new CrossfadeLoop(gameObject, Pick("amb_silence"), 3f);
             _boatWater = new CrossfadeLoop(gameObject, Pick("amb_boat"), 1.5f);
+            _rain = new CrossfadeLoop(gameObject, Pick("amb_rain"), 2f);
             _nextGull = Time.time + Random.Range(4f, 9f);
         }
 
@@ -119,6 +125,17 @@ namespace GodsRhythm.Game
             var a = Instance;
             if (a == null) return;
             a.PlaySfx(s, position, volume, pitch);
+        }
+
+        /// <summary>
+        /// A processed clip from the bank by key (e.g. "amb_waterfall"): one-shots trimmed and normalised,
+        /// ambience beds loudness-matched (rain and waterfall also made seamless). Null if GameAudio is not
+        /// up yet or the key has no takes; callers should fall back to Resources.Load("GRAudio/<key>_1").
+        /// </summary>
+        public static AudioClip GetClip(string key)
+        {
+            var a = Instance;
+            return a != null ? a.Pick(key) : null;
         }
 
         /// <summary>Asa's voice. chance lets frequent actions (jumps, swings) speak only some of the time.</summary>
@@ -164,6 +181,26 @@ namespace GodsRhythm.Game
                 case Sfx.HuskWindup: Bank("husk_windup", s, pos, 0.75f * volume, pitch * jitter, 0.85f); break;
                 case Sfx.HuskHurt: Bank("husk_hurt", s, pos, 0.75f * volume, pitch * jitter, 0.85f); break;
                 case Sfx.HuskFreed: Bank("husk_freed", s, pos, 0.9f * volume, pitch, 0.7f); break;
+                case Sfx.PotBreak: Bank("sfx_pot", s, pos, 0.8f * volume, pitch * jitter, 0.6f); break;
+                case Sfx.CrateBreak: Bank("sfx_crate", s, pos, 0.85f * volume, pitch * jitter, 0.6f); break;
+                case Sfx.ChestOpen: Bank("sfx_chest", s, pos, 0.8f * volume, pitch, 0.4f); break;
+                case Sfx.LadderCreak: Bank("sfx_ladder", s, pos, 0.4f * volume, pitch * Random.Range(0.92f, 1.08f), 0.25f); break;
+                case Sfx.ShieldBlock: Bank("sfx_shield", s, pos, 0.85f * volume, pitch * jitter, 0.5f); break;
+                case Sfx.Thunder: Bank("sfx_thunder_near", s, pos, 0.9f * volume, pitch * Random.Range(0.94f, 1.04f), 0.2f); break;
+                case Sfx.ThunderFar: Bank("sfx_thunder_far", s, pos, 0.8f * volume, pitch * Random.Range(0.9f, 1.05f), 0.35f); break;
+                case Sfx.DolphinSplash: Bank("sfx_dolphin", s, pos, 0.75f * volume, pitch * jitter, 0.7f); break;
+                case Sfx.FishSplash: Bank("sfx_fish", s, pos, 0.6f * volume, pitch * Random.Range(0.9f, 1.15f), 0.7f); break;
+                case Sfx.GrassCut: Bank("sfx_grass_cut", s, pos, 0.6f * volume, pitch * Random.Range(0.9f, 1.1f), 0.4f); break;
+                case Sfx.BushRustle: Bank("sfx_bush", s, pos, 0.55f * volume, pitch * Random.Range(0.9f, 1.1f), 0.5f); break;
+                case Sfx.DialogueBlip: Bank("sfx_blip", s, pos, 0.5f * volume, pitch, 0f); break;
+                case Sfx.PickupHeart: Bank("sfx_pickup_heart", s, pos, 0.7f * volume, pitch, 0f); break;
+                case Sfx.PickupShard: Bank("sfx_pickup_shard", s, pos, 0.75f * volume, pitch, 0f); break;
+                case Sfx.WispOrb: Bank("sfx_wisp_orb", s, pos, 0.7f * volume, pitch * jitter, 0.75f); break;
+                case Sfx.WardenRoar: Bank("warden_roar", s, pos, 1f * volume, pitch * jitter, 0.6f); break;
+                case Sfx.SpinAttack: Bank("sfx_spin", s, pos, 0.8f * volume, pitch * jitter, 0.2f); break;
+                case Sfx.ChargeUp: Bank("sfx_charge", s, pos, 0.6f * volume, pitch, 0.2f); break;
+                case Sfx.UiMove: Bank("ui_move", s, Vector3.zero, 0.45f * volume, pitch * Random.Range(0.97f, 1.03f), 0f); break;
+                case Sfx.UiSelect: Bank("ui_select", s, Vector3.zero, 0.6f * volume, pitch, 0f); break;
             }
         }
 
@@ -240,6 +277,10 @@ namespace GodsRhythm.Game
             }
             _boatWater.Tick(dt, onBoat ? amb * Mathf.Clamp01(_boatSpeed / 12f) * 0.9f : 0f);
 
+            // Rain bed follows the weather's rain amount (no Weather in the scene: silent).
+            float rain01 = Weather.Instance != null ? Mathf.Clamp01(Weather.Instance.RainAmount) : 0f;
+            _rain.Tick(dt, amb * 0.85f * rain01);
+
             // The world's soft hum follows the song of the place (tucked under the music when it plays).
             float padDuck = MusicDirector.Instance != null && MusicVolume > 0.01f ? 0.35f : 1f;
             if (_pad != null) _pad.volume = Mathf.Lerp(_pad.volume, amb * 0.12f * _song01 * padDuck, 1f - Mathf.Exp(-1.5f * dt));
@@ -310,6 +351,7 @@ namespace GodsRhythm.Game
                 int us = key.LastIndexOf('_');
                 if (us > 0 && int.TryParse(key.Substring(us + 1), out _)) key = key.Substring(0, us);
                 var clip = key.StartsWith("amb_") ? Balance(raw, 0.12f) : Trim(raw, MaxLength(key));
+                if (key == "amb_rain" || key == "amb_waterfall") clip = Seamless(clip, 1.5f);
                 if (!_bank.TryGetValue(key, out var list)) _bank[key] = list = new List<AudioClip>();
                 list.Add(clip);
             }
@@ -326,7 +368,18 @@ namespace GodsRhythm.Game
                 case "sfx_hit": case "sfx_roll": return 1.0f;
                 case "sfx_bonk": case "sfx_climb": return 1.3f;
                 case "sfx_parry": case "husk_hurt": return 1.6f;
-                default: return 0f; // whole take
+                case "sfx_blip": return 0.16f;
+                case "ui_move": return 0.2f;
+                case "ui_select": return 0.6f;
+                case "sfx_ladder": return 0.6f;
+                case "sfx_shield": case "sfx_grass_cut": return 0.8f;
+                case "sfx_fish": case "sfx_bush": case "sfx_spin": return 1.0f;
+                case "sfx_pot": case "sfx_pickup_heart": return 1.3f;
+                case "sfx_crate": case "sfx_wisp_orb": return 1.6f;
+                case "sfx_pickup_shard": case "sfx_charge": return 2.2f;
+                case "sfx_chest": case "sfx_dolphin": return 2.6f;
+                case "warden_roar": return 3.5f;
+                default: return 0f; // whole take (thunder rolls out to its natural end)
             }
         }
 
@@ -374,6 +427,34 @@ namespace GodsRhythm.Game
             for (int i = 0; i < data.Length; i++) data[i] *= gain;
             var result = AudioClip.Create(clip.name, data.Length / ch, ch, fs, false);
             result.SetData(data, 0);
+            return result;
+        }
+
+        /// <summary>
+        /// Makes a bed loop without a seam: the last <paramref name="overlapSeconds"/> are crossfaded (equal
+        /// power) into the start, and the clip is shortened by that much, so end flows straight into start.
+        /// </summary>
+        private static AudioClip Seamless(AudioClip clip, float overlapSeconds)
+        {
+            if (!ReadSamples(clip, out var data, out int ch, out int fs)) return clip;
+            int frames = data.Length / ch;
+            int fade = Mathf.Min((int)(overlapSeconds * fs), frames / 3);
+            if (fade < 64) return clip;
+            int len = frames - fade;
+            var outData = new float[len * ch];
+            for (int f = 0; f < len; f++)
+            {
+                if (f < fade)
+                {
+                    float t = f / (float)fade;
+                    float gIn = Mathf.Sqrt(t), gOut = Mathf.Sqrt(1f - t);
+                    for (int c = 0; c < ch; c++) outData[f * ch + c] = data[f * ch + c] * gIn + data[(len + f) * ch + c] * gOut;
+                }
+                else
+                    for (int c = 0; c < ch; c++) outData[f * ch + c] = data[f * ch + c];
+            }
+            var result = AudioClip.Create(clip.name, len, ch, fs, false);
+            result.SetData(outData, 0);
             return result;
         }
 
@@ -502,6 +583,28 @@ namespace GodsRhythm.Game
             _synth[Sfx.SongLearned] = MakeChord(new[] { 392f, 523.25f, 659.25f, 784f }, 2.4f, "learned");
             _synth[Sfx.Restore] = MakeChord(new[] { 261.63f, 392f, 523.25f, 659.25f, 1046.5f }, 3.5f, "restore");
             _synth[Sfx.Beat] = MakeThump(220f, 0.05f, 0.25f, "beat");
+
+            // Fallbacks for the round 3 keys, so a missing take degrades to the old placeholder feel.
+            _synth[Sfx.PotBreak] = MakeNoise(0.22f, 0.5f, 0.85f, "pot");
+            _synth[Sfx.CrateBreak] = MakeThump(140f, 0.18f, 0.8f, "crate");
+            _synth[Sfx.ChestOpen] = MakeSweep(160f, 120f, 0.5f, 0.3f, "chest");
+            _synth[Sfx.LadderCreak] = MakeSweep(240f, 200f, 0.12f, 0.15f, "ladder");
+            _synth[Sfx.ShieldBlock] = MakeThump(180f, 0.12f, 0.8f, "shield");
+            _synth[Sfx.Thunder] = MakeNoise(1.6f, 0.6f, 0.06f, "thunder");
+            _synth[Sfx.ThunderFar] = MakeNoise(2.4f, 0.4f, 0.03f, "thunder_far");
+            _synth[Sfx.DolphinSplash] = _synth[Sfx.Splash];
+            _synth[Sfx.FishSplash] = MakeNoise(0.25f, 0.3f, 0.35f, "fish");
+            _synth[Sfx.GrassCut] = MakeNoise(0.16f, 0.3f, 0.8f, "grass");
+            _synth[Sfx.BushRustle] = MakeNoise(0.3f, 0.25f, 0.5f, "bush");
+            _synth[Sfx.DialogueBlip] = _synth[Sfx.Beat];
+            _synth[Sfx.PickupHeart] = MakeChord(new[] { 523.25f, 784f }, 0.8f, "heart");
+            _synth[Sfx.PickupShard] = MakeChord(new[] { 784f, 1046.5f, 1318.5f }, 1.2f, "shard");
+            _synth[Sfx.WispOrb] = MakeNoise(0.5f, 0.3f, 0.15f, "orb");
+            _synth[Sfx.WardenRoar] = MakeSweep(90f, 55f, 1.2f, 0.6f, "roar");
+            _synth[Sfx.SpinAttack] = MakeNoise(0.4f, 0.4f, 0.8f, "spin");
+            _synth[Sfx.ChargeUp] = MakeSweep(400f, 1200f, 1.2f, 0.2f, "charge");
+            _synth[Sfx.UiMove] = MakeThump(420f, 0.04f, 0.25f, "ui_move");
+            _synth[Sfx.UiSelect] = MakeBell(880f, 0.35f, "ui_select");
         }
 
         private static AudioClip Clip(string name, float[] data)

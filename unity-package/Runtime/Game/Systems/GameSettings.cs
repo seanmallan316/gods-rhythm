@@ -32,7 +32,39 @@ namespace GodsRhythm.Game
         public static bool VSync = true;
         public static bool ShowFps;
 
+        // ---- Accessibility
+        /// <summary>Text size for dialogue, HUD messages and captions (1 = default).</summary>
+        public static float TextScale = 1f;
+        /// <summary>Captions for key sounds ("[the music fades]") and a readable backing behind HUD messages.</summary>
+        public static bool Captions = true;
+        /// <summary>Colour-blind friendly Helix palette (Okabe-Ito colours) plus a shape symbol on each note key.</summary>
+        public static bool ColorblindHelix;
+        /// <summary>Camera shake: 0 = full, 1 = reduced, 2 = off.</summary>
+        public static int ShakeMode;
+
         public const float MinSensitivity = 0.25f, MaxSensitivity = 3f;
+        public const float MinTextScale = 0.8f, MaxTextScale = 1.6f;
+
+        /// <summary>Multiplier for camera shake amounts (1 full, 0.3 reduced, 0 off).</summary>
+        public static float ShakeMultiplier => ShakeMode == 2 ? 0f : ShakeMode == 1 ? 0.3f : 1f;
+        public static string ShakeModeName => ShakeMode == 2 ? "Off" : ShakeMode == 1 ? "Reduced" : "Full";
+
+        /// <summary>The display colour of a Helix note, honouring the colour-blind option.</summary>
+        public static Color HelixColor(GodsRhythm.Core.Music.Base b)
+        {
+            if (ColorblindHelix)
+            {
+                switch (b)
+                {
+                    case GodsRhythm.Core.Music.Base.A: return new Color(0.92f, 0.42f, 0.08f); // vermillion / orange
+                    case GodsRhythm.Core.Music.Base.T: return new Color(0.96f, 0.90f, 0.30f); // yellow
+                    case GodsRhythm.Core.Music.Base.C: return new Color(0.22f, 0.56f, 0.92f); // blue
+                    default: return new Color(0.80f, 0.47f, 0.70f);                           // reddish purple
+                }
+            }
+            var (r, g, bl) = GodsRhythm.Core.Music.Bases.Color(b);
+            return new Color(r, g, bl);
+        }
 
         /// <summary>Raised after <see cref="Apply"/>.</summary>
         public static event Action Changed;
@@ -70,6 +102,10 @@ namespace GodsRhythm.Game
             QualityLevel = PlayerPrefs.GetInt(Prefix + "Quality", -1);
             VSync = PlayerPrefs.GetInt(Prefix + "VSync", 1) != 0;
             ShowFps = PlayerPrefs.GetInt(Prefix + "ShowFps", 0) != 0;
+            TextScale = PlayerPrefs.GetFloat(Prefix + "TextScale", 1f);
+            Captions = PlayerPrefs.GetInt(Prefix + "Captions", 1) != 0;
+            ColorblindHelix = PlayerPrefs.GetInt(Prefix + "CvdHelix", 0) != 0;
+            ShakeMode = PlayerPrefs.GetInt(Prefix + "Shake", 0);
             Clamp();
             IsLoaded = true;
         }
@@ -85,6 +121,10 @@ namespace GodsRhythm.Game
             PlayerPrefs.SetInt(Prefix + "Quality", QualityLevel);
             PlayerPrefs.SetInt(Prefix + "VSync", VSync ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "ShowFps", ShowFps ? 1 : 0);
+            PlayerPrefs.SetFloat(Prefix + "TextScale", TextScale);
+            PlayerPrefs.SetInt(Prefix + "Captions", Captions ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "CvdHelix", ColorblindHelix ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "Shake", ShakeMode);
             PlayerPrefs.Save();
         }
 
@@ -96,12 +136,20 @@ namespace GodsRhythm.Game
             QualityLevel = -1; VSync = true; ShowFps = false;
         }
 
+        /// <summary>Accessibility options back to the defaults (not saved until <see cref="Save"/>).</summary>
+        public static void ResetAccessibility()
+        {
+            TextScale = 1f; Captions = true; ColorblindHelix = false; ShakeMode = 0;
+        }
+
         private static void Clamp()
         {
             MasterVolume = Mathf.Clamp01(MasterVolume);
             MusicVolume = Mathf.Clamp01(MusicVolume);
             SfxVolume = Mathf.Clamp01(SfxVolume);
             LookSensitivity = Mathf.Clamp(LookSensitivity, MinSensitivity, MaxSensitivity);
+            TextScale = Mathf.Clamp(TextScale, MinTextScale, MaxTextScale);
+            ShakeMode = Mathf.Clamp(ShakeMode, 0, 2);
             int n = QualitySettings.names != null ? QualitySettings.names.Length : 0;
             if (QualityLevel >= n) QualityLevel = n - 1;
             if (QualityLevel < -1) QualityLevel = -1;

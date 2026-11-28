@@ -54,13 +54,13 @@ namespace GodsRhythm.Game
                     Vector3.Distance(player.transform.position, transform.position) < boardRange)
                     Board(player);
             }
-            else if (input.InteractPressed)
+            else if (input.InteractPressed && !SunkenTreasure.HaulInProgress && SunkenTreasure.FindHaulable(player) == null)
             {
                 TryLeave(player);
             }
 
             float steer = 0f;
-            if (Occupied)
+            if (Occupied && !(player != null && player.InputLocked)) // no steering during cinematics (e.g. a treasure haul)
             {
                 steer = input.Move.x;
                 if (input.SailTogglePressed)

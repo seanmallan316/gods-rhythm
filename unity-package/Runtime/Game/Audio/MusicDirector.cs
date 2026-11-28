@@ -288,6 +288,7 @@ namespace GodsRhythm.Game
             night = IsNight();
             float now = Time.unscaledTime;
             if (TitleScreen.Active) { intensity = 0.3f; return State.Title; }
+            if (IntroCutscene.Playing) { intensity = 0.25f; return State.Title; }
 
             var player = PlayerController.Instance;
             if (player == null) { intensity = 0.5f; return State.Explore; }

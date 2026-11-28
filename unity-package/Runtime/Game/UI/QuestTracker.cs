@@ -128,7 +128,7 @@ namespace GodsRhythm.Game
 
         private void OnGUI()
         {
-            if (TitleScreen.Active || GameOverScreen.Active) return;
+            if (TitleScreen.Active || GameOverScreen.Active || HUD.Hidden) return;
             if (string.IsNullOrEmpty(_shownText) && _doneT > 1.6f) return;
             if (_style == null)
             {

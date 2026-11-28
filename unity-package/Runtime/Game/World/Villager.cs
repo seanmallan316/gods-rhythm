@@ -48,6 +48,21 @@ namespace GodsRhythm.Game
         [Tooltip("How high each step bounces.")]
         public float stepBounce = 0.05f;
 
+        [Header("Face (optional)")]
+        [Tooltip("Upper lids / lash lines that slide down over the eyes as they blink (same order as the eyes).")]
+        public Transform[] lids = new Transform[0];
+        [Tooltip("How far the lids drop and come forward when the eyes are shut.")]
+        public float lidDrop = 0.02f;
+        public float lidForward = 0.014f;
+        [Tooltip("Mouth shown while quiet and between syllables.")]
+        public GameObject mouthClosed;
+        [Tooltip("Open mouth that flaps while their words type out.")]
+        public GameObject mouthOpen;
+        [Tooltip("Brows that bob up with the chatter.")]
+        public Transform[] brows = new Transform[0];
+        [Tooltip("Head that nods and tilts while they talk.")]
+        public Transform head;
+
         /// <summary>True while the dialogue box is showing this villager's lines.</summary>
         public bool IsTalking => DialogueBox.IsOpen && ReferenceEquals(DialogueBox.Owner, this);
 
@@ -62,6 +77,11 @@ namespace GodsRhythm.Game
         private Vector3 _bodyPos, _bodyScale = Vector3.one;
         private Quaternion _bodyRot = Quaternion.identity;
         private Vector3[] _eyeScale = new Vector3[0];
+        private Vector3[] _lidPos = new Vector3[0], _lidScale = new Vector3[0], _browPos = new Vector3[0];
+        private Quaternion[] _lidRot = new Quaternion[0];
+        private Vector3 _mouthOpenScale = Vector3.one;
+        private Quaternion _headRot = Quaternion.identity;
+        private float _mouthAmount, _nextSyllable, _syllable, _talkBlend;
         private readonly RaycastHit[] _hits = new RaycastHit[12];
 
         private void Awake()
@@ -79,6 +99,18 @@ namespace GodsRhythm.Game
             }
             _eyeScale = new Vector3[eyes.Length];
             for (int i = 0; i < eyes.Length; i++) if (eyes[i] != null) _eyeScale[i] = eyes[i].localScale;
+            if (lids == null) lids = new Transform[0];
+            if (brows == null) brows = new Transform[0];
+            _lidPos = new Vector3[lids.Length];
+            _lidScale = new Vector3[lids.Length];
+            _lidRot = new Quaternion[lids.Length];
+            for (int i = 0; i < lids.Length; i++)
+                if (lids[i] != null) { _lidPos[i] = lids[i].localPosition; _lidScale[i] = lids[i].localScale; _lidRot[i] = lids[i].localRotation; }
+            _browPos = new Vector3[brows.Length];
+            for (int i = 0; i < brows.Length; i++) if (brows[i] != null) _browPos[i] = brows[i].localPosition;
+            if (mouthOpen != null) { _mouthOpenScale = mouthOpen.transform.localScale; mouthOpen.SetActive(false); }
+            if (mouthClosed != null) mouthClosed.SetActive(true);
+            if (head != null) _headRot = head.localRotation;
         }
 
         private void OnEnable() { if (!All.Contains(this)) All.Add(this); }
@@ -309,11 +341,57 @@ namespace GodsRhythm.Game
                 var s = _eyeScale[i];
                 eyes[i].localScale = new Vector3(s.x, s.y * Mathf.Max(open, 0.1f), s.z);
             }
+            float shut = Mathf.Clamp01((1f - Mathf.Max(open, 0.1f)) / 0.9f);
+            for (int i = 0; i < lids.Length; i++)
+            {
+                if (lids[i] == null) continue;
+                lids[i].localPosition = _lidPos[i] + _lidRot[i] * new Vector3(0f, -shut * lidDrop, shut * lidForward);
+                lids[i].localScale = new Vector3(_lidScale[i].x, _lidScale[i].y * (1f - 0.65f * shut), _lidScale[i].z);
+            }
+
+            AnimateTalk(dt, talking);
 
             if (spinner != null)
             {
                 float wind = WindSystem.Instance != null ? WindSystem.Instance.strength : 0.6f;
                 spinner.Rotate(0f, 0f, (220f + 380f * wind) * dt, Space.Self);
+            }
+        }
+
+        /// <summary>Mouth flaps in syllables while the dialogue types this villager's words; the head nods
+        /// and the brows bob along, then everything settles back when the text has finished.</summary>
+        private void AnimateTalk(float dt, bool talking)
+        {
+            bool typing = talking && DialogueBox.IsTyping;
+            float now = Time.unscaledTime;
+            if (typing && now >= _nextSyllable)
+            {
+                // A new syllable: mostly open, now and then a small one or a closed beat.
+                float r = Random.value;
+                _syllable = r < 0.18f ? 0f : r < 0.45f ? Random.Range(0.35f, 0.6f) : Random.Range(0.7f, 1f);
+                _nextSyllable = now + Random.Range(0.07f, 0.15f);
+            }
+            float want = typing ? _syllable : 0f;
+            _mouthAmount = Mathf.Lerp(_mouthAmount, want, 1f - Mathf.Exp(-30f * dt));
+            _talkBlend = Mathf.MoveTowards(_talkBlend, talking ? 1f : 0f, dt * 3f);
+
+            bool showOpen = mouthOpen != null && _mouthAmount > 0.2f;
+            if (mouthOpen != null)
+            {
+                if (mouthOpen.activeSelf != showOpen) mouthOpen.SetActive(showOpen);
+                if (showOpen) mouthOpen.transform.localScale = new Vector3(_mouthOpenScale.x * (0.85f + 0.15f * _mouthAmount), _mouthOpenScale.y * (0.35f + 0.65f * _mouthAmount), _mouthOpenScale.z);
+            }
+            if (mouthClosed != null && mouthClosed.activeSelf == showOpen) mouthClosed.SetActive(!showOpen);
+
+            for (int i = 0; i < brows.Length; i++)
+                if (brows[i] != null) brows[i].localPosition = _browPos[i] + new Vector3(0f, _mouthAmount * 0.008f + _talkBlend * 0.004f, 0f);
+
+            if (head != null)
+            {
+                float t = now + _seed;
+                float nod = (Mathf.Sin(t * 7.3f) * 3f * _mouthAmount) + _talkBlend * 2f;
+                float tilt = Mathf.Sin(t * 1.1f) * 4f * _talkBlend;
+                head.localRotation = _headRot * Quaternion.Euler(nod, 0f, tilt);
             }
         }
 

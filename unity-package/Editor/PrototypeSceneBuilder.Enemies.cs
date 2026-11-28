@@ -415,7 +415,7 @@ namespace GodsRhythm.EditorTools
         }
 
         // =====================================================================
-        // Husks (copied from the main builder's BuildHusk, plus the shield variant)
+        // Husks (same contract as the main builder's BuildHusk, plus the shield variant; visuals from Creatures)
         // =====================================================================
 
         private static SilentHusk EnemiesBuildHusk(Mats m, Vector3 p, string name, bool shield, float yaw)
@@ -431,60 +431,11 @@ namespace GodsRhythm.EditorTools
             body.SetParent(go.transform, false);
             float seed = name.GetHashCode() % 97;
 
-            // Vivid colours, drawn grey (silenced) until freed. Shield husks are a sea-green kind.
-            Color hide, hideDark, belly, coral;
-            if (shield)
-            {
-                hide = new Color(0.36f, 0.74f, 0.62f); hideDark = new Color(0.14f, 0.38f, 0.40f);
-                belly = new Color(0.86f, 0.96f, 0.84f); coral = new Color(0.98f, 0.78f, 0.36f);
-            }
-            else
-            {
-                hide = new Color(0.66f, 0.50f, 0.90f); hideDark = new Color(0.30f, 0.19f, 0.50f);
-                belly = new Color(0.93f, 0.84f, 0.97f); coral = new Color(0.98f, 0.52f, 0.42f);
-            }
-            var flesh = new B();
-            flesh.Append(PM.Blob(seed, hide, hideDark, 0.16f), Matrix4x4.TRS(new Vector3(0f, 0.78f, -0.02f), Quaternion.Euler(12f, 0f, 0f), new Vector3(0.56f, 0.74f, 0.5f) * (shield ? 1.08f : 1f)), Color.white);
-            flesh.Append(PM.Blob(seed + 3f, hide, hide * 0.75f, 0.12f), Matrix4x4.TRS(new Vector3(0f, 1.36f, 0.1f), Quaternion.identity, new Vector3(0.42f, 0.4f, 0.4f)), Color.white);
-            flesh.Append(PM.Blob(seed + 5f, belly, belly * 0.82f, 0.1f), Matrix4x4.TRS(new Vector3(0f, 0.72f, 0.24f), Quaternion.Euler(12f, 0f, 0f), new Vector3(0.38f, 0.46f, 0.3f)), Color.white);
-            foreach (float sx in new[] { -1f, 1f })
-            {
-                float shoulder = shield ? 1.2f : 1f; // shield husks are broad in the shoulder
-                flesh.Append(PM.Blob(seed + sx, hide, hideDark, 0.12f), Matrix4x4.TRS(new Vector3(sx * 0.5f, 1.02f, 0.04f), Quaternion.identity, new Vector3(0.17f, 0.2f, 0.17f) * shoulder), Color.white);
-                flesh.Append(PM.Blob(seed + sx * 1.5f, hide * 0.92f, hideDark, 0.12f), Matrix4x4.TRS(new Vector3(sx * 0.6f, 0.72f, 0.08f), Quaternion.Euler(0f, 0f, sx * 10f), new Vector3(0.13f, 0.2f, 0.13f)), Color.white);
-                flesh.Append(PM.Blob(seed + sx * 2f, hide, hideDark, 0.28f, 1), Matrix4x4.TRS(new Vector3(sx * 0.66f, 0.42f, 0.12f), Quaternion.identity, Vector3.one * 0.17f), Color.white);
-                flesh.Append(PM.Blob(seed + sx * 4f, hide * 0.8f, hideDark, 0.15f, 1), Matrix4x4.TRS(new Vector3(sx * 0.22f, 0.1f, 0.08f), Quaternion.identity, new Vector3(0.2f, 0.14f, 0.26f)), Color.white);
-            }
-            for (int i = 0; i < 5; i++)
-            {
-                float t = i / 4f;
-                var at = new Vector3(0f, Mathf.Lerp(1.5f, 0.55f, t), Mathf.Lerp(-0.12f, -0.38f, Mathf.Sin(t * Mathf.PI) * 0.6f + t * 0.4f));
-                flesh.Append(PM.Spike(0.08f, Mathf.Lerp(0.3f, 0.18f, t), coral * 0.8f, Color.Lerp(coral, Color.white, 0.4f)),
-                    Matrix4x4.TRS(at, Quaternion.Euler(-70f + t * 30f, 0f, 0f), Vector3.one), Color.white);
-            }
-            if (shield)
-            {
-                // Two stubby horns: a readable silhouette difference from the plain husk.
-                foreach (float sx in new[] { -1f, 1f })
-                    flesh.Append(PM.Spike(0.07f, 0.26f, hideDark, coral), Matrix4x4.TRS(new Vector3(sx * 0.2f, 1.62f, 0.05f), Quaternion.Euler(-10f, 0f, -sx * 30f), Vector3.one), Color.white);
-            }
-            flesh.Append(PM.Blob(seed + 8f, hide * 0.85f, hideDark, 0.1f), Matrix4x4.TRS(new Vector3(0f, 1.5f, 0.42f), Quaternion.Euler(-12f, 0f, 0f), new Vector3(0.34f, 0.07f, 0.12f)), Color.white);
-            var fleshMesh = SaveMesh(flesh.ToMesh(shield ? "ShieldHusk" : "Husk"), shield ? "ShieldHusk" : "Husk");
-            MeshObj("Torso", body, fleshMesh, m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
-            foreach (float sx in new[] { -1f, 1f })
-            {
-                Prim(PrimitiveType.Sphere, sx < 0 ? "EyeL" : "EyeR", body, new Vector3(sx * 0.15f, 1.41f, 0.48f), new Vector3(0.2f, 0.13f, 0.08f), m.Eye)
-                    .localRotation = Quaternion.Euler(0f, 0f, sx * 22f);
-                Prim(PrimitiveType.Sphere, "Glint", body, new Vector3(sx * 0.14f, 1.405f, 0.52f), Vector3.one * 0.05f, m.Glow);
-            }
-            Prim(PrimitiveType.Sphere, "Mouth", body, new Vector3(0f, 1.24f, 0.47f), new Vector3(0.24f, 0.05f, 0.06f), m.Eye);
-            // Driftwood club in the right hand.
-            var club = new B();
-            club.Append(PM.Trunk(0.95f, 0.06f, 0.13f, 0.08f, seed + 9f, new Color(0.42f, 0.3f, 0.22f), new Color(0.58f, 0.45f, 0.33f), 7, 4), Matrix4x4.identity, Color.white);
-            for (int i = 0; i < 3; i++)
-                club.Append(PM.Blob(seed + i, new Color(0.55f, 0.42f, 0.3f), new Color(0.38f, 0.27f, 0.2f), 0.3f, 1),
-                    Matrix4x4.TRS(new Vector3(Mathf.Cos(i * 2.1f) * 0.1f, 0.8f + i * 0.06f, Mathf.Sin(i * 2.1f) * 0.1f), Quaternion.identity, Vector3.one * 0.08f), Color.white);
-            MeshObj("Club", body, SaveMesh(club.ToMesh("Club"), "Club"), m.Creature, new Vector3(0.66f, 0.38f, 0.14f), Quaternion.Euler(70f, 0f, 0f), Vector3.one, isStatic: false);
+            // The sculpted husk (PrototypeSceneBuilder.Creatures): smooth body and head, hollow glowing eyes,
+            // a little mouth, real hands and feet, coral song-spines and a driftwood club. Vivid colours, drawn
+            // grey (silenced) until freed. Shield husks are a broad, horned, sea-green kind whose left arm
+            // braces the shield below.
+            CreatureHuskVisual(m, body, shield);
 
             Transform shieldT = null;
             if (shield)

@@ -197,7 +197,7 @@ namespace GodsRhythm.Game
             m.ScanPois(true);
             Time.timeScale = 0f;
             GameInput.LockCursor(false);
-            GameAudio.Play(GameAudio.Sfx.SailUp, Vector3.zero, 0.35f, 1.4f);
+            GameAudio.Play(GameAudio.Sfx.UiSelect, Vector3.zero);
         }
 
         public static void Close()
@@ -207,7 +207,7 @@ namespace GodsRhythm.Game
             m._open = false;
             Time.timeScale = 1f;
             GameInput.LockCursor(true);
-            GameAudio.Play(GameAudio.Sfx.SailUp, Vector3.zero, 0.3f, 1.1f);
+            GameAudio.Play(GameAudio.Sfx.UiMove, Vector3.zero);
         }
 
         // ------------------------------------------------------------ discovery
@@ -267,6 +267,11 @@ namespace GodsRhythm.Game
                 Vector3 c = MapLandmarks.TryFarBounds(out var fb) ? fb.center : far.position;
                 AddPoi("far-island", "The Far Island", c, new Color(0.30f, 0.65f, 0.55f), null);
             }
+            foreach (var st in FindObjectsByType<SunkenTreasure>(FindObjectsInactive.Exclude, FindObjectsSortMode.InstanceID))
+                AddPoi("sunken-" + st.TreasureId, "Sunken Treasure", st.transform.position, new Color(0.95f, 0.78f, 0.3f), st.transform);
+            var cove = GameObject.Find("Sea Stack Cove");
+            var coveLadder = cove != null ? cove.GetComponentInChildren<Ladder>() : null;
+            if (coveLadder != null) AddPoi("sea-stack-cove", "Hidden Cove", coveLadder.transform.position, new Color(0.55f, 0.75f, 0.85f), null);
         }
 
         private void AddPoi(string id, string name, Vector3 pos, Color col, Transform follow)
@@ -746,6 +751,8 @@ namespace GodsRhythm.Game
         private static bool IsPoiDone(Poi poi)
         {
             if (poi.Follow == null) return false;
+            var sk = poi.Follow.GetComponent<SunkenTreasure>();
+            if (sk != null) return sk.Opened;
             var st = poi.Follow.GetComponent<SongStone>();
             if (st != null) return st.Restored;
             var pl = poi.Follow.GetComponent<SongPlant>();

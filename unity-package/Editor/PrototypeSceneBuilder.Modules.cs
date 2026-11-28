@@ -35,5 +35,13 @@ namespace GodsRhythm.EditorTools
         static partial void BuildLife(IslandGenerator gen, Transform island, Mats m, GameObject systems);
         /// <summary>Extra enemies and camps.</summary>
         static partial void BuildEnemies(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+
+        // ---- Round 3 modules
+        /// <summary>Lush grass fields and interactive foliage.</summary>
+        static partial void BuildFoliage(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Sea treasures: flotsam, sunken chests, sea-stack secrets.</summary>
+        static partial void BuildSea(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Meta: photo mode, accessibility, autosave icon, intro and ending.</summary>
+        static partial void BuildMeta(IslandGenerator gen, Transform island, Mats m, GameObject systems);
     }
 }

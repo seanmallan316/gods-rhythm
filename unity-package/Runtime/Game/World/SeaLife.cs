@@ -269,7 +269,7 @@ namespace GodsRhythm.Game
                     {
                         _dJumping[i] = false;
                         _dNextJump[i] = now + Random.Range(2.2f, 6f);
-                        Splash(ocean, next, 10, 0.25f);
+                        Splash(ocean, next, 10, 0.25f, GameAudio.Sfx.DolphinSplash);
                         u = 1f;
                     }
                     float h = _dJumpH[i] + DolphinSwimDepth;
@@ -364,14 +364,14 @@ namespace GodsRhythm.Game
 
         private readonly RaycastHit[] _hits = new RaycastHit[12];
 
-        private void Splash(OceanSystem ocean, Vector3 at, int count, float volume)
+        private void Splash(OceanSystem ocean, Vector3 at, int count, float volume, GameAudio.Sfx sound = GameAudio.Sfx.FishSplash)
         {
             at.y = ocean.HeightAt(at) + 0.05f;
             Vector3 away = at + new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f));
             GameFX.Sparks(at, away, splashColor, count, Random.Range(2f, 3.2f));
             var player = PlayerController.Instance;
             if (player != null && (player.transform.position - at).sqrMagnitude < 28f * 28f)
-                GameAudio.Play(GameAudio.Sfx.Splash, at, volume, Random.Range(1.2f, 1.5f));
+                GameAudio.Play(sound, at, Mathf.Clamp01(volume * 3f));
         }
     }
 }

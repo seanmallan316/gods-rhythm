@@ -83,6 +83,7 @@ namespace GodsRhythm.Game
         private readonly List<Renderer> _eyes = new List<Renderer>();
         private readonly List<Vector3> _eyeScale = new List<Vector3>();
         private float _eyeGlow;
+        private HitReaction _react;
         private readonly List<Shockwave> _waves = new List<Shockwave>();
         private static readonly int SatId = Shader.PropertyToID("_Saturation");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -107,6 +108,8 @@ namespace GodsRhythm.Game
             foreach (var r in bodyRenderers)
                 if (r != null && r.name == "Glint") { _eyes.Add(r); _eyeScale.Add(r.transform.localScale); }
             SetSaturation(0.05f);
+            // Heavy: barely shoved, no hop, a stiffer wobble.
+            _react = new HitReaction(transform, bodyRenderers, 0.25f, false);
         }
 
         private void OnEnable() => EnemyRegistry.Register(this);
@@ -121,6 +124,7 @@ namespace GodsRhythm.Game
         private void Update()
         {
             _stateTime += Time.deltaTime;
+            _react.Tick(Time.deltaTime);
             UpdateWaves();
             var player = PlayerController.Instance;
             if (Current == State.Freed || player == null) { Animate(); return; }
@@ -310,6 +314,7 @@ namespace GodsRhythm.Game
             GameFX.Ring(transform.position, new Color(1f, 0.85f, 0.45f), 8f, 48);
             HUD.ShowMessage(_shattered ? "Staggered! Strike!" : "Its guard is broken! Strike now!", 1.6f);
             Damage(onBeat ? 2 : 1);
+            if (PlayerController.Instance != null) _react.Strike(PlayerController.Instance.transform.position, 3f, true, Health01);
             return true;
         }
 
@@ -334,7 +339,7 @@ namespace GodsRhythm.Game
                 }
                 // Hammering at its guard just makes it swing back sooner.
                 if (Current == State.Stalk) _nextAttack = Mathf.Min(_nextAttack, Time.time + 0.25f);
-                if (dmg == 0) { _flash = 0.4f; return true; }
+                if (dmg == 0) { _flash = 0.4f; _react.Jolt(from, 1f); return true; }
             }
             else
             {
@@ -344,6 +349,7 @@ namespace GodsRhythm.Game
             }
             _flash = 1f;
             killed = Damage(dmg);
+            _react.Hit(from, swing, Health01);
             // A staggered Warden takes three heavy blows, then shakes it off.
             if (!killed && opened && ++_staggerHits >= 3 && Current == State.Stagger)
             {
@@ -368,8 +374,8 @@ namespace GodsRhythm.Game
             _tempo = 0.78f;
             moveSpeed *= 1.25f;
             Enter(State.Shatter);
-            GameAudio.Play(GameAudio.Sfx.HuskAlert, transform.position + Vector3.up * 2f, 1f, 0.5f);
-            GameAudio.Play(GameAudio.Sfx.Bonk, transform.position + Vector3.up * 2f, 1f, 0.6f);
+            GameAudio.Play(GameAudio.Sfx.WardenRoar, transform.position + Vector3.up * 2f);
+            GameAudio.Play(GameAudio.Sfx.Bonk, transform.position + Vector3.up * 2f, 0.7f, 0.6f);
             ThirdPersonCamera.Instance?.Shake(0.3f);
             HUD.ShowMessage("Its armour shatters!", 2f);
             foreach (var plate in armorPlates)
@@ -417,12 +423,16 @@ namespace GodsRhythm.Game
             foreach (var p in armorPlates) if (p != null) p.gameObject.SetActive(false);
             Enter(State.Freed);
             AttackTokens.Release(this);
+            _react?.Release();
             SetSaturation(1.15f);
         }
 
         private IEnumerator Free()
         {
             Enter(State.Freed);
+            // Stop the per-hit colour bleed now; the restore below starts from whatever colour shows through.
+            float fromSat = _react.Saturation;
+            _react.Release();
             Vector3 drop = transform.position + transform.forward * 1.5f + Vector3.up;
             Pickup.SpawnBurst(drop, PickupKind.Heart, 3);
             Pickup.SpawnBurst(drop, PickupKind.SongShard, 2);
@@ -442,7 +452,7 @@ namespace GodsRhythm.Game
             }
             for (float t = 0f; t < 2f; t += Time.deltaTime)
             {
-                SetSaturation(Mathf.Lerp(0.05f, 1.15f, t / 2f));
+                SetSaturation(Mathf.Lerp(fromSat, 1.15f, t / 2f));
                 yield return null;
             }
             GameAudio.Play(GameAudio.Sfx.SongLearned, transform.position, 0.9f);
@@ -492,7 +502,7 @@ namespace GodsRhythm.Game
             }
             if (s == State.Rising)
             {
-                GameAudio.Play(GameAudio.Sfx.HuskAlert, transform.position + Vector3.up * 2f, 1f, 0.45f);
+                GameAudio.Play(GameAudio.Sfx.WardenRoar, transform.position + Vector3.up * 2f);
                 ThirdPersonCamera.Instance?.Shake(0.2f);
                 GameFX.Dust(transform.position, 16, 1f, 2f);
                 HUD.ShowMessage("The Grey Warden stirs...", 2.2f);
@@ -534,6 +544,7 @@ namespace GodsRhythm.Game
                 }
             }
             if (body == null) return;
+            _react.StripPose(body);
             // Poses: kneeling statue, rising, rearing for the sweep (twist) or slam (lean back), reeling.
             Vector3 pos = Vector3.zero;
             Quaternion rot = Quaternion.identity;
@@ -567,6 +578,7 @@ namespace GodsRhythm.Game
             }
             body.localPosition = Vector3.Lerp(body.localPosition, pos, k);
             body.localRotation = Quaternion.Slerp(body.localRotation, rot, k);
+            _react.ApplyPose(body);
         }
 
         private void SetSaturation(float s)

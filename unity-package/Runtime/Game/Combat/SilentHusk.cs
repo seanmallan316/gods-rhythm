@@ -89,6 +89,7 @@ namespace GodsRhythm.Game
         private readonly List<Renderer> _eyes = new List<Renderer>();
         private readonly List<Vector3> _eyeScale = new List<Vector3>();
         private LockOnTarget _lock;
+        private HitReaction _react;
 
         // Tricks
         private bool _feint;
@@ -126,6 +127,8 @@ namespace GodsRhythm.Game
                 if (r != null && r.name == "Glint") { _eyes.Add(r); _eyeScale.Add(r.transform.localScale); }
             if (shield != null) { _shieldRestPos = shield.localPosition; _shieldRestRot = shield.localRotation; }
             SetSaturation(0.05f);
+            // Light: knocked back with a hop (the shield husk is a bit heavier).
+            _react = new HitReaction(transform, bodyRenderers, shielded ? 0.7f : 1f, true);
         }
 
         private void OnEnable() { All.Add(this); EnemyRegistry.Register(this); }
@@ -157,6 +160,7 @@ namespace GodsRhythm.Game
             // A parry staggers the husk and opens it up.
             Enter(State.Stagger);
             Damage(2);
+            if (PlayerController.Instance != null) _react.Strike(PlayerController.Instance.transform.position, 3f, true, Health01);
             return true;
         }
 
@@ -171,6 +175,7 @@ namespace GodsRhythm.Game
         {
             var player = PlayerController.Instance;
             _stateTime += Time.deltaTime;
+            _react.Tick(Time.deltaTime);
             if (Current == State.Freed) { Wander(); return; }
             if (player == null) return;
 
@@ -249,7 +254,7 @@ namespace GodsRhythm.Game
                         Vector3.Angle(transform.forward, to) < 70f)
                     {
                         player.TakeDamage(attackDamage, transform.position);
-                        if (shielded && shield != null) GameAudio.Play(GameAudio.Sfx.Bonk, shield.position, 0.8f, 0.8f);
+                        if (shielded && shield != null) GameAudio.Play(GameAudio.Sfx.ShieldBlock, shield.position, 0.8f);
                     }
                     if (_stateTime >= strikeTime) Enter(State.Recover);
                     break;
@@ -333,7 +338,8 @@ namespace GodsRhythm.Game
                 return false;
             }
 
-            bool finisher = swing.Kind == SwingKind.Finisher;
+            // Heavy blows (finisher, charged spin, plunge) all count as a finisher against guards.
+            bool finisher = swing.Kind != SwingKind.Basic;
             bool perfect = swing.Grade == BeatGrade.Perfect;
             if (GuardUp)
             {
@@ -366,10 +372,9 @@ namespace GodsRhythm.Game
             _engagedUntil = Time.time + 3f;
             GameAudio.Play(GameAudio.Sfx.HuskHurt, transform.position + Vector3.up, 0.9f);
             _flash = 1f; // white hit flash
-            Vector3 away = transform.position - from;
-            away.y = 0f;
-            transform.position += away.normalized * 0.35f;
             killed = Damage(damage);
+            // Knockback + hop, squash wobble and a bleed of its true colour (more as it weakens).
+            _react.Hit(from, swing, Health01);
             if (!killed)
             {
                 // Hit while idle (sneak attack): wake up and call the others.
@@ -417,6 +422,7 @@ namespace GodsRhythm.Game
             _hp = 0;
             Enter(State.Freed);
             if (_lock != null) _lock.enabled = false;
+            _react?.Release();
             SetSaturation(1.15f);
             transform.localScale = Vector3.one;
             DropShield(true);
@@ -435,9 +441,12 @@ namespace GodsRhythm.Game
             GameFX.Ring(transform.position, new Color(1f, 0.9f, 0.7f), 6f, 40);
             var zone = SongZone.At(transform.position);
             if (zone != null) zone.Place.RestoreBy(0.1f);
+            // The colour already bleeding through carries on into the full restore.
+            float fromSat = _react.Saturation;
+            _react.Release();
             for (float t = 0f; t < 1.5f; t += Time.deltaTime)
             {
-                SetSaturation(Mathf.Lerp(0.05f, 1.15f, t / 1.5f));
+                SetSaturation(Mathf.Lerp(fromSat, 1.15f, t / 1.5f));
                 transform.localScale = Vector3.one * (1f + 0.15f * Mathf.Sin(t / 1.5f * Mathf.PI));
                 yield return null;
             }
@@ -469,7 +478,7 @@ namespace GodsRhythm.Game
             Vector3 toss = -transform.right * 1.6f + Vector3.up * 2.2f + transform.forward * 0.4f;
             rb.AddForce(toss, ForceMode.VelocityChange);
             rb.AddTorque(Random.insideUnitSphere * 4f, ForceMode.VelocityChange);
-            GameAudio.Play(GameAudio.Sfx.Bonk, shield.position, 0.6f, 0.9f);
+            GameAudio.Play(GameAudio.Sfx.ShieldBlock, shield.position, 0.7f);
             StartCoroutine(SettleShield(rb));
         }
 
@@ -581,6 +590,7 @@ namespace GodsRhythm.Game
             }
             AnimateShield();
             if (body == null) return;
+            _react.StripPose(body); // take off last frame's hit wobble before posing
             Vector3 scale = Vector3.one;
             float tilt = 0f;
             switch (Current)
@@ -593,6 +603,7 @@ namespace GodsRhythm.Game
             }
             body.localScale = Vector3.Lerp(body.localScale, scale, 1f - Mathf.Exp(-15f * Time.deltaTime));
             body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(tilt, 0f, 0f), 1f - Mathf.Exp(-15f * Time.deltaTime));
+            _react.ApplyPose(body);
         }
 
         /// <summary>Shield poses: braced in front, pulled back for the bash, thrust out, or flung wide open.</summary>

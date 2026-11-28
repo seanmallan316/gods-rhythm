@@ -19,10 +19,12 @@ namespace GodsRhythm.Game
     {
         public static HUD Instance { get; private set; }
 
-        /// <summary>True while the pause menu (any page) or the map is open. The game is paused then.</summary>
-        public static bool IsMenuOpen => _paused || MapScreen.IsOpen;
+        /// <summary>True while the pause menu (any page), the map or photo mode is open. The game is paused then.</summary>
+        public static bool IsMenuOpen => _paused || MapScreen.IsOpen || PhotoMode.Active;
         /// <summary>True while the pause menu itself is open.</summary>
         public static bool IsPaused => _paused;
+        /// <summary>True while a full-screen sequence (photo mode, the intro, the demo ending) hides the HUD.</summary>
+        public static bool Hidden => PhotoMode.Active || IntroCutscene.Playing || DemoEnding.Playing;
 
         private enum Page { Main, Settings, Controls }
 
@@ -30,6 +32,8 @@ namespace GodsRhythm.Game
         private static Page _page;
         private static string _message;
         private static float _messageUntil;
+        private static string _caption;
+        private static float _captionUntil;
         private bool _showHelp = true;
         private float _helpAutoHide;
         private GUIStyle _big, _small, _center, _box, _pill, _compass, _tiny;
@@ -54,6 +58,11 @@ namespace GodsRhythm.Game
             // Settings load themselves on boot; apply again so the scene's audio and camera pick them up.
             if (!GameSettings.IsLoaded) GameSettings.Load();
             GameSettings.Apply();
+
+            // Meta features live on the systems object; add them if this scene was built before they existed.
+            if (FindFirstObjectByType<PhotoMode>() == null) gameObject.AddComponent<PhotoMode>();
+            if (FindFirstObjectByType<SaveIndicator>() == null) gameObject.AddComponent<SaveIndicator>();
+            if (FindFirstObjectByType<DemoEnding>() == null) gameObject.AddComponent<DemoEnding>();
         }
 
         private void OnEnable() { Pickup.ShardsChanged += OnShards; }
@@ -73,6 +82,16 @@ namespace GodsRhythm.Game
         {
             _message = text;
             _messageUntil = Time.unscaledTime + seconds;
+        }
+
+        /// <summary>
+        /// A caption for an important sound ("[The music fades into silence]"). Shown only when captions are
+        /// on in the accessibility settings; drawn even while cutscenes hide the rest of the HUD.
+        /// </summary>
+        public static void Caption(string text, float seconds)
+        {
+            _caption = text;
+            _captionUntil = Time.unscaledTime + seconds;
         }
 
         // ------------------------------------------------------------ menus
@@ -110,6 +129,7 @@ namespace GodsRhythm.Game
             _shardPop = Mathf.MoveTowards(_shardPop, 1f, Time.unscaledDeltaTime * 3f);
 
             if (TitleScreen.Active) return; // the title owns the screen and the keys until the game starts
+            if (Hidden) return;             // photo mode / cutscenes own the keys
             var input = GameInput.Current;
             bool select = PadSelectPressed();
 
@@ -189,13 +209,21 @@ namespace GodsRhythm.Game
 
         private void OnGUI()
         {
-            if (TitleScreen.Active) return;
+            if (TitleScreen.Active || PhotoMode.Active) return;
             GUI.depth = _paused ? -5 : 0; // the pause menu sits above the prompts and the objective line
             EnsureStyles();
             float s = Screen.height / 1080f;
             _big.fontSize = Mathf.Max(12, Mathf.RoundToInt(26f * s * 1.15f));
             _center.fontSize = Mathf.Max(10, Mathf.RoundToInt(18f * s * 1.1f));
             _box.fontSize = Mathf.Max(10, Mathf.RoundToInt(17f * s));
+
+            if (Hidden)
+            {
+                // Cutscenes keep only the captions and the centre message.
+                DrawMessage(s);
+                DrawCaption(s);
+                return;
+            }
             var player = PlayerController.Instance;
 
             float heartsRight = 24f * s;
@@ -207,12 +235,8 @@ namespace GodsRhythm.Game
             DrawEnemyBars(player, s);
             DrawCombatMarkers(player, s);
 
-            if (!string.IsNullOrEmpty(_message) && Time.unscaledTime < _messageUntil && !MapScreen.IsOpen)
-            {
-                float a = Mathf.Clamp01((_messageUntil - Time.unscaledTime) * 2f);
-                var r = new Rect(Screen.width * 0.2f, Screen.height * 0.68f, Screen.width * 0.6f, 110f * s);
-                Shadowed(r, _message, _big, a);
-            }
+            if (!MapScreen.IsOpen) DrawMessage(s);
+            DrawCaption(s);
 
             if (!GameInput.CursorLocked && !IsMenuOpen)
                 Shadowed(new Rect(0, Screen.height - 40f * s, Screen.width, 30f * s), "Click the game to control the camera with the mouse", _center, 0.8f);
@@ -220,6 +244,48 @@ namespace GodsRhythm.Game
             if (GameSettings.ShowFps) DrawFps(s);
             if (_showHelp && !IsMenuOpen) DrawHelp(s);
             if (_paused) DrawPause(s);
+        }
+
+        /// <summary>The centre message, scaled by the text-size setting; with captions on it sits on a dark plate.</summary>
+        private void DrawMessage(float s)
+        {
+            if (string.IsNullOrEmpty(_message) || Time.unscaledTime >= _messageUntil) return;
+            float a = Mathf.Clamp01((_messageUntil - Time.unscaledTime) * 2f);
+            float ts = GameSettings.TextScale;
+            int size = _big.fontSize;
+            _big.fontSize = Mathf.Max(12, Mathf.RoundToInt(size * ts));
+            float h = 110f * s * ts;
+            var r = new Rect(Screen.width * 0.15f, Screen.height * 0.68f, Screen.width * 0.7f, h);
+            if (GameSettings.Captions)
+            {
+                Vector2 sz = _big.CalcSize(new GUIContent(_message));
+                float tw = Mathf.Min(r.width, sz.x + 48f * s);
+                float th = Mathf.Min(r.height, _big.CalcHeight(new GUIContent(_message), r.width) + 20f * s);
+                var plate = new Rect(r.center.x - tw * 0.5f, r.center.y - th * 0.5f, tw, th);
+                PromptDraw.Round(plate, new Color(0.03f, 0.04f, 0.1f, 0.55f * a), 16f * s);
+            }
+            Shadowed(r, _message, _big, a);
+            _big.fontSize = size;
+        }
+
+        /// <summary>Sound captions (accessibility): a small bracketed line low on the screen, above the dialogue box.</summary>
+        private void DrawCaption(float s)
+        {
+            if (!GameSettings.Captions || string.IsNullOrEmpty(_caption) || Time.unscaledTime >= _captionUntil) return;
+            float a = Mathf.Clamp01((_captionUntil - Time.unscaledTime) * 2f);
+            float ts = GameSettings.TextScale;
+            int size = _center.fontSize;
+            _center.fontSize = Mathf.Max(10, Mathf.RoundToInt(22f * s * ts));
+            Vector2 sz = _center.CalcSize(new GUIContent(_caption));
+            float w = sz.x + 40f * s, h = sz.y + 14f * s;
+            float y = DialogueBox.IsOpen ? Screen.height - (46f + 200f * ts + 40f) * s - h : Screen.height * 0.86f;
+            var r = new Rect(Screen.width * 0.5f - w * 0.5f, y, w, h);
+            PromptDraw.Round(r, new Color(0f, 0f, 0f, 0.62f * a), h * 0.4f);
+            var c = _center.normal.textColor;
+            _center.normal.textColor = new Color(1f, 0.97f, 0.86f, a);
+            GUI.Label(r, _caption, _center);
+            _center.normal.textColor = c;
+            _center.fontSize = size;
         }
 
         private void Shadowed(Rect r, string text, GUIStyle style, float alpha)
@@ -432,17 +498,30 @@ namespace GodsRhythm.Game
             for (int k = 0; k < 4; k++)
             {
                 var b = Bases.All[k];
-                var (cr, cg, cb) = b.Color();
                 var r = new Rect(x0 + k * (w + 10f * s), Screen.height - 170f * s, w, h);
-                PromptDraw.Round(new Rect(r.x - 2f * s, r.y - 2f * s, r.width + 4f * s, r.height + 4f * s), new Color(0.02f, 0.03f, 0.07f, 0.5f), 14f * s);
-                PromptDraw.Round(r, new Color(cr, cg, cb, 0.88f), 12f * s);
-                Shadowed(r, $"{b}   [{keys[k]}]", _center, 1f);
+                HelixSymbols.DrawKey(r, b, s, $"{b}   [{keys[k]}]");
             }
 
-            // Recently played notes.
-            var sb = new System.Text.StringBuilder();
-            foreach (var n in helix.RecentNotes) sb.Append(n.note).Append(' ');
-            Shadowed(new Rect(0, Screen.height - 230f * s, Screen.width, 40f * s), sb.ToString(), _big, 1f);
+            // Recently played notes (with their shape symbols in colour-blind mode).
+            var recent = helix.RecentNotes;
+            if (GameSettings.ColorblindHelix && recent.Count > 0)
+            {
+                float d = 26f * s, gapN = 12f * s;
+                float total = recent.Count * (d + gapN) - gapN;
+                float nx = Screen.width * 0.5f - total * 0.5f;
+                for (int i = 0; i < recent.Count; i++)
+                {
+                    var nr = new Rect(nx + i * (d + gapN), Screen.height - 222f * s, d, d);
+                    HelixSymbols.DrawSymbol(new Rect(nr.x - 2f * s, nr.y - 2f * s, nr.width + 4f * s, nr.height + 4f * s), recent[i].note, new Color(0f, 0f, 0f, 0.55f));
+                    HelixSymbols.DrawSymbol(nr, recent[i].note, GameSettings.HelixColor(recent[i].note));
+                }
+            }
+            else
+            {
+                var sb = new System.Text.StringBuilder();
+                foreach (var n in recent) sb.Append(n.note).Append(' ');
+                Shadowed(new Rect(0, Screen.height - 230f * s, Screen.width, 40f * s), sb.ToString(), _big, 1f);
+            }
 
             // Song list with progress hints.
             var list = new System.Text.StringBuilder("Songs you know:\n");
@@ -567,7 +646,8 @@ namespace GodsRhythm.Game
                 "Helix: hold Q / LB, then play notes 1 2 3 4 (A T C G)\n" +
                 "  Gamepad: hold LB and press A B X Y\n" +
                 "Boat: E to board / go ashore, Space sail, A/D steer, Shift hop\n" +
-                "Talk: E / Y near villagers     Map: M / View     Pause: Esc / Start\n\n" +
+                "Talk: E / Y near villagers     Map: M / View     Pause: Esc / Start\n" +
+                "Photo mode: P / click both sticks\n\n" +
                 "Try: answer the singing stone, play the Song of Breath (G A C  C A G)\n" +
                 "to turn the wind, then sail. Free the grey husks.\n" +
                 "Wisps: swing at their silence orbs to bat them back (on the beat = faster).";
@@ -592,7 +672,7 @@ namespace GodsRhythm.Game
             float w = 460f * s, rowH = 60f * s, gap = 12f * s;
             string objective = QuestTracker.Current;
             float extra = string.IsNullOrEmpty(objective) ? 0f : 40f * s;
-            float h = 130f * s + extra + 4f * (rowH + gap) + 20f * s;
+            float h = 130f * s + extra + 5f * (rowH + gap) + 20f * s;
             var r = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
             MenuWidgets.Panel(r, s);
             MenuWidgets.Title(new Rect(r.x, r.y + 20f * s, r.width, 56f * s), "Paused", s);
@@ -609,10 +689,16 @@ namespace GodsRhythm.Game
             bool resume = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Resume", s, accent: true); y += rowH + gap;
             bool settings = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Settings", s); y += rowH + gap;
             bool controls = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Controls", s); y += rowH + gap;
+            bool photo = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Photo mode", s, enabled: PhotoMode.CanEnter(ignorePause: true)); y += rowH + gap;
             bool quit = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Quit", s);
             MenuWidgets.End();
 
             if (resume) Resume();
+            else if (photo)
+            {
+                Resume();
+                PhotoMode.Enter();
+            }
             else if (settings) { _page = Page.Settings; SettingsMenu.Open(); }
             else if (controls) { _page = Page.Controls; MenuWidgets.ResetFocus(); }
             else if (quit)
@@ -624,6 +710,84 @@ namespace GodsRhythm.Game
 #else
                 Application.Quit();
 #endif
+            }
+        }
+    }
+
+    /// <summary>
+    /// Helix note keys and their accessibility shapes (A circle, T triangle, C square, G diamond), drawn
+    /// with plain IMGUI quads so they never depend on font glyphs. Colours follow
+    /// <see cref="GameSettings.HelixColor"/>; shapes show only in colour-blind mode.
+    /// </summary>
+    public static class HelixSymbols
+    {
+        private static GUIStyle _label;
+
+        /// <summary>A rounded note key in its colour, with the shape symbol (colour-blind mode) and a label.</summary>
+        public static void DrawKey(Rect r, Base b, float s, string label)
+        {
+            Color c = GameSettings.HelixColor(b);
+            PromptDraw.Round(new Rect(r.x - 2f * s, r.y - 2f * s, r.width + 4f * s, r.height + 4f * s), new Color(0.02f, 0.03f, 0.07f, 0.5f), 14f * s);
+            PromptDraw.Round(r, new Color(c.r, c.g, c.b, 0.88f), 12f * s);
+            Rect textRect = r;
+            if (GameSettings.ColorblindHelix)
+            {
+                float d = Mathf.Min(r.height * 0.56f, 30f * s);
+                var sr = new Rect(r.x + 10f * s, r.center.y - d * 0.5f, d, d);
+                // A dark disc behind a white shape reads on every key colour.
+                PromptDraw.Round(new Rect(sr.x - 4f * s, sr.y - 4f * s, sr.width + 8f * s, sr.height + 8f * s), new Color(0.05f, 0.05f, 0.1f, 0.75f), (d + 8f * s) * 0.5f);
+                DrawSymbol(sr, b, Color.white);
+                textRect = new Rect(sr.xMax + 2f * s, r.y, r.xMax - sr.xMax - 4f * s, r.height);
+            }
+            if (_label == null) _label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow };
+            _label.fontSize = Mathf.Max(10, Mathf.RoundToInt(19f * s));
+            if (GameSettings.ColorblindHelix && textRect.width < 80f * s) _label.fontSize = Mathf.Max(9, Mathf.RoundToInt(16f * s));
+            var old = _label.normal.textColor;
+            _label.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
+            GUI.Label(new Rect(textRect.x + 2f, textRect.y + 2f, textRect.width, textRect.height), label, _label);
+            _label.normal.textColor = Color.white;
+            GUI.Label(textRect, label, _label);
+            _label.normal.textColor = old;
+        }
+
+        /// <summary>The note's shape filling the rect: A circle, T triangle, C square, G diamond.</summary>
+        public static void DrawSymbol(Rect r, Base b, Color c)
+        {
+            switch (b)
+            {
+                case Base.A:
+                    PromptDraw.Round(r, c, r.width * 0.5f);
+                    break;
+                case Base.T:
+                {
+                    // Stacked strips make a crisp upward triangle.
+                    const int rows = 10;
+                    float rh = r.height / rows;
+                    var prev = GUI.color;
+                    GUI.color = c;
+                    for (int i = 0; i < rows; i++)
+                    {
+                        float w = r.width * (i + 1f) / rows;
+                        GUI.DrawTexture(new Rect(r.center.x - w * 0.5f, r.y + i * rh, w, rh + 0.5f), Texture2D.whiteTexture);
+                    }
+                    GUI.color = prev;
+                    break;
+                }
+                case Base.C:
+                {
+                    float inset = r.width * 0.08f;
+                    PromptDraw.Round(new Rect(r.x + inset, r.y + inset, r.width - 2f * inset, r.height - 2f * inset), c, r.width * 0.08f);
+                    break;
+                }
+                default:
+                {
+                    var mat = GUI.matrix;
+                    float k = r.width * 0.70f;
+                    GUIUtility.RotateAroundPivot(45f, r.center);
+                    PromptDraw.Round(new Rect(r.center.x - k * 0.5f, r.center.y - k * 0.5f, k, k), c, k * 0.1f);
+                    GUI.matrix = mat;
+                    break;
+                }
             }
         }
     }

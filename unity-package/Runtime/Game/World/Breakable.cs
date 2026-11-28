@@ -117,12 +117,10 @@ namespace GodsRhythm.Game
             switch (kind)
             {
                 case BreakableKind.Pot:
-                    GameAudio.Play(GameAudio.Sfx.Bonk, centre, 0.85f, Random.Range(1.6f, 1.9f));
-                    GameAudio.Play(GameAudio.Sfx.Land, centre, 0.6f, 1.7f);
+                    GameAudio.Play(GameAudio.Sfx.PotBreak, centre);
                     break;
                 default:
-                    GameAudio.Play(GameAudio.Sfx.FootstepWood, centre, 1f, Random.Range(0.55f, 0.65f));
-                    GameAudio.Play(GameAudio.Sfx.Bonk, centre, 0.55f, Random.Range(0.85f, 0.95f));
+                    GameAudio.Play(GameAudio.Sfx.CrateBreak, centre);
                     break;
             }
 

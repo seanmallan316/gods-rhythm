@@ -82,7 +82,7 @@ namespace GodsRhythm.Game
             if (stubble != null) stubble.SetActive(true);
 
             Vector3 pos = transform.position;
-            GameAudio.Play(GameAudio.Sfx.Footstep, pos, 2.2f, 1.35f);
+            GameAudio.Play(GameAudio.Sfx.GrassCut, pos);
             Burst(pos, from);
 
             if (Random.value < itemChance)
@@ -138,7 +138,7 @@ namespace GodsRhythm.Game
             _rustleCooldown -= dt;
             if (inside && !_wasInside && _rustleCooldown <= 0f && player != null && player.Velocity.sqrMagnitude > 1f)
             {
-                GameAudio.Play(GameAudio.Sfx.Footstep, pos, 1.1f, 1.25f);
+                GameAudio.Play(GameAudio.Sfx.BushRustle, pos, 0.6f);
                 _rustleCooldown = 0.7f;
             }
             _wasInside = inside;

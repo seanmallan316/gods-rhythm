@@ -13,15 +13,17 @@ namespace GodsRhythm.Game
     public static class SettingsMenu
     {
         private static bool _dirty;
+        private static bool _access; // showing the Accessibility sub-page
 
         /// <summary>Call when the page opens (resets the keyboard/gamepad focus).</summary>
-        public static void Open() { MenuWidgets.ResetFocus(); _dirty = false; }
+        public static void Open() { MenuWidgets.ResetFocus(); _dirty = false; _access = false; }
 
         /// <summary>Saves if anything changed. Call when the page closes.</summary>
         public static void Close()
         {
             if (_dirty) GameSettings.Save();
             _dirty = false;
+            _access = false;
             MenuWidgets.ResetFocus();
         }
 
@@ -31,9 +33,20 @@ namespace GodsRhythm.Game
         /// </summary>
         public static bool Draw(float s)
         {
+            if (_access)
+            {
+                if (DrawAccessibility(s))
+                {
+                    _access = false;
+                    MenuWidgets.ResetFocus();
+                    MenuNav.ConsumeBack();
+                }
+                return false;
+            }
+
             float w = Mathf.Min(760f * s, Screen.width - 40f * s);
             float rowH = 56f * s, gap = 8f * s;
-            int rows = 10;
+            int rows = 11;
             float h = 120f * s + rows * (rowH + gap) + 20f * s;
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Mathf.Max(10f * s, Screen.height * 0.5f - h * 0.5f), w, h);
             MenuWidgets.Panel(panel, s);
@@ -61,9 +74,75 @@ namespace GodsRhythm.Game
             changed |= MenuWidgets.Toggle(new Rect(x, y, rw, rowH), "V-sync", ref GameSettings.VSync, s); y += rowH + gap;
             changed |= MenuWidgets.Toggle(new Rect(x, y, rw, rowH), "Show FPS", ref GameSettings.ShowFps, s); y += rowH + gap;
 
+            bool openAccess = MenuWidgets.Button(new Rect(x, y, rw, rowH), "Accessibility...", s);
+            y += rowH + gap;
+
             if (MenuWidgets.Button(new Rect(x, y, rw, rowH), "Reset to defaults", s))
             {
                 GameSettings.ResetToDefaults();
+                changed = true;
+            }
+            y += rowH + gap;
+            bool back = MenuWidgets.Button(new Rect(x, y, rw, rowH), "Back", s, accent: true);
+            MenuWidgets.End();
+
+            if (changed)
+            {
+                GameSettings.Apply();
+                _dirty = true;
+            }
+            if (openAccess && !back)
+            {
+                _access = true;
+                MenuWidgets.ResetFocus();
+                return false;
+            }
+            return back || MenuNav.Back;
+        }
+
+        /// <summary>The Accessibility sub-page. Returns true on Back.</summary>
+        private static bool DrawAccessibility(float s)
+        {
+            float w = Mathf.Min(820f * s, Screen.width - 40f * s);
+            float rowH = 56f * s, gap = 8f * s;
+            int rows = 6;
+            float previewH = 70f * s;
+            float h = 120f * s + rows * (rowH + gap) + previewH + 30f * s;
+            var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Mathf.Max(10f * s, Screen.height * 0.5f - h * 0.5f), w, h);
+            MenuWidgets.Panel(panel, s);
+            MenuWidgets.Title(new Rect(panel.x, panel.y + 18f * s, panel.width, 56f * s), "Accessibility", s);
+
+            MenuWidgets.Begin();
+            float x = panel.x + 36f * s, rw = panel.width - 72f * s;
+            float y = panel.y + 96f * s;
+            bool changed = false;
+
+            changed |= MenuWidgets.Slider(new Rect(x, y, rw, rowH), "Text size", ref GameSettings.TextScale, GameSettings.MinTextScale, GameSettings.MaxTextScale, Mathf.RoundToInt(GameSettings.TextScale * 100f) + "%", s); y += rowH + gap;
+            changed |= MenuWidgets.Toggle(new Rect(x, y, rw, rowH), "Captions", ref GameSettings.Captions, s); y += rowH + gap;
+            changed |= MenuWidgets.Toggle(new Rect(x, y, rw, rowH), "Colour-blind Helix", ref GameSettings.ColorblindHelix, s); y += rowH + gap;
+            int step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Camera shake", GameSettings.ShakeModeName, s); y += rowH + gap;
+            if (step != 0)
+            {
+                GameSettings.ShakeMode = ((GameSettings.ShakeMode + step) % 3 + 3) % 3;
+                changed = true;
+            }
+
+            // Live preview of the Helix keys and the text size.
+            var pr = new Rect(x, y + 2f * s, rw, previewH - 8f * s);
+            PromptDraw.Round(pr, new Color(0f, 0f, 0.04f, 0.3f), 14f * s);
+            float kw = Mathf.Min(120f * s, rw / 4f - 12f * s), kh = pr.height - 16f * s;
+            float kx = pr.center.x - 2f * (kw + 10f * s) + 5f * s;
+            for (int k = 0; k < 4; k++)
+            {
+                var b = GodsRhythm.Core.Music.Bases.All[k];
+                var kr = new Rect(kx + k * (kw + 10f * s), pr.y + 8f * s, kw, kh);
+                HelixSymbols.DrawKey(kr, b, s, b.ToString());
+            }
+            y += previewH + gap;
+
+            if (MenuWidgets.Button(new Rect(x, y, rw, rowH), "Reset accessibility", s))
+            {
+                GameSettings.ResetAccessibility();
                 changed = true;
             }
             y += rowH + gap;
@@ -97,6 +176,7 @@ namespace GodsRhythm.Game
             "Boat   E / Y to board or go ashore, Space / A sail, A/D steer, Shift / B hop\n" +
             "Talk   E / Y near villagers\n" +
             "Map   M / View button          Pause   Esc / Menu button\n" +
+            "Photo mode   P / click both sticks (L3 + R3)\n" +
             "Help overlay   F1";
 
         private static GUIStyle _style;
@@ -244,7 +324,7 @@ namespace GodsRhythm.Game
                 if (MenuNav.Up) _focus--;
                 if (MenuNav.Down) _focus++;
                 if (_rowCount > 0) _focus = ((_focus % _rowCount) + _rowCount) % _rowCount;
-                if (MenuNav.Up || MenuNav.Down) GameAudio.Play(GameAudio.Sfx.Beat, Vector3.zero, 0.25f, 2.2f);
+                if (MenuNav.Up || MenuNav.Down) GameAudio.Play(GameAudio.Sfx.UiMove, Vector3.zero);
             }
         }
 
@@ -325,7 +405,7 @@ namespace GodsRhythm.Game
             if (!enabled) return false;
             bool clicked = GUI.Button(r, GUIContent.none, GUIStyle.none);
             if (!clicked && focused && MenuNav.Confirm) { MenuNav.ConsumeConfirm(); clicked = true; }
-            if (clicked) GameAudio.Play(GameAudio.Sfx.Beat, Vector3.zero, 0.4f, 1.5f);
+            if (clicked) GameAudio.Play(GameAudio.Sfx.UiSelect, Vector3.zero);
             return clicked;
         }
 
@@ -419,7 +499,7 @@ namespace GodsRhythm.Game
             if (flip)
             {
                 value = !value;
-                GameAudio.Play(GameAudio.Sfx.Beat, Vector3.zero, 0.35f, value ? 1.8f : 1.3f);
+                GameAudio.Play(GameAudio.Sfx.UiSelect, Vector3.zero, 1f, value ? 1.1f : 0.9f);
             }
             return flip;
         }
@@ -453,7 +533,7 @@ namespace GodsRhythm.Game
                 MenuNav.ConsumeLeftRight();
                 MenuNav.ConsumeConfirm();
             }
-            if (step != 0) GameAudio.Play(GameAudio.Sfx.Beat, Vector3.zero, 0.35f, 1.6f);
+            if (step != 0) GameAudio.Play(GameAudio.Sfx.UiMove, Vector3.zero, 0.8f);
             return step;
         }
     }

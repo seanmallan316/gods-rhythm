@@ -28,6 +28,15 @@ namespace GodsRhythm.Game
         public Transform visual;
         [Tooltip("Squash the visual child while crouched (a stand-in until PlayerVisual has a real crouch pose).")]
         public bool squashVisualWhenCrouched = true;
+        [Tooltip("Invincibility at the start of a roll (seconds). An enemy attack landing inside it is a perfect dodge.")]
+        public float dodgeInvincibility = 0.25f;
+
+        /// <summary>An enemy attack (from the given position) would have hit during the roll's invincibility.</summary>
+        public event System.Action<Vector3> PerfectDodge;
+        /// <summary>True during the roll's invincibility frames.</summary>
+        public bool IsDodgeInvincible => _dodgeTimer > 0f;
+        /// <summary>Extra yaw (degrees) added to the visual on top of the heading: the sword's spin attack drives it.</summary>
+        public float VisualSpinDegrees { get; set; }
 
         public PlayerMotor Motor { get; private set; }
         public Health Health { get; private set; }
@@ -47,6 +56,9 @@ namespace GodsRhythm.Game
         private float _lastSafeYaw;
         private bool _climbing;
         private float _hurtTimer;
+        private float _dodgeTimer;
+        private bool _perfectDodgedThisRoll;
+        private SwordController _sword;
         private PlayerVisual _visualFx;
         private bool _pendingJump, _pendingRoll;
         private Vector3 _prevStepPos, _currStepPos;
@@ -118,6 +130,8 @@ namespace GodsRhythm.Game
             Motor.Jumped += () => { if (_visualFx != null) _visualFx.Stretch(); GameAudio.Play(GameAudio.Sfx.Jump, transform.position); if (!IsOnBoat) GameFX.Dust(transform.position, 5, 0.28f); };
             Motor.Jumped += () => { _jumpedThisStep = true; _walkedOff = false; };
             Motor.Rolled += () => { if (_visualFx != null) _visualFx.Roll(Motor.Tuning.RollDuration); ThirdPersonCamera.Instance?.FovKick(4f); GameAudio.Play(GameAudio.Sfx.Roll, transform.position); GameFX.Dust(transform.position, 7, 0.36f, 1.4f); };
+            Motor.Rolled += () => { _dodgeTimer = dodgeInvincibility; _perfectDodgedThisRoll = false; };
+            _sword = GetComponent<SwordController>();
             Motor.Bonked += () => { ThirdPersonCamera.Instance?.Shake(0.15f); GameAudio.Play(GameAudio.Sfx.Bonk, transform.position); };
             Motor.Drowned += () => { TakeDamage(2, Vector3.zero); Respawn(); };
             Health.Died += () => StartCoroutine(RespawnAfterDeath());
@@ -134,6 +148,7 @@ namespace GodsRhythm.Game
             float dt = Time.deltaTime;
             Health.Tick(dt);
             if (_hurtTimer > 0f) _hurtTimer -= dt;
+            if (_dodgeTimer > 0f) _dodgeTimer -= dt;
             if (_regrabTimer > 0f) _regrabTimer -= dt;
             if (IsOnBoat || _climbing)
             {
@@ -178,6 +193,7 @@ namespace GodsRhythm.Game
             var cam = ThirdPersonCamera.Instance;
             Vector3 worldMove = cam != null ? cam.CameraRelative(raw.Move) : new Vector3(raw.Move.x, 0f, raw.Move.y);
             if (raw.HelixHeld) worldMove *= 0.35f; // you can shuffle while playing the Helix, not run
+            if (_sword != null) worldMove *= _sword.MoveSpeedScale; // charging / spinning the staff slows Asa
 
             UpdateCrouch(raw, locked);
 
@@ -234,6 +250,8 @@ namespace GodsRhythm.Game
             {
                 var targetRot = Quaternion.Euler(0f, Motor.Heading * Mathf.Rad2Deg, 0f);
                 visual.rotation = Quaternion.Slerp(visual.rotation, targetRot, 1f - Mathf.Exp(-20f * dt));
+                // Spin attack: the whole body turns a full circle on top of the heading.
+                if (VisualSpinDegrees != 0f) visual.rotation = targetRot * Quaternion.Euler(0f, VisualSpinDegrees, 0f);
             }
             UpdateVisualScale(dt);
             if (_visualFx != null) _visualFx.SetMotion(HorizontalSpeed / Motor.Tuning.RunSpeed, Motor.State, dt);
@@ -621,7 +639,7 @@ namespace GodsRhythm.Game
                 {
                     _rungCount++;
                     // A wooden knock on each rung (Sfx.Climb also plays a voice grunt, so it is kept for mounts).
-                    GameAudio.Play(GameAudio.Sfx.FootstepWood, transform.position, 0.45f, (_rungCount & 1) == 0 ? 1.08f : 0.94f);
+                    GameAudio.Play(GameAudio.Sfx.LadderCreak, transform.position, 1f, (_rungCount & 1) == 0 ? 1.05f : 0.95f);
                     if ((_rungCount & 1) == 0 && _visualFx != null) _visualFx.Climb(t.LadderRungTime);
                 }
                 return;
@@ -896,6 +914,17 @@ namespace GodsRhythm.Game
         /// <summary>Damage in quarter hearts with knockback away from <paramref name="from"/> (zero = none).</summary>
         public bool TakeDamage(int quarters, Vector3 from)
         {
+            // Rolling through an enemy attack: invincible, and the first one per roll is a perfect dodge.
+            // (Falls and drowning pass Vector3.zero and are never dodged.)
+            if (_dodgeTimer > 0f && from != Vector3.zero && !IsOnBoat)
+            {
+                if (!_perfectDodgedThisRoll)
+                {
+                    _perfectDodgedThisRoll = true;
+                    PerfectDodge?.Invoke(from);
+                }
+                return false;
+            }
             if (!Health.Damage(quarters, 1.5f)) return false;
             GameAudio.Play(GameAudio.Sfx.Hurt, transform.position);
             Rumble.Hurt();

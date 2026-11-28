@@ -282,7 +282,7 @@ namespace GodsRhythm.Game
             {
                 if (pc != null && pc.Health != null) pc.Health.Heal(Health.QuartersPerHeart);
                 GameAudio.PlayNote(Base.C, 0.75f);
-                GameAudio.Play(GameAudio.Sfx.Beat, Vector3.zero, 0.5f, 1.6f);
+                GameAudio.Play(GameAudio.Sfx.PickupHeart, Vector3.zero);
                 GameFX.Notes(at, _sparkle, 12);
                 GameFX.Ring(at - Vector3.up * 0.6f, _sparkle, 2.5f, 20, 0.3f);
             }
@@ -291,7 +291,7 @@ namespace GodsRhythm.Game
                 SetShards(Shards + 1);
                 var bases = Bases.All;
                 GameAudio.PlayNote(bases[Random.Range(0, bases.Length)], 0.6f);
-                GameAudio.PlayNote(Base.G, 0.45f);
+                GameAudio.Play(GameAudio.Sfx.PickupShard, Vector3.zero);
                 GameFX.Notes(at, _sparkle, 14);
                 GameFX.Ring(at - Vector3.up * 0.6f, _sparkle, 2.5f, 20, 0.3f);
                 HUD.ShowMessage($"Song shard  x{Shards}", 1.6f);

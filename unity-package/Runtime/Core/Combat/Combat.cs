@@ -83,9 +83,24 @@ namespace GodsRhythm.Core.Combat
         public float ParryLeadTime = 0.05f;
         /// <summary>Extra parry window granted when the parry input lands on the beat (GR rhythm layer).</summary>
         public float ParryBeatBonus = 0.08f;
+
+        // ---- Special moves (round 3)
+        /// <summary>Hold attack this long (from the press) to charge a spin attack.</summary>
+        public float SpinChargeTime = 0.7f;
+        /// <summary>Length of the 360 degree spin attack.</summary>
+        public float SpinDuration = 0.55f;
+        /// <summary>Spin attack damage in quarters (before the beat multiplier).</summary>
+        public int SpinDamage = 3;
+        /// <summary>Plunge (jump attack) damage in quarters, dealt around the landing point.</summary>
+        public int PlungeDamage = 2;
+        /// <summary>Recovery after the plunge lands (the staff is planted, then pulled free).</summary>
+        public float PlungeDuration = 0.5f;
+        /// <summary>How long a perfect-dodge "next hit is Perfect" bonus waits to be used.</summary>
+        public float PerfectBonusTime = 3f;
     }
 
-    public enum SwingKind { Basic, Finisher }
+    /// <summary>Basic and Finisher come from the combo chain; Spin (charged) and Plunge (jump attack) are specials.</summary>
+    public enum SwingKind { Basic, Finisher, Spin, Plunge }
 
     public readonly struct SwingInfo
     {
@@ -117,17 +132,50 @@ namespace GodsRhythm.Core.Combat
 
         public ComboChain(CombatTuning tuning = null) { Tuning = tuning ?? new CombatTuning(); }
 
-        public float CurrentDuration => Current.Kind == SwingKind.Finisher ? Tuning.FinisherDuration : Tuning.SwingDuration;
+        public float CurrentDuration => DurationOf(Current.Kind);
+
+        public float DurationOf(SwingKind kind)
+        {
+            switch (kind)
+            {
+                case SwingKind.Finisher: return Tuning.FinisherDuration;
+                case SwingKind.Spin: return Tuning.SpinDuration;
+                case SwingKind.Plunge: return Tuning.PlungeDuration;
+                default: return Tuning.SwingDuration;
+            }
+        }
 
         /// <summary>True while the swing's hitbox should be active.</summary>
-        public bool HitActive
+        public bool HitActive => InHitWindow && !_hitThisSwing;
+
+        /// <summary>Inside the active hit frames, whether or not the swing has connected yet.</summary>
+        public bool InHitWindow
         {
             get
             {
                 if (!Swinging) return false;
                 float scale = CurrentDuration / Tuning.SwingDuration;
-                return SwingTime >= Tuning.HitStart * scale && SwingTime <= Tuning.HitEnd * scale && !_hitThisSwing;
+                return SwingTime >= Tuning.HitStart * scale && SwingTime <= Tuning.HitEnd * scale;
             }
+        }
+
+        /// <summary>A perfect dodge primed the next swing to count as Perfect (seconds left to use it).</summary>
+        public bool NextSwingPerfect => _perfectBonus > 0f;
+        private float _perfectBonus;
+
+        /// <summary>The next swing started (within <see cref="CombatTuning.PerfectBonusTime"/>) is graded Perfect.</summary>
+        public void GrantPerfectBonus() => _perfectBonus = Math.Max(0.01f, Tuning.PerfectBonusTime);
+
+        /// <summary>
+        /// Starts a special move (Spin or Plunge) straight away, ending any combo in progress.
+        /// <paramref name="forcePerfect"/> grades it Perfect (a spin released on the beat).
+        /// </summary>
+        public void StartSpecial(SwingKind kind, double time, BeatClock clock = null, bool forcePerfect = false)
+        {
+            if (clock != null) _lastClock = clock;
+            _buffered = false;
+            ComboIndex = 1;
+            BeginSwing(kind, time, _lastClock, forcePerfect);
         }
 
         public void PressAttack(double time)
@@ -142,10 +190,13 @@ namespace GodsRhythm.Core.Combat
         /// <param name="clock">Optional beat clock; swings on the beat deal bonus damage.</param>
         public void Tick(float dt, BeatClock clock = null)
         {
+            if (_perfectBonus > 0f) _perfectBonus -= dt;
             if (!Swinging) return;
             SwingTime += dt;
-            float chain = Current.Kind == SwingKind.Finisher ? CurrentDuration : Tuning.ChainTime;
-            if (_buffered && SwingTime >= chain && Current.Kind != SwingKind.Finisher)
+            // Finishers and specials end the chain: presses during them are dropped.
+            bool terminal = Current.Kind != SwingKind.Basic;
+            float chain = terminal ? CurrentDuration : Tuning.ChainTime;
+            if (_buffered && SwingTime >= chain && !terminal)
             {
                 _buffered = false;
                 StartSwing(_bufferedTime, clock);
@@ -168,8 +219,22 @@ namespace GodsRhythm.Core.Combat
             _lastClock = clock;
             ComboIndex++;
             var kind = ComboIndex > Tuning.ComboLength ? SwingKind.Finisher : SwingKind.Basic;
+            BeginSwing(kind, time, clock, false);
+        }
+
+        private void BeginSwing(SwingKind kind, double time, BeatClock clock, bool forcePerfect)
+        {
             var grade = clock != null ? BeatJudge.Grade(clock, time) : BeatGrade.Miss;
-            int baseDamage = kind == SwingKind.Finisher ? Tuning.FinisherDamage : Tuning.BasicDamage;
+            if (forcePerfect) grade = BeatGrade.Perfect;
+            if (_perfectBonus > 0f) { grade = BeatGrade.Perfect; _perfectBonus = 0f; }
+            int baseDamage;
+            switch (kind)
+            {
+                case SwingKind.Finisher: baseDamage = Tuning.FinisherDamage; break;
+                case SwingKind.Spin: baseDamage = Tuning.SpinDamage; break;
+                case SwingKind.Plunge: baseDamage = Tuning.PlungeDamage; break;
+                default: baseDamage = Tuning.BasicDamage; break;
+            }
             int damage = (int)Math.Round(baseDamage * BeatJudge.DamageMultiplier(grade) + 0.0001, MidpointRounding.AwayFromZero);
             Current = new SwingInfo(ComboIndex, kind, Math.Max(1, damage), grade);
             SwingTime = 0f;
@@ -188,7 +253,7 @@ namespace GodsRhythm.Core.Combat
         public float HitStopFor(SwingInfo swing, bool killed)
         {
             if (killed) return Tuning.HitStopKill;
-            return swing.Kind == SwingKind.Finisher ? Tuning.HitStopFinisher : Tuning.HitStopNormal;
+            return swing.Kind != SwingKind.Basic ? Tuning.HitStopFinisher : Tuning.HitStopNormal;
         }
     }
 

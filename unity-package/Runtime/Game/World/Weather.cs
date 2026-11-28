@@ -319,7 +319,7 @@ namespace GodsRhythm.Game
                 _thunderAt = -1f;
                 // Placeholder thunder: existing thuds pitched far down, quiet.
                 Vector3 dir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-                GameAudio.Play(GameAudio.Sfx.Bonk, at + dir * 15f, _thunderVol, 0.32f);
+                GameAudio.Play(_thunderVol > thunderVolume * 0.8f ? GameAudio.Sfx.Thunder : GameAudio.Sfx.ThunderFar, at + dir * 15f, _thunderVol / Mathf.Max(0.01f, thunderVolume));
                 if (_thunderVol > thunderVolume * 0.8f)
                 {
                     var cam = ThirdPersonCamera.Instance;
@@ -329,7 +329,7 @@ namespace GodsRhythm.Game
             if (_thunder2At > 0f && now >= _thunder2At)
             {
                 _thunder2At = -1f;
-                GameAudio.Play(GameAudio.Sfx.Land, at, _thunderVol * 0.8f, 0.25f);
+                // (the thunder takes roll on by themselves)
             }
         }
 

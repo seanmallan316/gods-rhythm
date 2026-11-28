@@ -65,7 +65,7 @@ namespace GodsRhythm.Game
         }
 
         /// <summary>Small camera shake (for impacts). Amount in metres.</summary>
-        public void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
+        public void Shake(float amount) => _shake = Mathf.Max(_shake, amount * GameSettings.ShakeMultiplier);
 
         /// <summary>Temporary field-of-view widening in degrees (for rolls, boat surges).</summary>
         public void FovKick(float degrees) => _fovKick = Mathf.Max(_fovKick, degrees);
