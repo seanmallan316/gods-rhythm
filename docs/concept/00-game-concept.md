@@ -40,34 +40,39 @@ Everything else is original: the story, characters, world, music and designs.
 - **Listening mode:** hold a button to hear a creature's or object's song. Its notes appear as a helix over it, and you can repeat or answer it. This drives the puzzles and the "restore" mechanic.
 - **Rhythm layer in combat:** the world has a pulse that you hear in the music. Actions on the beat get small bonuses, such as stronger hits, wider parry windows and faster recovery. Off-beat play is never punished, so the game stays accessible.
 
-## Story outline (original; first draft for Sean to shape)
+## Story outline (original; draft 2)
 
-**Act 1: The Quiet Island**
-- **Asa** (a Hebrew name meaning "healer") is a young fisher on a small island. Asa can faintly hear songs no one else hears.
-- At the island's harvest festival, a grey fog rolls in. The island's old song-tree falls silent and the colour drains from the land.
-- In the silence, Asa hears something singing *from the ground*. It leads to the buried Helix.
-- Asa meets **Selah**, a small glowing spirit. Its name is the musical pause marked in the Psalms. Selah can only speak in the rests between notes.
+**Act 1: The Vision**
+- **Asa** (a Hebrew name meaning "healer") is a boy who fishes off a small island with his family.
+- **The vision:** one night Asa has a vision in his sleep.
+  - He sees creation sung into being.
+  - He sees the song written into the blood of every living thing as a shining double strand.
+  - He sees a dark figure pulling the songs out of the islands one by one.
+  - A voice tells him where the Helix lies buried, and that he must carry it to the three Singers.
+- **The silence arrives:** the next day, at the island's harvest festival, a grey fog rolls in. The island's old song-tree falls silent and the colour drains from the land, just as the vision showed.
+- **The Helix:** Asa follows the vision to the place it showed him and digs up the Helix. When he holds it, he can hear the songs in living things.
+- **Guidance:** through the game, Asa's further dreams and visions are what point him to his next destination. They replace a talking companion.
 
-**Act 2: The Three Voices**
+**Act 2: The Three Singers**
 - Asa sets sail on a little boat with a sail painted like a musical stave.
-- The sea's islands once sang together in harmony. Three great voices held the world's song:
-  - **the Deep Voice**, the bass, beneath the sea
-  - **the Green Voice**, the tenor, in the forest isles
-  - **the High Voice**, the soprano, in the sky-reefs
-- Each voice has been silenced and locked inside a dungeon. Each dungeon teaches new Helix songs and tools.
+- The sea's islands once sang together in harmony, carried by three ancient Singers. Each has been silenced and imprisoned in a dungeon:
+  - **Tehom**, the bass. A towering, gentle keeper of the deep, imprisoned beneath the sea. His name is the Hebrew word for "the deep" in Genesis 1:2.
+  - **Ilan**, the tenor. A tall, weathered keeper of the forest isles, sealed inside a petrified grove. His name is Hebrew for "tree".
+  - **Liora**, the soprano. A keeper of the sky-reefs, caged above the clouds. Her name is Hebrew for "my light".
+- Freeing each Singer restores their region's colour and song, and teaches Asa a new Helix song and tool.
 
 **The antagonist: the Unsung**
 - He was once the greatest singer in the Maker's choir.
 - He wanted to be the composer instead of a voice, so he is gathering every stolen song into a vast **Silent Organ**, to replay creation in his own tune.
 
 **Act 3: The Organ in the Storm**
-- With the three voices restored, Asa sails into a permanent storm to reach the Silent Organ.
+- With the three Singers free, Asa has a final vision and sails into a permanent storm to reach the Silent Organ.
 
 **Ending**
-- Asa doesn't overpower the Unsung. Asa plays the song first written in the Unsung's own blood.
-- He is offered restoration, and the stolen songs return to creation.
+- Asa doesn't overpower the Unsung. He plays the song first written in the Unsung's own blood.
+- The Unsung is offered restoration, and the stolen songs return to creation.
 
-**Themes:** every life matters and carries meaning; what is lost can be restored; humility versus pride.
+**Themes:** every life matters and carries meaning; what is lost can be restored; humility versus pride; following God's calling.
 
 ## Art direction
 - **Style:** cel-shaded and storybook-like, with bold shapes, big expressive faces, flat colour bands and clean outlines.
@@ -96,7 +101,7 @@ Everything else is original: the story, characters, world, music and designs.
 - `docs/archive/cobalt-public-research.md` is earlier research for a shelved Cobalt-inspired project.
 
 ## Open questions for Sean
-- Hero: Asa as named? Boy, girl, or player's choice?
+- Hero name: keep Asa?
 - Tone: how openly Biblical should dialogue be, versus parable-like?
 - How big a role should rhythm play in combat: light bonuses (current plan) or a full rhythm-action layer?
 - Any music style preferences for the score?
