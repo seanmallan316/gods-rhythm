@@ -121,7 +121,7 @@ namespace GodsRhythm.EditorTools
 
             // ---------------- Boat at the shore (east side, downwind)
             Vector3 shore = FindShore(gen, island.transform, Vector3.right);
-            BuildBoat(m, shore + Vector3.right * 2.5f);
+            BuildBoat(m, shore + Vector3.right * 5f);
 
             // ---------------- Player
             var player = BuildPlayer(m, spawn + Vector3.up * 0.05f);
@@ -351,10 +351,21 @@ namespace GodsRhythm.EditorTools
             };
             for (int i = 0; i < blocks.Length; i++)
             {
-                var p = start + new Vector3(i * 3.2f, 0f, 0f);
-                p = Ground(gen, island, p);
-                var b = Prim(PrimitiveType.Cube, "Ledge " + blocks[i].label, parent, p + Vector3.up * (blocks[i].h * 0.5f - 0.3f),
-                    new Vector3(2.4f, blocks[i].h + 0.6f, 2.4f), m.Stone, collider: true);
+                var local = island.InverseTransformPoint(start) + new Vector3(i * 3.2f, 0f, 0f);
+                // Measure the ground under the block's footprint: top height is set from the highest
+                // corner (so the labelled height is true there) and the block reaches down to the lowest.
+                float hi = float.MinValue, lo = float.MaxValue;
+                for (int cx = -1; cx <= 1; cx++)
+                    for (int cz = -1; cz <= 1; cz++)
+                    {
+                        float g = gen.HeightAt(local.x + cx * 1.2f, local.z + cz * 1.2f);
+                        hi = Mathf.Max(hi, g); lo = Mathf.Min(lo, g);
+                    }
+                var p = island.TransformPoint(new Vector3(local.x, hi, local.z));
+                float bottom = lo - hi - 0.3f; // relative to p
+                float height = blocks[i].h - bottom;
+                var b = Prim(PrimitiveType.Cube, "Ledge " + blocks[i].label, parent, p + Vector3.up * (bottom + height * 0.5f),
+                    new Vector3(2.4f, height, 2.4f), m.Stone, collider: true);
                 Label(parent, blocks[i].label, p + new Vector3(0f, blocks[i].h + 0.9f, -1.3f));
             }
         }
@@ -379,7 +390,9 @@ namespace GodsRhythm.EditorTools
         {
             // A lookout pillar only reachable once the Song of Roots grows a ramp of leaves.
             var basePos = Ground(gen, island, new Vector3(-16f, 0f, -12f));
-            var pillar = Prim(PrimitiveType.Cylinder, "Lookout Pillar", null, basePos + Vector3.up * 2f, new Vector3(3f, 2.4f, 3f), m.Stone, collider: true);
+            var pillar = Prim(PrimitiveType.Cylinder, "Lookout Pillar", null, basePos + Vector3.up * 2f, new Vector3(3f, 2.4f, 3f), m.Stone, collider: false);
+            // Flat-topped collider (a primitive cylinder gets a domed capsule collider).
+            pillar.gameObject.AddComponent<MeshCollider>().convex = true;
             pillar.gameObject.isStatic = true;
             Label(null, "Play the Song of Roots here\n(learn it from the stone)", basePos + new Vector3(0f, 5.4f, 0f));
 
@@ -417,8 +430,7 @@ namespace GodsRhythm.EditorTools
             Prim(PrimitiveType.Cube, "Club", body, new Vector3(0.55f, 0.8f, 0.3f), new Vector3(0.15f, 0.15f, 0.9f), m.WoodDark);
             var husk = go.AddComponent<SilentHusk>();
             husk.bodyRenderers = body.GetComponentsInChildren<Renderer>();
-            // First renderer drives the squash animation: use the body root via the torso's parent.
-            husk.bodyRenderers[0] = torso.GetComponent<Renderer>();
+            husk.body = body;
             go.AddComponent<LockOnTarget>().markerHeight = 2.1f;
         }
 

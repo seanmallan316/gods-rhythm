@@ -25,7 +25,15 @@ namespace GodsRhythm.Game
 
         private void Awake() => Place = new SongOfPlace(zoneId, startingSong);
         private void OnEnable() => Zones.Add(this);
-        private void OnDisable() => Zones.Remove(this);
+        private void OnDisable()
+        {
+            Zones.Remove(this);
+            if (Zones.Count == 0)
+            {
+                _globalSilence = 0f;
+                Shader.SetGlobalFloat(SilenceId, 0f); // don't leave the editor grey after Play
+            }
+        }
 
         private void Update() => Place.Tick(Time.deltaTime);
 

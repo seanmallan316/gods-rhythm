@@ -34,11 +34,13 @@ namespace GodsRhythm.Game
         public float windUpTime = 0.7f;
         public float strikeTime = 0.25f;
         public float recoverTime = 0.6f;
-        public float strikeReach = 2.2f;
+        public float strikeReach = 2.9f;
         [Tooltip("Parry window, relative to wind-up start (seconds).")]
         public float parryStart = 0.35f;
         public float parryEnd = 0.7f;
         public Renderer[] bodyRenderers = new Renderer[0];
+        [Tooltip("Root of the visual body (animated for telegraphs).")]
+        public Transform body;
 
         public State Current { get; private set; } = State.Idle;
 
@@ -245,8 +247,7 @@ namespace GodsRhythm.Game
 
         private void AnimateBody()
         {
-            if (bodyRenderers.Length == 0) return;
-            var body = bodyRenderers[0].transform;
+            if (body == null) return;
             Vector3 scale = Vector3.one;
             float tilt = 0f;
             switch (Current)
@@ -256,7 +257,7 @@ namespace GodsRhythm.Game
                 case State.Strike: tilt = 30f; break;
                 case State.Stagger: tilt = -15f + Mathf.Sin(_stateTime * 30f) * 6f; break;
             }
-            body.localScale = Vector3.Lerp(body.localScale, Vector3.Scale(new Vector3(0.9f, 1.1f, 0.9f), scale), 1f - Mathf.Exp(-15f * Time.deltaTime));
+            body.localScale = Vector3.Lerp(body.localScale, scale, 1f - Mathf.Exp(-15f * Time.deltaTime));
             body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(tilt, 0f, 0f), 1f - Mathf.Exp(-15f * Time.deltaTime));
         }
 

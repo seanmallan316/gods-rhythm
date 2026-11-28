@@ -111,8 +111,9 @@ namespace GodsRhythm.Game
             else if (Time.unscaledTime - _lastLookTime > recenterDelay)
             {
                 // Drift behind the player while they move.
-                Vector3 vel = target.forward;
                 var mover = target.GetComponent<PlayerController>();
+                // The player's root never rotates; its visual child faces the run direction.
+                Vector3 vel = (!OnBoat && mover != null && mover.visual != null) ? mover.visual.forward : target.forward;
                 float speed = mover != null ? mover.HorizontalSpeed : 0f;
                 if (OnBoat) speed = 5f;
                 if (speed > 1.5f)

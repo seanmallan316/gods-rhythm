@@ -49,7 +49,9 @@ namespace GodsRhythm.Game
             var input = GameInput.Current;
             var session = GameSession.Instance;
 
-            if (input.AttackPressed && !input.HelixHeld && !_player.InputLocked)
+            // The click that captures the mouse shouldn't also swing.
+            bool attack = input.AttackPressed && (GameInput.CursorLocked || input.UsingGamepad);
+            if (attack && !input.HelixHeld && !_player.InputLocked)
             {
                 double now = AudioSettings.dspTime;
                 // A parry takes priority when an enemy attack is inside its window.
@@ -75,6 +77,7 @@ namespace GodsRhythm.Game
             Vector3 center = transform.position + Vector3.up * 0.8f + fwd * (reach * 0.5f);
             int n = Physics.OverlapSphereNonAlloc(center, reach * 0.75f, _overlap, hitMask, QueryTriggerInteraction.Collide);
             bool any = false;
+            bool touched = false;
             bool killed = false;
             for (int i = 0; i < n; i++)
             {
@@ -85,15 +88,17 @@ namespace GodsRhythm.Game
                 Vector3 to = c.transform.position - transform.position;
                 to.y = 0f;
                 if (Vector3.Angle(fwd, to) > arcDegrees * 0.5f && to.magnitude > 0.6f) continue;
+                touched = true;
                 if (hittable.TakeHit(Combo.Current.Damage, transform.position, Combo.Current, out bool k))
                 {
                     any = true;
                     killed |= k;
                 }
             }
+            // One contact per swing, even if it was blocked (otherwise the next frame gets through).
+            if (touched) Combo.RegisterHit();
             if (any)
             {
-                Combo.RegisterHit();
                 GameAudio.Play(GameAudio.Sfx.Hit, transform.position, 1f, Combo.Current.Grade == BeatGrade.Perfect ? 1.25f : 1f);
                 ThirdPersonCamera.Instance?.Shake(Combo.Current.Kind == SwingKind.Finisher ? 0.12f : 0.05f);
                 StartCoroutine(HitStop(Combo.HitStopFor(Combo.Current, killed)));
@@ -108,7 +113,7 @@ namespace GodsRhythm.Game
             float prev = Time.timeScale;
             Time.timeScale = 0.02f;
             yield return new WaitForSecondsRealtime(seconds);
-            Time.timeScale = prev <= 0.02f ? 1f : prev;
+            Time.timeScale = HUD.IsMenuOpen ? 0f : (prev <= 0.02f ? 1f : prev);
             _hitStopping = false;
         }
 

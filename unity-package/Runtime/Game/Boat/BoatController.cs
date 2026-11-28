@@ -45,7 +45,7 @@ namespace GodsRhythm.Game
 
             if (!Occupied)
             {
-                if (player != null && !player.IsOnBoat && input.InteractPressed &&
+                if (player != null && !player.IsOnBoat && !player.IsClimbing && input.InteractPressed &&
                     Vector3.Distance(player.transform.position, transform.position) < boardRange)
                     Board(player);
             }

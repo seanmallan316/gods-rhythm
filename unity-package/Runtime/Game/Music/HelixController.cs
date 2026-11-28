@@ -94,19 +94,29 @@ namespace GodsRhythm.Game
                     if (pc != null) pc.Health.Heal(4);
                     break;
                 case SongEffect.Calm:
-                    if (OceanSystem.Instance != null) StartCoroutine(CalmSea());
+                    if (OceanSystem.Instance != null)
+                    {
+                        if (_calmRoutine != null) StopCoroutine(_calmRoutine);
+                        else _seaScaleBeforeCalm = OceanSystem.Instance.waveScale;
+                        _calmRoutine = StartCoroutine(CalmSea());
+                    }
                     break;
             }
         }
 
+        private Coroutine _calmRoutine;
+        private float _seaScaleBeforeCalm = 1f;
+
         private System.Collections.IEnumerator CalmSea()
         {
             var ocean = OceanSystem.Instance;
-            float start = ocean.waveScale;
-            for (float t = 0f; t < 2f; t += Time.deltaTime) { ocean.waveScale = Mathf.Lerp(start, 0.25f, t / 2f); yield return null; }
+            float from = ocean.waveScale;
+            float original = _seaScaleBeforeCalm;
+            for (float t = 0f; t < 2f; t += Time.deltaTime) { ocean.waveScale = Mathf.Lerp(from, 0.25f, t / 2f); yield return null; }
             yield return new WaitForSeconds(30f);
-            for (float t = 0f; t < 4f; t += Time.deltaTime) { ocean.waveScale = Mathf.Lerp(0.25f, start, t / 4f); yield return null; }
-            ocean.waveScale = start;
+            for (float t = 0f; t < 4f; t += Time.deltaTime) { ocean.waveScale = Mathf.Lerp(0.25f, original, t / 4f); yield return null; }
+            ocean.waveScale = original;
+            _calmRoutine = null;
         }
     }
 }

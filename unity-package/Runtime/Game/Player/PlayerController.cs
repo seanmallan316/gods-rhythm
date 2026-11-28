@@ -42,6 +42,10 @@ namespace GodsRhythm.Game
         private bool _climbing;
         private float _hurtTimer;
         private PlayerVisual _visualFx;
+        private bool _pendingJump, _pendingRoll;
+        private Vector3 _prevStepPos, _currStepPos;
+
+        public bool IsClimbing => _climbing;
 
         private void Awake()
         {
@@ -60,8 +64,9 @@ namespace GodsRhythm.Game
             Motor.Jumped += () => { if (_visualFx != null) _visualFx.Stretch(); GameAudio.Play(GameAudio.Sfx.Jump, transform.position); };
             Motor.Rolled += () => { if (_visualFx != null) _visualFx.Roll(Motor.Tuning.RollDuration); ThirdPersonCamera.Instance?.FovKick(4f); GameAudio.Play(GameAudio.Sfx.Roll, transform.position); };
             Motor.Bonked += () => { ThirdPersonCamera.Instance?.Shake(0.15f); GameAudio.Play(GameAudio.Sfx.Bonk, transform.position); };
-            Motor.Drowned += () => TakeDamage(2, Vector3.zero);
+            Motor.Drowned += () => { TakeDamage(2, Vector3.zero); Respawn(); };
             Health.Died += () => StartCoroutine(RespawnAfterDeath());
+            _prevStepPos = _currStepPos = transform.position;
         }
 
         private void OnDestroy()
@@ -73,7 +78,14 @@ namespace GodsRhythm.Game
         {
             Health.Tick(Time.deltaTime);
             if (_hurtTimer > 0f) _hurtTimer -= Time.deltaTime;
-            if (IsOnBoat || _climbing) { HorizontalSpeed = 0f; return; }
+            if (IsOnBoat || _climbing)
+            {
+                HorizontalSpeed = 0f;
+                _pendingJump = _pendingRoll = false;
+                if (visual != null) visual.localPosition = Vector3.zero;
+                _prevStepPos = _currStepPos = transform.position;
+                return;
+            }
 
             var raw = GameInput.Current;
             if (InputLocked || HUD.IsMenuOpen) raw = default;
@@ -100,16 +112,30 @@ namespace GodsRhythm.Game
             }
             if (_hurtTimer > 0f) { input.Move = Float2.Zero; input.JumpPressed = false; input.RollPressed = false; }
 
+            // Presses are latched until a 60 Hz step uses them, so none are lost at high frame rates.
+            _pendingJump |= input.JumpPressed;
+            _pendingRoll |= input.RollPressed;
+            if (InputLocked || HUD.IsMenuOpen) _pendingJump = _pendingRoll = false;
+
             _accumulator += Mathf.Min(Time.deltaTime, 0.1f);
-            bool first = true;
             while (_accumulator >= StepDt)
             {
                 _accumulator -= StepDt;
                 var stepInput = input;
-                if (!first) { stepInput.JumpPressed = false; stepInput.RollPressed = false; }
-                first = false;
+                stepInput.JumpPressed = _pendingJump;
+                stepInput.RollPressed = _pendingRoll;
+                _pendingJump = _pendingRoll = false;
+                _prevStepPos = transform.position;
                 FixedStep(stepInput);
+                _currStepPos = transform.position;
                 if (_climbing || IsOnBoat) break;
+            }
+
+            // Interpolate the visual between physics steps so movement is smooth above 60 fps.
+            if (visual != null && !_climbing && !IsOnBoat)
+            {
+                Vector3 smooth = Vector3.Lerp(_prevStepPos, _currStepPos, Mathf.Clamp01(_accumulator / StepDt));
+                visual.position = smooth;
             }
 
             if (visual != null)
@@ -137,7 +163,17 @@ namespace GodsRhythm.Game
                 v.y = (wantY - transform.position.y) / StepDt * 0.25f;
             }
 
+            // Press down hard enough to stay glued to slopes up to the slope limit (stops false auto-jumps downhill).
+            var st = Motor.State;
+            if ((st == MoveState.Grounded || st == MoveState.Skid || st == MoveState.Roll || st == MoveState.Landing) && v.y <= 0f)
+            {
+                float hs = new Vector2(v.x, v.z).magnitude;
+                v.y = -Mathf.Max(2f, hs * Mathf.Tan(Controller.slopeLimit * Mathf.Deg2Rad));
+            }
+
             if (Controller.enabled) Controller.Move(v * StepDt);
+            if (st == MoveState.Grounded || st == MoveState.Skid || st == MoveState.Roll || st == MoveState.Landing)
+                v.y = Mathf.Max(v.y, -2f); // don't report the glue force as real velocity
             Velocity = v;
             HorizontalSpeed = new Vector2(v.x, v.z).magnitude;
 
@@ -188,12 +224,10 @@ namespace GodsRhythm.Game
             // Deep water: sea surface well above the feet and no ground close below.
             if (OceanSystem.Instance != null)
             {
-                float sea = OceanSystem.Instance.HeightAt(feet);
-                if (sea - feet.y > 1.15f || (Motor.State == MoveState.Swimming && sea - feet.y > 0.8f))
-                {
-                    bool groundNear = Physics.Raycast(feet + Vector3.up * 0.1f, Vector3.down, 0.5f, groundMask, QueryTriggerInteraction.Ignore);
-                    probe.InDeepWater = !groundNear || Motor.State == MoveState.Swimming && !probe.Grounded;
-                }
+                // Decide on depth alone, with hysteresis so the swim state doesn't flicker at the waterline.
+                float depth = OceanSystem.Instance.HeightAt(feet) - feet.y;
+                probe.InDeepWater = depth > 0.95f ||
+                                    (Motor.State == MoveState.Swimming && depth > 0.75f && !probe.Grounded);
             }
             return probe;
         }
@@ -228,6 +262,7 @@ namespace GodsRhythm.Game
                 yield return null;
             }
             transform.position = end;
+            _prevStepPos = _currStepPos = end;
             Controller.enabled = true;
             _climbing = false;
             Motor.FinishLedgeAction();
@@ -298,6 +333,7 @@ namespace GodsRhythm.Game
         {
             Controller.enabled = false;
             transform.position = _lastSafePosition + Vector3.up * 0.1f;
+            _prevStepPos = _currStepPos = transform.position;
             Controller.enabled = true;
             Motor.Teleport(_lastSafeYaw * Mathf.Deg2Rad);
         }
@@ -316,13 +352,15 @@ namespace GodsRhythm.Game
 
         public void EnterBoat(Transform seat)
         {
+            StopAllCoroutines();
+            _climbing = false;
             IsOnBoat = true;
             SetLockTarget(null);
             Controller.enabled = false;
             transform.SetParent(seat, worldPositionStays: false);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
-            if (visual != null) visual.localRotation = Quaternion.identity;
+            if (visual != null) { visual.localRotation = Quaternion.identity; visual.localPosition = Vector3.zero; }
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.OnBoat = true;
         }
 
@@ -333,6 +371,7 @@ namespace GodsRhythm.Game
             transform.rotation = Quaternion.identity;
             Controller.enabled = true;
             Motor.Teleport(yawDegrees * Mathf.Deg2Rad);
+            _prevStepPos = _currStepPos = transform.position;
             IsOnBoat = false;
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.OnBoat = false;
         }

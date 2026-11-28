@@ -107,6 +107,8 @@ Then tell Claude in the chat. Claude can then read Unity's error log, fix proble
 | No **God's Rhythm** menu | The package didn't load. Check Package Manager → **In Project** for "God's Rhythm". If it's missing, repeat Step 4. If it's there, look in the Console for red errors. |
 | "Enter Safe Mode?" when opening the project | Choose **Ignore**, then send Claude the Console errors. |
 | It runs slowly | Go to **Edit → Project Settings → Quality** and pick a lower level such as "Mobile" or "Balanced". Also make the Game view window smaller. |
+| Black cartoon outlines are missing | In the Project window, search `t:UniversalRendererData`, select the renderer, and set **Depth Priming Mode** to **Disabled**. |
+| Floating sign text shows through hills | This is a known placeholder issue with the built-in sign font. It's harmless, and the signs get replaced later. |
 | The camera won't turn | Click inside the Game view. Esc frees the mouse again. |
 | You fall off the world | You're placed back automatically where you last stood on solid ground. |
 
