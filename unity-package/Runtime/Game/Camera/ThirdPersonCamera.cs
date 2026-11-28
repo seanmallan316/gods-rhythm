@@ -41,6 +41,7 @@ namespace GodsRhythm.Game
         private Vector3 _smoothedFocus;
         private float _shake;
         private float _fovKick;
+        private float _extraDist;
         private Camera _cam;
 
         public float Yaw => _yaw;
@@ -69,6 +70,29 @@ namespace GodsRhythm.Game
         /// <summary>Temporary field-of-view widening in degrees (for rolls, boat surges).</summary>
         public void FovKick(float degrees) => _fovKick = Mathf.Max(_fovKick, degrees);
 
+        // ---- Cinematic shots (boss intros): the camera leaves the player for a framed shot, then blends back.
+        private Transform _cineSubject;
+        private Vector3 _cineOffset, _cineEndOffset;
+        private float _cineLookHeight, _cineStart, _cineDuration;
+        private Vector3 _cinePos;
+        private Quaternion _cineRot;
+        private float _cineBlend; // 0 = gameplay camera, 1 = cinematic
+        public bool InCinematic => _cineSubject != null && Time.unscaledTime < _cineStart + _cineDuration;
+
+        /// <summary>
+        /// Frame a subject for a moment: the camera glides from startOffset to endOffset (in the subject's
+        /// local space) while looking at lookHeight above it, then eases back to the player.
+        /// </summary>
+        public void PlayCinematic(Transform subject, Vector3 startOffset, Vector3 endOffset, float lookHeight, float duration)
+        {
+            _cineSubject = subject;
+            _cineOffset = startOffset;
+            _cineEndOffset = endOffset;
+            _cineLookHeight = lookHeight;
+            _cineStart = Time.unscaledTime;
+            _cineDuration = duration;
+        }
+
         /// <summary>Converts a stick/WASD vector into a world-space direction relative to the camera.</summary>
         public Vector3 CameraRelative(Vector2 move)
         {
@@ -94,19 +118,25 @@ namespace GodsRhythm.Game
             }
 
             Vector3 focus = target.position + Vector3.up * height;
+            float extraDist = 0f;
 
             if (lockTarget != null)
             {
-                // Look past the player toward the target.
+                // Look past the player toward the target. Big targets (a boss) pull the camera back and up
+                // so both Asa and the whole enemy stay in frame.
+                var lt = lockTarget.GetComponent<LockOnTarget>();
+                float size = lt != null ? Mathf.Max(1f, lt.markerHeight) : 2f;
+                float big = Mathf.Clamp01((size - 2.2f) / 2f);
                 Vector3 to = lockTarget.position - target.position;
                 to.y = 0f;
                 if (to.sqrMagnitude > 0.01f)
                 {
                     float want = Quaternion.LookRotation(to).eulerAngles.y;
                     _yaw = Mathf.MoveTowardsAngle(_yaw, want, 360f * dt);
-                    _pitch = Mathf.MoveTowards(_pitch, defaultPitch + 4f, 60f * dt);
+                    _pitch = Mathf.MoveTowards(_pitch, defaultPitch + 4f + 8f * big, 60f * dt);
                 }
-                focus = Vector3.Lerp(focus, lockTarget.position + Vector3.up * 1f, 0.3f);
+                focus = Vector3.Lerp(focus, lockTarget.position + Vector3.up * Mathf.Lerp(1f, size * 0.5f, big), Mathf.Lerp(0.3f, 0.42f, big));
+                extraDist = big * (3.5f + Mathf.Clamp(to.magnitude - 4f, 0f, 6f) * 0.3f);
             }
             else if (Time.unscaledTime - _lastLookTime > recenterDelay)
             {
@@ -126,7 +156,8 @@ namespace GodsRhythm.Game
 
             _smoothedFocus = Vector3.Lerp(_smoothedFocus, focus, 1f - Mathf.Exp(-followSharpness * dt));
 
-            float wantDist = OnBoat ? boatDistance : distance;
+            _extraDist = Mathf.Lerp(_extraDist, extraDist, 1f - Mathf.Exp(-3f * dt));
+            float wantDist = (OnBoat ? boatDistance : distance) + _extraDist;
             var rot = Quaternion.Euler(_pitch, _yaw, 0f);
             Vector3 dir = rot * Vector3.back;
 
@@ -155,7 +186,26 @@ namespace GodsRhythm.Game
                 _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.5f);
             }
 
-            transform.SetPositionAndRotation(pos, Quaternion.LookRotation(_smoothedFocus - pos));
+            Quaternion look = Quaternion.LookRotation(_smoothedFocus - pos);
+
+            // Cinematic shot, blended in and out over ~0.6 s.
+            bool cine = InCinematic && _cineSubject != null;
+            _cineBlend = Mathf.MoveTowards(_cineBlend, cine ? 1f : 0f, dt / 0.6f);
+            if (cine)
+            {
+                float u = Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - _cineStart) / Mathf.Max(0.01f, _cineDuration));
+                Vector3 off = Vector3.Lerp(_cineOffset, _cineEndOffset, u);
+                _cinePos = _cineSubject.TransformPoint(off);
+                _cineRot = Quaternion.LookRotation(_cineSubject.position + Vector3.up * _cineLookHeight - _cinePos);
+            }
+            if (_cineBlend > 0f)
+            {
+                float w = Mathf.SmoothStep(0f, 1f, _cineBlend);
+                pos = Vector3.Lerp(pos, _cinePos, w);
+                look = Quaternion.Slerp(look, _cineRot, w);
+            }
+
+            transform.SetPositionAndRotation(pos, look);
 
             if (_cam != null)
             {

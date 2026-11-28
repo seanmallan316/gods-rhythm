@@ -199,9 +199,20 @@ namespace GodsRhythm.Game
             return true;
         }
 
+        /// <summary>Freed state from a save: no effects or rewards.</summary>
+        public void SetFreedImmediate()
+        {
+            if (Current == State.Freed) return;
+            if (_orb != null) { _orb.Pop(); _orb = null; }
+            Enter(State.Freed);
+            if (_lock != null) _lock.enabled = false;
+            SetSaturation(1.2f);
+        }
+
         private IEnumerator Free()
         {
             Enter(State.Freed);
+            Pickup.Spawn(transform.position, Pickup.IsPlayerHurt() ? PickupKind.Heart : PickupKind.SongShard);
             if (_lock != null) _lock.enabled = false;
             if (_orb != null) { _orb.Pop(); _orb = null; }
             GameAudio.Play(GameAudio.Sfx.Restore, transform.position, 0.8f, 1.2f);

@@ -40,7 +40,7 @@ namespace GodsRhythm.Game
 
         private void Update()
         {
-            var input = HUD.IsMenuOpen ? default : GameInput.Current;
+            var input = (HUD.IsMenuOpen || DialogueBox.IsOpen) ? default : GameInput.Current;
             var player = PlayerController.Instance;
 
             if (!Occupied)

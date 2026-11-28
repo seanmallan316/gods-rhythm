@@ -1,4 +1,6 @@
-// God's Rhythm - stylized toon ocean with Gerstner waves (shared with C# buoyancy).
+// God's Rhythm - ocean with Gerstner waves (shared with C# buoyancy), toon light bands plus realistic
+// detail: wind-aligned chop normals, sky fresnel reflection, subsurface wave backs, sun glitter, whitecaps.
+// The chop / glitter / whitecaps are shading only; vertex displacement is exactly the CPU-mirrored model.
 // Unity 6 / URP 17. SRP-Batcher compatible.
 // Rendered in the Transparent queue (opaque output, ZWrite On) so that the camera depth
 // texture it samples for shoreline foam / depth colour does not contain the water itself.
@@ -38,6 +40,36 @@ Shader "GodsRhythm/Ocean"
         _FoamScale ("Foam Pattern Scale (cells per m)", Float) = 0.6
         _FoamSpeed ("Foam Animation Speed", Float) = 0.8
         _FoamDistortion ("Foam Swirl Distortion", Range(0, 3)) = 1.2
+
+        [Header(Detail Chop)]
+        _DetailStrength ("Detail Normal Strength", Range(0, 2)) = 0.7
+        _DetailScale ("Detail Wave Scale (cells per m)", Float) = 0.45
+        _DetailSpeed ("Detail Scroll Speed", Range(0, 3)) = 1
+        _DetailChop ("Detail Choppiness", Range(0, 1)) = 0.55
+        _DetailWindStretch ("Detail Wind Stretch", Range(1, 4)) = 2
+        _DiffuseDetail ("Detail In Light Bands", Range(0, 1)) = 0.3
+
+        [Header(Realistic Reflection)]
+        _SkyZenithColor ("Reflected Zenith Colour", Color) = (0.24, 0.50, 0.92, 1)
+        _EnvReflection ("Skybox Reflection Probe Blend", Range(0, 1)) = 0.5
+
+        [Header(Subsurface)]
+        _SSSColor ("Subsurface Colour", Color) = (0.08, 0.72, 0.62, 1)
+        _SSSStrength ("Subsurface Strength", Range(0, 2)) = 0.6
+
+        [Header(Sun Glitter)]
+        _GlitterStrength ("Glitter Strength", Range(0, 6)) = 2.5
+        _GlitterScale ("Glitter Cells per m", Float) = 5
+        _GlitterSpread ("Glitter Facet Spread", Range(0, 1)) = 0.35
+        _GlitterSpeed ("Glitter Twinkle Rate", Float) = 5
+        _SunStreak ("Sun Path Strength", Range(0, 3)) = 0.6
+        _SunStreakPower ("Sun Path Sharpness", Range(16, 2048)) = 300
+
+        [Header(Whitecaps)]
+        _Whitecaps ("Whitecap Amount", Range(0, 1)) = 0.6
+        _WhitecapThreshold ("Whitecap Threshold", Range(0, 1)) = 0.66
+        _WhitecapSoftness ("Whitecap Softness", Range(0.001, 0.5)) = 0.12
+        _FoamStreaks ("Wind Foam Streaks", Range(0, 1)) = 0.4
     }
 
     SubShader
@@ -87,6 +119,26 @@ Shader "GodsRhythm/Ocean"
             float _FoamScale;
             float _FoamSpeed;
             float _FoamDistortion;
+            half  _DetailStrength;
+            float _DetailScale;
+            float _DetailSpeed;
+            half  _DetailChop;
+            float _DetailWindStretch;
+            half  _DiffuseDetail;
+            half4 _SkyZenithColor;
+            half  _EnvReflection;
+            half4 _SSSColor;
+            half  _SSSStrength;
+            half  _GlitterStrength;
+            float _GlitterScale;
+            float _GlitterSpread;
+            float _GlitterSpeed;
+            half  _SunStreak;
+            float _SunStreakPower;
+            half  _Whitecaps;
+            half  _WhitecapThreshold;
+            half  _WhitecapSoftness;
+            half  _FoamStreaks;
         CBUFFER_END
 
         // Object space -> world space -> Gerstner displacement in world space.
@@ -176,9 +228,27 @@ Shader "GodsRhythm/Ocean"
                 float3 positionWS = input.positionWS;
                 // Per-pixel analytic normal / crest data from the undisplaced position.
                 GRWaveSample wave = GR_SampleWaves(float3(input.baseXZ.x, 0.0, input.baseXZ.y));
-                half3 normalWS = half3(wave.normal);
                 half3 viewDirWS = GetWorldSpaceNormalizeViewDir(positionWS);
                 float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
+
+                // ---- Small wind-driven chop (normals only; the CPU wave model is untouched) ----
+                // World size of one pixel, used to fade detail that would only shimmer.
+                float2 baseXZ = input.baseXZ;
+                float fpX = length(ddx(baseXZ));
+                float fpY = length(ddy(baseXZ));
+                float footprint = sqrt(max(fpX * fpY, 1e-10));
+                float2 windV = GR_WindVector();
+                float windLen = length(windV);
+                float2 windDir = (windLen > 1e-4) ? windV / windLen : float2(0.70710678, 0.70710678);
+                float windStrength = saturate(GR_WindStrength());
+                GRDetailSample detail = GR_SampleDetailWaves(baseXZ, _Time.y, windDir, _DetailScale, _DetailSpeed,
+                                                             _DetailChop, _DetailWindStretch, footprint);
+                float detailAmt = _DetailStrength * lerp(0.75, 1.25, windStrength);
+                float3 nG = wave.normal;
+                float3 nDetail = normalize(nG + float3(-detail.slope.x, 0.0, -detail.slope.y) * detailAmt);
+                // Full detail for glints / reflection / refraction, a softened version for the toon light bands.
+                half3 normalWS = half3(nDetail);
+                half3 normalDiffuse = half3(normalize(lerp(nG, nDetail, (float)_DiffuseDetail)));
 
                 // ---- Depth difference (water thickness along the view ray) ----
                 float sceneEye = GR_SceneEyeDepth(SampleSceneDepth(screenUV));
@@ -203,17 +273,46 @@ Shader "GodsRhythm/Ocean"
                 Light mainLight = GetMainLight(shadowCoord, positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
                 // Cloud shadows only dim the water gently (as a band they turned into dark "reefs").
                 half cloud = lerp(1.0h, GR_CloudShadowAt(positionWS), 0.45h);
-                half ndl = saturate(dot(normalWS, mainLight.direction));
-                half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
+                half sunAtten = mainLight.shadowAttenuation * mainLight.distanceAttenuation;
+                half ndl = saturate(dot(normalDiffuse, mainLight.direction));
+                half lightAmount = ndl * sunAtten;
                 half band = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
                 half3 lightTint = lerp(_ShadowTint.rgb, mainLight.color, band);
 
                 half3 color = waterCol * lightTint * cloud;
-                color += waterCol * SampleSH(normalWS) * _AmbientStrength;
+                color += waterCol * SampleSH(normalDiffuse) * _AmbientStrength;
 
-                // ---- Fresnel sky tint ----
-                half fresnel = PositivePow(1.0h - saturate(dot(normalWS, viewDirWS)), _FresnelPower) * _HorizonStrength;
-                color = lerp(color, _HorizonColor.rgb * lerp(_ShadowTint.rgb, half3(1.0h, 1.0h, 1.0h), band), saturate(fresnel));
+                // ---- Subsurface: sunlight glowing through the thin backs of the waves ----
+                {
+                    half3 L = mainLight.direction;
+                    // Translucency (looking towards the sun through a wave), bent by the surface normal.
+                    half3 transDir = SafeNormalize(float3(L) + float3(normalWS) * 0.5);
+                    half trans = PositivePow(saturate(dot(viewDirWS, -transDir)), 4.0h);
+                    // Wave faces turned towards the sun pick up a little of it too.
+                    half2 Lxz = L.xz / max(length(L.xz), 1e-3h);
+                    half facing = saturate(dot(normalWS.xz, Lxz) * 3.0h) * 0.35h;
+                    half raised = (half)saturate(wave.height01 * 1.8 - 0.55 + (detail.height01 - 0.5) * 0.6);
+                    half sss = (trans + facing) * raised * _SSSStrength * sunAtten * cloud;
+                    color += _SSSColor.rgb * mainLight.color * sss;
+                }
+
+                // ---- Fresnel reflection of the sky ----
+                half fresnel = (0.02h + 0.98h * PositivePow(1.0h - saturate(dot(normalWS, viewDirWS)), _FresnelPower)) * _HorizonStrength;
+                float3 reflDir = reflect(-float3(viewDirWS), float3(normalWS));
+                reflDir.y = abs(reflDir.y); // ripples facing away mirror the sky above, never the sea floor
+                reflDir = normalize(reflDir);
+                // Analytic sky: horizon haze to zenith blue (same curve as the sky shader), plus the sun's glow.
+                half zenithW = (half)(1.0 - pow(1.0 - saturate(reflDir.y), 5.0));
+                half3 skyRefl = lerp(_HorizonColor.rgb, _SkyZenithColor.rgb, zenithW);
+                skyRefl += mainLight.color * (half)(pow(saturate(dot(reflDir, float3(mainLight.direction))), 8.0) * 0.25) * cloud;
+                // Blend in the real skybox (reflection probe) when one exists; a black / unbaked probe is ignored.
+                if (_EnvReflection > 0.001h)
+                {
+                    half3 env = GlossyEnvironmentReflection(half3(reflDir), 0.12h, 1.0h);
+                    half envLum = dot(env, half3(0.2126h, 0.7152h, 0.0722h));
+                    skyRefl = lerp(skyRefl, env, _EnvReflection * saturate(envLum * 8.0h));
+                }
+                color = lerp(color, skyRefl * lerp(_ShadowTint.rgb, half3(1.0h, 1.0h, 1.0h), max(band, 0.35h)), saturate(fresnel));
 
                 // ---- Clear shallows: see the (refracted) sea floor through thin water ----
                 if (_Refraction > 0.001h && depthDiff < 30.0)
@@ -229,15 +328,17 @@ Shader "GodsRhythm/Ocean"
                     color = lerp(color, floorCol, clarity);
                 }
 
-                // ---- Stepped sun highlight ----
-                half3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
-                half ndh = saturate(dot(normalWS, halfDir));
-                half spec = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
-                // Break the stepped glint into glitter: on its own the toon highlight forms large, flat
-                // white shapes (they read as foam blobs) wherever the waves face the sun's reflection.
-                float sparkle = GR_ValueNoise(input.baseXZ * 9.0 + float2(_Time.y * 1.6, -_Time.y * 1.1));
-                sparkle *= GR_ValueNoise(input.baseXZ * 3.7 - float2(_Time.y * 0.7, _Time.y * 1.2));
-                spec *= (half)smoothstep(0.32, 0.5, sparkle);
+                // ---- Sun: a soft path of light plus sharp twinkling glitter ----
+                float3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
+                float ndh = saturate(dot(nDetail, halfDir));
+                // Sun path (Blinn-Phong); it widens where the chop was filtered away so the far sea still
+                // carries a road of light instead of a single mirror dot.
+                float streakPow = max(_SunStreakPower * lerp(1.0, 0.12, detail.lost), 4.0);
+                half streak = (half)(pow(ndh, streakPow) * _SunStreak);
+                // Glitter: random facets on top of the chop; threshold / softness reuse the highlight settings.
+                half glitter = (half)GR_SunGlitter(baseXZ, _Time.y, nDetail, halfDir, _GlitterScale, _GlitterSpread,
+                                                   _GlitterSpeed, 1.0 - _SpecSize, _SpecSoftness, footprint);
+                half spec = (streak + glitter * _GlitterStrength) * sunAtten * cloud;
                 color += _SpecColor.rgb * mainLight.color * spec;
 
                 // ---- Foam ----
@@ -275,7 +376,34 @@ Shader "GodsRhythm/Ocean"
                 float fleck = min(crestAmount, 0.42);
                 float crestFoam = smoothstep(1.0 - fleck - baa, 1.0 - fleck + baa, blob) * saturate(crestAmount * 20.0);
 
-                float foam = max(shoreFoam, crestFoam) * distFade;
+                // Whitecaps: breaking crests, more of them in a stronger wind. The small chop lifts some
+                // crests over the threshold so the caps have ragged, living edges. As the cap grows, more
+                // of a bubbly / streaky breakup pattern turns white (solid core, torn edges).
+                float2 windAcross = float2(-windDir.y, windDir.x);
+                float2 sp = float2(dot(baseXZ, windDir), dot(baseXZ, windAcross));
+                float capPatch = smoothstep(0.3, 0.7, GR_FBM(baseXZ * 0.05 + float2(t * 0.021, -t * 0.013) + 23.0));
+                float capMetric = crestMetric + (detail.height01 - 0.5) * 0.25;
+                // height01 is normalised, so scale by the real wave size: calm (or flat) seas get no caps.
+                float seaState = saturate(wave.amplitudeSum * 1.25) * _Whitecaps * lerp(0.4, 1.0, windStrength);
+                float capBase = GR_Band((half)capMetric, _WhitecapThreshold, _WhitecapSoftness)
+                              * seaState * lerp(0.35, 1.0, capPatch);
+                // Streaks lie along the wind (slow along it, fast across it) and drift downwind.
+                float streakN = GR_ValueNoise(float2(sp.x * 0.12 - t * 0.12, sp.y * 1.6));
+                // Far away the foam cells are sub-pixel noise: let the low-frequency streaks shape the caps there.
+                float capPattern = lerp(0.55, pattern, distFade);
+                float breakup = saturate(capPattern * 0.55 + streakN * 0.45);
+                float capAA = max(fwidth(breakup), 1e-3);
+                float whitecap = smoothstep(1.02 - capBase - capAA, 1.2 - capBase + capAA, breakup);
+                // Wind streaks: thin trails of old foam left behind the caps.
+                float streakFine = GR_ValueNoise(float2(sp.x * 0.25 - t * 0.12, sp.y * 4.0) + 41.0);
+                float streakAA = 1.0 - smoothstep(0.15, 0.5, footprint * 4.0);
+                float trail = smoothstep(0.58, 0.85, streakFine) * (0.5 + 0.5 * capPattern)
+                            * GR_Band((half)capMetric, _WhitecapThreshold - 0.2h, 0.15h) * capPatch
+                            * _FoamStreaks * saturate(wave.amplitudeSum * 1.25) * lerp(0.4, 1.0, windStrength) * 0.6 * streakAA;
+                float capFade = 1.0 - saturate((input.eyeDepth - 140.0) / 260.0);
+                float caps = max(whitecap, trail) * capFade;
+
+                float foam = max(max(shoreFoam, crestFoam) * distFade, caps);
                 half3 foamCol = _FoamColor.rgb * lerp(_ShadowTint.rgb, mainLight.color, max(band, 0.5h));
                 color = lerp(color, foamCol, (half)foam * _FoamColor.a);
 

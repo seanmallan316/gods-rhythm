@@ -17,7 +17,7 @@ namespace GodsRhythm.Game
         [Tooltip("Rest height of the sea surface in world units.")]
         public float seaLevel = 0f;
         [Tooltip("Size of the moving ocean grid in metres.")]
-        public float gridSize = 420f;
+        public float gridSize = 1200f; // reaches the sea stacks on the horizon
         [Tooltip("Spacing of grid vertices in metres (smaller = smoother waves, more vertices).")]
         public float cellSize = 2f;
         [Tooltip("Overall wave height multiplier (1 = default sea).")]
@@ -190,8 +190,8 @@ namespace GodsRhythm.Game
                     // Pull rows/columns toward the centre so detail is where the camera is.
                     float u = (i / (float)n) * 2f - 1f;
                     float w = (j / (float)n) * 2f - 1f;
-                    float cu = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 1.6f);
-                    float cw = Mathf.Sign(w) * Mathf.Pow(Mathf.Abs(w), 1.6f);
+                    float cu = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 2.2f);
+                    float cw = Mathf.Sign(w) * Mathf.Pow(Mathf.Abs(w), 2.2f);
                     int idx = j * (n + 1) + i;
                     v[idx] = new Vector3(cu * half, 0f, cw * half);
                     uv[idx] = new Vector2(i / (float)n, j / (float)n);

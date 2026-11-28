@@ -16,7 +16,7 @@ namespace GodsRhythm.Game
         public bool LockOnHeld;
         public bool HelixHeld;        // hold to bring out the Helix keyboard
         public bool NoteA, NoteT, NoteC, NoteG; // pressed this frame while the Helix is out
-        public bool InteractPressed;  // board/leave boat, read signs
+        public bool InteractPressed;  // talk, board/leave boat, read signs (E / gamepad Y = north button)
         public bool SailTogglePressed;
         public bool BoatHopPressed;
         public bool HelpPressed;
@@ -53,6 +53,21 @@ namespace GodsRhythm.Game
         }
 
         public static bool CursorLocked => Cursor.lockState == CursorLockMode.Locked;
+
+        /// <summary>
+        /// True when the last button or stick the player touched was on a gamepad (false after any key,
+        /// mouse click or mouse movement). Prompts use it to show the right glyph.
+        /// </summary>
+        public static bool LastUsedGamepad { get; private set; }
+
+        // Button names for on-screen prompts, following the device last used.
+        public static string InteractKey => LastUsedGamepad ? "Y" : "E";
+        public static string AttackKey => LastUsedGamepad ? "X" : "Click";
+        public static string JumpKey => LastUsedGamepad ? "A" : "Space";
+        public static string SailKey => LastUsedGamepad ? "A" : "Space";
+        public static string HopKey => LastUsedGamepad ? "B" : "Shift";
+        public static string HelixKey => LastUsedGamepad ? "LB" : "Q";
+        public static string LockOnKey => LastUsedGamepad ? "LT" : "Right mouse";
 
         public static void LockCursor(bool locked)
         {
@@ -144,6 +159,21 @@ namespace GodsRhythm.Game
             }
             f.Move = move;
             f.HelixHeld = helix;
+
+            // Which device did the player touch last? (Only changes on real activity, so an idle pad
+            // doesn't flip the prompts back and forth.)
+            bool kbActive = (kb != null && kb.anyKey.wasPressedThisFrame) ||
+                            (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame ||
+                                               mouse.delta.ReadValue().sqrMagnitude > 4f));
+            bool padActive = pad != null &&
+                             (pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame ||
+                              pad.buttonWest.wasPressedThisFrame || pad.buttonNorth.wasPressedThisFrame ||
+                              pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame ||
+                              pad.startButton.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame ||
+                              pad.leftTrigger.ReadValue() > 0.4f || pad.rightTrigger.ReadValue() > 0.4f ||
+                              pad.leftStick.ReadValue().sqrMagnitude > 0.09f || pad.rightStick.ReadValue().sqrMagnitude > 0.09f);
+            if (padActive) LastUsedGamepad = true;
+            else if (kbActive) LastUsedGamepad = false;
 #elif ENABLE_LEGACY_INPUT_MANAGER
             Vector2 move = Vector2.zero;
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move.y += 1f;

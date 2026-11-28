@@ -1,4 +1,5 @@
-// God's Rhythm - stylized storybook skybox: 3-colour gradient, toon sun, procedural cloud bands.
+// God's Rhythm - storybook skybox: 3-colour gradient, sun disc and glow, volumetric-looking procedural
+// cumulus (2D density field with sun-marched self-shadowing, no 3D raymarch), horizon cloud bank.
 // Assign a material using this shader to Lighting > Environment > Skybox Material.
 Shader "GodsRhythm/SkyGradient"
 {
@@ -29,6 +30,15 @@ Shader "GodsRhythm/SkyGradient"
         _CloudStretch ("Cloud Horizontal Stretch", Range(1, 6)) = 2.5
         _CloudPuff ("Cloud Puffiness (domain warp)", Range(0, 2)) = 0.9
         _CloudLining ("Silver Lining Strength", Range(0, 2)) = 0.6
+
+        [Header(Volumetric Cumulus)]
+        _CloudBillow ("Cumulus Billows (cauliflower detail)", Range(0, 2)) = 0.8
+        _CloudEdgeWisp ("Edge Wisps (extra edge softness)", Range(0, 0.2)) = 0.035
+        _CloudSelfShadow ("Self-Shadow Density", Range(0, 4)) = 1.6
+        _CloudLightStep ("Self-Shadow Reach", Range(0.005, 0.2)) = 0.05
+        _CloudUnderside ("Underside Darkening", Range(0, 1)) = 0.3
+        _CloudHaze ("Distant Cloud Haze", Range(0, 1)) = 0.45
+        _CloudEvolve ("Shape Evolution Speed", Range(0, 2)) = 0.4
 
         [Header(Horizon Cloud Bank)]
         _BankHeight ("Bank Height", Range(0, 0.3)) = 0.09
@@ -80,6 +90,13 @@ Shader "GodsRhythm/SkyGradient"
                 float  _CloudStretch;
                 float  _CloudPuff;
                 half   _CloudLining;
+                float  _CloudBillow;
+                half   _CloudEdgeWisp;
+                float  _CloudSelfShadow;
+                float  _CloudLightStep;
+                half   _CloudUnderside;
+                half   _CloudHaze;
+                float  _CloudEvolve;
                 float  _BankHeight;
                 half   _BankStrength;
             CBUFFER_END
@@ -118,6 +135,44 @@ Shader "GodsRhythm/SkyGradient"
                 return (dot(d, d) > 1e-8) ? normalize(d) : float3(0.0, 1.0, 0.0);
             }
 
+            // Static Worley F1 (distance to the nearest jittered point), 3x3 cells. Inverted, it gives
+            // round heaps: the cauliflower bulges of a cumulus.
+            float GR_SkyWorley(float2 p)
+            {
+                float2 cell = floor(p);
+                float2 f = p - cell;
+                float f1 = 8.0;
+                [unroll]
+                for (int y = -1; y <= 1; y++)
+                {
+                    [unroll]
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        float2 g = float2((float)x, (float)y);
+                        float2 r = g + GR_Hash22(cell + g) - f;
+                        f1 = min(f1, dot(r, r));
+                    }
+                }
+                return sqrt(f1);
+            }
+
+            // Cloud density field (~[0,1], compared against 1 - coverage). Coarse = body + big billows
+            // (used for the light taps), fine = coarse + small billows + wisps (used for the visible shape).
+            float GR_CloudFieldCoarse(float2 p, float billow)
+            {
+                float n = GR_FBM(p);
+                n += (0.5 - GR_SkyWorley(p * 2.7 + 5.3)) * 0.16 * billow;
+                return n;
+            }
+
+            float GR_CloudFieldFine(float2 p, float billow)
+            {
+                float n = GR_CloudFieldCoarse(p, billow);
+                n += (0.5 - GR_SkyWorley(p * 6.1 - 2.9)) * 0.07 * billow;
+                n += (GR_ValueNoise(p * 13.0) - 0.5) * 0.03;
+                return n;
+            }
+
             half4 SkyFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -144,34 +199,71 @@ Shader "GodsRhythm/SkyGradient"
                 half disc = (half)(1.0 - smoothstep(_SunSize - discEdge, _SunSize + discEdge, distFromSun));
                 half aboveHorizon = (half)saturate(y * 40.0 + 1.0); // hide the disc below the horizon line
 
-                // ---- Puffy cumulus layer ----
-                // Domain-warped FBM gives rounded, billowing shapes; a second sample offset towards the sun
-                // tells which side of each puff faces the light (density falling towards the sun = lit),
-                // which gives two-tone toon volume: bright tops, cool shaded undersides, silver linings.
+                // ---- Volumetric-looking cumulus layer ----
+                // A 2D density field on a virtual cloud plane (domain-warped FBM body + inverted Worley
+                // billows), lit like a volume: three density taps marched towards the sun give soft
+                // self-shadowing (Beer's law), thick cores go grey-blue underneath, thin rims glow with a
+                // silver lining when backlit, and distant clouds melt into the horizon haze.
                 half cloudMask = 0.0h;
                 half3 cloudCol = _CloudColor.rgb;
+                [branch]
                 if (y > 0.0)
                 {
                     // Project onto a virtual cloud plane; +0.1 keeps the horizon from exploding.
                     float2 uv = dir.xz / (y + 0.1) * _CloudScale * 0.22;
-                    uv.y *= _CloudStretch * 0.6;
-                    uv += float2(_Time.y * _CloudSpeed, _Time.y * _CloudSpeed * 0.3);
-                    float2 warp = float2(GR_FBM(uv * 0.5 + 3.1), GR_FBM(uv * 0.5 - 7.7)) - 0.5;
+                    float stretchY = _CloudStretch * 0.6;
+                    uv.y *= stretchY;
+                    float tc = _Time.y * _CloudSpeed;
+                    uv += float2(tc, tc * 0.3);
+                    // The warp drifts at its own pace so the heaps slowly re-form while they travel.
+                    float evolve = tc * _CloudEvolve;
+                    float2 warp = float2(GR_FBM(uv * 0.5 + float2(3.1 + evolve, 3.1)),
+                                         GR_FBM(uv * 0.5 - float2(7.7, 7.7 + evolve))) - 0.5;
                     float2 wuv = uv + warp * _CloudPuff;
-                    float n = GR_FBM(wuv) + (GR_ValueNoise(wuv * 4.3) - 0.5) * 0.07; // small billows on the edges
-                    half threshold = 1.0h - _CloudCoverage;
-                    cloudMask = GR_Band((half)n, threshold, _CloudSoftness);
+                    float billow = _CloudBillow * saturate(y * 5.0); // no sub-pixel billows at the horizon
+                    float threshold = 1.0 - _CloudCoverage;
+                    float n = GR_CloudFieldFine(wuv, billow);
+                    float soft = max((float)_CloudSoftness + (float)_CloudEdgeWisp, 1e-3);
+                    float alpha = smoothstep(threshold - soft * 0.5, threshold + soft, n);
 
-                    float2 toSun = sunDir.xz / max(length(sunDir.xz), 1e-3);
-                    float nSun = GR_FBM(wuv + toSun * 0.07);
-                    half lit = GR_Band((half)(n - nSun), -0.005h, 0.012h);
-                    half depth = GR_Band((half)n, threshold + 0.12h, 0.04h);       // thick cores are darker below
-                    half3 shade = lerp(_CloudShadeColor.rgb, _CloudShadeColor.rgb * 0.88h, depth);
-                    cloudCol = lerp(shade, _CloudColor.rgb, lit);
-                    // Silver lining: the thin rims of puffs glow when they sit near the sun.
-                    half rim = cloudMask * (1.0h - GR_Band((half)n, threshold + 0.03h, _CloudSoftness));
-                    cloudCol += _SunColor.rgb * rim * _CloudLining * (half)pow(saturate(sd), 12.0);
-                    cloudMask *= (half)saturate(y * 7.0);   // fade into the haze towards the horizon
+                    [branch]
+                    if (alpha > 0.001)
+                    {
+                        float invThick = 1.0 / 0.3;
+                        float dens = saturate((n - threshold) * invThick);
+
+                        // March towards the sun across the cloud plane: horizontal travel per unit climb is
+                        // cot(sun elevation), so a low sun throws long self-shadows, a high one short ones.
+                        float2 sunPlane = sunDir.xz / max(sunDir.y, 0.15);
+                        sunPlane.y *= stretchY;
+                        float2 stepUV = sunPlane * _CloudLightStep;
+                        stepUV *= min(1.0, 0.12 / max(length(stepUV), 1e-4));
+                        float d1 = saturate((GR_CloudFieldCoarse(wuv + stepUV, billow) - threshold) * invThick);
+                        float d2 = saturate((GR_CloudFieldCoarse(wuv + stepUV * 2.2, billow) - threshold) * invThick);
+                        float d3 = saturate((GR_CloudFieldCoarse(wuv + stepUV * 3.6, billow) - threshold) * invThick);
+                        float optical = dens * 0.6 + d1 * 0.55 + d2 * 0.4 + d3 * 0.3;
+
+                        float sd01 = saturate(sd);
+                        // Backlit, the thick cores block the sun and darken (bright rims, dark hearts).
+                        float sunLit = exp(-optical * _CloudSelfShadow) * (1.0 - 0.45 * pow(sd01, 4.0) * dens);
+
+                        // Low in the sky we see the sunny flanks of the heaps; overhead we look up at their bases.
+                        float overhead = saturate(y * 1.5);
+                        half3 shade = _CloudShadeColor.rgb * (half)(1.0 - (float)_CloudUnderside * dens * overhead);
+                        float3 sunHue = _SunColor.rgb / max(max(_SunColor.r, _SunColor.g), max(_SunColor.b, 1e-3));
+                        half3 lit = _CloudColor.rgb * (half3)lerp(float3(1.0, 1.0, 1.0), sunHue, 0.3);
+                        cloudCol = lerp(shade, lit, (half)sunLit);
+
+                        // Silver lining: thin edges glow when the sun is behind them (forward scattering).
+                        float thin = 1.0 - saturate((n - threshold) / 0.07);
+                        float phase = pow(sd01, 12.0) + pow(sd01, 3.0) * 0.2;
+                        cloudCol += _SunColor.rgb * (half)(thin * phase) * _CloudLining;
+
+                        // Aerial perspective: far clouds fade towards the horizon haze.
+                        half haze = (half)(1.0 - saturate(y * 3.5)) * _CloudHaze;
+                        cloudCol = lerp(cloudCol, _HorizonColor.rgb, haze);
+                    }
+                    cloudMask = (half)alpha * (half)saturate(y * 7.0);   // fade into the haze towards the horizon
                 }
 
                 // ---- Distant cloud bank sitting on the horizon ----

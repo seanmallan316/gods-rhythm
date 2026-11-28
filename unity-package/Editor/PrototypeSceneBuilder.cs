@@ -21,7 +21,7 @@ namespace GodsRhythm.EditorTools
     /// Everything is generated (meshes, colours, scatter), so it works with no art assets yet.
     /// </summary>
     [InitializeOnLoad]
-    public static class PrototypeSceneBuilder
+    public static partial class PrototypeSceneBuilder
     {
         public const string Root = "Assets/GodsRhythm";
         public const string ScenePath = Root + "/Scenes/PrototypeIsland.unity";
@@ -95,9 +95,9 @@ namespace GodsRhythm.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.44f, 0.39f, 0.33f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 70f;
-            RenderSettings.fogEndDistance = 650f;
-            RenderSettings.fogColor = new Color(0.76f, 0.87f, 0.98f);
+            RenderSettings.fogStartDistance = 90f;
+            RenderSettings.fogEndDistance = 700f;
+            RenderSettings.fogColor = new Color(0.74f, 0.86f, 0.98f);
 
             // ---------------- Systems
             var systems = new GameObject("GodsRhythm Systems");
@@ -105,6 +105,7 @@ namespace GodsRhythm.EditorTools
             systems.AddComponent<GameAudio>();
             systems.AddComponent<HUD>();
             systems.AddComponent<TitleScreen>();
+            systems.AddComponent<HurtFeedback>();
             var fx = systems.AddComponent<GameFX>();
             fx.glowMaterial = m.Glow;
             fx.puffMaterial = m.FXPuff;
@@ -201,6 +202,13 @@ namespace GodsRhythm.EditorTools
             BuildWildlife(gen, island.transform, m);
             BuildAtmosphereParticles(gen, island.transform, m);
 
+            // Feature modules in their own files (PrototypeSceneBuilder.*.cs). Each is a partial
+            // method: a module that isn't there simply compiles to nothing.
+            BuildWorldFX(gen, island.transform, m, systems);
+            BuildScenery(gen, island.transform, m);
+            BuildPeople(gen, island.transform, m, systems);
+            BuildGameSystems(gen, island.transform, m, systems);
+
             // ---------------- Player
             var player = BuildPlayer(m, spawn + Vector3.up * 0.05f);
 
@@ -241,7 +249,7 @@ namespace GodsRhythm.EditorTools
         // Materials
         // =====================================================================
 
-        private sealed class Mats
+        internal sealed class Mats
         {
             public readonly Material Island, Skin, Tunic, Hair, Scarf, Eye, Wood, WoodDark, Sail, Stone, Husk, Leaf, LeafGrey, Roof, Glow, Ocean, Sky, Sign;
             public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature, Petal, Spray, Smoke, Cloth, FXPuff;
@@ -376,6 +384,24 @@ namespace GodsRhythm.EditorTools
                 SetFloat(Ocean, "_Refraction", 0.9f);
                 SetFloat(Ocean, "_Clarity", 2.4f);
                 SetFloat(Ocean, "_RefractionDistortion", 0.035f);
+                // Realistic surface detail on top of the toon water: wind chop, sun road and glitter,
+                // sky reflection, light through the wave backs, whitecaps with streaky foam.
+                SetColor(Ocean, "_DeepColor", new Color(0.02f, 0.19f, 0.50f));
+                SetFloat(Ocean, "_HorizonStrength", 0.65f);
+                SetFloat(Ocean, "_FresnelPower", 5f);
+                SetFloat(Ocean, "_SpecSoftness", 0.004f);
+                SetFloat(Ocean, "_CrestFoamCoverage", 0.35f);
+                SetFloat(Ocean, "_DetailStrength", 0.7f); SetFloat(Ocean, "_DetailScale", 0.45f);
+                SetFloat(Ocean, "_DetailSpeed", 1f); SetFloat(Ocean, "_DetailChop", 0.55f);
+                SetFloat(Ocean, "_DetailWindStretch", 2f); SetFloat(Ocean, "_DiffuseDetail", 0.3f);
+                SetColor(Ocean, "_SkyZenithColor", new Color(0.20f, 0.47f, 0.92f));
+                SetFloat(Ocean, "_EnvReflection", 0.5f);
+                SetColor(Ocean, "_SSSColor", new Color(0.08f, 0.72f, 0.62f)); SetFloat(Ocean, "_SSSStrength", 0.6f);
+                SetFloat(Ocean, "_GlitterStrength", 1.4f); SetFloat(Ocean, "_GlitterScale", 16f); // fine sparkle, not big flakes up close
+                SetFloat(Ocean, "_GlitterSpread", 0.35f); SetFloat(Ocean, "_GlitterSpeed", 5f);
+                SetFloat(Ocean, "_SunStreak", 0.6f); SetFloat(Ocean, "_SunStreakPower", 300f);
+                SetFloat(Ocean, "_Whitecaps", 0.6f); SetFloat(Ocean, "_WhitecapThreshold", 0.64f);
+                SetFloat(Ocean, "_WhitecapSoftness", 0.12f); SetFloat(Ocean, "_FoamStreaks", 0.4f);
 
                 Sky = Make("Sky", "GodsRhythm/SkyGradient", "Skybox/Procedural", Color.white);
                 SetColor(Sky, "_TopColor", new Color(0.20f, 0.47f, 0.92f));
@@ -392,13 +418,18 @@ namespace GodsRhythm.EditorTools
                 SetFloat(Sky, "_SunHaloSize", 0.12f);
                 SetFloat(Sky, "_SunHaloStrength", 0.22f);
                 SetFloat(Sky, "_CloudLining", 0.3f); // the HDR sun makes linings glow; keep them a rim, not a flare
+                // Volumetric-looking cumulus: billowed puffs, self-shadow toward the sun, soft grey undersides.
+                SetFloat(Sky, "_CloudBillow", 0.8f); SetFloat(Sky, "_CloudEdgeWisp", 0.03f);
+                SetFloat(Sky, "_CloudSelfShadow", 1.6f); SetFloat(Sky, "_CloudLightStep", 0.05f);
+                SetFloat(Sky, "_CloudUnderside", 0.3f); SetFloat(Sky, "_CloudHaze", 0.45f);
+                SetFloat(Sky, "_CloudEvolve", 0.4f);
 
                 Text = Make("WorldText", "GodsRhythm/WorldText", "GUI/Text Shader", new Color(1f, 0.98f, 0.9f));
                 var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 if (font != null && font.material != null) Text.mainTexture = font.material.mainTexture;
             }
 
-            private static Material Toon(string name, Color c, bool vertexColor = false, bool outline = true)
+            internal static Material Toon(string name, Color c, bool vertexColor = false, bool outline = true)
             {
                 var mat = Make(name, "GodsRhythm/Toon", "Universal Render Pipeline/Lit", c);
                 SetColor(mat, "_ShadeColor", Color.Lerp(c * 0.64f, new Color(0.38f, 0.36f, 0.6f), 0.32f));
@@ -415,14 +446,14 @@ namespace GodsRhythm.EditorTools
                 return mat;
             }
 
-            private static void Paint(Material m, float strength, float scale)
+            internal static void Paint(Material m, float strength, float scale)
             {
                 SetFloat(m, "_PaintStrength", strength);
                 SetFloat(m, "_PaintScale", scale);
             }
 
             /// <summary>Creates (or updates) a material, falling back to a stock URP shader if ours has errors.</summary>
-            private static Material Make(string name, string shaderName, string fallback, Color c)
+            internal static Material Make(string name, string shaderName, string fallback, Color c)
             {
                 string path = Root + "/Materials/" + name + ".mat";
                 var shader = Shader.Find(shaderName);
@@ -444,8 +475,8 @@ namespace GodsRhythm.EditorTools
                 return mat;
             }
 
-            private static void SetColor(Material m, string prop, Color c) { if (m.HasProperty(prop)) m.SetColor(prop, c); }
-            private static void SetFloat(Material m, string prop, float v) { if (m.HasProperty(prop)) m.SetFloat(prop, v); }
+            internal static void SetColor(Material m, string prop, Color c) { if (m.HasProperty(prop)) m.SetColor(prop, c); }
+            internal static void SetFloat(Material m, string prop, float v) { if (m.HasProperty(prop)) m.SetFloat(prop, v); }
         }
 
         // =====================================================================
@@ -1739,23 +1770,23 @@ namespace GodsRhythm.EditorTools
             AssetDatabase.CreateAsset(profile, path);
 
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.45f);
-            bloom.threshold.Override(1.0f);
-            bloom.scatter.Override(0.7f);
+            bloom.intensity.Override(0.5f);
+            bloom.threshold.Override(1.05f);
+            bloom.scatter.Override(0.65f);
             bloom.tint.Override(new Color(1f, 0.93f, 0.82f));
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.Neutral);
             var color = profile.Add<ColorAdjustments>(true);
-            color.postExposure.Override(0f);
-            color.saturation.Override(14f);
-            color.contrast.Override(16f);
+            color.postExposure.Override(0.15f); // brighter, more saturated midday
+            color.saturation.Override(22f);
+            color.contrast.Override(12f);
             var white = profile.Add<WhiteBalance>(true);
-            white.temperature.Override(2f);
+            white.temperature.Override(3f);
             var lgg = profile.Add<LiftGammaGain>(true);
-            lgg.lift.Override(new Vector4(0.98f, 0.99f, 1.03f, 0f));  // cool shadows
-            lgg.gain.Override(new Vector4(1.01f, 1.0f, 0.98f, 0f));   // faintly warm highlights
+            lgg.lift.Override(new Vector4(0.99f, 1.0f, 1.03f, 0f));  // cool shadows
+            lgg.gain.Override(new Vector4(1.02f, 1.01f, 0.99f, 0.03f)); lgg.gamma.Override(new Vector4(1f, 1f, 1f, 0.04f));   // faintly warm highlights
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.2f);
+            vignette.intensity.Override(0.15f);
             vignette.smoothness.Override(0.45f);
             // (No depth of field: URP's distance blur also blurs the sky, which reads as out-of-focus clouds.)
             // Shadows and midtones a touch cooler, highlights warmer: sunlit storybook contrast.

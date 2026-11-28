@@ -121,6 +121,9 @@ namespace GodsRhythm.Game
             else HUD.ShowMessage("The stone's song returns!", 2.5f);
         }
 
+        /// <summary>Restored state from a save: no effects or messages.</summary>
+        public void RestoreSilently() { if (Restored) return; Restored = true; SetSaturation(1.2f); }
+
         private void SetSaturation(float s)
         {
             foreach (var r in glowRenderers)

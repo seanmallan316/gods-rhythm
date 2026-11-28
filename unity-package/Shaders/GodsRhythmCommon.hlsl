@@ -210,4 +210,93 @@ half GR_PaintVariation(float3 positionWS, float scale)
     return (half)(broad * 0.8 + fine * 0.2) * 2.0h - 1.0h;
 }
 
+// ---------------------------------------------------------------------------
+// Realistic rock layer (texture-free, world space). Used by the Toon shader when _Strata > 0:
+// horizontal sediment strata, vertical cracks / crevices, cavity and wet tide-line darkening, and moss
+// on upward-facing surfaces. Everything here only tints the surface colour; lighting stays toon.
+// pixelWS is the size of one screen pixel in metres at the shaded point; fine detail fades with it instead
+// of shimmering. It is passed in (not fwidth) so the functions are safe inside dynamic branches.
+// ---------------------------------------------------------------------------
+
+// Crack lines from static cellular noise: ~1 on a cell edge, 0 away from it. fw is the pixel footprint
+// in p units: far away the lines widen and soften instead of breaking into sparkles.
+float GR_RockCrackLines(float2 p, float fw)
+{
+    float edge = GR_Voronoi(p, 0.0).y;
+    float width = 0.045 + fw * 1.25;
+    float crackLine = (1.0 - smoothstep(0.0, width, edge)) * lerp(1.0, 0.4, saturate(fw * 3.0));
+    float crevice = 1.0 - smoothstep(0.0, 0.28 + fw, edge); // the shadowed walls either side
+    return saturate(crackLine * 0.75 + crevice * 0.3);
+}
+
+// Colour multiplier for weathered cliff rock (1 = unchanged). bandHeight in metres, crackScale in cells per metre.
+half3 GR_RockTone(float3 positionWS, half3 normalWS, float pixelWS, float bandHeight, half warp, half3 toneA, half3 toneB,
+                  half crackStrength, float crackScale, half cavityStrength)
+{
+    float3 p = positionWS;
+    float3 n = (float3)normalWS;
+
+    // ---- Strata: horizontal layers that tilt gently over tens of metres and wobble along their edges.
+    float h = max(bandHeight, 0.05);
+    float tilt = GR_ValueNoise(p.xz * 0.03 + 5.3) - 0.5;
+    float wobble = GR_ValueNoise(float2(p.x, p.y * 0.6) * 0.5 + 1.9) + GR_ValueNoise(float2(p.z, p.y * 0.6) * 0.5 + 7.7) - 1.0;
+    float t = p.y / h + (tilt * 2.0 + wobble * 0.3) * (float)warp;
+    float fwT = pixelWS / h;
+    float detail = 1.0 - smoothstep(0.25, 0.8, fwT);     // fine layer detail fades once bands are a few pixels tall
+    float bandVis = 1.0 - smoothstep(0.5, 1.5, fwT);     // band tones blend to their average when sub-pixel
+    float id = floor(t);
+    float f = t - id;
+    half3 strata = lerp(toneB, toneA, (half)GR_Hash12(float2(id, 7.31)));
+    strata *= (half)lerp(1.0, 0.9 + 0.2 * GR_Hash12(float2(floor(t * 2.7 + 0.37), 3.17)), detail); // thinner sub-layers
+    strata = lerp((toneA + toneB) * 0.5h, strata, (half)bandVis);
+    // Each layer is undercut (darker) at its base and weathered pale at its lip, with a dark seam between layers.
+    float lip = lerp(0.86, 1.06, smoothstep(0.0, 1.0, f));
+    float seam = 1.0 - smoothstep(0.0, max(0.05, fwT * 1.5), min(f, 1.0 - f));
+    float grain = (GR_ValueNoise(float2(p.x * 0.7, p.y * 4.5)) + GR_ValueNoise(float2(p.z * 0.7, p.y * 4.5 + 3.1))) * 0.5;
+    float layerShade = lerp(1.0, lip * (1.0 - 0.4 * seam) * (0.88 + 0.24 * grain), detail);
+
+    // ---- Vertical cracks: cellular edges in cells ~3x taller than wide, projected on the two vertical
+    // planes (weighted by the normal, so no stretching) and faded out on flat tops.
+    float vertical = 1.0 - smoothstep(0.5, 0.85, abs(n.y));
+    float2 w2 = n.xz * n.xz;
+    w2 *= w2;
+    w2 /= max(w2.x + w2.y, 1e-4);
+    float cs = max(crackScale, 1e-3);
+    float jag = (GR_ValueNoise(float2(p.y * cs * 2.3, (p.x + p.z) * cs * 0.5)) - 0.5) * 0.4;
+    float2 qx = float2(p.z * cs + jag, p.y * cs * 0.33);
+    float2 qz = float2(p.x * cs + jag, p.y * cs * 0.33);
+    float fwQ = pixelWS * cs;
+    float cracks = GR_RockCrackLines(qx, fwQ) * w2.x + GR_RockCrackLines(qz, fwQ) * w2.y;
+    // Not every cell edge is a crack: keep the ones inside slowly varying patches.
+    cracks *= vertical * smoothstep(0.3, 0.62, GR_ValueNoise(float2(p.x - p.z, p.y * 0.4) * cs * 0.7 + 2.7));
+
+    // ---- Cavities: overhang undersides, weathered pockets, crevice walls, and a wet dark band at the tide line.
+    float overhang = saturate(-n.y * 1.5);
+    float pocketN = (GR_ValueNoise(float2(p.x, p.y) * 0.21 + 1.7) + GR_ValueNoise(float2(p.z, p.y) * 0.21 + 8.1)) * 0.5;
+    float pockets = smoothstep(0.58, 0.8, pocketN) * vertical;
+    float wet = 1.0 - smoothstep(0.3, 2.2, p.y + (pocketN - 0.5) * 1.2);
+    float occlusion = saturate(overhang * 0.6 + pockets * 0.45 + cracks * 0.35);
+
+    half3 tone = strata * (half)layerShade;
+    tone *= (half)(1.0 - cracks * (float)crackStrength * 0.7);
+    tone *= (half)(1.0 - occlusion * (float)cavityStrength * 0.6);
+    tone *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.6h, 0.62h, 0.66h), (half)(wet * (float)cavityStrength));
+    return tone;
+}
+
+// Moss / grass on upward-facing surfaces. amount 0..1 sets coverage (0 = none) and threshold is the
+// normal.y where moss begins at amount 0.5. Returns the 0..1 mask and adds painted variation to mossColor.
+half GR_MossMask(float3 positionWS, half3 normalWS, half amount, half threshold, inout half3 mossColor)
+{
+    float n1 = GR_ValueNoise(positionWS.xz * 0.35 + positionWS.y * 0.21 + 4.4);
+    float n2 = GR_ValueNoise(positionWS.xz * 1.9 + positionWS.y * 0.7 + 9.1);
+    float up = (float)normalWS.y + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.16 + ((float)amount - 0.5) * 0.5;
+    float m = smoothstep((float)threshold - 0.07, (float)threshold + 0.07, up);
+    m *= smoothstep(0.8, 2.0, positionWS.y); // salt spray keeps the tide line bare
+    m *= saturate((float)amount * 5.0);
+    mossColor *= (half)(0.8 + 0.4 * n2);
+    mossColor = lerp(mossColor, mossColor * half3(1.18h, 1.08h, 0.62h), (half)(n1 * 0.6)); // sun-dried patches
+    return (half)saturate(m);
+}
+
 #endif // GODS_RHYTHM_COMMON_INCLUDED

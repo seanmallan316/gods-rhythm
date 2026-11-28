@@ -210,9 +210,20 @@ namespace GodsRhythm.Game
         }
 
         /// <summary>Its song returns: colour floods back and it becomes friendly (pillar 2: restore, don't destroy).</summary>
+        /// <summary>Freed state from a save: no effects or rewards.</summary>
+        public void SetFreedImmediate()
+        {
+            if (Current == State.Freed) return;
+            Enter(State.Freed);
+            if (_lock != null) _lock.enabled = false;
+            SetSaturation(1.15f);
+            transform.localScale = Vector3.one;
+        }
+
         private IEnumerator Free()
         {
             Enter(State.Freed);
+            Pickup.Spawn(transform.position + Vector3.up * 0.6f, Pickup.IsPlayerHurt() ? PickupKind.Heart : PickupKind.SongShard);
             if (_lock != null) _lock.enabled = false;
             GameAudio.Play(GameAudio.Sfx.Restore, transform.position, 0.8f);
             GameAudio.Play(GameAudio.Sfx.HuskFreed, transform.position + Vector3.up);

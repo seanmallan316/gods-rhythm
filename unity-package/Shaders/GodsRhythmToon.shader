@@ -37,6 +37,19 @@ Shader "GodsRhythm/Toon"
         _SkyRim ("Sky Rim on Shade Side", Range(0, 1)) = 0
         _Strokes ("Brush Strokes on Flat Ground", Range(0, 0.5)) = 0
 
+        [Header(Realistic Rock (world space))]
+        _Strata ("Rock Layer Strength", Range(0, 1)) = 0
+        _StrataHeight ("Strata Band Height (m)", Range(0.1, 8)) = 1.6
+        _StrataWarp ("Strata Warp", Range(0, 3)) = 0.8
+        _StrataColorA ("Strata Tone A (light)", Color) = (1, 0.96, 0.88, 1)
+        _StrataColorB ("Strata Tone B (dark)", Color) = (0.62, 0.6, 0.64, 1)
+        _CrackStrength ("Crevice Strength", Range(0, 1)) = 0.6
+        _CrackScale ("Crevice Scale (cells per m)", Range(0.02, 4)) = 0.3
+        _CavityStrength ("Cavity / Overhang / Wet-line Darkening", Range(0, 1)) = 0.5
+        _MossColor ("Moss Colour", Color) = (0.34, 0.52, 0.2, 1)
+        _MossAmount ("Moss Amount (0 = off)", Range(0, 1)) = 0
+        _MossThreshold ("Moss Threshold (normal.y)", Range(0, 1)) = 0.6
+
         [Header(Emission)]
         _EmissionMap ("Emission Map", 2D) = "white" {}
         [HDR] _EmissionColor ("Emission Colour", Color) = (0, 0, 0, 1)
@@ -103,6 +116,17 @@ Shader "GodsRhythm/Toon"
             half   _RimStrength;
             half   _SkyRim;
             half   _Strokes;
+            half   _Strata;
+            float  _StrataHeight;
+            half   _StrataWarp;
+            half4  _StrataColorA;
+            half4  _StrataColorB;
+            half   _CrackStrength;
+            float  _CrackScale;
+            half   _CavityStrength;
+            half4  _MossColor;
+            half   _MossAmount;
+            half   _MossThreshold;
             half4  _EmissionColor;
             half   _Saturation;
             half   _OutlineEnabled;
@@ -254,6 +278,31 @@ Shader "GodsRhythm/Toon"
                     vertexTint *= 1.0h + (stroke - 0.5h) * 2.0h * _Strokes * flat * near;
                 }
                 half3 albedo = baseTex.rgb * _BaseColor.rgb * vertexTint;
+                // Shade-band surface colour. The optional rock layer below edits it together with the albedo.
+                half3 shadeAlbedo = baseTex.rgb * _ShadeColor.rgb * vertexTint;
+
+                // ---- Optional realistic rock: strata, crevices, cavities (tints the surface before lighting) ----
+                if (_Strata > 0.001h)
+                {
+                    // Size of one screen pixel in metres at this point (analytic, so no derivatives in the branch),
+                    // grown at grazing angles. Used to fade fine detail with distance instead of letting it shimmer.
+                    float pixelWS = distance(positionWS, GetCameraPositionWS()) * 2.0
+                        / (max(abs(UNITY_MATRIX_P._m11), 1e-4) * max(_ScreenParams.y, 1.0));
+                    pixelWS /= max(abs(dot((float3)normalWS, (float3)GetWorldSpaceNormalizeViewDir(positionWS))), 0.3);
+                    half3 rockTone = GR_RockTone(positionWS, normalWS, pixelWS, _StrataHeight, _StrataWarp,
+                        _StrataColorA.rgb, _StrataColorB.rgb, _CrackStrength, _CrackScale, _CavityStrength);
+                    rockTone = lerp(half3(1.0h, 1.0h, 1.0h), rockTone, _Strata);
+                    albedo *= rockTone;
+                    shadeAlbedo *= rockTone;
+                }
+                // ---- Optional moss / grass on upward-facing surfaces ----
+                if (_MossAmount > 0.001h)
+                {
+                    half3 mossCol = _MossColor.rgb;
+                    half moss = GR_MossMask(positionWS, normalWS, _MossAmount, _MossThreshold, mossCol);
+                    albedo = lerp(albedo, baseTex.rgb * mossCol, moss);
+                    shadeAlbedo = lerp(shadeAlbedo, baseTex.rgb * mossCol * _ShadeColor.rgb, moss);
+                }
 
                 half3 viewDirWS = GetWorldSpaceNormalizeViewDir(positionWS);
 
@@ -284,7 +333,7 @@ Shader "GodsRhythm/Toon"
                 half ndl = saturate(dot(normalWS, mainLight.direction));
                 half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation * directAO;
 
-                half3 shadeCol = baseTex.rgb * _ShadeColor.rgb * vertexTint;
+                half3 shadeCol = shadeAlbedo;
                 half3 litCol = albedo * mainLight.color;
                 half litBand = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
                 half3 color;

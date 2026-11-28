@@ -100,4 +100,135 @@ float3 GR_GerstnerDisplacement(float3 positionWS)
     return GR_SampleWaves(positionWS).displacement;
 }
 
+// ===========================================================================
+// SHADING-ONLY DETAIL. Everything below this line only bends normals and drives
+// glints / foam. It never moves vertices, so the C# buoyancy model does NOT mirror
+// it and does not need to. Self-contained (own hashes) so it does not depend on
+// GodsRhythmCommon.hlsl.
+// ===========================================================================
+
+float GR_DetailHash12(float2 p)
+{
+    float3 p3 = frac(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+float2 GR_DetailHash22(float2 p)
+{
+    float3 p3 = frac(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.xx + p3.yz) * p3.zy);
+}
+
+// Smooth value noise with analytic derivatives: returns (value in [0,1], d/dp.x, d/dp.y).
+float3 GR_DetailNoiseD(float2 p)
+{
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float2 du = 6.0 * f * (1.0 - f);
+    float a = GR_DetailHash12(i);
+    float b = GR_DetailHash12(i + float2(1.0, 0.0));
+    float c = GR_DetailHash12(i + float2(0.0, 1.0));
+    float d = GR_DetailHash12(i + float2(1.0, 1.0));
+    float k1 = b - a;
+    float k2 = c - a;
+    float k4 = a - b - c + d;
+    float v = a + k1 * u.x + k2 * u.y + k4 * u.x * u.y;
+    float2 g = du * float2(k1 + k4 * u.y, k2 + k4 * u.x);
+    return float3(v, g);
+}
+
+struct GRDetailSample
+{
+    float2 slope;    // d(height)/dx, d(height)/dz of the small chop (unitless slope)
+    float  height01; // small-chop height, ~0.5 average, higher on the little crests
+    float  lost;     // 0..1, how much of the chop was filtered away (distance / grazing angle)
+};
+
+// Small, choppy, wind-aligned waves as a multi-octave scrolling height field.
+//   p          undisplaced world xz (m)
+//   windDir    unit vector the wind blows TOWARDS (xz)
+//   baseFreq   pattern cells per metre of the largest octave
+//   speed      scroll speed multiplier (1 = deep-water phase speed, slightly slowed)
+//   chop       0 = rounded ripples, 1 = sharp ridged crests
+//   stretch    >1 elongates crests across the wind
+//   footprint  world size of one pixel (m); octaves finer than a pixel fade out (no shimmer)
+GRDetailSample GR_SampleDetailWaves(float2 p, float time, float2 windDir, float baseFreq,
+                                    float speed, float chop, float stretch, float footprint)
+{
+    float2 wu = windDir;
+    float2 wv = float2(-windDir.y, windDir.x);
+    float st = max(stretch, 1.0);
+    float freq = max(baseFreq, 1e-3);
+    float amp = 1.0;
+    float2 slope = float2(0.0, 0.0);
+    float h = 0.0;
+    float ampSum = 0.0;
+    float lost = 0.0;
+
+    [unroll]
+    for (int o = 0; o < 4; o++)
+    {
+        // Each octave is turned a little off the wind so the chop crosses itself (short waves are more random).
+        float ang = (float)o * 0.3 * (((o & 1) == 1) ? 1.0 : -1.0);
+        float sa;
+        float ca;
+        sincos(ang, sa, ca);
+        float2 au = ca * wu + sa * wv;   // along-wind axis of this octave
+        float2 av = -sa * wu + ca * wv;  // across-wind axis
+        // Deep-water dispersion: phase speed sqrt(g / k), expressed in pattern units per second.
+        float scroll = sqrt(GR_GRAVITY * freq / GR_TWO_PI) * time * speed * 0.6;
+        float2 q = float2(dot(p, au) * freq - scroll, dot(p, av) * freq / st) + (float)o * float2(17.31, 7.97);
+
+        float3 n = GR_DetailNoiseD(q);
+        // Ridge transform for sharp, choppy crests (peaks along the mid contour of the noise).
+        float sgn = (n.x >= 0.5) ? 1.0 : -1.0;
+        float ridge = 1.0 - abs(2.0 * n.x - 1.0);
+        float hv = lerp(n.x, ridge, chop);
+        float2 dhv = n.yz * lerp(1.0, -2.0 * sgn, chop);
+
+        // Constant steepness per octave: slope = amp * dh/dq (the 1/freq height scale cancels freq).
+        float2 octSlope = amp * (dhv.x * au + (dhv.y / st) * av);
+        // Fade an octave once its cells approach pixel size.
+        float fade = 1.0 - smoothstep(0.3, 0.8, footprint * freq);
+
+        slope += octSlope * fade;
+        h += lerp(0.5, hv, fade) * amp;
+        lost += (1.0 - fade) * amp;
+        ampSum += amp;
+
+        freq *= 2.07;
+        amp *= 0.62;
+    }
+
+    GRDetailSample o2;
+    o2.slope = slope * 0.25;          // ~0.2 rms slope at strength 1: a moderate breeze
+    o2.height01 = h / ampSum;
+    o2.lost = lost / ampSum;
+    return o2;
+}
+
+// Sun glitter: every small cell is a facet with a random tilt that re-rolls now and then, flashing
+// when it mirrors the sun. Returns 0..1. Pinpoint-shaped, and faded once a cell is below a pixel.
+float GR_SunGlitter(float2 p, float time, float3 normalWS, float3 halfDir, float cellsPerMetre,
+                    float spread, float twinkleRate, float threshold, float softness, float footprint)
+{
+    float2 gp = p * max(cellsPerMetre, 1e-3);
+    float2 cell = floor(gp);
+    float2 r0 = GR_DetailHash22(cell);
+    float phase = time * twinkleRate + r0.x * 17.0;
+    float epoch = fmod(floor(phase), 1024.0);   // wrapped so the hash keeps its precision
+    float life = sin(frac(phase) * 3.14159265); // each glint fades in and out
+    float2 r1 = GR_DetailHash22(cell + epoch * float2(7.13, 3.71));
+    float3 facet = normalize(normalWS + float3(r1.x - 0.5, 0.0, r1.y - 0.5) * (2.0 * spread));
+    float s = max(softness, 1e-4);
+    float flash = smoothstep(threshold - s, threshold + s, dot(facet, halfDir));
+    float2 local = frac(gp) - (0.25 + 0.5 * r0);
+    float pinpoint = 1.0 - smoothstep(0.08, 0.26, length(local));
+    float aa = 1.0 - smoothstep(0.25, 0.6, footprint * cellsPerMetre);
+    return flash * pinpoint * life * aa;
+}
+
 #endif // GODS_RHYTHM_WAVES_INCLUDED

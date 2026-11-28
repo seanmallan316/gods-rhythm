@@ -15,6 +15,14 @@ namespace GodsRhythm.Game
         public float growTime = 2.5f;
         public bool Grown { get; private set; }
 
+        /// <summary>Grown state from a save: appears fully grown, no effects.</summary>
+        public void GrowInstant()
+        {
+            if (Grown) return;
+            Grown = true;
+            if (grownShape != null) { grownShape.gameObject.SetActive(true); grownShape.localScale = Vector3.one; }
+        }
+
         private void Awake()
         {
             if (grownShape != null) { grownShape.localScale = new Vector3(1f, 1f, 0.001f); grownShape.gameObject.SetActive(false); }

@@ -267,7 +267,8 @@ namespace GodsRhythm.Game
                 "  While locked on: Jump + left/right = side hop, Jump + back = backflip\n" +
                 "Helix: hold Q / LB, then play notes 1 2 3 4 (A T C G)\n" +
                 "  Gamepad: hold LB and press A B X Y\n" +
-                "Boat: E to board / go ashore, Space sail, A/D steer, Shift hop\n\n" +
+                "Boat: E to board / go ashore, Space sail, A/D steer, Shift hop\n" +
+                "Talk: E / Y near villagers\n\n" +
                 "Try: answer the singing stone, play the Song of Breath (G A C  C A G)\n" +
                 "to turn the wind, then sail. Free the grey husks.\n" +
                 "Wisps: swing at their silence orbs to bat them back (on the beat = faster).";

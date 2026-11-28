@@ -73,6 +73,7 @@ namespace GodsRhythm.Game
         private int _hitsSinceGuard; // phase 2: after a few clean hits it raises its guard until parried
         private int _staggerHits;
         private float _hintAt;
+        private bool _lockedPlayer;
         private Vector3 _home;
         private Quaternion _homeRot;
         private CombatTuning _tuning = new CombatTuning();
@@ -406,9 +407,24 @@ namespace GodsRhythm.Game
             if (plate != null) Destroy(plate.gameObject);
         }
 
+        /// <summary>Freed state from a save: kneeling, coloured, armour gone, no effects or rewards.</summary>
+        public void SetFreedImmediate()
+        {
+            if (Current == State.Freed) return;
+            _hp = 0;
+            _shattered = true;
+            foreach (var p in armorPlates) if (p != null) p.gameObject.SetActive(false);
+            Enter(State.Freed);
+            AttackTokens.Release(this);
+            SetSaturation(1.15f);
+        }
+
         private IEnumerator Free()
         {
             Enter(State.Freed);
+            Vector3 drop = transform.position + transform.forward * 1.5f + Vector3.up;
+            Pickup.SpawnBurst(drop, PickupKind.Heart, 3);
+            Pickup.SpawnBurst(drop, PickupKind.SongShard, 2);
             AttackTokens.Release(this);
             if (_lock != null) _lock.enabled = false;
             ThirdPersonCamera.Instance?.Shake(0.25f);
@@ -479,6 +495,14 @@ namespace GodsRhythm.Game
                 ThirdPersonCamera.Instance?.Shake(0.2f);
                 GameFX.Dust(transform.position, 16, 1f, 2f);
                 HUD.ShowMessage("The Grey Warden stirs...", 2.2f);
+                // Boss intro: a low shot sweeping across its face as it rises; Asa waits.
+                ThirdPersonCamera.Instance?.PlayCinematic(transform, new Vector3(3f, 1.0f, 6.5f), new Vector3(-2.2f, 2.4f, 7.5f), 2.6f, 2.5f);
+                if (PlayerController.Instance != null) { PlayerController.Instance.InputLocked = true; _lockedPlayer = true; }
+            }
+            else if (_lockedPlayer && PlayerController.Instance != null)
+            {
+                PlayerController.Instance.InputLocked = false;
+                _lockedPlayer = false;
             }
         }
 
