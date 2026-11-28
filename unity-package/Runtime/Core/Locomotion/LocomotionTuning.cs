@@ -114,6 +114,36 @@ namespace GodsRhythm.Core.Locomotion
         /// <summary>Ref: 900 frames = 30 s of air in deep water.</summary>
         public float SwimAirSeconds = 30f;
 
+        // --- Crouch / crawl (GR) ---
+        /// <summary>Crouch-walk top speed (a slow shuffle; full stick = this speed).</summary>
+        public float CrouchSpeed = 1.5f;
+        /// <summary>Heading turn rate while crouched.</summary>
+        public float CrouchTurnRateDeg = 540f;
+        /// <summary>Collision capsule height while crouched (standing is the CharacterController's own height).</summary>
+        public float CrouchHeight = 0.72f;
+
+        // --- Ladders (GR) ---
+        /// <summary>Distance between rungs; each climb step moves one rung.</summary>
+        public float LadderRungSpacing = 0.3f;
+        /// <summary>Time for one rung step (the climbing rhythm).</summary>
+        public float LadderRungTime = 0.2f;
+        /// <summary>Distance from the ladder plane to the climber's centre.</summary>
+        public float LadderStandOff = 0.36f;
+
+        // --- Ledge hang (GR) ---
+        /// <summary>How far the feet hang below the ledge top while hanging.</summary>
+        public float HangDepth = 1.2f;
+        /// <summary>Walking (not running) off an edge with at least this drop below grabs the edge instead of falling.</summary>
+        public float HangMinDrop = 1.9f;
+        /// <summary>In the air, a ledge top this far above the feet (min..max) can be grabbed. The max is kept below
+        /// what a jump reaches for the "too high" 2.6 m block, so that one stays out of reach.</summary>
+        public float HangGrabMinAbove = 0.9f;
+        public float HangGrabMaxAbove = 1.4f;
+        /// <summary>Sideways shimmy speed while hanging.</summary>
+        public float ShimmySpeed = 1.3f;
+        /// <summary>After letting go, no new grab for this long.</summary>
+        public float HangRegrabDelay = 0.45f;
+
         /// <summary>Upward speed needed to reach <see cref="JumpApexHeight"/>.</summary>
         public float JumpLaunchSpeed => (float)Math.Sqrt(2f * Gravity * JumpApexHeight);
     }

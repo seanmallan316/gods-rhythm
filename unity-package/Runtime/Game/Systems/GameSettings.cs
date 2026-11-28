@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+#if GR_URP
+using UnityEngine.Rendering.Universal;
+#endif
+
+namespace GodsRhythm.Game
+{
+    /// <summary>
+    /// Player options kept in PlayerPrefs: volumes, look sensitivity, invert Y, quality preset, V-sync and
+    /// the FPS counter. Loads and applies itself once the first scene has loaded; menus change the static
+    /// values and call <see cref="Apply"/> and <see cref="Save"/>.
+    ///
+    /// Audio: master goes to AudioListener.volume. Sound effects and music scale <see cref="GameAudio"/>'s
+    /// own levels (its sfx/note/voice levels and its ambient level), keeping the values the scene was
+    /// built with as the 100% point. A music player can read <see cref="MusicVolume"/> (0..1) directly.
+    /// </summary>
+    public static class GameSettings
+    {
+        private const string Prefix = "GodsRhythm.Settings.";
+
+        public static float MasterVolume = 1f;
+        public static float MusicVolume = 0.8f;
+        public static float SfxVolume = 1f;
+        /// <summary>Look sensitivity multiplier (1 = the default feel).</summary>
+        public static float LookSensitivity = 1f;
+        public static bool InvertY;
+        /// <summary>Index into QualitySettings.names, or -1 to leave the project's level alone.</summary>
+        public static int QualityLevel = -1;
+        public static bool VSync = true;
+        public static bool ShowFps;
+
+        public const float MinSensitivity = 0.25f, MaxSensitivity = 3f;
+
+        /// <summary>Raised after <see cref="Apply"/>.</summary>
+        public static event Action Changed;
+
+        public static bool IsLoaded { get; private set; }
+
+        // Defaults captured from the code the first time we apply, so the sliders scale rather than replace.
+        private static float _baseMouse = -1f, _baseStick = -1f;
+        private static GameAudio _audioCaptured;
+        private static float _baseSfx, _baseNote, _baseVoice, _baseAmbient;
+
+#if GR_URP
+        private static readonly Dictionary<UniversalRenderPipelineAsset, float> OriginalShadow = new Dictionary<UniversalRenderPipelineAsset, float>();
+#endif
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            Load();
+            Apply();
+#if UNITY_EDITOR
+            // Shadow distance lives on the render pipeline asset: put it back so play mode doesn't edit the project.
+            Application.quitting -= RestoreAssets;
+            Application.quitting += RestoreAssets;
+#endif
+        }
+
+        public static void Load()
+        {
+            MasterVolume = PlayerPrefs.GetFloat(Prefix + "Master", 1f);
+            MusicVolume = PlayerPrefs.GetFloat(Prefix + "Music", 0.8f);
+            SfxVolume = PlayerPrefs.GetFloat(Prefix + "Sfx", 1f);
+            LookSensitivity = PlayerPrefs.GetFloat(Prefix + "Look", 1f);
+            InvertY = PlayerPrefs.GetInt(Prefix + "InvertY", 0) != 0;
+            QualityLevel = PlayerPrefs.GetInt(Prefix + "Quality", -1);
+            VSync = PlayerPrefs.GetInt(Prefix + "VSync", 1) != 0;
+            ShowFps = PlayerPrefs.GetInt(Prefix + "ShowFps", 0) != 0;
+            Clamp();
+            IsLoaded = true;
+        }
+
+        public static void Save()
+        {
+            Clamp();
+            PlayerPrefs.SetFloat(Prefix + "Master", MasterVolume);
+            PlayerPrefs.SetFloat(Prefix + "Music", MusicVolume);
+            PlayerPrefs.SetFloat(Prefix + "Sfx", SfxVolume);
+            PlayerPrefs.SetFloat(Prefix + "Look", LookSensitivity);
+            PlayerPrefs.SetInt(Prefix + "InvertY", InvertY ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "Quality", QualityLevel);
+            PlayerPrefs.SetInt(Prefix + "VSync", VSync ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "ShowFps", ShowFps ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Back to the defaults (not saved until <see cref="Save"/>).</summary>
+        public static void ResetToDefaults()
+        {
+            MasterVolume = 1f; MusicVolume = 0.8f; SfxVolume = 1f;
+            LookSensitivity = 1f; InvertY = false;
+            QualityLevel = -1; VSync = true; ShowFps = false;
+        }
+
+        private static void Clamp()
+        {
+            MasterVolume = Mathf.Clamp01(MasterVolume);
+            MusicVolume = Mathf.Clamp01(MusicVolume);
+            SfxVolume = Mathf.Clamp01(SfxVolume);
+            LookSensitivity = Mathf.Clamp(LookSensitivity, MinSensitivity, MaxSensitivity);
+            int n = QualitySettings.names != null ? QualitySettings.names.Length : 0;
+            if (QualityLevel >= n) QualityLevel = n - 1;
+            if (QualityLevel < -1) QualityLevel = -1;
+        }
+
+        /// <summary>The quality level shown in the menu (the project's current one until the player picks).</summary>
+        public static int DisplayedQuality => QualityLevel >= 0 ? QualityLevel : QualitySettings.GetQualityLevel();
+
+        /// <summary>Pushes every setting into the engine and the game's systems.</summary>
+        public static void Apply()
+        {
+            Clamp();
+
+            // Audio
+            AudioListener.volume = MasterVolume;
+            GameAudio.MusicVolume = MusicVolume; // the MusicDirector's bus (sfx are scaled per channel below)
+            var a = GameAudio.Instance;
+            if (a != null)
+            {
+                if (_audioCaptured != a)
+                {
+                    _audioCaptured = a;
+                    _baseSfx = a.sfxVolume; _baseNote = a.noteVolume; _baseVoice = a.voiceVolume; _baseAmbient = a.ambientVolume;
+                }
+                a.sfxVolume = _baseSfx * SfxVolume;
+                a.noteVolume = _baseNote * SfxVolume;
+                a.voiceVolume = _baseVoice * SfxVolume;
+                a.ambientVolume = _baseAmbient * MusicVolume;
+            }
+
+            // Look
+            if (_baseMouse < 0f) { _baseMouse = GameInput.MouseSensitivity; _baseStick = GameInput.StickLookSpeed; }
+            GameInput.MouseSensitivity = _baseMouse * LookSensitivity;
+            GameInput.StickLookSpeed = _baseStick * Mathf.Lerp(1f, LookSensitivity, 0.6f); // sticks stay a bit calmer
+            GameInput.InvertY = InvertY;
+
+            // Display
+            if (QualityLevel >= 0 && QualityLevel != QualitySettings.GetQualityLevel())
+                QualitySettings.SetQualityLevel(QualityLevel, true);
+            if (QualityLevel >= 0) ApplyShadowDistance();
+            QualitySettings.vSyncCount = VSync ? 1 : 0;
+            if (!VSync) Application.targetFrameRate = -1;
+
+            Changed?.Invoke();
+        }
+
+        /// <summary>Shadow reach for the chosen preset: the lowest level 40 m, the highest 160 m.</summary>
+        public static float ShadowDistanceFor(int level)
+        {
+            int n = Mathf.Max(1, QualitySettings.names.Length);
+            float t = n <= 1 ? 1f : Mathf.Clamp01(level / (float)(n - 1));
+            return Mathf.Lerp(40f, 160f, t);
+        }
+
+        private static void ApplyShadowDistance()
+        {
+            float d = ShadowDistanceFor(QualityLevel);
+            QualitySettings.shadowDistance = d; // built-in pipeline path
+#if GR_URP
+            var urp = QualitySettings.renderPipeline as UniversalRenderPipelineAsset;
+            if (urp == null) urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp != null)
+            {
+                if (!OriginalShadow.ContainsKey(urp)) OriginalShadow[urp] = urp.shadowDistance;
+                urp.shadowDistance = d;
+            }
+#endif
+        }
+
+#if UNITY_EDITOR
+        private static void RestoreAssets()
+        {
+#if GR_URP
+            foreach (var kv in OriginalShadow)
+                if (kv.Key != null) kv.Key.shadowDistance = kv.Value;
+            OriginalShadow.Clear();
+#endif
+            _audioCaptured = null;
+        }
+#endif
+
+        /// <summary>The name of a quality level, safe for any index.</summary>
+        public static string QualityName(int level)
+        {
+            var names = QualitySettings.names;
+            if (names == null || names.Length == 0) return "Default";
+            return names[Mathf.Clamp(level, 0, names.Length - 1)];
+        }
+    }
+}

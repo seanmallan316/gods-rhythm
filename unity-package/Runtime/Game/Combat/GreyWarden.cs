@@ -224,6 +224,7 @@ namespace GodsRhythm.Game
             GameAudio.Play(GameAudio.Sfx.Bonk, at, 1f, 0.45f);
             GameAudio.Play(GameAudio.Sfx.Land, at, 1f, 0.5f);
             ThirdPersonCamera.Instance?.Shake(0.35f);
+            if ((player.transform.position - at).sqrMagnitude < 14f * 14f) Rumble.Heavy();
             GameFX.Dust(at, 22, 1.1f, 2.6f);
             GameFX.Sparks(at + Vector3.up * 0.3f, transform.position, new Color(0.85f, 0.8f, 0.95f), 18, 5f);
             Vector3 toAt = player.transform.position - at; toAt.y = 0f;

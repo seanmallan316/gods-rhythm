@@ -208,6 +208,13 @@ namespace GodsRhythm.EditorTools
             BuildScenery(gen, island.transform, m);
             BuildPeople(gen, island.transform, m, systems);
             BuildGameSystems(gen, island.transform, m, systems);
+            BuildTraversal(gen, island.transform, m);
+            BuildAtmosphere(gen, island.transform, m, systems);
+            BuildInteractables(gen, island.transform, m, systems);
+            BuildUI(gen, island.transform, m, systems);
+            BuildAudioFeel(gen, island.transform, m, systems);
+            BuildLife(gen, island.transform, m, systems);
+            BuildEnemies(gen, island.transform, m, systems);
 
             // ---------------- Player
             var player = BuildPlayer(m, spawn + Vector3.up * 0.05f);
@@ -397,11 +404,11 @@ namespace GodsRhythm.EditorTools
                 SetColor(Ocean, "_SkyZenithColor", new Color(0.20f, 0.47f, 0.92f));
                 SetFloat(Ocean, "_EnvReflection", 0.5f);
                 SetColor(Ocean, "_SSSColor", new Color(0.08f, 0.72f, 0.62f)); SetFloat(Ocean, "_SSSStrength", 0.6f);
-                SetFloat(Ocean, "_GlitterStrength", 1.4f); SetFloat(Ocean, "_GlitterScale", 16f); // fine sparkle, not big flakes up close
+                SetFloat(Ocean, "_GlitterStrength", 0.9f); SetFloat(Ocean, "_GlitterScale", 16f); // fine sparkle, not big flakes up close
                 SetFloat(Ocean, "_GlitterSpread", 0.35f); SetFloat(Ocean, "_GlitterSpeed", 5f);
                 SetFloat(Ocean, "_SunStreak", 0.6f); SetFloat(Ocean, "_SunStreakPower", 300f);
-                SetFloat(Ocean, "_Whitecaps", 0.6f); SetFloat(Ocean, "_WhitecapThreshold", 0.64f);
-                SetFloat(Ocean, "_WhitecapSoftness", 0.12f); SetFloat(Ocean, "_FoamStreaks", 0.4f);
+                SetFloat(Ocean, "_Whitecaps", 0.35f); SetFloat(Ocean, "_WhitecapThreshold", 0.74f);
+                SetFloat(Ocean, "_WhitecapSoftness", 0.12f); SetFloat(Ocean, "_FoamStreaks", 0.25f);
 
                 Sky = Make("Sky", "GodsRhythm/SkyGradient", "Skybox/Procedural", Color.white);
                 SetColor(Sky, "_TopColor", new Color(0.20f, 0.47f, 0.92f));
@@ -1620,7 +1627,7 @@ namespace GodsRhythm.EditorTools
             BoatFoam(go.transform, "Bow Spray", new Vector3(0f, 0.15f, 1.85f), Quaternion.Euler(-35f, 0f, 0f), dropMesh, m.Spray,
                 rate: 7f, speed: new Vector2(1.6f, 3.2f), life: new Vector2(0.5f, 0.9f), size: new Vector2(0.07f, 0.16f), gravity: 1.3f, angle: 38f);
             BoatFoam(go.transform, "Wake", new Vector3(0f, 0.02f, -1.6f), Quaternion.Euler(180f, 0f, 0f), dropMesh, m.Spray,
-                rate: 9f, speed: new Vector2(0.2f, 0.6f), life: new Vector2(1.2f, 2.2f), size: new Vector2(0.12f, 0.28f), gravity: 0.05f, angle: 60f, flat: true);
+                rate: 3f, speed: new Vector2(0.2f, 0.6f), life: new Vector2(1.2f, 2.2f), size: new Vector2(0.12f, 0.28f), gravity: 0.05f, angle: 60f, flat: true);
         }
 
         // =====================================================================

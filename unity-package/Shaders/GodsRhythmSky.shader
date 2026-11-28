@@ -1,5 +1,6 @@
 // God's Rhythm - storybook skybox: 3-colour gradient, sun disc and glow, volumetric-looking procedural
-// cumulus (2D density field with sun-marched self-shadowing, no 3D raymarch), horizon cloud bank.
+// cumulus (2D density field with sun-marched self-shadowing, no 3D raymarch), horizon cloud bank,
+// sunset glow, night stars and moon, storm darkening and lightning (driven by DayNightCycle / Weather).
 // Assign a material using this shader to Lighting > Environment > Skybox Material.
 Shader "GodsRhythm/SkyGradient"
 {
@@ -43,6 +44,27 @@ Shader "GodsRhythm/SkyGradient"
         [Header(Horizon Cloud Bank)]
         _BankHeight ("Bank Height", Range(0, 0.3)) = 0.09
         _BankStrength ("Bank Opacity", Range(0, 1)) = 0.85
+
+        // Driven at runtime by DayNightCycle (time of day) and Weather (squalls, lightning).
+        [Header(Sunset)]
+        [HDR] _SunsetColor ("Sunset Glow Colour", Color) = (1.5, 0.55, 0.3, 1)
+        _SunsetStrength ("Sunset Glow Strength", Range(0, 1)) = 0
+
+        [Header(Night)]
+        _NightAmount ("Night Amount", Range(0, 1)) = 0
+        [HDR] _StarColor ("Star Colour", Color) = (1.8, 1.8, 2.0, 1)
+        _StarDensity ("Star Cells", Range(20, 300)) = 110
+        _StarCoverage ("Star Coverage", Range(0, 1)) = 0.2
+        _StarRotation ("Star Field Rotation (radians)", Float) = 0
+        _MoonDirection ("Moon Direction (towards moon)", Vector) = (-0.3, 0.6, 0.5, 0)
+        [HDR] _MoonColor ("Moon Colour", Color) = (1.6, 1.65, 1.8, 1)
+        _MoonSize ("Moon Disc Size", Range(0.0001, 0.02)) = 0.0011
+        _MoonHaloStrength ("Moon Halo Strength", Range(0, 1)) = 0.3
+
+        [Header(Storm)]
+        _StormAmount ("Storm Darkening", Range(0, 1)) = 0
+        _StormTint ("Storm Tint", Color) = (0.62, 0.66, 0.72, 1)
+        _LightningFlash ("Lightning Flash", Range(0, 1)) = 0
     }
 
     SubShader
@@ -99,6 +121,20 @@ Shader "GodsRhythm/SkyGradient"
                 float  _CloudEvolve;
                 float  _BankHeight;
                 half   _BankStrength;
+                half4  _SunsetColor;
+                half   _SunsetStrength;
+                half   _NightAmount;
+                half4  _StarColor;
+                float  _StarDensity;
+                half   _StarCoverage;
+                float  _StarRotation;
+                float4 _MoonDirection;
+                half4  _MoonColor;
+                float  _MoonSize;
+                half   _MoonHaloStrength;
+                half   _StormAmount;
+                half4  _StormTint;
+                half   _LightningFlash;
             CBUFFER_END
 
             struct Attributes
@@ -156,6 +192,69 @@ Shader "GodsRhythm/SkyGradient"
                 return sqrt(f1);
             }
 
+            // 3D hash (Dave Hoskins, hash without sine) for the star field.
+            float3 GR_SkyHash33(float3 p)
+            {
+                p = frac(p * float3(0.1031, 0.1030, 0.0973));
+                p += dot(p, p.yxz + 33.33);
+                return frac((p.xxy + p.yxx) * p.zyx);
+            }
+
+            // Night layer: twinkling stars (one jittered point per 3D cell of the view direction), a faint
+            // milky band, and the moon (soft maria, limb darkening, halo). Added under the clouds.
+            float3 GR_NightSky(float3 dir, float y)
+            {
+                float3 result = float3(0.0, 0.0, 0.0);
+                float horizonFade = saturate(y * 6.0);
+
+                // ---- Stars: the field wheels slowly overhead (rotation about the east-west axis).
+                float cr = cos(_StarRotation);
+                float sr = sin(_StarRotation);
+                float3 sdir = float3(dir.x, dir.y * cr - dir.z * sr, dir.y * sr + dir.z * cr);
+                float3 p = sdir * _StarDensity;
+                float3 cell = floor(p);
+                float3 f = p - cell;
+                float3 h = GR_SkyHash33(cell);
+                float pick = GR_SkyHash33(cell + 17.0).x;
+                float cover = max((float)_StarCoverage, 1e-3);
+                float present = step(1.0 - cover, pick);
+                float bright = saturate((pick - (1.0 - cover)) / cover);
+                float d = length(f - (0.2 + 0.6 * h));
+                float radius = lerp(0.07, 0.17, bright * bright);
+                float star = present * (1.0 - smoothstep(radius * 0.35, radius, d));
+                float twinkle = 0.65 + 0.35 * sin(_Time.y * (1.3 + 4.0 * h.z) + h.x * 50.0);
+                float3 tint = lerp(float3(0.75, 0.85, 1.1), float3(1.1, 0.95, 0.8), h.y);
+                result += _StarColor.rgb * tint * (star * twinkle * lerp(0.3, 1.0, bright));
+                // A faint, cloudy band of distant stars across the sky.
+                float bandN = GR_FBM(sdir.yz * 3.0 + 2.0);
+                float band = exp(-sdir.x * sdir.x * 12.0) * smoothstep(0.35, 0.75, bandN);
+                result += _StarColor.rgb * float3(0.75, 0.8, 1.0) * (band * 0.035);
+                result *= horizonFade;
+
+                // ---- Moon
+                float3 md3 = _MoonDirection.xyz;
+                float3 moonDir = dot(md3, md3) > 1e-8 ? normalize(md3) : float3(0.0, 1.0, 0.0);
+                float md = dot(dir, moonDir);
+                float distM = 1.0 - md;
+                float mEdge = _MoonSize * 0.1 + 1e-5;
+                float mDisc = 1.0 - smoothstep(_MoonSize - mEdge, _MoonSize + mEdge, distM);
+                float3 refUp = abs(moonDir.y) < 0.99 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0);
+                float3 mRight = normalize(cross(refUp, moonDir));
+                float3 mUp = cross(moonDir, mRight);
+                float discR = sqrt(2.0 * max(_MoonSize, 1e-5)); // angular radius of the disc
+                float2 muv = float2(dot(dir, mRight), dot(dir, mUp)) / discR;
+                float maria = GR_FBM(muv * 1.8 + 4.0);
+                float surface = lerp(1.0, 0.7, smoothstep(0.45, 0.7, maria));
+                surface *= 1.0 - 0.22 * saturate(dot(muv, muv));
+                float mHalo = pow(saturate(1.0 - distM / 0.03), 3.0) + pow(saturate(1.0 - distM / 0.3), 4.0) * 0.25;
+                float mAbove = saturate(y * 40.0 + 1.0) * saturate(moonDir.y * 10.0 + 0.5);
+                // Stars fade out behind the moon's glow.
+                result *= 1.0 - saturate(mHalo * 2.0);
+                result += _MoonColor.rgb * (mHalo * _MoonHaloStrength * 0.35 * mAbove);
+                result = lerp(result, _MoonColor.rgb * surface, mDisc * mAbove);
+                return result * _NightAmount;
+            }
+
             // Cloud density field (~[0,1], compared against 1 - coverage). Coarse = body + big billows
             // (used for the light taps), fine = coarse + small billows + wisps (used for the visible shape).
             float GR_CloudFieldCoarse(float2 p, float billow)
@@ -198,6 +297,23 @@ Shader "GodsRhythm/SkyGradient"
                 float discEdge = max(_SunSoftness, 1e-5);
                 half disc = (half)(1.0 - smoothstep(_SunSize - discEdge, _SunSize + discEdge, distFromSun));
                 half aboveHorizon = (half)saturate(y * 40.0 + 1.0); // hide the disc below the horizon line
+
+                // ---- Sunset: a warm glow low in the sky, strongest under the sun's bearing ----
+                [branch]
+                if (_SunsetStrength > 0.001h)
+                {
+                    float2 viewXZ = dir.xz / max(length(dir.xz), 1e-4);
+                    float2 sunXZ = sunDir.xz / max(length(sunDir.xz), 1e-4);
+                    float azim = dot(viewXZ, sunXZ) * 0.5 + 0.5;
+                    float lowSky = exp(-max(y, 0.0) * 4.0) * smoothstep(-0.15, 0.0, y);
+                    float glow = lowSky * (0.25 + 0.75 * pow(azim, 3.0));
+                    color = lerp(color, _SunsetColor.rgb, (half)saturate(glow * (float)_SunsetStrength));
+                }
+
+                // ---- Night: stars, milky band and the moon (clouds and the horizon bank cover them) ----
+                [branch]
+                if (_NightAmount > 0.001h)
+                    color += (half3)GR_NightSky(dir, y);
 
                 // ---- Volumetric-looking cumulus layer ----
                 // A 2D density field on a virtual cloud plane (domain-warped FBM body + inverted Worley
@@ -284,6 +400,11 @@ Shader "GodsRhythm/SkyGradient"
                 color += _SunColor.rgb * halo * _SunHaloStrength * aboveHorizon * (1.0h - cloudMask * 0.6h);
                 color = lerp(color, _SunColor.rgb, disc * aboveHorizon * (1.0h - cloudMask));
                 color = lerp(color, cloudCol, cloudMask);
+
+                // ---- Storm: greyer, darker sky; lightning lights up the clouds from inside ----
+                half stormL = GR_Luminance(color);
+                color = lerp(color, stormL * _StormTint.rgb, _StormAmount * 0.65h) * (1.0h - _StormAmount * 0.35h);
+                color += half3(0.75h, 0.8h, 1.0h) * (_LightningFlash * (0.4h + cloudMask * 0.9h));
 
                 color = GR_ApplySilence(color);
                 return half4(color, 1.0h);

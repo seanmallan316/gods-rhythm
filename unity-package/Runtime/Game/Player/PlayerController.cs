@@ -9,7 +9,8 @@ namespace GodsRhythm.Game
     /// <summary>
     /// Connects the engine-independent <see cref="PlayerMotor"/> to Unity: reads input,
     /// probes the world with physics queries, moves a CharacterController on a fixed
-    /// 60 Hz step, and handles ledge climbs, swimming, falls and respawning.
+    /// 60 Hz step, and handles ledge climbs, ladders, ledge hangs, crouching, swimming,
+    /// falls and respawning.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     [DisallowMultipleComponent]
@@ -25,6 +26,8 @@ namespace GodsRhythm.Game
         public float lockOnRange = 14f;
         [Tooltip("Visual child that turns to face the movement direction.")]
         public Transform visual;
+        [Tooltip("Squash the visual child while crouched (a stand-in until PlayerVisual has a real crouch pose).")]
+        public bool squashVisualWhenCrouched = true;
 
         public PlayerMotor Motor { get; private set; }
         public Health Health { get; private set; }
@@ -36,6 +39,9 @@ namespace GodsRhythm.Game
         public Vector3 Velocity { get; private set; }
 
         private const float StepDt = 1f / 60f;
+        private static readonly Vector3 CrouchVisualScale = new Vector3(1.12f, 0.6f, 1.12f);
+        private static readonly Collider[] OverlapBuffer = new Collider[16];
+
         private float _accumulator;
         private Vector3 _lastSafePosition;
         private float _lastSafeYaw;
@@ -45,7 +51,50 @@ namespace GodsRhythm.Game
         private bool _pendingJump, _pendingRoll;
         private Vector3 _prevStepPos, _currStepPos;
 
-        public bool IsClimbing => _climbing;
+        // ---- Traversal: ladders and ledge hangs (the engine drives these; the motor idles in Climbing).
+        private enum Hold { None, Ladder, Hang }
+        private Hold _hold;
+        private Coroutine _holdRoutine;
+        private bool _holdBusy;           // a grab / mount transition is still animating
+        private float _regrabTimer;
+        private Ladder _ladder;
+        private float _ladderS;           // feet height above the ladder's foot
+        private float _rungFrom, _rungTo, _rungT = 1f;
+        private int _rungCount;
+        private Vector3 _hangNormal;      // horizontal, pointing out of the wall
+        private float _hangTopY;
+        private float _hangTime;
+        private bool _hangInputReady;     // the stick has been centred since the grab (or it was a deliberate air grab)
+        private bool _hangHasRoom;
+        private float _shimmyDist;
+        private bool _walkedOff;          // left the ground by walking (no jump, no roll): may grab the edge behind
+        private Vector3 _walkOffDir;
+        private bool _jumpedThisStep;
+
+        // ---- Crouch
+        private bool _crouched;
+        private bool _padCrouch;          // gamepad right-stick click toggles crouch
+        private float _standHeight;
+        private Vector3 _standCenter;
+
+        /// <summary>True during the short automatic ledge vault, and also while on a ladder or hanging
+        /// (other systems use it to mean "busy climbing": no talking, boarding or saving).</summary>
+        public bool IsClimbing => _climbing || _hold != Hold.None;
+        /// <summary>On a ladder (climbing, or mounting it).</summary>
+        public bool IsOnLadder => _hold == Hold.Ladder;
+        /// <summary>Hanging from a ledge by the hands.</summary>
+        public bool IsHanging => _hold == Hold.Hang;
+        /// <summary>Crouched (held, toggled on the pad, inside a crawl space, or kept down by a low ceiling).</summary>
+        public bool IsCrouching => _crouched;
+        /// <summary>A let-go input (roll, or pulling away / jumping off a ladder) would drop Asa right now.</summary>
+        public bool CanLetGo => !_holdBusy && (_hold == Hold.Ladder || (_hold == Hold.Hang && _hangTime >= 0.2f));
+        /// <summary>Hanging with room to climb up onto the ledge.</summary>
+        public bool CanClimbUp => _hold == Hold.Hang && !_holdBusy && _hangHasRoom;
+        /// <summary>The ladder Asa is on, or null.</summary>
+        public Ladder CurrentLadder => _ladder;
+        /// <summary>A ladder whose foot or top Asa is standing at (so a "Climb" prompt can show), or null.</summary>
+        public Ladder LadderInReach { get; private set; }
+
         /// <summary>Feet on the ground (walking, skidding, rolling or landing). Ground shockwaves hit only then.</summary>
         public bool IsOnGround => Motor.State == MoveState.Grounded || Motor.State == MoveState.Skid ||
                                   Motor.State == MoveState.Roll || Motor.State == MoveState.Landing;
@@ -54,6 +103,8 @@ namespace GodsRhythm.Game
         {
             Instance = this;
             Controller = GetComponent<CharacterController>();
+            _standHeight = Controller.height;
+            _standCenter = Controller.center;
             Motor = new PlayerMotor(tuning);
             Health = new Health(startingHearts);
             Motor.Teleport(transform.eulerAngles.y * Mathf.Deg2Rad);
@@ -65,6 +116,7 @@ namespace GodsRhythm.Game
             Motor.LedgeStarted += OnLedgeStarted;
             Motor.Landed += OnLanded;
             Motor.Jumped += () => { if (_visualFx != null) _visualFx.Stretch(); GameAudio.Play(GameAudio.Sfx.Jump, transform.position); if (!IsOnBoat) GameFX.Dust(transform.position, 5, 0.28f); };
+            Motor.Jumped += () => { _jumpedThisStep = true; _walkedOff = false; };
             Motor.Rolled += () => { if (_visualFx != null) _visualFx.Roll(Motor.Tuning.RollDuration); ThirdPersonCamera.Instance?.FovKick(4f); GameAudio.Play(GameAudio.Sfx.Roll, transform.position); GameFX.Dust(transform.position, 7, 0.36f, 1.4f); };
             Motor.Bonked += () => { ThirdPersonCamera.Instance?.Shake(0.15f); GameAudio.Play(GameAudio.Sfx.Bonk, transform.position); };
             Motor.Drowned += () => { TakeDamage(2, Vector3.zero); Respawn(); };
@@ -79,19 +131,46 @@ namespace GodsRhythm.Game
 
         private void Update()
         {
-            Health.Tick(Time.deltaTime);
-            if (_hurtTimer > 0f) _hurtTimer -= Time.deltaTime;
+            float dt = Time.deltaTime;
+            Health.Tick(dt);
+            if (_hurtTimer > 0f) _hurtTimer -= dt;
+            if (_regrabTimer > 0f) _regrabTimer -= dt;
             if (IsOnBoat || _climbing)
             {
                 HorizontalSpeed = 0f;
                 _pendingJump = _pendingRoll = false;
+                LadderInReach = null;
                 if (visual != null) visual.localPosition = Vector3.zero;
+                UpdateVisualScale(dt);
                 _prevStepPos = _currStepPos = transform.position;
                 return;
             }
 
             var raw = GameInput.Current;
-            if (InputLocked || HUD.IsMenuOpen) raw = default;
+            bool locked = InputLocked || HUD.IsMenuOpen;
+            if (locked) raw = default;
+
+            // Ladder or ledge hang: driven here, frame by frame, instead of by the motor.
+            if (_hold != Hold.None)
+            {
+                HorizontalSpeed = 0f;
+                Velocity = Vector3.zero;
+                _pendingJump = _pendingRoll = false;
+                _accumulator = 0f;
+                LadderInReach = null;
+                if (_hold == Hold.Ladder) UpdateLadder(raw, dt);
+                else UpdateHang(raw, dt);
+                _prevStepPos = _currStepPos = transform.position;
+                if (visual != null)
+                {
+                    visual.localPosition = Vector3.zero;
+                    var holdRot = Quaternion.Euler(0f, Motor.Heading * Mathf.Rad2Deg, 0f);
+                    visual.rotation = Quaternion.Slerp(visual.rotation, holdRot, 1f - Mathf.Exp(-20f * dt));
+                }
+                UpdateVisualScale(dt);
+                if (_visualFx != null) _visualFx.SetMotion(0f, Motor.State, dt);
+                return;
+            }
 
             // Lock-on target selection.
             UpdateLockOn(raw.LockOnHeld);
@@ -100,6 +179,11 @@ namespace GodsRhythm.Game
             Vector3 worldMove = cam != null ? cam.CameraRelative(raw.Move) : new Vector3(raw.Move.x, 0f, raw.Move.y);
             if (raw.HelixHeld) worldMove *= 0.35f; // you can shuffle while playing the Helix, not run
 
+            UpdateCrouch(raw, locked);
+
+            // Ladders: walk into the foot (or toward it from the landing on top), or press Interact.
+            if (TryStartLadder(raw, worldMove)) return;
+
             var input = new LocomotionInput
             {
                 Move = new Float2(worldMove.x, worldMove.z),
@@ -107,6 +191,7 @@ namespace GodsRhythm.Game
                 JumpHeld = raw.JumpHeld && !raw.HelixHeld,
                 RollPressed = raw.RollPressed && !raw.HelixHeld,
                 LockedOn = CurrentLockTarget != null,
+                Crouch = _crouched,
             };
             if (CurrentLockTarget != null)
             {
@@ -118,9 +203,9 @@ namespace GodsRhythm.Game
             // Presses are latched until a 60 Hz step uses them, so none are lost at high frame rates.
             _pendingJump |= input.JumpPressed;
             _pendingRoll |= input.RollPressed;
-            if (InputLocked || HUD.IsMenuOpen) _pendingJump = _pendingRoll = false;
+            if (locked) _pendingJump = _pendingRoll = false;
 
-            _accumulator += Mathf.Min(Time.deltaTime, 0.1f);
+            _accumulator += Mathf.Min(dt, 0.1f);
             while (_accumulator >= StepDt)
             {
                 _accumulator -= StepDt;
@@ -131,22 +216,27 @@ namespace GodsRhythm.Game
                 _prevStepPos = transform.position;
                 FixedStep(stepInput);
                 _currStepPos = transform.position;
-                if (_climbing || IsOnBoat) break;
+                if (_climbing || IsOnBoat || _hold != Hold.None) break;
             }
 
             // Interpolate the visual between physics steps so movement is smooth above 60 fps.
-            if (visual != null && !_climbing && !IsOnBoat)
+            if (visual != null)
             {
-                Vector3 smooth = Vector3.Lerp(_prevStepPos, _currStepPos, Mathf.Clamp01(_accumulator / StepDt));
-                visual.position = smooth;
+                if (!_climbing && !IsOnBoat && _hold == Hold.None)
+                {
+                    Vector3 smooth = Vector3.Lerp(_prevStepPos, _currStepPos, Mathf.Clamp01(_accumulator / StepDt));
+                    visual.position = smooth;
+                }
+                else visual.localPosition = Vector3.zero;
             }
 
             if (visual != null)
             {
                 var targetRot = Quaternion.Euler(0f, Motor.Heading * Mathf.Rad2Deg, 0f);
-                visual.rotation = Quaternion.Slerp(visual.rotation, targetRot, 1f - Mathf.Exp(-20f * Time.deltaTime));
+                visual.rotation = Quaternion.Slerp(visual.rotation, targetRot, 1f - Mathf.Exp(-20f * dt));
             }
-            if (_visualFx != null) _visualFx.SetMotion(HorizontalSpeed / Motor.Tuning.RunSpeed, Motor.State, Time.deltaTime);
+            UpdateVisualScale(dt);
+            if (_visualFx != null) _visualFx.SetMotion(HorizontalSpeed / Motor.Tuning.RunSpeed, Motor.State, dt);
 
             // Fell out of the world.
             if (transform.position.y < -40f) Respawn();
@@ -154,6 +244,8 @@ namespace GodsRhythm.Game
 
         private void FixedStep(LocomotionInput input)
         {
+            var before = Motor.State;
+            _jumpedThisStep = false;
             var probe = Probe();
             var o = Motor.Step(StepDt, input, probe);
             var v = new Vector3(o.VelocityX, o.VelocityY, o.VelocityZ);
@@ -185,6 +277,19 @@ namespace GodsRhythm.Game
                 _lastSafePosition = transform.position;
                 _lastSafeYaw = Motor.Heading * Mathf.Rad2Deg;
             }
+
+            // Ledge hang: grab an edge Asa walked off, or a ledge he jumped / fell at but can't vault.
+            if (Motor.State == MoveState.Air)
+            {
+                if (!_jumpedThisStep && (before == MoveState.Grounded || before == MoveState.Landing || before == MoveState.Skid))
+                {
+                    _walkedOff = true;
+                    Vector3 hv = new Vector3(v.x, 0f, v.z);
+                    _walkOffDir = hv.sqrMagnitude > 0.04f ? hv.normalized : new Vector3(Mathf.Sin(Motor.Heading), 0f, Mathf.Cos(Motor.Heading));
+                }
+                if (_hurtTimer <= 0f && _regrabTimer <= 0f && !IsOnBoat) TryLedgeGrab(input);
+            }
+            else _walkedOff = false;
         }
 
         private EnvironmentProbe Probe()
@@ -242,10 +347,10 @@ namespace GodsRhythm.Game
 
         private void OnLedgeStarted(LedgeAction action, float height)
         {
-            StartCoroutine(ClimbRoutine(action, height));
+            StartCoroutine(ClimbRoutine(action, height, null));
         }
 
-        private IEnumerator ClimbRoutine(LedgeAction action, float height)
+        private IEnumerator ClimbRoutine(LedgeAction action, float height, System.Action onDone)
         {
             _climbing = true;
             float duration = action == LedgeAction.HopUp ? 0.28f : action == LedgeAction.PullUp ? 0.55f : 0.8f;
@@ -274,6 +379,7 @@ namespace GodsRhythm.Game
             Controller.enabled = true;
             _climbing = false;
             Motor.FinishLedgeAction();
+            onDone?.Invoke();
         }
 
         private void OnLanded(FallOutcome outcome, float height)
@@ -298,6 +404,469 @@ namespace GodsRhythm.Game
                     break;
             }
         }
+
+        // =====================================================================
+        // Crouch
+        // =====================================================================
+
+        private void UpdateCrouch(InputFrame raw, bool locked)
+        {
+            var st = Motor.State;
+            bool onFeet = st == MoveState.Grounded || st == MoveState.Skid || st == MoveState.Landing ||
+                          st == MoveState.Roll || st == MoveState.Stunned;
+            if (!locked && ReadCrouchTogglePressed()) _padCrouch = !_padCrouch;
+            if (raw.JumpPressed || raw.RollPressed || !onFeet) _padCrouch = false;
+
+            bool held = (!locked && ReadCrouchHeld()) || _padCrouch;
+            bool forced = CrawlSpace.AnyContains(transform.position);
+            bool want = (held || forced) && onFeet;
+            if (want && !_crouched) SetCrouched(true);
+            else if (!want && _crouched && CanStand()) SetCrouched(false); // a low ceiling keeps Asa down
+        }
+
+        private void SetCrouched(bool crouched)
+        {
+            _crouched = crouched;
+            float h = crouched ? Mathf.Max(Motor.Tuning.CrouchHeight, Controller.radius * 2f + 0.02f) : _standHeight;
+            float bottom = _standCenter.y - _standHeight * 0.5f;
+            Controller.height = h;
+            Controller.center = new Vector3(_standCenter.x, bottom + h * 0.5f, _standCenter.z);
+        }
+
+        /// <summary>True if the space between crouched and standing head height is free.</summary>
+        private bool CanStand()
+        {
+            float r = Controller.radius * 0.7f;
+            float bottom = _standCenter.y - _standHeight * 0.5f;
+            Vector3 feet = transform.position;
+            Vector3 a = feet + Vector3.up * (bottom + Mathf.Max(Motor.Tuning.CrouchHeight, r * 2f));
+            Vector3 b = feet + Vector3.up * (bottom + _standHeight - r);
+            if (b.y < a.y) b = a;
+            int n = Physics.OverlapCapsuleNonAlloc(a, b, r, OverlapBuffer, groundMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = OverlapBuffer[i];
+                if (c == null || c == Controller || c.transform.IsChildOf(transform)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private void UpdateVisualScale(float dt)
+        {
+            if (visual == null || !squashVisualWhenCrouched) return;
+            Vector3 target = _crouched ? CrouchVisualScale : Vector3.one;
+            visual.localScale = Vector3.Lerp(visual.localScale, target, 1f - Mathf.Exp(-18f * dt));
+        }
+
+        // Crouch keys are read here until GameInput has its own CrouchHeld / CrouchTogglePressed fields.
+        private static bool ReadCrouchHeld()
+        {
+#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            return kb != null && (kb.cKey.isPressed || kb.leftCtrlKey.isPressed);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKey(KeyCode.C) || Input.GetKey(KeyCode.LeftControl);
+#else
+            return false;
+#endif
+        }
+
+        private static bool ReadCrouchTogglePressed()
+        {
+#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            var pad = UnityEngine.InputSystem.Gamepad.current;
+            return pad != null && pad.rightStickButton.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKeyDown(KeyCode.JoystickButton9);
+#else
+            return false;
+#endif
+        }
+
+        // =====================================================================
+        // Holds (shared by ladders and ledge hangs)
+        // =====================================================================
+
+        private void EnterHoldCommon()
+        {
+            if (_crouched) SetCrouched(false);
+            _padCrouch = false;
+            SetLockTarget(null);
+            StopHoldRoutine();
+            Controller.enabled = false;
+            _walkedOff = false;
+            _pendingJump = _pendingRoll = false;
+            Velocity = Vector3.zero;
+            HorizontalSpeed = 0f;
+            if (_visualFx != null) _visualFx.Climb(0.2f);
+        }
+
+        private void StopHoldRoutine()
+        {
+            if (_holdRoutine != null) StopCoroutine(_holdRoutine);
+            _holdRoutine = null;
+            _holdBusy = false;
+        }
+
+        private IEnumerator HoldMoveTo(Vector3 target, float duration)
+        {
+            _holdBusy = true;
+            Vector3 start = transform.position;
+            float t = 0f;
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                transform.position = Vector3.Lerp(start, target, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / duration)));
+                yield return null;
+            }
+            transform.position = target;
+            _holdBusy = false;
+            _holdRoutine = null;
+        }
+
+        /// <summary>Lets go of a ladder or ledge into the air with the given velocity.</summary>
+        private void DropHold(Vector3 horizontal, float up)
+        {
+            StopHoldRoutine();
+            _hold = Hold.None;
+            _ladder = null;
+            Controller.enabled = true;
+            Motor.ReleaseHold(new Float2(horizontal.x, horizontal.z), up);
+            _regrabTimer = Motor.Tuning.HangRegrabDelay;
+            _prevStepPos = _currStepPos = transform.position;
+        }
+
+        /// <summary>Drops any hold without moving (respawn, boarding the boat).</summary>
+        private void CancelHold()
+        {
+            StopHoldRoutine();
+            _hold = Hold.None;
+            _ladder = null;
+            _walkedOff = false;
+            _padCrouch = false;
+            if (_crouched) SetCrouched(false);
+            if (visual != null) visual.localScale = Vector3.one;
+        }
+
+        private static float HeadingOf(Vector3 dir) => Mathf.Atan2(dir.x, dir.z);
+
+        // =====================================================================
+        // Ladders
+        // =====================================================================
+
+        private bool TryStartLadder(InputFrame raw, Vector3 worldMove)
+        {
+            LadderInReach = null;
+            var st = Motor.State;
+            if (!(st == MoveState.Grounded || st == MoveState.Landing || st == MoveState.Skid)) return false;
+            if (raw.HelixHeld || _hurtTimer > 0f) return false;
+            var lad = Ladder.FindInReach(transform.position, Motor.Tuning.LadderStandOff, out bool top);
+            if (lad == null) return false;
+            LadderInReach = lad;
+            if (_regrabTimer > 0f) return false;
+            // At the foot, walk into the ladder; on the landing, walk toward the gap it comes up through.
+            Vector3 toward = top ? -lad.Forward : lad.Forward;
+            Vector3 facing = new Vector3(Mathf.Sin(Motor.Heading), 0f, Mathf.Cos(Motor.Heading));
+            bool pushing = worldMove.magnitude > 0.3f && Vector3.Dot(worldMove.normalized, toward) > 0.6f &&
+                           Vector3.Dot(facing, toward) > 0.3f;
+            if (!pushing && !raw.InteractPressed) return false;
+            StartLadder(lad, top);
+            return true;
+        }
+
+        private static float LadderTopS(Ladder l) => Mathf.Max(0f, l.height - 1.1f);
+
+        private void StartLadder(Ladder lad, bool fromTop)
+        {
+            var t = Motor.Tuning;
+            EnterHoldCommon();
+            _hold = Hold.Ladder;
+            _ladder = lad;
+            Motor.BeginHold(lad.Heading);
+            float sMax = LadderTopS(lad);
+            float sp = Mathf.Max(0.05f, t.LadderRungSpacing);
+            float s = fromTop ? sMax : Mathf.Clamp(transform.position.y - lad.Base.y, 0f, sMax);
+            if (!fromTop) s = Mathf.Min(sMax, Mathf.Round(s / sp) * sp);
+            _ladderS = _rungFrom = _rungTo = s;
+            _rungT = 1f;
+            _rungCount = 0;
+            _holdRoutine = StartCoroutine(HoldMoveTo(lad.ClimbPosition(s, t.LadderStandOff), fromTop ? 0.4f : 0.15f));
+            GameAudio.Play(GameAudio.Sfx.Climb, transform.position, 0.6f);
+        }
+
+        private void UpdateLadder(InputFrame raw, float dt)
+        {
+            var t = Motor.Tuning;
+            var lad = _ladder;
+            if (lad == null || !lad.isActiveAndEnabled) { DropHold(Vector3.zero, 0f); return; }
+            if (_holdBusy) return;
+
+            // Jump pushes off backwards; roll just lets go.
+            if (raw.JumpPressed)
+            {
+                GameAudio.Play(GameAudio.Sfx.Jump, transform.position);
+                DropHold(-lad.Forward * 2.2f, 3f);
+                return;
+            }
+            if (raw.RollPressed) { DropHold(-lad.Forward * 0.6f, 0f); return; }
+
+            // One rung at a time: each step eases over LadderRungTime, giving the climb its rhythm.
+            if (_rungT < 1f)
+            {
+                _rungT = Mathf.Min(1f, _rungT + dt / Mathf.Max(0.05f, t.LadderRungTime));
+                _ladderS = Mathf.Lerp(_rungFrom, _rungTo, Mathf.SmoothStep(0f, 1f, _rungT));
+                transform.position = lad.ClimbPosition(_ladderS, t.LadderStandOff);
+                if (_rungT >= 1f)
+                {
+                    _rungCount++;
+                    // A wooden knock on each rung (Sfx.Climb also plays a voice grunt, so it is kept for mounts).
+                    GameAudio.Play(GameAudio.Sfx.FootstepWood, transform.position, 0.45f, (_rungCount & 1) == 0 ? 1.08f : 0.94f);
+                    if ((_rungCount & 1) == 0 && _visualFx != null) _visualFx.Climb(t.LadderRungTime);
+                }
+                return;
+            }
+
+            float sMax = LadderTopS(lad);
+            float sp = Mathf.Max(0.05f, t.LadderRungSpacing);
+            float v = raw.Move.y; // the stick itself, not camera-relative: up is up on a ladder
+            if (v > 0.35f)
+            {
+                if (_ladderS >= sMax - 0.01f) { ClimbOffLadderTop(); return; }
+                StartRung(Mathf.Min(sMax, _ladderS + sp));
+            }
+            else if (v < -0.35f)
+            {
+                if (_ladderS <= 0.01f || FeetNearGround()) { StepOffLadderBottom(); return; }
+                StartRung(Mathf.Max(0f, _ladderS - sp));
+            }
+        }
+
+        private void StartRung(float to)
+        {
+            _rungFrom = _ladderS;
+            _rungTo = to;
+            _rungT = 0f;
+        }
+
+        private bool FeetNearGround()
+        {
+            Vector3 feet = transform.position;
+            return Physics.Raycast(feet + Vector3.up * 0.2f, Vector3.down, 0.3f, groundMask, QueryTriggerInteraction.Ignore);
+        }
+
+        private void ClimbOffLadderTop()
+        {
+            var lad = _ladder;
+            float h = lad.height - _ladderS;
+            StopHoldRoutine();
+            _hold = Hold.None;
+            _ladder = null;
+            Motor.SetHeading(lad.Heading);
+            // The same rise-then-step-forward as a ledge pull-up; the reward (if any) pops at the end.
+            StartCoroutine(ClimbRoutine(LedgeAction.PullUp, h, lad.NotifyTopReached));
+            _regrabTimer = 0.5f;
+        }
+
+        private void StepOffLadderBottom()
+        {
+            var lad = _ladder;
+            StopHoldRoutine();
+            _hold = Hold.None;
+            _ladder = null;
+            transform.position = transform.position - lad.Forward * 0.1f + Vector3.up * 0.03f;
+            Controller.enabled = true;
+            Motor.Teleport(lad.Heading);
+            _regrabTimer = 0.5f;
+            _prevStepPos = _currStepPos = transform.position;
+        }
+
+        // =====================================================================
+        // Ledge hang
+        // =====================================================================
+
+        private void TryLedgeGrab(LocomotionInput input)
+        {
+            var t = Motor.Tuning;
+            Vector3 feet = transform.position;
+
+            // 1) Walked (or crouch-walked) off an edge with a big drop below: turn and grab the edge.
+            //    Checked just after the coyote window so a late jump still wins. Running auto-jumps and rolls
+            //    never get here (they are not walk-offs).
+            if (_walkedOff && Motor.StateTime >= t.CoyoteTime)
+            {
+                _walkedOff = false; // one try per walk-off
+                var lad = Ladder.FindInReach(feet + Vector3.up * 0.15f, t.LadderStandOff, out bool atTop);
+                if (lad != null && atTop) { StartLadder(lad, true); return; }
+                bool deepDrop = !Physics.Raycast(feet + Vector3.up * 0.1f, Vector3.down, t.HangMinDrop + 0.1f, groundMask, QueryTriggerInteraction.Ignore);
+                if (deepDrop &&
+                    ProbeLedge(feet + _walkOffDir * 0.1f, -_walkOffDir, feet.y - 0.3f, feet.y - 0.7f, feet.y + 0.45f,
+                        out Vector3 wp, out Vector3 n, out float topY))
+                {
+                    StartHang(wp, n, topY, fromAir: false);
+                    return;
+                }
+            }
+
+            // 2) In the air, pushing toward a wall whose top is just out of reach of a vault: catch it.
+            if (Motor.VerticalVelocity < 1.5f && Motor.StateTime > 0.05f)
+            {
+                Vector3 m = new Vector3(input.Move.X, 0f, input.Move.Y);
+                if (m.sqrMagnitude < 0.09f) return;
+                Vector3 dir = m.normalized;
+                float minTop = feet.y + t.HangGrabMinAbove, maxTop = feet.y + t.HangGrabMaxAbove;
+                if (!ProbeLedge(feet, dir, minTop - 0.15f, minTop, maxTop, out Vector3 wp2, out Vector3 n2, out float top2)) return;
+                // Not when the hanging feet would be almost on the ground: low blocks are for the grounded
+                // vault (the ledge course's "jump + grab 1.5 m" keeps working as before).
+                float hangFeet = top2 - t.HangDepth;
+                if (Physics.Raycast(feet + Vector3.up * 0.1f, Vector3.down, out RaycastHit below, 30f, groundMask, QueryTriggerInteraction.Ignore) &&
+                    below.point.y > hangFeet - 0.5f) return;
+                StartHang(wp2, n2, top2, fromAir: true);
+            }
+        }
+
+        /// <summary>
+        /// Looks for a grabbable edge: a steep face hit by a horizontal ray at <paramref name="rayY"/> from
+        /// <paramref name="from"/> along <paramref name="toWall"/>, a flat top between minTop and maxTop just
+        /// behind the face, and a top deep enough to stand on (so fence rails and thin walls don't count).
+        /// </summary>
+        private bool ProbeLedge(Vector3 from, Vector3 toWall, float rayY, float minTop, float maxTop,
+                                out Vector3 wallPoint, out Vector3 normal, out float topY)
+        {
+            wallPoint = Vector3.zero; normal = Vector3.zero; topY = 0f;
+            toWall.y = 0f;
+            if (toWall.sqrMagnitude < 1e-4f) return false;
+            toWall.Normalize();
+            var ig = QueryTriggerInteraction.Ignore;
+            Vector3 o = new Vector3(from.x, rayY, from.z);
+            if (!Physics.Raycast(o, toWall, out RaycastHit side, Controller.radius + 0.9f, groundMask, ig)) return false;
+            if (Mathf.Abs(side.normal.y) > 0.55f || side.collider.attachedRigidbody != null) return false;
+            Vector3 n = side.normal; n.y = 0f;
+            if (n.sqrMagnitude < 1e-4f) return false;
+            n.Normalize();
+            if (Vector3.Dot(n, -toWall) < 0.5f) return false;
+
+            float startY = maxTop + 0.15f;
+            float len = startY - (minTop - 0.05f);
+            Vector3 topO = side.point - n * 0.15f; topO.y = startY;
+            if (!Physics.Raycast(topO, Vector3.down, out RaycastHit top, len, groundMask, ig) || top.normal.y < 0.7f) return false;
+            Vector3 deepO = side.point - n * 0.5f; deepO.y = startY;
+            if (!Physics.Raycast(deepO, Vector3.down, out RaycastHit deep, len + 0.3f, groundMask, ig) ||
+                Mathf.Abs(deep.point.y - top.point.y) > 0.3f) return false;
+
+            wallPoint = side.point;
+            normal = n;
+            topY = top.point.y;
+            return true;
+        }
+
+        /// <summary>Where Asa's feet go when hanging from an edge at <paramref name="topY"/>.</summary>
+        private Vector3 HangPosition(Vector3 wallPoint, Vector3 n, float topY)
+        {
+            float r = Controller.radius;
+            Vector3 p = wallPoint + n * (r + 0.06f);
+            p.y = topY - Motor.Tuning.HangDepth;
+            // A face that leans out further down (a sloping cliff) pushes the hanging body off it.
+            Vector3 o = p + Vector3.up * 0.35f + n * 0.6f;
+            if (Physics.Raycast(o, -n, out RaycastHit low, 0.6f + r + 0.06f, groundMask, QueryTriggerInteraction.Ignore))
+            {
+                float faceRel = 0.6f - low.distance; // where the lower face is along n, relative to p
+                float need = r + 0.04f + faceRel;
+                if (need > 0f) p += n * Mathf.Min(need, 0.5f);
+            }
+            return p;
+        }
+
+        /// <summary>Room to stand where the climb-up from a hang (or ladder top) will put Asa.</summary>
+        private bool LedgeHasRoomAt(float topY, Vector3 n, Vector3 hangPos)
+        {
+            float r = Controller.radius;
+            Vector3 standAt = hangPos - n * (r + 0.55f);
+            standAt.y = topY + 0.02f;
+            return !Physics.CheckCapsule(standAt + Vector3.up * (r + 0.05f), standAt + Vector3.up * (_standHeight - r),
+                r * 0.9f, groundMask, QueryTriggerInteraction.Ignore);
+        }
+
+        private void StartHang(Vector3 wallPoint, Vector3 n, float topY, bool fromAir)
+        {
+            EnterHoldCommon();
+            _hold = Hold.Hang;
+            _hangNormal = n;
+            _hangTopY = topY;
+            _hangTime = 0f;
+            _hangInputReady = fromAir; // a walk-off grab waits for the stick to centre, so walking on doesn't drop
+            _shimmyDist = 0f;
+            Motor.BeginHold(HeadingOf(-n));
+            Vector3 target = HangPosition(wallPoint, n, topY);
+            _hangHasRoom = LedgeHasRoomAt(topY, n, target);
+            _holdRoutine = StartCoroutine(HoldMoveTo(target, fromAir ? 0.08f : 0.16f));
+            GameAudio.Play(GameAudio.Sfx.Climb, new Vector3(wallPoint.x, topY, wallPoint.z), 0.6f);
+            GameFX.Dust(new Vector3(wallPoint.x, topY, wallPoint.z) + n * 0.1f, 3, 0.18f);
+        }
+
+        private void UpdateHang(InputFrame raw, float dt)
+        {
+            if (_holdBusy) return;
+            _hangTime += dt;
+            var t = Motor.Tuning;
+            if (!_hangInputReady && raw.Move.sqrMagnitude < 0.09f) _hangInputReady = true;
+            if (_hangTime < 0.2f) return;
+
+            // Deliberate presses work straight away: roll lets go, jump climbs up.
+            if (raw.RollPressed) { DropHold(_hangNormal * 0.8f, 0f); return; }
+            if (raw.JumpPressed) { TryClimbUpFromHang(); return; }
+            if (!_hangInputReady) return;
+
+            var cam = ThirdPersonCamera.Instance;
+            Vector3 move = cam != null ? cam.CameraRelative(raw.Move) : new Vector3(raw.Move.x, 0f, raw.Move.y);
+            move.y = 0f;
+            Vector3 toWall = -_hangNormal;
+            Vector3 right = Vector3.Cross(Vector3.up, toWall);
+            float push = Vector3.Dot(move, toWall);
+            float side = Vector3.Dot(move, right);
+            if (push > 0.6f) { TryClimbUpFromHang(); return; }
+            if (push < -0.6f) { DropHold(_hangNormal * 0.8f, 0f); return; }
+            if (Mathf.Abs(side) > 0.3f) Shimmy(Mathf.Sign(side) * Mathf.Min(1f, Mathf.Abs(side)) * t.ShimmySpeed * dt);
+        }
+
+        private void TryClimbUpFromHang()
+        {
+            Vector3 pos = transform.position;
+            _hangHasRoom = LedgeHasRoomAt(_hangTopY, _hangNormal, pos);
+            if (!_hangHasRoom) return;
+            float h = _hangTopY - pos.y;
+            StopHoldRoutine();
+            _hold = Hold.None;
+            Motor.SetHeading(HeadingOf(-_hangNormal));
+            StartCoroutine(ClimbRoutine(LedgeAction.JumpGrab, h, null));
+        }
+
+        private void Shimmy(float delta)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, -_hangNormal);
+            Vector3 next = transform.position + right * delta;
+            // The edge has to carry on at about the same height, and the way sideways has to be clear.
+            if (!ProbeLedge(next, -_hangNormal, _hangTopY - 0.2f, _hangTopY - 0.3f, _hangTopY + 0.3f,
+                    out Vector3 wp, out Vector3 n, out float topY)) return;
+            Vector3 target = HangPosition(wp, n, topY);
+            if (Physics.CheckCapsule(target + Vector3.up * 0.45f, target + Vector3.up * 0.85f, Controller.radius * 0.85f,
+                    groundMask, QueryTriggerInteraction.Ignore)) return;
+            _shimmyDist += (target - transform.position).magnitude;
+            transform.position = target;
+            _hangNormal = n;
+            _hangTopY = topY;
+            Motor.SetHeading(HeadingOf(-n));
+            _hangHasRoom = LedgeHasRoomAt(topY, n, target);
+            if (_shimmyDist > 0.6f)
+            {
+                _shimmyDist = 0f;
+                GameAudio.Play(GameAudio.Sfx.Footstep, new Vector3(target.x, topY, target.z), 0.3f, 1.2f);
+            }
+        }
+
+        // =====================================================================
+        // Lock-on, damage, respawn, boat
+        // =====================================================================
 
         private void UpdateLockOn(bool held)
         {
@@ -329,10 +898,13 @@ namespace GodsRhythm.Game
         {
             if (!Health.Damage(quarters, 1.5f)) return false;
             GameAudio.Play(GameAudio.Sfx.Hurt, transform.position);
+            Rumble.Hurt();
             ThirdPersonCamera.Instance?.Shake(0.2f);
             if (_visualFx != null) _visualFx.Flash(1.5f);
             if (from != Vector3.zero && !IsOnBoat)
             {
+                // A hit knocks Asa off a ladder or ledge.
+                if (_hold != Hold.None) DropHold(Vector3.zero, 0f);
                 Vector3 away = transform.position - from;
                 away.y = 0f;
                 away = away.sqrMagnitude > 0.001f ? away.normalized : -transform.forward;
@@ -344,6 +916,7 @@ namespace GodsRhythm.Game
 
         public void Respawn()
         {
+            CancelHold();
             Controller.enabled = false;
             transform.position = _lastSafePosition + Vector3.up * 0.1f;
             _prevStepPos = _currStepPos = transform.position;
@@ -366,6 +939,8 @@ namespace GodsRhythm.Game
         public void EnterBoat(Transform seat)
         {
             StopAllCoroutines();
+            _holdRoutine = null;
+            CancelHold();
             _climbing = false;
             IsOnBoat = true;
             SetLockTarget(null);

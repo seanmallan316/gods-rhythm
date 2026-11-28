@@ -49,7 +49,7 @@ namespace GodsRhythm.Game
 
         private void Update()
         {
-            if (_player.IsOnBoat || HUD.IsMenuOpen) return;
+            if (_player.IsOnBoat || _player.IsClimbing || HUD.IsMenuOpen) return;
             var input = GameInput.Current;
             var session = GameSession.Instance;
 
@@ -63,6 +63,7 @@ namespace GodsRhythm.Game
                 if (parryable != null && parryable.TryParry(session != null && session.Beat.IsOnBeat(now, BeatJudge.GoodWindow)))
                 {
                     GameAudio.Play(GameAudio.Sfx.Parry, transform.position);
+                    Rumble.Parry();
                     ThirdPersonCamera.Instance?.Shake(0.12f);
                     Vector3 mid = Vector3.Lerp(transform.position, parryable.ParryPosition, 0.5f) + Vector3.up;
                     GameFX.Sparks(mid, transform.position, new Color(1f, 0.85f, 0.45f), 22, 7f);
@@ -110,6 +111,7 @@ namespace GodsRhythm.Game
             {
                 bool perfect = Combo.Current.Grade == BeatGrade.Perfect;
                 GameAudio.Play(GameAudio.Sfx.Hit, transform.position, 1f, perfect ? 1.25f : 1f);
+                Rumble.Hit(perfect ? 1.3f : 1f);
                 // Sparks at the point of contact: bigger and golden on the beat, a burst on a finisher.
                 bool finisher = Combo.Current.Kind == SwingKind.Finisher;
                 GameFX.Sparks(contact, transform.position, perfect ? new Color(1f, 0.82f, 0.35f) : new Color(1f, 0.95f, 0.85f),

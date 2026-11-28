@@ -91,6 +91,9 @@ Passes:
 | `_Saturation` | 1 | Applied after fog and before `_GR_Silence`, so silence always ends fully grey |
 | `_OutlineEnabled` | 1 | 0 collapses the hull, so nothing is drawn |
 | `_OutlineColor`, `_OutlineWidth` | dark, 1.5 | Width is in pixels at 1080p and scales with screen height. It is extruded in clip space, so it stays roughly constant on screen. |
+| `_Strata`, `_StrataHeight`, `_StrataWarp`, `_StrataColorA`, `_StrataColorB` | 0 (off), 1.6, 0.8 | Realistic rock layer, world space and texture-free: tilted, noise-warped horizontal bands with sub-layers and dark seams, applied to albedo before the toon lighting. Static objects only (the pattern would slide on moving ones). |
+| `_CrackStrength`, `_CrackScale`, `_CavityStrength` | 0.6, 0.3, 0.5 | Vertical crevices on walls (normal-weighted on the X and Z planes), ledge undersides and pockets darkened, plus a wet tide line near sea level |
+| `_MossColor`, `_MossAmount`, `_MossThreshold` | green, 0 (off), 0.6 | Moss on upward-facing surfaces (`normal.y` above the threshold, noise-broken) |
 
 Additional lights:
 - Per pixel (`_ADDITIONAL_LIGHTS`), with Forward+ supported through `LIGHT_LOOP_BEGIN/END`.
@@ -123,6 +126,18 @@ Rendering setup:
 | `_CrestFoamThreshold`, `_CrestFoamSoftness`, `_CrestFoamCoverage` | Crest foam from `max(height01, 1 - jacobian)` |
 | `_FoamScale`, `_FoamSpeed`, `_FoamDistortion` | Animated, domain-warped Voronoi cells. No textures are used. |
 
+Realistic surface detail (shading only: the Gerstner displacement, and so the CPU buoyancy, is unchanged):
+
+| Property | Notes |
+|---|---|
+| `_DetailStrength`, `_DetailScale`, `_DetailSpeed`, `_DetailChop`, `_DetailWindStretch` | 4 octaves of wind-aligned small chop in the normals, scaled by wind strength (`_GR_Wind`); octaves fade out below a pixel |
+| `_DiffuseDetail` | How much of the chop reaches the toon light bands (the full detail drives reflection, glints and refraction) |
+| `_SkyZenithColor`, `_EnvReflection` | Fresnel sky reflection (horizon to zenith, warm near the sun), optionally blended with the skybox reflection probe |
+| `_SSSColor`, `_SSSStrength` | Light through the backs of waves when looking towards the sun |
+| `_GlitterStrength`, `_GlitterScale`, `_GlitterSpread`, `_GlitterSpeed` | Twinkling facet glitter; raise `_GlitterScale` for finer sparkle |
+| `_SunStreak`, `_SunStreakPower` | The road of sunlight on the water |
+| `_Whitecaps`, `_WhitecapThreshold`, `_WhitecapSoftness`, `_FoamStreaks` | Whitecaps on crests (from the crest term plus the chop, stronger with wind, none on calm water) breaking into wind-aligned streaks |
+
 Foam has two parts. **Shore foam** is a solid lip at the waterline plus bands that wash in towards the beach, thinning offshore. **Crest foam** is small flecks (a finer cell pattern) on the sharpest crests, only inside slowly drifting patches, so open water stays clean. All foam fades out past ~90 m, where the cells would shrink below a pixel. The open sea also gets a slow, broad colour drift, lighter wave tops, and a sun glint broken into moving glitter (a plain stepped glint forms big white shapes that read as foam).
 
 The sea needs **Depth Texture** enabled on the URP asset or camera. If it is off, `_CameraDepthTexture` is
@@ -142,6 +157,9 @@ Use it as the skybox material.
 | `_CloudColor`, `_CloudShadeColor`, `_CloudCoverage`, `_CloudSoftness`, `_CloudScale`, `_CloudSpeed`, `_CloudStretch` | Puffy cumulus projected onto a virtual plane and animated with `_Time`. A second sample offset towards the sun decides each puff's lit and shaded side (two-tone toon volume). |
 | `_CloudPuff`, `_CloudLining` | Domain-warp amount (rounder, billowing shapes) and the silver-lining glow on thin rims near the sun |
 | `_BankHeight`, `_BankStrength` | A distant cloud bank along the horizon (seamless all the way round), lit on top and melting into the haze at its base |
+| `_CloudBillow`, `_CloudEdgeWisp` | Cauliflower puffs (two Worley layers) on the cloud edges, and how wispy the edges are |
+| `_CloudSelfShadow`, `_CloudLightStep` | Self-shadowing from 3 density samples stepped towards the sun (longer steps for a low sun) |
+| `_CloudUnderside`, `_CloudHaze`, `_CloudEvolve` | Grey-blue thick undersides, distance fade into the horizon, and slow shape change over time |
 
 The sun is a small HDR disc (bloom gives it glare) with a soft glow: `_SunHaloSize` sets the glow radius and `_SunHaloStrength` its brightness.
 

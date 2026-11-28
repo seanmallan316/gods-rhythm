@@ -1,14 +1,13 @@
 using UnityEngine;
-#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-#endif
+using UnityEngine.SceneManagement;
 
 namespace GodsRhythm.Game
 {
     /// <summary>
-    /// Opening title: the camera glides around the island while the logo fades in; any key or button
-    /// starts the game, and the shot sweeps down into the gameplay camera behind Asa. Player input stays
-    /// locked until then. Runs after the gameplay camera so it can override and then blend out of it.
+    /// Opening title: the camera glides around the island while the logo fades in, then a menu offers
+    /// Continue (when a save exists), New Game (wipes the save), Settings and Quit. Starting sweeps the
+    /// shot down into the gameplay camera behind Asa. Player input stays locked until then. Runs after
+    /// the gameplay camera so it can override and then blend out of it.
     /// </summary>
     [DefaultExecutionOrder(1000)]
     public sealed class TitleScreen : MonoBehaviour
@@ -24,14 +23,23 @@ namespace GodsRhythm.Game
         [Tooltip("Degrees per second.")]
         public float orbitSpeed = 4f;
         public float blendSeconds = 1.8f;
+        [Tooltip("Seconds after the title appears before the menu fades in.")]
+        public float menuDelay = 1.6f;
+
+        // Survives the scene reload that New Game does, so the fresh scene skips straight into play.
+        private static bool _autoStart;
+
+        private enum Page { Main, Settings, ConfirmNew }
 
         private Camera _cam;
         private ThirdPersonCamera _gameplayCam;
-        private float _t, _blend = -1f, _fade;
+        private float _t, _blend = -1f, _fade, _menuT;
         private Vector3 _fromPos;
         private Quaternion _fromRot;
         private GUIStyle _titleStyle, _subStyle, _promptStyle;
         private Texture2D _vignette;
+        private Page _page = Page.Main;
+        private bool _startRequested;
 
         private void Start()
         {
@@ -41,11 +49,22 @@ namespace GodsRhythm.Game
             Active = true;
             SetPlayerLocked(true);
             _vignette = MakeVignette(128);
+            MenuWidgets.ResetFocus();
+            if (_autoStart)
+            {
+                _autoStart = false;
+                _startRequested = true;
+            }
         }
 
         private void OnDisable()
         {
             Active = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (_vignette != null) Destroy(_vignette);
         }
 
         private void LateUpdate()
@@ -57,10 +76,11 @@ namespace GodsRhythm.Game
             {
                 // Flyover: a slow orbit that looks across the island.
                 _fade = Mathf.Clamp01(_t / 2.5f);
+                if (_t > menuDelay) _menuT += Time.unscaledDeltaTime;
                 float a = (_t * orbitSpeed + 200f) * Mathf.Deg2Rad;
                 Vector3 pos = orbitCenter + new Vector3(Mathf.Cos(a) * orbitRadius, orbitHeight + Mathf.Sin(_t * 0.15f) * 3f, Mathf.Sin(a) * orbitRadius);
                 _cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(orbitCenter + Vector3.down * 2f - pos));
-                if (_t > 1.2f && AnyPressed()) BeginGame();
+                if (_startRequested && _t > 0.05f) BeginGame();
                 return;
             }
 
@@ -83,12 +103,54 @@ namespace GodsRhythm.Game
 
         private void BeginGame()
         {
+            if (_blend >= 0f) return;
+            _startRequested = false;
+            if (_page == Page.Settings) SettingsMenu.Close();
+            _page = Page.Main;
             _fromPos = _cam.transform.position;
             _fromRot = _cam.transform.rotation;
             _blend = 0f;
             Active = false; // the HUD can come back while the camera sweeps in
             if (_gameplayCam != null) _gameplayCam.enabled = true; // it runs first each frame; we blend out of the flyover into it
+            Time.timeScale = 1f;
+            GameInput.LockCursor(true);
             GameAudio.Play(GameAudio.Sfx.SongLearned, Vector3.zero, 0.7f);
+        }
+
+        /// <summary>Erases the save (and map / quest progress) and restarts the scene straight into play.</summary>
+        private void NewGame()
+        {
+            bool hadSave = SaveSystem.HasSave;
+            PlayerPrefs.DeleteKey(SaveSystem.Key);
+            MapScreen.ClearDiscoveries();
+            QuestTracker.ClearProgress();
+            PlayerPrefs.Save();
+            if (!hadSave) { BeginGame(); return; } // nothing was loaded: this world is already fresh
+
+            // A save was already applied to this scene under the title: reload it clean.
+            Pickup.SetShards(0);
+            _autoStart = true;
+            Time.timeScale = 1f;
+            var scene = SceneManager.GetActiveScene();
+            if (scene.buildIndex >= 0) SceneManager.LoadScene(scene.buildIndex);
+            else
+            {
+#if UNITY_EDITOR
+                UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(scene.path, new LoadSceneParameters(LoadSceneMode.Single));
+#else
+                SceneManager.LoadScene(scene.name);
+#endif
+            }
+        }
+
+        private static void QuitGame()
+        {
+            GameSettings.Save();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         private void SetPlayerLocked(bool locked)
@@ -99,24 +161,10 @@ namespace GodsRhythm.Game
             if (locked) GameInput.LockCursor(false);
         }
 
-        private static bool AnyPressed()
-        {
-#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
-            if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) return true;
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) return true;
-            var pad = Gamepad.current;
-            if (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) return true;
-            return false;
-#elif ENABLE_LEGACY_INPUT_MANAGER
-            return Input.anyKeyDown;
-#else
-            return false;
-#endif
-        }
-
         private void OnGUI()
         {
             if (_fade <= 0.001f) return;
+            GUI.depth = -20;
             if (_titleStyle == null)
             {
                 _titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
@@ -126,26 +174,91 @@ namespace GodsRhythm.Game
             float s = Screen.height / 1080f;
             _titleStyle.fontSize = Mathf.RoundToInt(118 * s);
             _subStyle.fontSize = Mathf.RoundToInt(34 * s);
-            _promptStyle.fontSize = Mathf.RoundToInt(28 * s);
+            _promptStyle.fontSize = Mathf.RoundToInt(22 * s);
 
             var old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, _fade * 0.85f);
             if (_vignette != null) GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _vignette, ScaleMode.StretchToFill);
+            GUI.color = old;
+
+            bool inMenu = _blend < 0f && !_startRequested;
+            if (inMenu && _page == Page.Settings)
+            {
+                if (SettingsMenu.Draw(s)) { SettingsMenu.Close(); _page = Page.Main; MenuNav.ConsumeBack(); }
+                return;
+            }
 
             // Title with a soft drop shadow and a slow breath of scale.
+            GUI.color = new Color(1f, 1f, 1f, _fade);
             float breathe = 1f + Mathf.Sin(_t * 0.8f) * 0.01f;
-            var titleRect = new Rect(0, Screen.height * 0.24f, Screen.width, 160 * s * breathe);
+            var titleRect = new Rect(0, Screen.height * 0.2f, Screen.width, 160 * s * breathe);
             Shadowed(titleRect, title, _titleStyle, new Color(1f, 0.97f, 0.88f, _fade), 5f * s);
             var subRect = new Rect(0, titleRect.yMax + 4 * s, Screen.width, 50 * s);
             Shadowed(subRect, subtitle, _subStyle, new Color(0.85f, 0.93f, 1f, _fade * Mathf.Clamp01((_t - 1f) / 1.5f)), 3f * s);
-
-            if (_blend < 0f)
-            {
-                float pulse = 0.55f + 0.45f * Mathf.Sin(_t * 2.6f);
-                var promptRect = new Rect(0, Screen.height * 0.8f, Screen.width, 40 * s);
-                Shadowed(promptRect, "press any key", _promptStyle, new Color(1f, 1f, 1f, _fade * pulse * Mathf.Clamp01((_t - 2f) / 1f)), 2f * s);
-            }
             GUI.color = old;
+
+            if (!inMenu) return;
+            float ma = Mathf.Clamp01(_menuT / 0.6f);
+            if (ma <= 0f) return;
+
+            var c0 = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, ma);
+            if (_page == Page.ConfirmNew) DrawConfirm(s, ma);
+            else DrawMain(s, ma);
+            GUI.color = c0;
+
+            // Hint line.
+            string hint = GameInput.LastUsedGamepad ? "D-pad / stick  choose        A  select        B  back" : "Arrows / mouse  choose        Enter  select        Esc  back";
+            Shadowed(new Rect(0, Screen.height - 54f * s, Screen.width, 30f * s), hint, _promptStyle, new Color(1f, 1f, 1f, 0.6f * ma), 2f * s);
+        }
+
+        private void DrawMain(float s, float a)
+        {
+            bool hasSave = SaveSystem.HasSave;
+            int rows = hasSave ? 4 : 3;
+            float w = 420f * s, rowH = 58f * s, gap = 12f * s;
+            float h = rows * (rowH + gap) + 36f * s;
+            float rise = (1f - a) * 24f * s;
+            var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.52f + rise, w, h);
+            MenuWidgets.Panel(panel, s, 0.85f * a);
+
+            float x = panel.x + 30f * s, bw = panel.width - 60f * s, y = panel.y + 24f * s;
+            MenuWidgets.Begin();
+            bool cont = false;
+            if (hasSave) { cont = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Continue", s, accent: true); y += rowH + gap; }
+            bool fresh = MenuWidgets.Button(new Rect(x, y, bw, rowH), "New Game", s, accent: !hasSave); y += rowH + gap;
+            bool settings = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Settings", s); y += rowH + gap;
+            bool quit = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Quit", s);
+            MenuWidgets.End();
+
+            if (a < 0.5f) return; // ignore presses until the menu has mostly faded in
+            if (cont) BeginGame();
+            else if (fresh)
+            {
+                if (hasSave) { _page = Page.ConfirmNew; MenuWidgets.ResetFocus(); }
+                else NewGame();
+            }
+            else if (settings) { _page = Page.Settings; SettingsMenu.Open(); }
+            else if (quit) QuitGame();
+        }
+
+        private void DrawConfirm(float s, float a)
+        {
+            float w = 620f * s, rowH = 58f * s, gap = 12f * s;
+            float h = 150f * s + 2f * (rowH + gap) + 16f * s;
+            var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f, w, h);
+            MenuWidgets.Panel(panel, s, 0.92f * a);
+            MenuWidgets.Title(new Rect(panel.x, panel.y + 16f * s, panel.width, 50f * s), "Start a new journey?", s);
+            Shadowed(new Rect(panel.x + 20f * s, panel.y + 80f * s, panel.width - 40f * s, 40f * s), "Your saved progress will be erased.", _promptStyle, new Color(1f, 0.86f, 0.7f, a), 2f * s);
+
+            float x = panel.x + 60f * s, bw = panel.width - 120f * s, y = panel.y + 140f * s;
+            MenuWidgets.Begin();
+            bool no = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Keep my save", s, accent: true); y += rowH + gap;
+            bool yes = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Erase and begin", s);
+            MenuWidgets.End();
+
+            if (no || MenuNav.Back) { _page = Page.Main; MenuWidgets.ResetFocus(); MenuNav.ConsumeBack(); }
+            else if (yes) NewGame();
         }
 
         private static void Shadowed(Rect r, string text, GUIStyle style, Color color, float offset)

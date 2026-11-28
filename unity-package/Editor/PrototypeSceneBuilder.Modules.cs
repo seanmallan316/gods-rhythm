@@ -19,5 +19,21 @@ namespace GodsRhythm.EditorTools
 
         /// <summary>Game systems: pickups, save, game over, settings.</summary>
         static partial void BuildGameSystems(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+
+        // ---- Round 2 modules
+        /// <summary>Climbable things: ladders, hang ledges, crawl spaces.</summary>
+        static partial void BuildTraversal(IslandGenerator gen, Transform island, Mats m);
+        /// <summary>Time of day and weather.</summary>
+        static partial void BuildAtmosphere(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Pots, barrels, chests, and the second island.</summary>
+        static partial void BuildInteractables(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Screens and menus (map, settings, quests).</summary>
+        static partial void BuildUI(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Music director, rumble.</summary>
+        static partial void BuildAudioFeel(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Wildlife and ambient effects: fish, dolphins, footprints, waterfall.</summary>
+        static partial void BuildLife(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Extra enemies and camps.</summary>
+        static partial void BuildEnemies(IslandGenerator gen, Transform island, Mats m, GameObject systems);
     }
 }

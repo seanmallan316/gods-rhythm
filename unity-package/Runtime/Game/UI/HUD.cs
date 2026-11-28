@@ -1,33 +1,73 @@
+using System.Collections.Generic;
 using GodsRhythm.Core.Combat;
 using GodsRhythm.Core.Music;
 using UnityEngine;
+#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace GodsRhythm.Game
 {
     /// <summary>
-    /// Prototype on-screen display drawn with IMGUI (no UI assets needed): hearts, wind
-    /// compass, Helix notes and song hints, beat pulse, parry prompt, lock-on marker,
-    /// messages, help (F1) and pause (Esc). To be replaced by a styled UI Toolkit HUD.
+    /// On-screen display drawn with IMGUI (no UI assets needed): hearts and the song-shard counter, a
+    /// compass strip with landmarks, the wind gauge, Helix notes and song hints, beat pulse, parry
+    /// prompt, lock-on marker, messages, help (F1), the FPS counter and the pause menu (Esc / Start:
+    /// Resume, Settings, Controls, Quit). It also routes the map key (M / gamepad View) to
+    /// <see cref="MapScreen"/>.
     /// </summary>
     public sealed class HUD : MonoBehaviour
     {
         public static HUD Instance { get; private set; }
-        public static bool IsMenuOpen { get; private set; }
 
+        /// <summary>True while the pause menu (any page) or the map is open. The game is paused then.</summary>
+        public static bool IsMenuOpen => _paused || MapScreen.IsOpen;
+        /// <summary>True while the pause menu itself is open.</summary>
+        public static bool IsPaused => _paused;
+
+        private enum Page { Main, Settings, Controls }
+
+        private static bool _paused;
+        private static Page _page;
         private static string _message;
         private static float _messageUntil;
         private bool _showHelp = true;
         private float _helpAutoHide;
-        private GUIStyle _big, _small, _center, _box;
+        private GUIStyle _big, _small, _center, _box, _pill, _compass, _tiny;
         private Texture2D _white;
+
+        private int _shownShards = -1;
+        private float _shardPop = 1f;
+        private float _fps, _fpsTimer;
+        private int _fpsFrames;
+        private float _pausedAt;
 
         private void Awake()
         {
             Instance = this;
+            _paused = false;
+            _page = Page.Main;
             _helpAutoHide = Time.unscaledTime + 14f;
         }
 
-        private void OnDestroy() { if (Instance == this) { Instance = null; IsMenuOpen = false; } }
+        private void Start()
+        {
+            // Settings load themselves on boot; apply again so the scene's audio and camera pick them up.
+            if (!GameSettings.IsLoaded) GameSettings.Load();
+            GameSettings.Apply();
+        }
+
+        private void OnEnable() { Pickup.ShardsChanged += OnShards; }
+        private void OnDisable() { Pickup.ShardsChanged -= OnShards; }
+
+        private void OnDestroy()
+        {
+            if (Instance != this) return;
+            Instance = null;
+            if (_paused) Time.timeScale = 1f;
+            _paused = false;
+        }
+
+        private void OnShards(int total) { if (total > _shownShards && _shownShards >= 0) _shardPop = 0f; _shownShards = total; }
 
         public static void ShowMessage(string text, float seconds)
         {
@@ -35,19 +75,101 @@ namespace GodsRhythm.Game
             _messageUntil = Time.unscaledTime + seconds;
         }
 
+        // ------------------------------------------------------------ menus
+
+        /// <summary>Opens the pause menu (no effect on the title or while it is already open).</summary>
+        public static void Pause()
+        {
+            if (_paused || TitleScreen.Active) return;
+            if (MapScreen.IsOpen) MapScreen.Close();
+            _paused = true;
+            _page = Page.Main;
+            MenuWidgets.ResetFocus();
+            Time.timeScale = 0f;
+            GameInput.LockCursor(false);
+            if (Instance != null) Instance._pausedAt = Time.unscaledTime;
+        }
+
+        /// <summary>Closes the pause menu and resumes play.</summary>
+        public static void Resume()
+        {
+            if (!_paused) return;
+            if (_page == Page.Settings) SettingsMenu.Close();
+            _paused = false;
+            _page = Page.Main;
+            Time.timeScale = 1f;
+            GameInput.LockCursor(true);
+        }
+
         private void Update()
         {
+            // FPS (unscaled, smoothed over half a second).
+            _fpsFrames++;
+            _fpsTimer += Time.unscaledDeltaTime;
+            if (_fpsTimer >= 0.5f) { _fps = _fpsFrames / _fpsTimer; _fpsFrames = 0; _fpsTimer = 0f; }
+            _shardPop = Mathf.MoveTowards(_shardPop, 1f, Time.unscaledDeltaTime * 3f);
+
             if (TitleScreen.Active) return; // the title owns the screen and the keys until the game starts
             var input = GameInput.Current;
-            if (input.HelpPressed) _showHelp = !_showHelp;
+            bool select = PadSelectPressed();
+
+            // F1 toggles help (the gamepad View button now opens the map instead).
+            if (input.HelpPressed && !select) _showHelp = !_showHelp;
             if (_showHelp && Time.unscaledTime > _helpAutoHide && _helpAutoHide > 0f) { _showHelp = false; _helpAutoHide = -1f; }
-            if (input.PausePressed)
+
+            // The map.
+            bool mapKey = MapKeyPressed() || select;
+            if (MapScreen.IsOpen)
             {
-                IsMenuOpen = !IsMenuOpen;
-                Time.timeScale = IsMenuOpen ? 0f : 1f;
-                GameInput.LockCursor(!IsMenuOpen);
+                if (mapKey || input.PausePressed || MenuNav.Back) MapScreen.Close();
+                return;
+            }
+            if (mapKey && !_paused && CanOpenMap())
+            {
+                MapScreen.Open();
+                return;
+            }
+
+            // Pause menu: Esc / Start opens it; on the main page Esc / Start / B closes it. Sub-pages handle
+            // their own Back (in OnGUI).
+            if (!_paused)
+            {
+                if (input.PausePressed) Pause();
+            }
+            else if (_page == Page.Main && Time.unscaledTime > _pausedAt + 0.05f && (input.PausePressed || MenuNav.Back))
+            {
+                Resume();
             }
         }
+
+        private static bool CanOpenMap()
+        {
+            if (MapScreen.Instance == null || DialogueBox.IsOpen || GameOverScreen.Active) return false;
+            var pc = PlayerController.Instance;
+            return pc != null && (pc.Health == null || !pc.Health.IsDead);
+        }
+
+        private static bool MapKeyPressed()
+        {
+#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKeyDown(KeyCode.M);
+#else
+            return false;
+#endif
+        }
+
+        private static bool PadSelectPressed()
+        {
+#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            return Gamepad.current != null && Gamepad.current.selectButton.wasPressedThisFrame;
+#else
+            return false;
+#endif
+        }
+
+        // ------------------------------------------------------------ drawing
 
         private void EnsureStyles()
         {
@@ -58,24 +180,34 @@ namespace GodsRhythm.Game
             _small = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true };
             _small.normal.textColor = Color.white;
             _center = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter, fontSize = 18 };
-            _box = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.UpperLeft, wordWrap = true, padding = new RectOffset(14, 14, 12, 12) };
-            _box.normal.textColor = Color.white;
+            _box = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.UpperLeft, wordWrap = true };
+            _box.normal.textColor = new Color(1f, 0.98f, 0.92f);
+            _pill = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
+            _compass = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
+            _tiny = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, wordWrap = false, clipping = TextClipping.Overflow };
         }
 
         private void OnGUI()
         {
             if (TitleScreen.Active) return;
+            GUI.depth = _paused ? -5 : 0; // the pause menu sits above the prompts and the objective line
             EnsureStyles();
             float s = Screen.height / 1080f;
+            _big.fontSize = Mathf.Max(12, Mathf.RoundToInt(26f * s * 1.15f));
+            _center.fontSize = Mathf.Max(10, Mathf.RoundToInt(18f * s * 1.1f));
+            _box.fontSize = Mathf.Max(10, Mathf.RoundToInt(17f * s));
             var player = PlayerController.Instance;
 
-            if (player != null) DrawHearts(player.Health, s);
+            float heartsRight = 24f * s;
+            if (player != null && player.Health != null) heartsRight = DrawHearts(player.Health, s);
+            DrawShards(heartsRight, s);
+            DrawCompass(player, s);
             DrawWind(s);
             DrawHelix(s);
             DrawEnemyBars(player, s);
             DrawCombatMarkers(player, s);
 
-            if (!string.IsNullOrEmpty(_message) && Time.unscaledTime < _messageUntil)
+            if (!string.IsNullOrEmpty(_message) && Time.unscaledTime < _messageUntil && !MapScreen.IsOpen)
             {
                 float a = Mathf.Clamp01((_messageUntil - Time.unscaledTime) * 2f);
                 var r = new Rect(Screen.width * 0.2f, Screen.height * 0.68f, Screen.width * 0.6f, 110f * s);
@@ -85,8 +217,9 @@ namespace GodsRhythm.Game
             if (!GameInput.CursorLocked && !IsMenuOpen)
                 Shadowed(new Rect(0, Screen.height - 40f * s, Screen.width, 30f * s), "Click the game to control the camera with the mouse", _center, 0.8f);
 
-            if (_showHelp) DrawHelp(s);
-            if (IsMenuOpen) DrawPause(s);
+            if (GameSettings.ShowFps) DrawFps(s);
+            if (_showHelp && !IsMenuOpen) DrawHelp(s);
+            if (_paused) DrawPause(s);
         }
 
         private void Shadowed(Rect r, string text, GUIStyle style, float alpha)
@@ -107,18 +240,152 @@ namespace GodsRhythm.Game
             GUI.color = prev;
         }
 
-        private void DrawHearts(Health h, float s)
+        /// <summary>Draws the hearts; returns the x just right of the last one.</summary>
+        private float DrawHearts(Health h, float s)
         {
             int hearts = h.MaxQuarters / Health.QuartersPerHeart;
             float size = 34f * s;
+            float right = 24f * s;
             for (int i = 0; i < hearts; i++)
             {
                 int q = Mathf.Clamp(h.Quarters - i * Health.QuartersPerHeart, 0, Health.QuartersPerHeart);
                 var r = new Rect(24f * s + i * (size + 6f * s), 24f * s, size, size);
-                Fill(r, new Color(0.15f, 0.05f, 0.08f, 0.6f));
-                // Fill quarters as pie-like segments (left-to-right strips for the prototype).
-                var fill = new Rect(r.x + 3, r.y + 3, (r.width - 6) * (q / 4f), r.height - 6);
-                Fill(fill, new Color(0.95f, 0.25f, 0.32f, 1f));
+                PromptDraw.Round(new Rect(r.x - 2f * s, r.y - 2f * s, r.width + 4f * s, r.height + 4f * s), new Color(0.02f, 0.03f, 0.07f, 0.45f), 9f * s);
+                PromptDraw.Round(r, new Color(0.15f, 0.05f, 0.08f, 0.6f), 8f * s);
+                // Fill quarters as left-to-right strips.
+                if (q > 0)
+                {
+                    var fill = new Rect(r.x + 3, r.y + 3, (r.width - 6) * (q / 4f), r.height - 6);
+                    PromptDraw.Round(fill, new Color(0.95f, 0.25f, 0.32f, 1f), 6f * s);
+                    PromptDraw.Round(new Rect(fill.x + 2f * s, fill.y + 2f * s, Mathf.Max(0f, fill.width - 4f * s), fill.height * 0.35f), new Color(1f, 1f, 1f, 0.25f), 4f * s);
+                }
+                right = r.xMax;
+            }
+            return right;
+        }
+
+        /// <summary>The permanent song-shard counter: a small pill right of the hearts.</summary>
+        private void DrawShards(float afterHearts, float s)
+        {
+            if (_shownShards < 0) _shownShards = Pickup.Shards;
+            int n = Pickup.Shards;
+            float pop = 1f + Mathf.Sin(Mathf.Clamp01(_shardPop) * Mathf.PI) * 0.18f;
+            _pill.fontSize = Mathf.Max(11, Mathf.RoundToInt(24f * s));
+            string text = "x " + n;
+            Vector2 ts = _pill.CalcSize(new GUIContent(text));
+            float h = 38f * s * pop;
+            float w = (ts.x + 64f * s) * pop;
+            var r = new Rect(afterHearts + 18f * s, 22f * s + (38f * s - h) * 0.5f, w, h);
+            PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), new Color(0.02f, 0.03f, 0.07f, 0.45f), h * 0.5f + 2.5f * s);
+            PromptDraw.Round(r, new Color(0.08f, 0.10f, 0.20f, 0.80f), h * 0.5f);
+
+            // Shard icon: a rotated pale-blue square with a glint.
+            float d = 20f * s * pop;
+            var c = new Vector2(r.x + 22f * s * pop, r.center.y);
+            var mat = GUI.matrix;
+            GUIUtility.RotateAroundPivot(45f, c);
+            PromptDraw.Round(new Rect(c.x - d * 0.5f - 2f * s, c.y - d * 0.5f - 2f * s, d + 4f * s, d + 4f * s), new Color(0.05f, 0.12f, 0.25f, 0.9f), 4f * s);
+            PromptDraw.Round(new Rect(c.x - d * 0.5f, c.y - d * 0.5f, d, d), new Color(0.55f, 0.88f, 1f, 1f), 3f * s);
+            PromptDraw.Round(new Rect(c.x - d * 0.4f, c.y - d * 0.4f, d * 0.35f, d * 0.35f), new Color(1f, 1f, 1f, 0.8f), 2f * s);
+            GUI.matrix = mat;
+
+            var lr = new Rect(c.x + 18f * s * pop, r.y, ts.x + 6f * s, r.height);
+            _pill.normal.textColor = new Color(0f, 0f, 0f, 0.5f);
+            GUI.Label(new Rect(lr.x + 2f * s, lr.y + 2f * s, lr.width, lr.height), text, _pill);
+            _pill.normal.textColor = new Color(0.85f, 0.96f, 1f, 1f);
+            GUI.Label(lr, text, _pill);
+        }
+
+        private readonly List<(Vector3 pos, Color col, string label)> _marks = new List<(Vector3, Color, string)>(4);
+
+        /// <summary>A strip at the top centre: N/E/S/W and ticks for the view direction, plus landmarks.</summary>
+        private void DrawCompass(PlayerController player, float s)
+        {
+            var tpc = ThirdPersonCamera.Instance;
+            var cam = Camera.main;
+            if (tpc == null && cam == null) return;
+            float yaw = tpc != null ? tpc.Yaw : cam.transform.eulerAngles.y;
+            if (cam != null && tpc != null && (tpc.InCinematic || !tpc.enabled)) yaw = cam.transform.eulerAngles.y;
+
+            float w = Mathf.Min(560f * s, Screen.width * 0.42f), h = 38f * s;
+            var r = new Rect(Screen.width * 0.5f - w * 0.5f, 18f * s, w, h);
+            PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), new Color(0.02f, 0.03f, 0.07f, 0.4f), h * 0.5f + 2.5f * s);
+            PromptDraw.Round(r, new Color(0.08f, 0.10f, 0.20f, 0.62f), h * 0.5f);
+            float half = w * 0.5f - 22f * s;
+            float cx = r.center.x;
+            const float span = 90f;
+
+            for (int deg = 0; deg < 360; deg += 15)
+            {
+                float rel = Mathf.DeltaAngle(yaw, deg);
+                if (Mathf.Abs(rel) > span) continue;
+                float x = cx + rel / span * half;
+                float fade = 1f - Mathf.Pow(Mathf.Abs(rel) / span, 2f);
+                if (deg % 90 == 0)
+                {
+                    string l = deg == 0 ? "N" : deg == 90 ? "E" : deg == 180 ? "S" : "W";
+                    _compass.fontSize = Mathf.Max(10, Mathf.RoundToInt(22f * s));
+                    Color c = deg == 0 ? new Color(1f, 0.55f, 0.45f, fade) : new Color(1f, 0.97f, 0.88f, fade);
+                    var lr = new Rect(x - 20f * s, r.y, 40f * s, h);
+                    _compass.normal.textColor = new Color(0f, 0f, 0f, 0.5f * fade);
+                    GUI.Label(new Rect(lr.x + 1.5f * s, lr.y + 1.5f * s, lr.width, lr.height), l, _compass);
+                    _compass.normal.textColor = c;
+                    GUI.Label(lr, l, _compass);
+                }
+                else
+                {
+                    float th = (deg % 45 == 0 ? 14f : 8f) * s;
+                    PromptDraw.Round(new Rect(x - 1f * s, r.center.y - th * 0.5f, 2f * s, th), new Color(1f, 0.97f, 0.88f, 0.55f * fade), 1f * s);
+                }
+            }
+
+            // Centre notch.
+            PromptDraw.Round(new Rect(cx - 3f * s, r.yMax - 7f * s, 6f * s, 10f * s), new Color(1f, 0.84f, 0.45f, 0.95f), 3f * s);
+
+            // Landmarks (skipped when missing).
+            if (player == null) return;
+            _marks.Clear();
+            var wardenT = MapLandmarks.Warden;
+            if (wardenT != null)
+            {
+                var wc = wardenT.GetComponent<GreyWarden>();
+                if (wc == null || wc.Current != GreyWarden.State.Freed) _marks.Add((wardenT.position, new Color(0.72f, 0.42f, 0.95f), "Warden"));
+            }
+            var boat = MapLandmarks.Boat;
+            if (boat != null && !player.IsOnBoat) _marks.Add((boat.position, new Color(0.85f, 0.62f, 0.35f), "Boat"));
+            var far = MapLandmarks.FarIsland;
+            if (far != null) _marks.Add((MapLandmarks.TryFarBounds(out var fb) ? fb.center : far.position, new Color(0.40f, 0.85f, 0.65f), "Isle"));
+
+            Vector3 p = player.transform.position;
+            _tiny.fontSize = Mathf.Max(8, Mathf.RoundToInt(14f * s));
+            _tiny.alignment = TextAnchor.UpperCenter;
+            foreach (var m in _marks)
+            {
+                Vector3 d = m.pos - p; d.y = 0f;
+                float dist = d.magnitude;
+                if (dist < 3f) continue;
+                float bearing = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                float rel = Mathf.DeltaAngle(yaw, bearing);
+                bool edge = Mathf.Abs(rel) > span;
+                rel = Mathf.Clamp(rel, -span, span);
+                float x = cx + rel / span * half;
+                float dot = (edge ? 9f : 13f) * s;
+                float a = edge ? 0.55f : 1f;
+                var dr = new Rect(x - dot * 0.5f, r.yMax + 4f * s, dot, dot);
+                var mat = GUI.matrix;
+                GUIUtility.RotateAroundPivot(45f, dr.center);
+                PromptDraw.Round(new Rect(dr.x - 2f * s, dr.y - 2f * s, dr.width + 4f * s, dr.height + 4f * s), new Color(0.02f, 0.03f, 0.07f, 0.6f * a), 3f * s);
+                PromptDraw.Round(dr, new Color(m.col.r, m.col.g, m.col.b, a), 2f * s);
+                GUI.matrix = mat;
+                if (!edge)
+                {
+                    string label = m.label + "  " + Mathf.RoundToInt(dist) + "m";
+                    var lr = new Rect(x - 60f * s, dr.yMax + 3f * s, 120f * s, 20f * s);
+                    _tiny.normal.textColor = new Color(0f, 0f, 0f, 0.55f);
+                    GUI.Label(new Rect(lr.x + 1f, lr.y + 1f, lr.width, lr.height), label, _tiny);
+                    _tiny.normal.textColor = new Color(m.col.r * 0.4f + 0.6f, m.col.g * 0.4f + 0.6f, m.col.b * 0.4f + 0.6f, 1f);
+                    GUI.Label(lr, label, _tiny);
+                }
             }
         }
 
@@ -129,7 +396,8 @@ namespace GodsRhythm.Game
             if (wind == null || cam == null) return;
             float size = 90f * s;
             var center = new Vector2(Screen.width - 24f * s - size * 0.5f, 24f * s + size * 0.5f);
-            Fill(new Rect(center.x - size / 2, center.y - size / 2, size, size), new Color(0.05f, 0.1f, 0.2f, 0.45f));
+            PromptDraw.Round(new Rect(center.x - size / 2 - 2.5f * s, center.y - size / 2 - 2.5f * s, size + 5f * s, size + 5f * s), new Color(0.02f, 0.03f, 0.07f, 0.4f), size * 0.5f);
+            PromptDraw.Round(new Rect(center.x - size / 2, center.y - size / 2, size, size), new Color(0.05f, 0.1f, 0.2f, 0.5f), size * 0.5f);
             // Arrow relative to camera yaw.
             float rel = (wind.windYaw - cam.Yaw) * Mathf.Deg2Rad;
             Vector2 dir = new Vector2(Mathf.Sin(rel), -Mathf.Cos(rel));
@@ -138,7 +406,7 @@ namespace GodsRhythm.Game
                 float u = i / 8f;
                 var p = center + dir * Mathf.Lerp(-size * 0.35f, size * 0.38f, u);
                 float d = Mathf.Lerp(5f, 11f, u) * s;
-                Fill(new Rect(p.x - d / 2, p.y - d / 2, d, d), new Color(1f, 1f, 1f, Mathf.Lerp(0.35f, 1f, u)));
+                PromptDraw.Round(new Rect(p.x - d / 2, p.y - d / 2, d, d), new Color(1f, 1f, 1f, Mathf.Lerp(0.35f, 1f, u)), d * 0.5f);
             }
             Shadowed(new Rect(center.x - size / 2, center.y + size / 2, size, 24f * s), "WIND", _center, 0.9f);
         }
@@ -149,11 +417,11 @@ namespace GodsRhythm.Game
             var session = GameSession.Instance;
             if (helix == null || session == null) return;
 
-            // Beat pulse: a small ring at the bottom centre that flashes on every beat.
+            // Beat pulse: a small dot at the bottom centre that flashes on every beat.
             float phase = session.Beat.BeatPhase;
             float pulse = Mathf.Pow(1f - phase, 6f);
             float ps = (16f + 10f * pulse) * s;
-            Fill(new Rect(Screen.width * 0.5f - ps / 2, Screen.height - 70f * s - ps / 2, ps, ps), new Color(1f, 0.95f, 0.7f, 0.25f + 0.6f * pulse * (helix.IsOut ? 1f : 0.4f)));
+            PromptDraw.Round(new Rect(Screen.width * 0.5f - ps / 2, Screen.height - 70f * s - ps / 2, ps, ps), new Color(1f, 0.95f, 0.7f, 0.25f + 0.6f * pulse * (helix.IsOut ? 1f : 0.4f)), ps * 0.5f);
 
             if (!helix.IsOut) return;
 
@@ -166,7 +434,8 @@ namespace GodsRhythm.Game
                 var b = Bases.All[k];
                 var (cr, cg, cb) = b.Color();
                 var r = new Rect(x0 + k * (w + 10f * s), Screen.height - 170f * s, w, h);
-                Fill(r, new Color(cr, cg, cb, 0.85f));
+                PromptDraw.Round(new Rect(r.x - 2f * s, r.y - 2f * s, r.width + 4f * s, r.height + 4f * s), new Color(0.02f, 0.03f, 0.07f, 0.5f), 14f * s);
+                PromptDraw.Round(r, new Color(cr, cg, cb, 0.88f), 12f * s);
                 Shadowed(r, $"{b}   [{keys[k]}]", _center, 1f);
             }
 
@@ -182,7 +451,17 @@ namespace GodsRhythm.Game
                 int prog = session.Songs.PrefixProgress(song);
                 list.Append(prog > 0 ? "> " : "   ").Append(song.DisplayName).Append("   ").Append(song.Notation).Append('\n');
             }
-            GUI.Box(new Rect(24f * s, Screen.height * 0.35f, 360f * s, (40f + 26f * session.Songs.Known.Count) * s), list.ToString(), _box);
+            var box = new Rect(24f * s, Screen.height * 0.35f, 380f * s, (44f + 28f * session.Songs.Known.Count) * s);
+            Panel(box, s, 0.85f);
+            GUI.Label(new Rect(box.x + 16f * s, box.y + 12f * s, box.width - 32f * s, box.height - 20f * s), list.ToString(), _box);
+        }
+
+        private void Panel(Rect r, float s, float alpha)
+        {
+            float rad = 18f * s;
+            PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), new Color(0.03f, 0.03f, 0.08f, 0.5f * alpha), rad + 2.5f * s);
+            PromptDraw.Round(r, new Color(0.10f, 0.11f, 0.22f, 0.88f * alpha), rad);
+            PromptDraw.Round(new Rect(r.x + 5f * s, r.y + 5f * s, r.width - 10f * s, r.height - 10f * s), new Color(1f, 1f, 1f, 0.04f * alpha), rad - 5f * s);
         }
 
         private void DrawCombatMarkers(PlayerController player, float s)
@@ -196,7 +475,12 @@ namespace GodsRhythm.Game
                 if (sp.z > 0f)
                 {
                     float d = 18f * s;
-                    Fill(new Rect(sp.x - d / 2, Screen.height - sp.y - d / 2, d, d), new Color(1f, 0.85f, 0.2f, 0.9f));
+                    var r = new Rect(sp.x - d / 2, Screen.height - sp.y - d / 2, d, d);
+                    var mat = GUI.matrix;
+                    GUIUtility.RotateAroundPivot(45f, r.center);
+                    PromptDraw.Round(new Rect(r.x - 2f * s, r.y - 2f * s, r.width + 4f * s, r.height + 4f * s), new Color(0.2f, 0.12f, 0f, 0.7f), 4f * s);
+                    PromptDraw.Round(r, new Color(1f, 0.85f, 0.2f, 0.95f), 3f * s);
+                    GUI.matrix = mat;
                 }
             }
 
@@ -210,10 +494,10 @@ namespace GodsRhythm.Game
         }
 
         /// <summary>
-        /// Small bars over enemies you've hurt, and a big named bar at the top of the screen for a boss.
-        /// Each bar keeps a trailing "recent damage" segment that drains after the hit, so chunks read clearly.
+        /// Small bars over enemies you've hurt, and a big named bar near the top of the screen for a boss
+        /// (under the compass). Each bar keeps a trailing "recent damage" segment that drains after the hit.
         /// </summary>
-        private readonly System.Collections.Generic.Dictionary<IEnemyStatus, float> _trail = new System.Collections.Generic.Dictionary<IEnemyStatus, float>();
+        private readonly Dictionary<IEnemyStatus, float> _trail = new Dictionary<IEnemyStatus, float>();
 
         private void DrawEnemyBars(PlayerController player, float s)
         {
@@ -240,7 +524,7 @@ namespace GodsRhythm.Game
             {
                 _trail.TryGetValue(boss, out float bt);
                 float w = Mathf.Min(760f * s, Screen.width * 0.6f), h = 18f * s;
-                var r = new Rect(Screen.width * 0.5f - w / 2, 70f * s, w, h);
+                var r = new Rect(Screen.width * 0.5f - w / 2, 150f * s, w, h);
                 Shadowed(new Rect(r.x, r.y - 34f * s, w, 30f * s), boss.DisplayName, _center, 1f);
                 Bar(r, boss.Health01, bt, new Color(0.86f, 0.3f, 0.95f), s);
             }
@@ -249,17 +533,32 @@ namespace GodsRhythm.Game
         private void Bar(Rect r, float value, float trail, Color fill, float s)
         {
             float b = Mathf.Max(1f, 2f * s);
-            Fill(new Rect(r.x - b, r.y - b, r.width + 2 * b, r.height + 2 * b), new Color(0f, 0f, 0f, 0.65f));
-            Fill(r, new Color(0.12f, 0.1f, 0.14f, 0.85f));
-            Fill(new Rect(r.x, r.y, r.width * trail, r.height), new Color(1f, 0.92f, 0.75f, 0.85f));
-            Fill(new Rect(r.x, r.y, r.width * value, r.height), fill);
-            Fill(new Rect(r.x, r.y, r.width * value, r.height * 0.35f), new Color(1f, 1f, 1f, 0.22f)); // sheen
+            float rad = r.height * 0.5f;
+            PromptDraw.Round(new Rect(r.x - b, r.y - b, r.width + 2 * b, r.height + 2 * b), new Color(0f, 0f, 0f, 0.65f), rad + b);
+            PromptDraw.Round(r, new Color(0.12f, 0.1f, 0.14f, 0.85f), rad);
+            if (trail > 0f) PromptDraw.Round(new Rect(r.x, r.y, Mathf.Max(r.height, r.width * trail), r.height), new Color(1f, 0.92f, 0.75f, 0.85f), rad);
+            if (value > 0f)
+            {
+                PromptDraw.Round(new Rect(r.x, r.y, Mathf.Max(r.height, r.width * value), r.height), fill, rad);
+                PromptDraw.Round(new Rect(r.x + 2f, r.y + 1f, Mathf.Max(0f, r.width * value - 4f), r.height * 0.35f), new Color(1f, 1f, 1f, 0.22f), rad * 0.5f); // sheen
+            }
+        }
+
+        private void DrawFps(float s)
+        {
+            _tiny.fontSize = Mathf.Max(9, Mathf.RoundToInt(16f * s));
+            _tiny.alignment = TextAnchor.MiddleRight;
+            string t = Mathf.RoundToInt(_fps) + " FPS";
+            var r = new Rect(Screen.width - 150f * s, 150f * s, 126f * s, 24f * s);
+            PromptDraw.Round(new Rect(r.x + 40f * s, r.y, r.width - 40f * s, r.height), new Color(0.02f, 0.03f, 0.07f, 0.45f), 10f * s);
+            _tiny.normal.textColor = _fps >= 55f ? new Color(0.7f, 1f, 0.75f) : _fps >= 30f ? new Color(1f, 0.92f, 0.6f) : new Color(1f, 0.6f, 0.55f);
+            GUI.Label(new Rect(r.x, r.y, r.width - 10f * s, r.height), t, _tiny);
         }
 
         private void DrawHelp(float s)
         {
             string text =
-                "GOD'S RHYTHM - prototype controls   (F1 to hide/show)\n\n" +
+                "GOD'S RHYTHM - controls   (F1 to hide/show)\n\n" +
                 "Move: WASD / left stick     Walk: hold Alt\n" +
                 "Camera: mouse / right stick\n" +
                 "Jump: Space / A     Roll: Left Shift / B\n" +
@@ -268,27 +567,58 @@ namespace GodsRhythm.Game
                 "Helix: hold Q / LB, then play notes 1 2 3 4 (A T C G)\n" +
                 "  Gamepad: hold LB and press A B X Y\n" +
                 "Boat: E to board / go ashore, Space sail, A/D steer, Shift hop\n" +
-                "Talk: E / Y near villagers\n\n" +
+                "Talk: E / Y near villagers     Map: M / View     Pause: Esc / Start\n\n" +
                 "Try: answer the singing stone, play the Song of Breath (G A C  C A G)\n" +
                 "to turn the wind, then sail. Free the grey husks.\n" +
                 "Wisps: swing at their silence orbs to bat them back (on the beat = faster).";
-            GUI.Box(new Rect(Screen.width - 640f * s, Screen.height - 470f * s, 610f * s, 430f * s), text, _box);
+            var r = new Rect(Screen.width - 660f * s, Screen.height - 500f * s, 630f * s, 450f * s);
+            Panel(r, s, 0.9f);
+            GUI.Label(new Rect(r.x + 20f * s, r.y + 16f * s, r.width - 40f * s, r.height - 28f * s), text, _box);
         }
 
         private void DrawPause(float s)
         {
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.5f));
-            var r = new Rect(Screen.width * 0.5f - 200f * s, Screen.height * 0.5f - 120f * s, 400f * s, 240f * s);
-            GUI.Box(r, "", _box);
-            Shadowed(new Rect(r.x, r.y + 20f * s, r.width, 40f * s), "Paused", _big, 1f);
-            if (GUI.Button(new Rect(r.x + 60f * s, r.y + 90f * s, r.width - 120f * s, 50f * s), "Resume"))
+            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0.03f, 0.55f));
+            switch (_page)
             {
-                IsMenuOpen = false;
-                Time.timeScale = 1f;
-                GameInput.LockCursor(true);
+                case Page.Settings:
+                    if (SettingsMenu.Draw(s)) { SettingsMenu.Close(); _page = Page.Main; MenuWidgets.ResetFocus(); MenuNav.ConsumeBack(); }
+                    return;
+                case Page.Controls:
+                    if (ControlsPage.Draw(s)) { _page = Page.Main; MenuWidgets.ResetFocus(); MenuNav.ConsumeBack(); }
+                    return;
             }
-            if (GUI.Button(new Rect(r.x + 60f * s, r.y + 155f * s, r.width - 120f * s, 50f * s), "Quit"))
+
+            float w = 460f * s, rowH = 60f * s, gap = 12f * s;
+            string objective = QuestTracker.Current;
+            float extra = string.IsNullOrEmpty(objective) ? 0f : 40f * s;
+            float h = 130f * s + extra + 4f * (rowH + gap) + 20f * s;
+            var r = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
+            MenuWidgets.Panel(r, s);
+            MenuWidgets.Title(new Rect(r.x, r.y + 20f * s, r.width, 56f * s), "Paused", s);
+            if (extra > 0f)
             {
+                _center.normal.textColor = new Color(1f, 0.86f, 0.55f);
+                Shadowed(new Rect(r.x + 20f * s, r.y + 86f * s, r.width - 40f * s, 30f * s), objective, _center, 1f);
+                _center.normal.textColor = Color.white;
+            }
+
+            float x = r.x + 50f * s, bw = r.width - 100f * s;
+            float y = r.y + 110f * s + extra;
+            MenuWidgets.Begin();
+            bool resume = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Resume", s, accent: true); y += rowH + gap;
+            bool settings = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Settings", s); y += rowH + gap;
+            bool controls = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Controls", s); y += rowH + gap;
+            bool quit = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Quit", s);
+            MenuWidgets.End();
+
+            if (resume) Resume();
+            else if (settings) { _page = Page.Settings; SettingsMenu.Open(); }
+            else if (controls) { _page = Page.Controls; MenuWidgets.ResetFocus(); }
+            else if (quit)
+            {
+                GameSettings.Save();
+                if (SaveSystem.Instance != null && SaveSystem.Loaded) SaveSystem.Instance.Save();
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;
 #else

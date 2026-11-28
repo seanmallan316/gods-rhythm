@@ -34,7 +34,7 @@ namespace GodsRhythm.Game
             if (session == null) return;
 
             var input = HUD.IsMenuOpen ? default : GameInput.Current;
-            bool wantOut = input.HelixHeld && (player == null || !player.InputLocked);
+            bool wantOut = input.HelixHeld && (player == null || (!player.InputLocked && !player.IsClimbing));
             if (wantOut != IsOut)
             {
                 IsOut = wantOut;

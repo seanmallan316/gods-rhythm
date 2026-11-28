@@ -45,11 +45,14 @@ namespace GodsRhythm.Game
             public List<string> stones = new List<string>();
             public List<string> plants = new List<string>();
             public List<string> freed = new List<string>();
+            public List<string> flags = new List<string>(); // opened chests, solved puzzles (WorldFlags)
             public List<string> zoneIds = new List<string>();
             public List<float> zoneLevels = new List<float>();
             public int shards;
             public bool hasPosition;
             public float px, py, pz, yaw;
+            public bool hasHour;
+            public float hour;
         }
 
         private string _lastProgress;
@@ -124,6 +127,8 @@ namespace GodsRhythm.Game
         public void DeleteSave()
         {
             PlayerPrefs.DeleteKey(Key);
+            PlayerPrefs.DeleteKey("GodsRhythm.Map.Discovered");
+            PlayerPrefs.DeleteKey("GodsRhythm.Quest.ReachedFarIsland");
             PlayerPrefs.Save();
             _suppressed = true;
             HUD.ShowMessage("Save deleted (dev). Restart to begin fresh.\nAutosave is off until then.", 3f);
@@ -171,6 +176,8 @@ namespace GodsRhythm.Game
             d.stones.Sort(StringComparer.Ordinal);
             d.plants.Sort(StringComparer.Ordinal);
             d.freed.Sort(StringComparer.Ordinal);
+            WorldFlags.Capture(d.flags);
+            d.flags.Sort(StringComparer.Ordinal);
             d.shards = Pickup.Shards;
 
             if (withPosition && _hasGoodPosition)
@@ -179,6 +186,8 @@ namespace GodsRhythm.Game
                 d.px = _goodPosition.x; d.py = _goodPosition.y; d.pz = _goodPosition.z;
                 d.yaw = _goodYaw;
             }
+            // Time of day (kept out of the progress signature, so it saves with the periodic/quit save).
+            if (withPosition && DayNightCycle.Instance != null) { d.hasHour = true; d.hour = DayNightCycle.Instance.Hour; }
             return d;
         }
 
@@ -193,6 +202,7 @@ namespace GodsRhythm.Game
             for (int i = 0; i < d.zoneIds.Count; i++)
                 sb.Append(d.zoneIds[i]).Append('=').Append(Mathf.RoundToInt(d.zoneLevels[i] * 100f)).Append(',');
             sb.Append('|').Append(d.shards);
+            sb.Append('|').Append(string.Join(",", d.flags));
             return sb.ToString();
         }
 
@@ -287,6 +297,7 @@ namespace GodsRhythm.Game
                     if (i >= 0 && i < d.zoneLevels.Count) z.Place.SetTarget(d.zoneLevels[i], instant: true);
                 }
 
+            if (d.flags != null) WorldFlags.Restore(d.flags);
             Pickup.SetShards(d.shards);
 
             var pc = PlayerController.Instance;
@@ -301,6 +312,7 @@ namespace GodsRhythm.Game
                 _goodYaw = d.yaw;
                 _hasGoodPosition = true;
             }
+            if (d.hasHour && DayNightCycle.Instance != null) DayNightCycle.Instance.SetHour(d.hour);
             Debug.Log($"[God's Rhythm] Save loaded: {Count(d.songs)} songs, {Count(d.stones)} stones, {Count(d.plants)} plants, {Count(d.freed)} freed, {d.shards} shards.");
             return true;
         }

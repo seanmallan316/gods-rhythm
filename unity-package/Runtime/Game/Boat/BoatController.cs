@@ -24,6 +24,10 @@ namespace GodsRhythm.Game
 
         public SailModel Model { get; private set; }
         public bool Occupied { get; private set; }
+        /// <summary>True while the bow is pressed against land (the boat was stopped this frame). Effects read it.</summary>
+        public bool Beached { get; private set; }
+        /// <summary>The optional wake and spray effects on this boat (set up by the scene builder).</summary>
+        public BoatWake Wake { get; private set; }
 
         private float _heaveVel;
         private float _pitch, _roll;
@@ -36,6 +40,7 @@ namespace GodsRhythm.Game
             Model.SetHeading(transform.eulerAngles.y * Mathf.Deg2Rad);
             Model.Hopped += () => GameAudio.Play(GameAudio.Sfx.Jump, transform.position, 1f, 0.7f);
             Model.Splashed += () => { GameAudio.Play(GameAudio.Sfx.Splash, transform.position); ThirdPersonCamera.Instance?.Shake(0.15f); };
+            Wake = GetComponent<BoatWake>(); // purely visual; it listens to Model.Splashed itself
         }
 
         private void Update()
@@ -77,11 +82,13 @@ namespace GodsRhythm.Game
 
             // Don't sail onto land: stop if the bow would hit something solid.
             Vector3 fwd = new Vector3(Mathf.Sin(Model.Heading), 0f, Mathf.Cos(Model.Heading));
+            Beached = false;
             if (Model.Speed > 0.1f && Physics.Raycast(transform.position + Vector3.up * 0.4f, fwd, out RaycastHit hit,
                     halfLength + Model.Speed * Time.deltaTime + 0.2f, landMask, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(transform))
             {
                 pos = transform.position;
                 Model.LowerSail();
+                Beached = true;
             }
 
             Float(ref pos);

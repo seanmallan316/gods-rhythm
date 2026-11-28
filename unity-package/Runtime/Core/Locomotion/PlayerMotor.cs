@@ -32,6 +32,8 @@ namespace GodsRhythm.Core.Locomotion
         public bool LockedOn;
         /// <summary>World direction from the player to the lock-on target (only used when LockedOn).</summary>
         public Float2 LockOnDirection;
+        /// <summary>True while crouched (held, or forced by a low ceiling): slow walk, no jump/roll/vault/auto-jump.</summary>
+        public bool Crouch;
     }
 
     /// <summary>What the engine's collision queries found this step.</summary>
@@ -121,6 +123,41 @@ namespace GodsRhythm.Core.Locomotion
             SetState(MoveState.Grounded);
         }
 
+        /// <summary>
+        /// The engine takes over (ladder, ledge hang): the motor idles in <see cref="MoveState.Climbing"/>
+        /// facing <paramref name="heading"/> until <see cref="ReleaseHold"/> or <see cref="FinishLedgeAction"/>.
+        /// </summary>
+        public void BeginHold(float heading)
+        {
+            Heading = heading;
+            Speed = 0f;
+            AirVelocity = Float2.Zero;
+            VerticalVelocity = 0f;
+            PendingLedgeAction = LedgeAction.None;
+            _jumpBuffer.Clear();
+            _rollBuffer.Clear();
+            _rollingInAir = false;
+            SetState(MoveState.Climbing);
+        }
+
+        /// <summary>Turns the facing while held (shimmying round a corner, mounting a ladder).</summary>
+        public void SetHeading(float heading) => Heading = heading;
+
+        /// <summary>Lets go of a hold into the air with the given velocity (a drop or a push off).</summary>
+        public void ReleaseHold(Float2 horizontal, float up)
+        {
+            AirVelocity = horizontal;
+            VerticalVelocity = up;
+            Speed = 0f;
+            _airPeakHeight = float.NaN;
+            _jumpRising = false;
+            _coyoteTimer = 0f;
+            _currentGravity = Tuning.Gravity;
+            _jumpBuffer.Clear();
+            _rollBuffer.Clear();
+            SetState(MoveState.Air);
+        }
+
         /// <summary>Knock the player back (for example when hit). Puts them in the air.</summary>
         public void ApplyKnockback(Float2 horizontal, float up)
         {
@@ -167,7 +204,7 @@ namespace GodsRhythm.Core.Locomotion
             _rollBuffer.Tick(dt);
             StateTime += dt;
 
-            bool strafing = input.LockedOn && State == MoveState.Grounded;
+            bool strafing = input.LockedOn && !input.Crouch && State == MoveState.Grounded;
             if (strafing && !_strafing) AirVelocity = Float2.FromHeading(Heading) * Speed;
             if (!strafing && _strafing && State == MoveState.Grounded) Speed = Math.Max(0f, Float2.Dot(AirVelocity, Float2.FromHeading(Heading)));
             _strafing = strafing;
@@ -200,13 +237,20 @@ namespace GodsRhythm.Core.Locomotion
         {
             if (!probe.Grounded)
             {
-                LeaveGround(input, autoJumpAllowed: true);
+                // Crouch-walking off an edge just drops (no auto-jump).
+                LeaveGround(input, autoJumpAllowed: !input.Crouch);
                 return;
             }
 
             _coyoteTimer = Tuning.CoyoteTime;
             var t = Tuning;
             float mag = GMath.Clamp01(input.Move.Length);
+
+            if (input.Crouch)
+            {
+                StepCrouched(dt, input, probe);
+                return;
+            }
 
             // Ledge in front of us while pushing into it: climb.
             if (probe.WallAhead && probe.LedgeHasRoom && mag > 0.5f)
@@ -263,6 +307,26 @@ namespace GodsRhythm.Core.Locomotion
             float rate = targetSpeed > Speed ? t.RunAcceleration : t.RunDeceleration;
             Speed = GMath.MoveTowards(Speed, targetSpeed, rate * dt);
             VerticalVelocity = -2f; // small down force keeps the controller glued to slopes
+        }
+
+        /// <summary>GR: crouch-walk. Slow, linear stick, no jump, roll, vault or skid (presses are dropped, not buffered).</summary>
+        private void StepCrouched(float dt, LocomotionInput input, EnvironmentProbe probe)
+        {
+            var t = Tuning;
+            _jumpBuffer.Clear();
+            _rollBuffer.Clear();
+            float mag = GMath.Clamp01(input.Move.Length);
+            float targetSpeed = 0f;
+            if (mag > 0.15f)
+            {
+                float inputHeading = input.Move.Heading;
+                Heading = GMath.MoveTowardsAngle(Heading, inputHeading, t.CrouchTurnRateDeg * GMath.Deg2Rad * dt);
+                float diff = Math.Abs(GMath.WrapAngle(inputHeading - Heading));
+                targetSpeed = mag * t.CrouchSpeed * Math.Max(0f, (float)Math.Cos(Math.Min(diff, GMath.Pi / 2f)));
+            }
+            float rate = targetSpeed > Speed ? t.RunAcceleration : t.RunDeceleration;
+            Speed = GMath.MoveTowards(Speed, targetSpeed, rate * dt);
+            VerticalVelocity = -2f;
         }
 
         private void StepLockedOnGround(float dt, LocomotionInput input, EnvironmentProbe probe)

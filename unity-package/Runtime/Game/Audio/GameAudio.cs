@@ -23,6 +23,14 @@ namespace GodsRhythm.Game
 
         public static GameAudio Instance { get; private set; }
 
+        private static float _musicVolume = 0.8f, _sfxVolume = 1f;
+
+        /// <summary>Player setting (settings menu): music loudness, 0..1. Read by <see cref="MusicDirector"/>.</summary>
+        public static float MusicVolume { get => _musicVolume; set => _musicVolume = Mathf.Clamp01(value); }
+
+        /// <summary>Player setting (settings menu): sound effects, voice, Helix notes and ambience, 0..1.</summary>
+        public static float SfxVolume { get => _sfxVolume; set => _sfxVolume = Mathf.Clamp01(value); }
+
         [Range(0f, 1f)] public float masterVolume = 0.8f;
         [Range(0f, 1f)] public float sfxVolume = 0.75f;
         [Range(0f, 1f)] public float voiceVolume = 0.8f;
@@ -125,7 +133,7 @@ namespace GodsRhythm.Game
             a._voice.Stop();
             a._voice.clip = clip;
             a._voice.pitch = Random.Range(0.97f, 1.04f);
-            a._voice.volume = a.voiceVolume * a.masterVolume * (line == VoiceLine.Finisher ? 1f : 0.85f);
+            a._voice.volume = a.voiceVolume * a.masterVolume * SfxVolume * (line == VoiceLine.Finisher ? 1f : 0.85f);
             a._voice.Play();
         }
 
@@ -175,7 +183,7 @@ namespace GodsRhythm.Game
             src.transform.position = pos;
             src.spatialBlend = pos == Vector3.zero ? 0f : spatial;
             src.pitch = pitch;
-            src.volume = volume * masterVolume;
+            src.volume = volume * masterVolume * SfxVolume;
             src.clip = clip;
             src.Play();
         }
@@ -199,7 +207,9 @@ namespace GodsRhythm.Game
         {
             var player = PlayerController.Instance;
             float dt = Time.deltaTime;
-            float amb = ambientVolume * masterVolume;
+            // Ambience beds follow the SFX setting (gulls go through PlayAt, which applies it itself).
+            float ambOneShot = ambientVolume * masterVolume;
+            float amb = ambOneShot * SfxVolume;
             float silence = 1f - _song01;
 
             // Where is Asa? Near the shore the sea is loud; up on the hill the wind takes over.
@@ -230,8 +240,9 @@ namespace GodsRhythm.Game
             }
             _boatWater.Tick(dt, onBoat ? amb * Mathf.Clamp01(_boatSpeed / 12f) * 0.9f : 0f);
 
-            // The world's soft hum follows the song of the place.
-            if (_pad != null) _pad.volume = Mathf.Lerp(_pad.volume, amb * 0.12f * _song01, 1f - Mathf.Exp(-1.5f * dt));
+            // The world's soft hum follows the song of the place (tucked under the music when it plays).
+            float padDuck = MusicDirector.Instance != null && MusicVolume > 0.01f ? 0.35f : 1f;
+            if (_pad != null) _pad.volume = Mathf.Lerp(_pad.volume, amb * 0.12f * _song01 * padDuck, 1f - Mathf.Exp(-1.5f * dt));
 
             // Gulls call now and then, from somewhere out over the water (fewer in a silenced place).
             if (Time.time >= _nextGull && player != null)
@@ -242,7 +253,7 @@ namespace GodsRhythm.Game
                 {
                     float a = Random.value * Mathf.PI * 2f;
                     Vector3 at = player.transform.position + new Vector3(Mathf.Cos(a) * 22f, 14f, Mathf.Sin(a) * 22f);
-                    PlayAt(clip, amb * Mathf.Lerp(0.35f, 0.65f, shore) * Mathf.Lerp(1f, 0.3f, silence), Random.Range(0.94f, 1.06f), at, 0.75f);
+                    PlayAt(clip, ambOneShot * Mathf.Lerp(0.35f, 0.65f, shore) * Mathf.Lerp(1f, 0.3f, silence), Random.Range(0.94f, 1.06f), at, 0.75f);
                 }
             }
         }

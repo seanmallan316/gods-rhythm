@@ -71,6 +71,15 @@ namespace GodsRhythm.Game
                     _entries.Add(new Entry(GameInput.HopKey, "Hop"));
                 }
             }
+            else if (player.IsOnLadder || player.IsHanging)
+            {
+                if (!player.InputLocked && player.CanLetGo)
+                {
+                    if (player.IsHanging && player.CanClimbUp) _entries.Add(new Entry(GameInput.JumpKey, "Climb up"));
+                    if (player.IsOnLadder) _entries.Add(new Entry(GameInput.JumpKey, "Jump off"));
+                    _entries.Add(new Entry(GameInput.HopKey, "Let go"));
+                }
+            }
             else if (!player.IsClimbing && !player.InputLocked)
             {
                 // The ledge climb is a short automatic vault with no input, so nothing shows while climbing.
@@ -82,6 +91,10 @@ namespace GodsRhythm.Game
                         _entries.Add(new Entry(GameInput.InteractKey, "Board"));
                     else if (Villager.FindTalkable(player) != null)
                         _entries.Add(new Entry(GameInput.InteractKey, "Talk"));
+                    else if (TreasureChest.FindOpenable(player) is TreasureChest chest)
+                        _entries.Add(new Entry(GameInput.InteractKey, chest.IsLocked ? "Check" : "Open"));
+                    else if (player.LadderInReach != null)
+                        _entries.Add(new Entry(GameInput.InteractKey, "Climb"));
 
                     if (EnemyRegistry.ParryPromptNear(p, parryRange) != null)
                         _entries.Add(new Entry(GameInput.AttackKey, "Parry!", urgent: true));
