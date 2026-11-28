@@ -1,0 +1,16 @@
+# .NET test build output
+tests/**/bin/
+tests/**/obj/
+tools/**/bin/
+tools/**/obj/
+# Unity (if a Unity project is ever created inside this repo)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj.user
+.vs/
+.idea/

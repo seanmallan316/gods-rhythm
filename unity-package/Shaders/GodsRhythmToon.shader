@@ -1,0 +1,574 @@
+// God's Rhythm - cel-shaded storybook surface shader with inverted-hull outline.
+// Unity 6 / URP 17, Forward and Forward+. SRP-Batcher compatible.
+Shader "GodsRhythm/Toon"
+{
+    Properties
+    {
+        [Header(Base)]
+        [MainTexture] _BaseMap ("Base Map", 2D) = "white" {}
+        [MainColor] _BaseColor ("Base Colour (lit band)", Color) = (1, 1, 1, 1)
+        _ShadeColor ("Shade Colour (shadowed band)", Color) = (0.55, 0.58, 0.82, 1)
+        _BandThreshold ("Band Threshold", Range(0, 1)) = 0.5
+        _BandSoftness ("Band Softness", Range(0.001, 0.5)) = 0.03
+        _AmbientStrength ("Ambient (SH) Strength", Range(0, 2)) = 0.4
+
+        [Header(Optional Mid Band)]
+        [ToggleUI] _UseSecondBand ("Use Second Band", Float) = 0
+        _SecondBandThreshold ("Second Band Threshold", Range(0, 1)) = 0.2
+        _SecondBandColor ("Second Band Colour", Color) = (0.8, 0.78, 0.9, 1)
+
+        [Header(Stepped Specular)]
+        _SpecColor ("Specular Colour", Color) = (1, 1, 1, 1)
+        _SpecSize ("Specular Size", Range(0, 1)) = 0.03
+        _SpecSoftness ("Specular Softness", Range(0.001, 0.2)) = 0.01
+
+        [Header(Rim (lit side only))]
+        _RimColor ("Rim Colour", Color) = (1, 0.97, 0.9, 1)
+        _RimPower ("Rim Power", Range(0.5, 16)) = 4
+        _RimStrength ("Rim Strength", Range(0, 2)) = 0.35
+
+        [Header(Emission)]
+        _EmissionMap ("Emission Map", 2D) = "white" {}
+        [HDR] _EmissionColor ("Emission Colour", Color) = (0, 0, 0, 1)
+
+        [Header(Grading)]
+        _Saturation ("Saturation", Range(0, 2)) = 1
+
+        [Header(Outline)]
+        [ToggleUI] _OutlineEnabled ("Outline Enabled", Float) = 1
+        _OutlineColor ("Outline Colour", Color) = (0.12, 0.09, 0.11, 1)
+        _OutlineWidth ("Outline Width (px at 1080p)", Range(0, 10)) = 1.5
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "RenderType" = "Opaque"
+            "RenderPipeline" = "UniversalPipeline"
+            "UniversalMaterialType" = "Unlit"
+            "Queue" = "Geometry"
+        }
+        LOD 300
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        #include "GodsRhythmCommon.hlsl"
+
+        // Some URP 17.x versions define these as 0/1, newer ones renamed Forward+ to the
+        // "cluster light loop". Give both a defined value so #if is always well-formed.
+        #ifndef USE_FORWARD_PLUS
+            #define USE_FORWARD_PLUS 0
+        #endif
+        #ifndef USE_CLUSTER_LIGHT_LOOP
+            #define USE_CLUSTER_LIGHT_LOOP 0
+        #endif
+
+        TEXTURE2D(_BaseMap);        SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_EmissionMap);    SAMPLER(sampler_EmissionMap);
+
+        // Every material property, identical in every pass (SRP Batcher requirement).
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            float4 _EmissionMap_ST;
+            half4  _BaseColor;
+            half4  _ShadeColor;
+            half   _BandThreshold;
+            half   _BandSoftness;
+            half   _AmbientStrength;
+            half   _UseSecondBand;
+            half   _SecondBandThreshold;
+            half4  _SecondBandColor;
+            half4  _SpecColor;
+            half   _SpecSize;
+            half   _SpecSoftness;
+            half4  _RimColor;
+            half   _RimPower;
+            half   _RimStrength;
+            half4  _EmissionColor;
+            half   _Saturation;
+            half   _OutlineEnabled;
+            half4  _OutlineColor;
+            float  _OutlineWidth;
+        CBUFFER_END
+        ENDHLSL
+
+        // -------------------------------------------------------------------
+        // Pass 1: lit toon surface
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "ForwardToon"
+            Tags { "LightMode" = "UniversalForward" }
+
+            Cull Back
+            ZWrite On
+            ZTest LEqual
+            Blend Off
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex ToonVert
+            #pragma fragment ToonFrag
+
+            // URP lighting keywords
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS   : SV_POSITION;
+                float2 uv           : TEXCOORD0;
+                float3 positionWS   : TEXCOORD1;
+                float3 normalWS     : TEXCOORD2;
+                float  fogFactor    : TEXCOORD3;
+            #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                half3  vertexLight  : TEXCOORD4;
+            #endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            float4 GR_ShadowCoord(float3 positionWS, float4 positionCS)
+            {
+            #if defined(_MAIN_LIGHT_SHADOWS_SCREEN) && !defined(_SURFACE_TYPE_TRANSPARENT)
+                // Screen-space shadow texture is sampled with xy / w.
+                return float4(GetNormalizedScreenSpaceUV(positionCS), 0.0, 1.0);
+            #else
+                return TransformWorldToShadowCoord(positionWS);
+            #endif
+            }
+
+            // Banded contribution of one light (diffuse + stepped Blinn-Phong highlight).
+            half3 GR_ToonAdditionalLight(Light light, half3 albedo, half3 normalWS, half3 viewDirWS)
+            {
+                half ndl = saturate(dot(normalWS, light.direction));
+                half band = GR_Band(ndl * light.shadowAttenuation, _BandThreshold, _BandSoftness);
+                // Quantise distance attenuation into rings (it can exceed 1 near the light).
+                half atten = min(floor(light.distanceAttenuation * 4.0h + 0.5h) * 0.25h, 2.0h);
+                half3 halfDir = SafeNormalize(float3(light.direction) + float3(viewDirWS));
+                half ndh = saturate(dot(normalWS, halfDir));
+                half spec = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * band;
+                return light.color * atten * (albedo * band + _SpecColor.rgb * spec);
+            }
+
+            Varyings ToonVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
+                VertexNormalInputs normInputs = GetVertexNormalInputs(input.normalOS);
+
+                output.positionCS = posInputs.positionCS;
+                output.positionWS = posInputs.positionWS;
+                output.normalWS = normInputs.normalWS;
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
+
+            #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                half3 vLight = half3(0.0h, 0.0h, 0.0h);
+                uint vCount = GetAdditionalLightsCount();
+                for (uint vi = 0u; vi < vCount; ++vi)
+                {
+                    Light vl = GetAdditionalLight(vi, posInputs.positionWS);
+                    half vndl = saturate(dot(half3(normInputs.normalWS), vl.direction));
+                    half vband = GR_Band(vndl, _BandThreshold, _BandSoftness);
+                    vLight += vl.color * (vl.distanceAttenuation * vband);
+                }
+                output.vertexLight = vLight;
+            #endif
+                return output;
+            }
+
+            half4 ToonFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                half4 baseTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                half3 albedo = baseTex.rgb * _BaseColor.rgb;
+
+                float3 positionWS = input.positionWS;
+                half3 normalWS = half3(NormalizeNormalPerPixel(input.normalWS));
+                half3 viewDirWS = GetWorldSpaceNormalizeViewDir(positionWS);
+
+                // InputData is required by the Forward+ LIGHT_LOOP_BEGIN macro (name must be inputData).
+                InputData inputData = (InputData)0;
+                inputData.positionWS = positionWS;
+                inputData.positionCS = input.positionCS;
+                inputData.normalWS = normalWS;
+                inputData.viewDirectionWS = viewDirWS;
+                inputData.shadowCoord = GR_ShadowCoord(positionWS, input.positionCS);
+                inputData.fogCoord = input.fogFactor;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                inputData.shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
+
+                half4 shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
+                Light mainLight = GetMainLight(inputData.shadowCoord, positionWS, shadowMask);
+
+                half directAO = 1.0h;
+                half indirectAO = 1.0h;
+            #if defined(_SCREEN_SPACE_OCCLUSION)
+                AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(inputData.normalizedScreenSpaceUV);
+                directAO = aoFactor.directAmbientOcclusion;
+                indirectAO = aoFactor.indirectAmbientOcclusion;
+            #endif
+
+                // ---- Main light: banded diffuse ----
+                half ndl = saturate(dot(normalWS, mainLight.direction));
+                half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation * directAO;
+
+                half3 shadeCol = baseTex.rgb * _ShadeColor.rgb;
+                half3 litCol = albedo * mainLight.color;
+                half litBand = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
+                half3 color;
+                if (_UseSecondBand > 0.5h)
+                {
+                    // shade below the lower threshold, mid band between, lit above the higher one
+                    half lo = min(_BandThreshold, _SecondBandThreshold);
+                    half hi = max(_BandThreshold, _SecondBandThreshold);
+                    half bandLo = GR_Band(lightAmount, lo, _BandSoftness);
+                    litBand = GR_Band(lightAmount, hi, _BandSoftness);
+                    half3 midCol = albedo * _SecondBandColor.rgb * mainLight.color;
+                    color = lerp(lerp(shadeCol, midCol, bandLo), litCol, litBand);
+                }
+                else
+                {
+                    color = lerp(shadeCol, litCol, litBand);
+                }
+
+                // ---- Stepped Blinn-Phong highlight (lit band only) ----
+                half3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
+                half ndh = saturate(dot(normalWS, halfDir));
+                half specMask = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * litBand;
+                color += _SpecColor.rgb * mainLight.color * specMask;
+
+                // ---- Rim light, lit side only ----
+                half fresnel = 1.0h - saturate(dot(normalWS, viewDirWS));
+                half rim = GR_Band(PositivePow(fresnel, _RimPower), 0.5h, 0.05h) * _RimStrength * litBand;
+                color += _RimColor.rgb * mainLight.color * rim;
+
+                // ---- Ambient (spherical harmonics) ----
+                color += albedo * SampleSH(normalWS) * (_AmbientStrength * indirectAO);
+
+                // ---- Additional lights ----
+            #if defined(_ADDITIONAL_LIGHTS) || USE_FORWARD_PLUS || USE_CLUSTER_LIGHT_LOOP
+                uint pixelLightCount = GetAdditionalLightsCount();
+
+                #if (USE_FORWARD_PLUS || USE_CLUSTER_LIGHT_LOOP) && defined(URP_FP_DIRECTIONAL_LIGHTS_COUNT)
+                // Forward+: directional additional lights are not in the clusters.
+                for (uint dirIndex = 0u; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+                {
+                    Light dirLight = GetAdditionalLight(dirIndex, positionWS, shadowMask);
+                    color += GR_ToonAdditionalLight(dirLight, albedo, normalWS, viewDirWS);
+                }
+                #endif
+
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light addLight = GetAdditionalLight(lightIndex, positionWS, shadowMask);
+                    color += GR_ToonAdditionalLight(addLight, albedo, normalWS, viewDirWS);
+                LIGHT_LOOP_END
+            #endif
+
+            #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                color += albedo * input.vertexLight;
+            #endif
+
+                // ---- Emission ----
+                float2 emissionUV = input.uv * _EmissionMap_ST.xy + _EmissionMap_ST.zw;
+                color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, emissionUV).rgb * _EmissionColor.rgb;
+
+                // ---- Fog, then grading: material saturation, then global silence ----
+                color = MixFog(color, inputData.fogCoord);
+                color = GR_ApplySaturation(color, _Saturation);
+                color = GR_ApplySilence(color);
+
+                return half4(color, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        // -------------------------------------------------------------------
+        // Pass 2: inverted-hull outline (constant pixel width)
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "Outline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+
+            Cull Front
+            ZWrite On
+            ZTest LEqual
+            Blend Off
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex OutlineVert
+            #pragma fragment OutlineFrag
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float  fogFactor  : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings OutlineVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+                float4 positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+                float3 normalCS = TransformWorldToHClipDir(normalWS);
+
+                // Direction in pixel space so the outline is equally thick horizontally and vertically.
+                float2 screenSize = _ScreenParams.xy;
+                float2 dirPx = normalCS.xy * screenSize;
+                float dirLen = length(dirPx);
+                dirPx = (dirLen > 1e-5) ? (dirPx / dirLen) : float2(0.0, 0.0);
+
+                // Width in pixels, authored at 1080p and scaled with resolution.
+                float widthPx = _OutlineWidth * (screenSize.y / 1080.0);
+                // pixels -> NDC (2 units span the screen), then * w to undo the perspective divide.
+                positionCS.xy += dirPx * (widthPx * 2.0 / screenSize) * positionCS.w;
+
+                if (_OutlineEnabled < 0.5)
+                {
+                    // Collapse: every vertex lands on one point outside the clip volume -> nothing rasterised.
+                    positionCS = float4(0.0, 0.0, -10.0, 1.0);
+                }
+
+                output.positionCS = positionCS;
+                output.fogFactor = ComputeFogFactor(positionCS.z);
+                return output;
+            }
+
+            half4 OutlineFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                clip(_OutlineEnabled - 0.5);
+
+                half3 color = _OutlineColor.rgb;
+                color = MixFog(color, input.fogFactor);
+                color = GR_ApplySaturation(color, _Saturation);
+                color = GR_ApplySilence(color);
+                return half4(color, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        // -------------------------------------------------------------------
+        // Pass 3: shadow caster (self-contained version of URP ShadowCasterPass.hlsl)
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
+            // Set by URP's shadow caster pass for the light being rendered.
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings ShadowVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+            #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                float3 lightDirectionWS = normalize(_LightPosition - positionWS);
+            #else
+                float3 lightDirectionWS = _LightDirection;
+            #endif
+                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
+            #if UNITY_REVERSED_Z
+                positionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);
+            #else
+                positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
+            #endif
+                output.positionCS = positionCS;
+                return output;
+            }
+
+            half4 ShadowFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                return 0;
+            }
+            ENDHLSL
+        }
+
+        // -------------------------------------------------------------------
+        // Pass 4: depth only (camera depth texture / depth prepass)
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+
+            ZWrite On
+            ColorMask R
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings DepthVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                return output;
+            }
+
+            half DepthFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        // -------------------------------------------------------------------
+        // Pass 5: depth + normals (SSAO, camera normals texture)
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex DepthNormalsVert
+            #pragma fragment DepthNormalsFrag
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 normalWS   : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings DepthNormalsVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                return output;
+            }
+
+            half4 DepthNormalsFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+            #if defined(_GBUFFER_NORMALS_OCT)
+                float3 normalWS = normalize(input.normalWS);
+                float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
+                float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
+                half3 packedNormalWS = half3(PackFloat2To888(remappedOctNormalWS));
+                return half4(packedNormalWS, 0.0h);
+            #else
+                float3 normalWS = NormalizeNormalPerPixel(input.normalWS);
+                return half4(half3(normalWS), 0.0h);
+            #endif
+            }
+            ENDHLSL
+        }
+    }
+
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}
