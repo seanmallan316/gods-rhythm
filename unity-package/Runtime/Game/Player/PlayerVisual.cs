@@ -51,6 +51,15 @@ namespace GodsRhythm.Game
             _nextBlink = Time.time + Random.Range(1.5f, 4f);
         }
 
+        /// <summary>Footstep sound for the surface underfoot: wood on the dock and boards, grass elsewhere.</summary>
+        private void Footstep(float speed01)
+        {
+            Vector3 p = transform.position;
+            bool wood = Physics.Raycast(p + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 1f, ~0, QueryTriggerInteraction.Ignore) &&
+                        (hit.collider.name.Contains("Dock") || hit.collider.name.Contains("Plank") || hit.collider.name.Contains("Step"));
+            GameAudio.Play(wood ? GameAudio.Sfx.FootstepWood : GameAudio.Sfx.Footstep, p, Mathf.Lerp(0.55f, 1f, speed01));
+        }
+
         /// <summary>Blinks every few seconds (occasionally a double blink).</summary>
         private void UpdateBlink()
         {
@@ -171,7 +180,10 @@ namespace GodsRhythm.Game
             float lean = 0f;
             if (state == MoveState.Grounded && speed01 > 0.05f)
             {
+                float before = _bobPhase;
                 _bobPhase += dt * Mathf.Lerp(6f, 15f, speed01);
+                // A footstep each time the running bob touches down (every half cycle).
+                if (Mathf.Floor(_bobPhase / Mathf.PI) != Mathf.Floor(before / Mathf.PI)) Footstep(speed01);
                 bob = Mathf.Abs(Mathf.Sin(_bobPhase)) * 0.06f * speed01;
                 lean = 10f * speed01;
             }

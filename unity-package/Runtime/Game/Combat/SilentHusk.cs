@@ -179,6 +179,7 @@ namespace GodsRhythm.Game
                 return false;
             }
             _hitsByCut[cut] = count + 1;
+            GameAudio.Play(GameAudio.Sfx.HuskHurt, transform.position + Vector3.up, 0.9f);
             Vector3 away = transform.position - from;
             away.y = 0f;
             transform.position += away.normalized * 0.35f;
@@ -202,6 +203,7 @@ namespace GodsRhythm.Game
             var lockOn = GetComponent<LockOnTarget>();
             if (lockOn != null) lockOn.enabled = false;
             GameAudio.Play(GameAudio.Sfx.Restore, transform.position, 0.8f);
+            GameAudio.Play(GameAudio.Sfx.HuskFreed, transform.position + Vector3.up);
             var zone = SongZone.At(transform.position);
             if (zone != null) zone.Place.RestoreBy(0.1f);
             for (float t = 0f; t < 1.5f; t += Time.deltaTime)
@@ -243,6 +245,9 @@ namespace GodsRhythm.Game
         {
             Current = s;
             _stateTime = 0f;
+            // Voice: a hollow groan when it spots you, a strained growl as it winds up a swing.
+            if (s == State.Surprised) GameAudio.Play(GameAudio.Sfx.HuskAlert, transform.position + Vector3.up);
+            else if (s == State.WindUp) GameAudio.Play(GameAudio.Sfx.HuskWindup, transform.position + Vector3.up);
         }
 
         private void AnimateBody()

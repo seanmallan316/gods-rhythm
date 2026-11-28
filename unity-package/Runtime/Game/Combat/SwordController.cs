@@ -40,6 +40,8 @@ namespace GodsRhythm.Game
             Combo.SwingStarted += s =>
             {
                 GameAudio.Play(GameAudio.Sfx.Swing, transform.position, 1f, s.Kind == SwingKind.Finisher ? 0.8f : 1f + 0.06f * s.Index);
+                if (s.Kind == SwingKind.Finisher) GameAudio.Voice(GameAudio.VoiceLine.Finisher);
+                else GameAudio.Voice(GameAudio.VoiceLine.Attack, 0.45f);
             };
         }
 

@@ -5,47 +5,88 @@ using UnityEngine;
 namespace GodsRhythm.Game
 {
     /// <summary>
-    /// Procedurally synthesised placeholder audio, so the prototype has sound with no
-    /// asset files: Helix notes (bell-like tones), simple SFX, and an ambient pad.
-    /// Replace clips with recorded/produced audio later; call sites stay the same.
+    /// Game audio: produced sound effects, Asa's voice and world ambience loaded from
+    /// Resources/GRAudio (generated with ElevenLabs), with the original procedural synthesis
+    /// kept as a fallback for anything missing. Call sites use Play(Sfx), Voice(line) and PlayNote.
+    ///
+    /// Clip naming: "<key>_<n>.mp3" for variations (sfx_hit_1, sfx_hit_2...) or "<key>.mp3".
     /// </summary>
     public sealed class GameAudio : MonoBehaviour
     {
-        public enum Sfx { Jump, Land, Roll, Bonk, Climb, Hurt, Swing, Hit, Parry, Splash, SailUp, SongLearned, Restore, Beat }
+        public enum Sfx
+        {
+            Jump, Land, Roll, Bonk, Climb, Hurt, Swing, Hit, Parry, Splash, SailUp, SongLearned, Restore, Beat,
+            Footstep, FootstepWood, HuskAlert, HuskWindup, HuskHurt, HuskFreed,
+        }
+
+        public enum VoiceLine { Jump, Attack, Finisher, Hurt, Climb, Roll }
 
         public static GameAudio Instance { get; private set; }
 
         [Range(0f, 1f)] public float masterVolume = 0.8f;
-        [Range(0f, 1f)] public float sfxVolume = 0.7f;
+        [Range(0f, 1f)] public float sfxVolume = 0.75f;
+        [Range(0f, 1f)] public float voiceVolume = 0.8f;
         [Range(0f, 1f)] public float noteVolume = 0.8f;
-        [Range(0f, 1f)] public float ambientVolume = 0.25f;
+        [Range(0f, 1f)] public float ambientVolume = 0.6f;
 
         private const int SampleRate = 44100;
+        private const string ResourceFolder = "GRAudio";
+
+        private readonly Dictionary<string, List<AudioClip>> _bank = new Dictionary<string, List<AudioClip>>();
+        private readonly Dictionary<string, int> _lastPick = new Dictionary<string, int>();
         private readonly Dictionary<Base, AudioClip> _notes = new Dictionary<Base, AudioClip>();
-        private readonly Dictionary<Sfx, AudioClip> _sfx = new Dictionary<Sfx, AudioClip>();
+        private readonly Dictionary<Base, float> _notePitch = new Dictionary<Base, float>();
+        private readonly Dictionary<Sfx, AudioClip> _synth = new Dictionary<Sfx, AudioClip>();
         private AudioSource[] _pool;
         private int _next;
-        private AudioSource _ambient;
+        private AudioSource _voice;
+        private AudioSource _pad;
+
+        // Ambience
+        private CrossfadeLoop _ocean, _wind, _silence, _boatWater;
+        private float _song01 = 1f;
+        private float _nextGull;
+        private BoatController _boat;
+        private Vector3 _boatLastPos;
+        private float _boatSpeed;
 
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
-            foreach (var b in Bases.All) _notes[b] = MakeBell(b.Frequency(), 1.6f, "note_" + b);
-            BuildSfx();
-            _pool = new AudioSource[16];
+
+            LoadBank();
+            BuildSynthFallbacks();
+            BuildNotes();
+
+            _pool = new AudioSource[20];
             for (int i = 0; i < _pool.Length; i++)
             {
-                var src = gameObject.AddComponent<AudioSource>();
+                var go = new GameObject("SFX " + i);
+                go.transform.SetParent(transform, false);
+                var src = go.AddComponent<AudioSource>();
                 src.playOnAwake = false;
-                src.spatialBlend = 0f;
+                src.rolloffMode = AudioRolloffMode.Linear;
+                src.minDistance = 4f;
+                src.maxDistance = 60f;
+                src.dopplerLevel = 0f;
                 _pool[i] = src;
             }
-            _ambient = gameObject.AddComponent<AudioSource>();
-            _ambient.clip = MakeAmbientPad(8f);
-            _ambient.loop = true;
-            _ambient.volume = ambientVolume * masterVolume;
-            _ambient.Play();
+            _voice = gameObject.AddComponent<AudioSource>();
+            _voice.playOnAwake = false;
+            _voice.spatialBlend = 0f;
+
+            _pad = gameObject.AddComponent<AudioSource>();
+            _pad.clip = MakeAmbientPad(8f);
+            _pad.loop = true;
+            _pad.volume = 0f;
+            _pad.Play();
+
+            _ocean = new CrossfadeLoop(gameObject, Pick("amb_ocean"), 2.5f);
+            _wind = new CrossfadeLoop(gameObject, Pick("amb_wind"), 2.5f);
+            _silence = new CrossfadeLoop(gameObject, Pick("amb_silence"), 3f);
+            _boatWater = new CrossfadeLoop(gameObject, Pick("amb_boat"), 1.5f);
+            _nextGull = Time.time + Random.Range(4f, 9f);
         }
 
         private void OnDestroy()
@@ -53,54 +94,403 @@ namespace GodsRhythm.Game
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Ambient pad volume follows how much song a place has (silent places are quiet).</summary>
-        public void SetAmbientLevel(float song01)
-        {
-            if (_ambient != null) _ambient.volume = ambientVolume * masterVolume * Mathf.Lerp(0.15f, 1f, song01);
-        }
+        // ------------------------------------------------------------ public API
+
+        /// <summary>How much song a place has (0 silenced, 1 restored): drives the ambience mix.</summary>
+        public void SetAmbientLevel(float song01) => _song01 = Mathf.Clamp01(song01);
 
         public static void PlayNote(Base b, float volume = 1f)
         {
             var a = Instance;
-            if (a == null) return;
-            a.PlayClip(a._notes[b], a.noteVolume * volume, 1f);
+            if (a == null || !a._notes.TryGetValue(b, out var clip)) return;
+            a.PlayAt(clip, a.noteVolume * volume, a._notePitch[b], Vector3.zero, 0f);
         }
 
         public static void Play(Sfx s, Vector3 position, float volume = 1f, float pitch = 1f)
         {
             var a = Instance;
-            if (a == null || !a._sfx.TryGetValue(s, out var clip)) return;
-            a.PlayClip(clip, a.sfxVolume * volume, pitch * Random.Range(0.96f, 1.04f));
+            if (a == null) return;
+            a.PlaySfx(s, position, volume, pitch);
         }
 
-        private void PlayClip(AudioClip clip, float volume, float pitch)
+        /// <summary>Asa's voice. chance lets frequent actions (jumps, swings) speak only some of the time.</summary>
+        public static void Voice(VoiceLine line, float chance = 1f)
         {
+            var a = Instance;
+            if (a == null || Random.value > chance) return;
+            // One voice at a time: never stack a new grunt on one that has only just started.
+            if (a._voice.isPlaying && a._voice.time < 0.35f && line != VoiceLine.Hurt) return;
+            var clip = a.Pick(VoiceKey(line));
+            if (clip == null) return;
+            a._voice.Stop();
+            a._voice.clip = clip;
+            a._voice.pitch = Random.Range(0.97f, 1.04f);
+            a._voice.volume = a.voiceVolume * a.masterVolume * (line == VoiceLine.Finisher ? 1f : 0.85f);
+            a._voice.Play();
+        }
+
+        // ------------------------------------------------------------ sfx routing
+
+        private void PlaySfx(Sfx s, Vector3 pos, float volume, float pitch)
+        {
+            float jitter = Random.Range(0.95f, 1.05f);
+            switch (s)
+            {
+                case Sfx.Jump: Bank("sfx_jump", s, pos, 0.6f * volume, pitch * jitter, 0.2f); Voice(VoiceLine.Jump, 0.35f); break;
+                case Sfx.Land: Bank("sfx_land", s, pos, 0.75f * volume, pitch * jitter, 0.2f); break;
+                case Sfx.Roll: Bank("sfx_roll", s, pos, 0.7f * volume, pitch * jitter, 0.2f); Voice(VoiceLine.Roll, 0.5f); break;
+                case Sfx.Bonk: Bank("sfx_bonk", s, pos, 0.8f * volume, pitch, 0.2f); break;
+                case Sfx.Climb: Bank("sfx_climb", s, pos, 0.7f * volume, pitch * jitter, 0.2f); Voice(VoiceLine.Climb, 0.7f); break;
+                case Sfx.Hurt: Bank("sfx_hit", s, pos, 0.45f * volume, 0.8f, 0.2f); Voice(VoiceLine.Hurt); break;
+                case Sfx.Swing: Bank("sfx_swing", s, pos, 0.75f * volume, pitch * jitter, 0.2f); break;
+                case Sfx.Hit: Bank("sfx_hit", s, pos, 0.9f * volume, pitch * jitter, 0.4f); break;
+                case Sfx.Parry: Bank("sfx_parry", s, pos, 0.85f * volume, pitch, 0.3f); break;
+                case Sfx.Splash: Bank("sfx_splash", s, pos, 0.8f * volume, pitch * jitter, 0.6f); break;
+                case Sfx.SailUp: Bank("sfx_sail", s, pos, 0.8f * volume, pitch, 0.4f); break;
+                case Sfx.SongLearned: Bank("sfx_learned", s, pos, 0.85f * volume, 1f, 0f); break;
+                case Sfx.Restore: Bank("sfx_restore", s, pos, 0.8f * volume, pitch, pos == Vector3.zero ? 0f : 0.5f); break;
+                case Sfx.Beat: PlayAt(_synth[Sfx.Beat], sfxVolume * volume, pitch, pos, 0f); break;
+                case Sfx.Footstep: Bank("sfx_step_grass", s, pos, 0.35f * volume, pitch * Random.Range(0.92f, 1.08f), 0.25f); break;
+                case Sfx.FootstepWood: Bank("sfx_step_wood", s, pos, 0.45f * volume, pitch * Random.Range(0.92f, 1.08f), 0.25f); break;
+                case Sfx.HuskAlert: Bank("husk_alert", s, pos, 0.8f * volume, pitch * jitter, 0.85f); break;
+                case Sfx.HuskWindup: Bank("husk_windup", s, pos, 0.75f * volume, pitch * jitter, 0.85f); break;
+                case Sfx.HuskHurt: Bank("husk_hurt", s, pos, 0.75f * volume, pitch * jitter, 0.85f); break;
+                case Sfx.HuskFreed: Bank("husk_freed", s, pos, 0.9f * volume, pitch, 0.7f); break;
+            }
+        }
+
+        /// <summary>Plays a random variation of a bank (never the same take twice running), or the synth fallback.</summary>
+        private void Bank(string key, Sfx fallback, Vector3 pos, float volume, float pitch, float spatial)
+        {
+            var clip = Pick(key);
+            if (clip == null && !_synth.TryGetValue(fallback, out clip)) return;
+            PlayAt(clip, sfxVolume * volume, pitch, pos, spatial);
+        }
+
+        private void PlayAt(AudioClip clip, float volume, float pitch, Vector3 pos, float spatial)
+        {
+            if (clip == null) return;
             var src = _pool[_next];
             _next = (_next + 1) % _pool.Length;
+            src.transform.position = pos;
+            src.spatialBlend = pos == Vector3.zero ? 0f : spatial;
             src.pitch = pitch;
             src.volume = volume * masterVolume;
             src.clip = clip;
             src.Play();
         }
 
-        // ------------------------------------------------------------ synthesis
-
-        private void BuildSfx()
+        private static string VoiceKey(VoiceLine line)
         {
-            _sfx[Sfx.Jump] = MakeSweep(320f, 620f, 0.12f, 0.35f, "jump");
-            _sfx[Sfx.Land] = MakeThump(110f, 0.12f, 0.6f, "land");
-            _sfx[Sfx.Roll] = MakeNoise(0.25f, 0.25f, 0.4f, "roll");
-            _sfx[Sfx.Bonk] = MakeThump(80f, 0.2f, 0.9f, "bonk");
-            _sfx[Sfx.Climb] = MakeNoise(0.18f, 0.2f, 0.25f, "climb");
-            _sfx[Sfx.Hurt] = MakeSweep(500f, 180f, 0.22f, 0.5f, "hurt");
-            _sfx[Sfx.Swing] = MakeNoise(0.14f, 0.35f, 0.9f, "swing");
-            _sfx[Sfx.Hit] = MakeThump(160f, 0.1f, 0.9f, "hit");
-            _sfx[Sfx.Parry] = MakeBell(1318.5f, 0.6f, "parry");
-            _sfx[Sfx.Splash] = MakeNoise(0.6f, 0.6f, 0.2f, "splash");
-            _sfx[Sfx.SailUp] = MakeNoise(0.4f, 0.4f, 0.1f, "sail");
-            _sfx[Sfx.SongLearned] = MakeChord(new[] { 392f, 523.25f, 659.25f, 784f }, 2.4f, "learned");
-            _sfx[Sfx.Restore] = MakeChord(new[] { 261.63f, 392f, 523.25f, 659.25f, 1046.5f }, 3.5f, "restore");
-            _sfx[Sfx.Beat] = MakeThump(220f, 0.05f, 0.25f, "beat");
+            switch (line)
+            {
+                case VoiceLine.Jump: return "vo_jump";
+                case VoiceLine.Attack: return "vo_attack";
+                case VoiceLine.Finisher: return "vo_finisher";
+                case VoiceLine.Hurt: return "vo_hurt";
+                case VoiceLine.Climb: return "vo_climb";
+                default: return "vo_roll";
+            }
+        }
+
+        // ------------------------------------------------------------ ambience
+
+        private void Update()
+        {
+            var player = PlayerController.Instance;
+            float dt = Time.deltaTime;
+            float amb = ambientVolume * masterVolume;
+            float silence = 1f - _song01;
+
+            // Where is Asa? Near the shore the sea is loud; up on the hill the wind takes over.
+            float shore = 0.5f, height01 = 0f;
+            bool onBoat = player != null && player.IsOnBoat;
+            if (player != null)
+            {
+                Vector3 p = player.transform.position;
+                float r = new Vector2(p.x, p.z).magnitude;
+                shore = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 52f, r));
+                height01 = Mathf.InverseLerp(2f, 10f, p.y);
+            }
+            if (onBoat) shore = 1f;
+            float windStrength = WindSystem.Instance != null ? WindSystem.Instance.strength : 0.7f;
+
+            _ocean.Tick(dt, amb * Mathf.Lerp(0.22f, 0.75f, shore));
+            _wind.Tick(dt, amb * (0.18f + 0.3f * height01 + (onBoat ? 0.25f : 0f)) * Mathf.Lerp(0.6f, 1.2f, windStrength) * Mathf.Lerp(1f, 0.6f, silence));
+            _silence.Tick(dt, amb * 0.7f * Mathf.SmoothStep(0f, 1f, silence));
+
+            // Boat water rushes with the boat's speed.
+            if (_boat == null) _boat = FindFirstObjectByType<BoatController>();
+            if (_boat != null && dt > 0f)
+            {
+                Vector3 bp = _boat.transform.position;
+                float v = new Vector2(bp.x - _boatLastPos.x, bp.z - _boatLastPos.z).magnitude / dt;
+                _boatLastPos = bp;
+                _boatSpeed = Mathf.Lerp(_boatSpeed, Mathf.Min(v, 30f), 1f - Mathf.Exp(-3f * dt));
+            }
+            _boatWater.Tick(dt, onBoat ? amb * Mathf.Clamp01(_boatSpeed / 12f) * 0.9f : 0f);
+
+            // The world's soft hum follows the song of the place.
+            if (_pad != null) _pad.volume = Mathf.Lerp(_pad.volume, amb * 0.12f * _song01, 1f - Mathf.Exp(-1.5f * dt));
+
+            // Gulls call now and then, from somewhere out over the water (fewer in a silenced place).
+            if (Time.time >= _nextGull && player != null)
+            {
+                _nextGull = Time.time + Random.Range(7f, 18f) * Mathf.Lerp(1f, 2.5f, silence);
+                var clip = Pick("amb_gulls");
+                if (clip != null)
+                {
+                    float a = Random.value * Mathf.PI * 2f;
+                    Vector3 at = player.transform.position + new Vector3(Mathf.Cos(a) * 22f, 14f, Mathf.Sin(a) * 22f);
+                    PlayAt(clip, amb * Mathf.Lerp(0.35f, 0.65f, shore) * Mathf.Lerp(1f, 0.3f, silence), Random.Range(0.94f, 1.06f), at, 0.75f);
+                }
+            }
+        }
+
+        /// <summary>A looping ambience bed played on two sources that crossfade, so non-seamless clips never click.</summary>
+        private sealed class CrossfadeLoop
+        {
+            private readonly AudioSource _a, _b;
+            private readonly AudioClip _clip;
+            private readonly float _fade;
+            private AudioSource _cur, _nextSrc;
+            private float _volume;
+
+            public CrossfadeLoop(GameObject host, AudioClip clip, float fade)
+            {
+                _clip = clip;
+                if (clip == null) return;
+                _fade = Mathf.Min(fade, clip.length * 0.3f);
+                _a = host.AddComponent<AudioSource>();
+                _b = host.AddComponent<AudioSource>();
+                foreach (var s in new[] { _a, _b })
+                {
+                    s.clip = clip; s.loop = false; s.playOnAwake = false; s.spatialBlend = 0f; s.volume = 0f;
+                }
+                _cur = _a; _nextSrc = _b;
+                _cur.time = Random.Range(0f, clip.length * 0.5f);
+                _cur.Play();
+            }
+
+            public void Tick(float dt, float target)
+            {
+                if (_clip == null) return;
+                _volume = Mathf.Lerp(_volume, target, 1f - Mathf.Exp(-1.2f * dt));
+                float remaining = _clip.length - _cur.time;
+                if (!_cur.isPlaying || remaining <= _fade)
+                {
+                    if (!_nextSrc.isPlaying) { _nextSrc.time = 0f; _nextSrc.Play(); }
+                    float t = _cur.isPlaying ? 1f - Mathf.Clamp01(remaining / _fade) : 1f;
+                    _cur.volume = _volume * Mathf.Sqrt(1f - t);
+                    _nextSrc.volume = _volume * Mathf.Sqrt(t);
+                    if (!_cur.isPlaying || t >= 0.999f) { _cur.Stop(); var tmp = _cur; _cur = _nextSrc; _nextSrc = tmp; }
+                }
+                else _cur.volume = _volume;
+            }
+        }
+
+        // ------------------------------------------------------------ loading
+
+        private void LoadBank()
+        {
+            foreach (var raw in Resources.LoadAll<AudioClip>(ResourceFolder))
+            {
+                string key = raw.name;
+                int us = key.LastIndexOf('_');
+                if (us > 0 && int.TryParse(key.Substring(us + 1), out _)) key = key.Substring(0, us);
+                var clip = key.StartsWith("amb_") ? Balance(raw, 0.12f) : Trim(raw, MaxLength(key));
+                if (!_bank.TryGetValue(key, out var list)) _bank[key] = list = new List<AudioClip>();
+                list.Add(clip);
+            }
+        }
+
+        /// <summary>Longest a one-shot may ring (seconds); generated takes often run on or hold a second hit.</summary>
+        private static float MaxLength(string key)
+        {
+            switch (key)
+            {
+                case "sfx_step_grass": case "sfx_step_wood": return 0.45f;
+                case "sfx_jump": case "sfx_land": return 0.7f;
+                case "sfx_swing": return 0.8f;
+                case "sfx_hit": case "sfx_roll": return 1.0f;
+                case "sfx_bonk": case "sfx_climb": return 1.3f;
+                case "sfx_parry": case "husk_hurt": return 1.6f;
+                default: return 0f; // whole take
+            }
+        }
+
+        /// <summary>
+        /// One-shots: cut the dead air before the sound starts (game sounds must land on the frame they are
+        /// triggered), cap the length with a short fade, and normalise the peak so every take sits at one level.
+        /// </summary>
+        private static AudioClip Trim(AudioClip clip, float maxSeconds)
+        {
+            if (!ReadSamples(clip, out var data, out int ch, out int fs)) return clip;
+            int frames = data.Length / ch;
+            float peak = 0f;
+            for (int i = 0; i < data.Length; i++) peak = Mathf.Max(peak, Mathf.Abs(data[i]));
+            if (peak < 1e-4f) return clip;
+            float gate = peak * 0.08f;
+            int first = 0, last = frames - 1;
+            while (first < frames && MaxAbs(data, first, ch) < gate) first++;
+            while (last > first && MaxAbs(data, last, ch) < gate * 0.25f) last--;
+            first = Mathf.Max(0, first - (int)(0.008f * fs));           // keep the attack's first few ms
+            last = Mathf.Min(frames - 1, last + (int)(0.05f * fs));      // and a little tail
+            if (maxSeconds > 0f) last = Mathf.Min(last, first + (int)(maxSeconds * fs));
+            int len = last - first + 1;
+            float gain = Mathf.Min(0.85f / peak, 10f);
+            int fade = Mathf.Min((int)(0.04f * fs), len / 4);
+            var outData = new float[len * ch];
+            for (int f = 0; f < len; f++)
+            {
+                float env = f >= len - fade ? (len - 1 - f) / (float)fade : 1f;
+                for (int c = 0; c < ch; c++) outData[f * ch + c] = data[(first + f) * ch + c] * gain * env;
+            }
+            var result = AudioClip.Create(clip.name, len, ch, fs, false);
+            result.SetData(outData, 0);
+            return result;
+        }
+
+        /// <summary>Ambience beds: match loudness (RMS) so the mix is set by the code, not by each take.</summary>
+        private static AudioClip Balance(AudioClip clip, float targetRms)
+        {
+            if (!ReadSamples(clip, out var data, out int ch, out int fs)) return clip;
+            double sum = 0; float peak = 0f;
+            for (int i = 0; i < data.Length; i++) { sum += data[i] * data[i]; peak = Mathf.Max(peak, Mathf.Abs(data[i])); }
+            float rms = (float)System.Math.Sqrt(sum / Mathf.Max(1, data.Length));
+            if (rms < 1e-5f) return clip;
+            float gain = Mathf.Min(targetRms / rms, 0.95f / Mathf.Max(peak, 1e-4f), 12f);
+            for (int i = 0; i < data.Length; i++) data[i] *= gain;
+            var result = AudioClip.Create(clip.name, data.Length / ch, ch, fs, false);
+            result.SetData(data, 0);
+            return result;
+        }
+
+        private static bool ReadSamples(AudioClip clip, out float[] data, out int channels, out int frequency)
+        {
+            data = null; channels = clip != null ? clip.channels : 1; frequency = clip != null ? clip.frequency : SampleRate;
+            if (clip == null) return false;
+            if (clip.loadState != AudioDataLoadState.Loaded) clip.LoadAudioData();
+            data = new float[clip.samples * clip.channels];
+            return clip.GetData(data, 0);
+        }
+
+        private static float MaxAbs(float[] data, int frame, int ch)
+        {
+            float m = 0f;
+            for (int c = 0; c < ch; c++) m = Mathf.Max(m, Mathf.Abs(data[frame * ch + c]));
+            return m;
+        }
+
+        private AudioClip Pick(string key)
+        {
+            if (!_bank.TryGetValue(key, out var list) || list.Count == 0) return null;
+            if (list.Count == 1) return list[0];
+            _lastPick.TryGetValue(key, out int last);
+            int i = Random.Range(0, list.Count - 1);
+            if (i >= last) i++;
+            _lastPick[key] = i;
+            return list[i];
+        }
+
+        /// <summary>
+        /// Helix notes come from one produced crystal note, retuned to each key. Its real pitch is
+        /// measured (autocorrelation), so the four keys stay in tune whatever note the take landed on.
+        /// </summary>
+        private void BuildNotes()
+        {
+            // Use the take that needs the least retuning across the four keys (big shifts sound slurred).
+            AudioClip source = null;
+            float measured = 0f, bestCost = float.MaxValue;
+            if (_bank.TryGetValue("sfx_note", out var takes))
+                foreach (var t in takes)
+                {
+                    float f = MeasurePitch(t);
+                    if (f <= 0f) continue;
+                    float cost = 0f;
+                    foreach (var b in Bases.All) cost += Mathf.Abs(Mathf.Log(b.Frequency() / f));
+                    if (cost < bestCost) { bestCost = cost; source = t; measured = f; }
+                }
+            foreach (var b in Bases.All)
+            {
+                float target = b.Frequency();
+                float ratio = measured > 0f ? target / measured : 0f;
+                if (source != null && ratio > 0.3f && ratio < 3.5f)
+                {
+                    _notes[b] = source;
+                    _notePitch[b] = ratio;
+                }
+                else
+                {
+                    _notes[b] = MakeBell(target, 1.6f, "note_" + b);
+                    _notePitch[b] = 1f;
+                }
+            }
+            if (source != null) Debug.Log($"[God's Rhythm] Helix notes tuned from '{source.name}' (measured {measured:F1} Hz).");
+        }
+
+        /// <summary>Median of several windows in the sustain (the strike transient right after the attack is inharmonic).</summary>
+        private static float MeasurePitch(AudioClip clip)
+        {
+            var found = new List<float>();
+            foreach (float at in new[] { 0.35f, 0.6f, 0.9f, 1.3f })
+            {
+                float f = MeasurePitchAt(clip, at);
+                if (f > 0f) found.Add(f);
+            }
+            if (found.Count == 0) return 0f;
+            found.Sort();
+            return found[found.Count / 2];
+        }
+
+        private static float MeasurePitchAt(AudioClip clip, float atSeconds)
+        {
+            if (clip == null || clip.loadState != AudioDataLoadState.Loaded && !clip.LoadAudioData()) return 0f;
+            int ch = clip.channels, fs = clip.frequency;
+            int start = (int)(atSeconds * fs);
+            if (start + 4096 >= clip.samples) return 0f;
+            int n = Mathf.Min(4096, clip.samples - start);
+            if (n < 1024) return 0f;
+            var raw = new float[n * ch];
+            if (!clip.GetData(raw, start)) return 0f;
+            var x = new float[n];
+            for (int i = 0; i < n; i++) { float s = 0f; for (int c = 0; c < ch; c++) s += raw[i * ch + c]; x[i] = s / ch; }
+            int minLag = fs / 1400, maxLag = Mathf.Min(fs / 90, n / 2);
+            var r = new float[maxLag + 1];
+            float best = 0f;
+            for (int lag = minLag; lag <= maxLag; lag++)
+            {
+                double num = 0, e0 = 0, e1 = 0;
+                for (int i = 0; i + lag < n; i++) { num += x[i] * x[i + lag]; e0 += x[i] * x[i]; e1 += x[i + lag] * x[i + lag]; }
+                r[lag] = (float)(num / System.Math.Sqrt(e0 * e1 + 1e-12));
+                if (r[lag] > best) best = r[lag];
+            }
+            if (best < 0.6f) return 0f; // not clearly pitched
+            // The first strong peak avoids octave errors.
+            for (int lag = minLag + 1; lag < maxLag; lag++)
+                if (r[lag] >= best * 0.9f && r[lag] >= r[lag - 1] && r[lag] >= r[lag + 1])
+                    return fs / (float)lag;
+            return 0f;
+        }
+
+        // ------------------------------------------------------------ synthesis (fallbacks)
+
+        private void BuildSynthFallbacks()
+        {
+            _synth[Sfx.Jump] = MakeSweep(320f, 620f, 0.12f, 0.35f, "jump");
+            _synth[Sfx.Land] = MakeThump(110f, 0.12f, 0.6f, "land");
+            _synth[Sfx.Roll] = MakeNoise(0.25f, 0.25f, 0.4f, "roll");
+            _synth[Sfx.Bonk] = MakeThump(80f, 0.2f, 0.9f, "bonk");
+            _synth[Sfx.Climb] = MakeNoise(0.18f, 0.2f, 0.25f, "climb");
+            _synth[Sfx.Hurt] = MakeSweep(500f, 180f, 0.22f, 0.5f, "hurt");
+            _synth[Sfx.Swing] = MakeNoise(0.14f, 0.35f, 0.9f, "swing");
+            _synth[Sfx.Hit] = MakeThump(160f, 0.1f, 0.9f, "hit");
+            _synth[Sfx.Parry] = MakeBell(1318.5f, 0.6f, "parry");
+            _synth[Sfx.Splash] = MakeNoise(0.6f, 0.6f, 0.2f, "splash");
+            _synth[Sfx.SailUp] = MakeNoise(0.4f, 0.4f, 0.1f, "sail");
+            _synth[Sfx.SongLearned] = MakeChord(new[] { 392f, 523.25f, 659.25f, 784f }, 2.4f, "learned");
+            _synth[Sfx.Restore] = MakeChord(new[] { 261.63f, 392f, 523.25f, 659.25f, 1046.5f }, 3.5f, "restore");
+            _synth[Sfx.Beat] = MakeThump(220f, 0.05f, 0.25f, "beat");
         }
 
         private static AudioClip Clip(string name, float[] data)
@@ -193,7 +583,7 @@ namespace GodsRhythm.Game
             return Clip(name, d);
         }
 
-        /// <summary>Soft looping pad on the Helix pitches, so the world gently hums.</summary>
+        /// <summary>Soft looping pad on the Helix pitches, so a restored world gently hums.</summary>
         private static AudioClip MakeAmbientPad(float seconds)
         {
             int n = (int)(SampleRate * seconds);
