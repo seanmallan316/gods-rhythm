@@ -211,8 +211,8 @@ Shader "GodsRhythm/Ocean"
                 half spec = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
                 // Break the stepped glint into glitter: on its own the toon highlight forms large, flat
                 // white shapes (they read as foam blobs) wherever the waves face the sun's reflection.
-                float sparkle = GR_ValueNoise(input.baseXZ * 3.1 + float2(_Time.y * 0.9, -_Time.y * 0.6));
-                sparkle *= GR_ValueNoise(input.baseXZ * 1.3 - float2(_Time.y * 0.4, _Time.y * 0.7));
+                float sparkle = GR_ValueNoise(input.baseXZ * 9.0 + float2(_Time.y * 1.6, -_Time.y * 1.1));
+                sparkle *= GR_ValueNoise(input.baseXZ * 3.7 - float2(_Time.y * 0.7, _Time.y * 1.2));
                 spec *= (half)smoothstep(0.32, 0.5, sparkle);
                 color += _SpecColor.rgb * mainLight.color * spec;
 

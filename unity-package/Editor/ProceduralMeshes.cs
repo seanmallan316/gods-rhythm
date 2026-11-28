@@ -276,6 +276,148 @@ namespace GodsRhythm.EditorTools
             return b;
         }
 
+        // ------------------------------------------------------------------ boat
+
+        /// <summary>
+        /// Open boat hull lofted along local Z (bow at +Z): an outer shell with a painted stripe and
+        /// dark keel band, an inner wooden shell, a gunwale rim joining them, a transom and a floor.
+        /// </summary>
+        public static Builder Hull(float length, float beam, Color paint, Color stripe, Color keel, Color woodIn, Color rim)
+        {
+            const int Sections = 16, K = 12;
+            float half = length * 0.5f;
+            var outer = new Vector3[Sections + 1, K + 1];
+            var inner = new Vector3[Sections + 1, K + 1];
+            for (int s = 0; s <= Sections; s++)
+            {
+                float t = (float)s / Sections;              // 0 = stern, 1 = bow tip
+                float z = Mathf.Lerp(-half, half + 0.35f, t);
+                // Plan shape: full at midships, a little narrower at the transom, pointed bow.
+                float w = beam * 0.5f * (t < 0.55f ? Mathf.Lerp(0.8f, 1f, Mathf.SmoothStep(0f, 1f, t / 0.55f))
+                                                     : Mathf.Pow(Mathf.Cos((t - 0.55f) / 0.45f * Mathf.PI * 0.5f), 0.8f));
+                w = Mathf.Max(w, 0.01f);
+                float sheer = 0.55f + 0.22f * Mathf.Pow(t, 3f) + 0.05f * (1f - t); // gunwale rises at the bow
+                float keelY = -0.32f + 0.26f * Mathf.Pow(t, 2.5f);                  // keel lifts towards the bow
+                for (int k = 0; k <= K; k++)
+                {
+                    // 0 = port gunwale, pi = starboard gunwale; spaced densely near the gunwales so the
+                    // painted band under the rim gets its own thin row of faces.
+                    float a = Mathf.PI * (0.5f - 0.5f * Mathf.Cos(Mathf.PI * k / K));
+                    float x = -w * Mathf.Cos(a);
+                    float y = sheer - (sheer - keelY) * Mathf.Pow(Mathf.Sin(a), 0.65f);
+                    outer[s, k] = new Vector3(x, y, z);
+                    float wi = Mathf.Max(w - 0.07f, 0.005f);
+                    inner[s, k] = new Vector3(-wi * Mathf.Cos(a), sheer - 0.03f - (sheer - keelY - 0.08f) * Mathf.Pow(Mathf.Sin(a), 0.65f), z - 0.02f * t);
+                }
+            }
+            var b = new Builder();
+            Color OuterCol(Vector3 p, float sheerY)
+            {
+                if (p.y > sheerY - 0.12f) return stripe;          // painted band under the gunwale
+                if (p.y < 0.02f) return keel;                     // dark bottom below the waterline
+                return paint;
+            }
+            for (int s = 0; s < Sections; s++)
+                for (int k = 0; k < K; k++)
+                {
+                    Vector3 a = outer[s, k], bb = outer[s + 1, k], c = outer[s + 1, k + 1], d = outer[s, k + 1];
+                    float sy = Mathf.Max(outer[s, 0].y, outer[s + 1, 0].y);
+                    var col = OuterCol((a + bb + c + d) * 0.25f, sy);
+                    // Winding: k runs port -> keel -> starboard, s runs stern -> bow, so (a, c, bb) faces outwards.
+                    b.FlatTri(a, c, bb, col, col, col); b.FlatTri(a, d, c, col, col, col);
+                    Vector3 ia = inner[s, k], ib = inner[s + 1, k], ic = inner[s + 1, k + 1], id = inner[s, k + 1];
+                    var wc = woodIn * ((s % 2 == 0) ? 1f : 0.9f); wc.a = 1f; // plank strakes
+                    b.FlatTri(ia, ib, ic, wc, wc, wc); b.FlatTri(ia, ic, id, wc, wc, wc); // faces into the boat
+                }
+            // Gunwale rim along both sides, joining outer and inner top edges.
+            for (int s = 0; s < Sections; s++)
+                foreach (int k in new[] { 0, K })
+                {
+                    Vector3 o0 = outer[s, k] + Vector3.up * 0.03f, o1 = outer[s + 1, k] + Vector3.up * 0.03f;
+                    Vector3 i0 = inner[s, k] + Vector3.up * 0.06f, i1 = inner[s + 1, k] + Vector3.up * 0.06f;
+                    if (k == 0) { b.FlatTri(o0, i1, i0, rim, rim, rim); b.FlatTri(o0, o1, i1, rim, rim, rim); }
+                    else { b.FlatTri(o0, i0, i1, rim, rim, rim); b.FlatTri(o0, i1, o1, rim, rim, rim); }
+                }
+            // Transom (stern board): outer face and inner face.
+            Vector3 sc = new Vector3(0f, (outer[0, 0].y + outer[0, K / 2].y) * 0.5f, outer[0, 0].z);
+            for (int k = 0; k < K; k++)
+            {
+                b.FlatTri(sc, outer[0, k + 1], outer[0, k], paint, paint, paint);
+                b.FlatTri(sc + Vector3.forward * 0.06f, inner[0, k], inner[0, k + 1], woodIn, woodIn, woodIn);
+            }
+            // Floorboards.
+            float fy = -0.05f;
+            Vector3 f0 = new Vector3(-beam * 0.3f, fy, -half + 0.25f), f1 = new Vector3(beam * 0.3f, fy, -half + 0.25f);
+            Vector3 f2 = new Vector3(beam * 0.22f, fy, half - 0.3f), f3 = new Vector3(-beam * 0.22f, fy, half - 0.3f);
+            var floor = woodIn * 1.1f; floor.a = 1f;
+            b.FlatTri(f0, f3, f2, floor, floor, floor); b.FlatTri(f0, f2, f1, floor, floor, floor);
+            return b;
+        }
+
+        /// <summary>
+        /// A billowing four-sided sail in the local YZ plane (bulging towards +X), double-sided, with
+        /// music-stave lines across it. Corners: tack/clew at the foot (y=0), throat/peak at the head.
+        /// </summary>
+        public static Builder Sail(Vector3 tack, Vector3 clew, Vector3 peak, Vector3 throat, float billow, Color cloth, Color lines, int staves = 5)
+        {
+            const int U = 10, V = 12;
+            var b = new Builder();
+            Vector3 P(float u, float v)
+            {
+                // u: luff (mast edge) -> leech, v: foot -> head
+                Vector3 foot = Vector3.Lerp(tack, clew, u), head = Vector3.Lerp(throat, peak, u);
+                Vector3 p = Vector3.Lerp(foot, head, v);
+                p.x += billow * Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * (0.15f + 0.85f * v));
+                return p;
+            }
+            for (int side = 0; side < 2; side++)
+            {
+                float off = side == 0 ? 0.004f : -0.004f;
+                for (int i = 0; i < U; i++)
+                    for (int j = 0; j < V; j++)
+                    {
+                        Vector3 a = P(i / (float)U, j / (float)V), bb = P((i + 1) / (float)U, j / (float)V);
+                        Vector3 c = P((i + 1) / (float)U, (j + 1) / (float)V), d = P(i / (float)U, (j + 1) / (float)V);
+                        a.x += off; bb.x += off; c.x += off; d.x += off;
+                        var col = cloth * (0.96f + 0.04f * Mathf.Sin(j * 1.7f)); col.a = 1f; // faint panel seams
+                        // u runs towards -Z (aft), v up, so (a, c, d) faces +X: side 0 faces +X, side 1 faces -X.
+                        if (side == 0) { b.FlatTri(a, c, d, col, col, col); b.FlatTri(a, bb, c, col, col, col); }
+                        else { b.FlatTri(a, d, c, col, col, col); b.FlatTri(a, c, bb, col, col, col); }
+                    }
+                // Stave lines, drawn just off the cloth on this side.
+                for (int l = 0; l < staves; l++)
+                {
+                    float v = 0.3f + l * 0.09f;
+                    float lw = 0.012f;
+                    for (int i = 0; i < U; i++)
+                    {
+                        float u0 = Mathf.Lerp(0.08f, 0.92f, i / (float)U), u1 = Mathf.Lerp(0.08f, 0.92f, (i + 1) / (float)U);
+                        Vector3 a = P(u0, v - lw), bb = P(u1, v - lw), c = P(u1, v + lw), d = P(u0, v + lw);
+                        float o2 = off * 2.5f;
+                        a.x += o2; bb.x += o2; c.x += o2; d.x += o2;
+                        if (side == 0) { b.FlatTri(a, c, d, lines, lines, lines); b.FlatTri(a, bb, c, lines, lines, lines); }
+                        else { b.FlatTri(a, d, c, lines, lines, lines); b.FlatTri(a, c, bb, lines, lines, lines); }
+                    }
+                }
+            }
+            return b;
+        }
+
+        /// <summary>Small pointed spike (back ridges, horns): a cone with a few sides.</summary>
+        public static Builder Spike(float radius, float height, Color baseCol, Color tipCol, int sides = 5)
+        {
+            var b = new Builder();
+            Vector3 tip = Vector3.up * height;
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i / (float)sides * Mathf.PI * 2f, a1 = (i + 1) / (float)sides * Mathf.PI * 2f;
+                Vector3 p0 = new Vector3(Mathf.Cos(a0) * radius, 0f, Mathf.Sin(a0) * radius);
+                Vector3 p1 = new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
+                b.FlatTri(p0, tip, p1, baseCol, tipCol, baseCol);
+            }
+            return b;
+        }
+
         // ------------------------------------------------------------------ architecture
 
         /// <summary>Gable roof: two sloped slabs with overhang and thickness, ridge along local Z.</summary>

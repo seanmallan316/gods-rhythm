@@ -220,7 +220,7 @@ namespace GodsRhythm.EditorTools
         private sealed class Mats
         {
             public readonly Material Island, Skin, Tunic, Hair, Scarf, Eye, Wood, WoodDark, Sail, Stone, Husk, Leaf, LeafGrey, Roof, Glow, Ocean, Sky, Sign;
-            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite;
+            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature;
 
             public Mats()
             {
@@ -273,6 +273,15 @@ namespace GodsRhythm.EditorTools
                 SetColor(RockMat, "_ShadeColor", new Color(0.60f, 0.60f, 0.76f));
                 SetFloat(RockMat, "_AmbientStrength", 0.28f);
                 Paint(RockMat, 0.12f, 0.9f);
+                SailCloth = Toon("SailCloth", Color.white, vertexColor: true, outline: false);
+                SetColor(SailCloth, "_ShadeColor", new Color(0.74f, 0.74f, 0.86f));
+                SetFloat(SailCloth, "_BandSoftness", 0.22f);
+                SetFloat(SailCloth, "_AmbientStrength", 0.3f);
+                Creature = Toon("Creature", Color.white, vertexColor: true);
+                SetColor(Creature, "_ShadeColor", new Color(0.62f, 0.6f, 0.82f));
+                SetColor(Creature, "_OutlineColor", new Color(0.12f, 0.07f, 0.18f));
+                SetFloat(Creature, "_RimStrength", 0.35f);
+                SetFloat(Creature, "_AmbientStrength", 0.3f);
                 Plaster = Toon("Plaster", new Color(0.96f, 0.90f, 0.78f)); Paint(Plaster, 0.08f, 0.9f);
                 Window = Toon("Window", new Color(0.20f, 0.30f, 0.44f));
                 SetColor(Window, "_SpecColor", new Color(0.9f, 0.95f, 1f)); SetFloat(Window, "_SpecSize", 0.12f);
@@ -848,7 +857,7 @@ namespace GodsRhythm.EditorTools
             // A weathered standing stone (faceted), leaning slightly.
             var stoneMesh = SaveMesh(PM.Rock(17f, new Color(0.86f, 0.84f, 0.86f), new Color(0.56f, 0.54f, 0.62f), 0.18f).ToMesh("SingingStone"), "SingingStone");
             // The rock mesh's base sits ~0.45 below its centre, so a 2x height scale puts the centre at 0.85.
-            var body = MeshObj("Stone", go.transform, stoneMesh, m.RockMat, new Vector3(0f, 0.85f, 0f), Quaternion.Euler(0f, 0f, 4f), new Vector3(0.75f, 2.0f, 0.42f));
+            var body = MeshObj("Stone", go.transform, stoneMesh, m.RockMat, new Vector3(0f, 0.85f, 0f), Quaternion.Euler(0f, 0f, 4f), new Vector3(0.75f, 2.0f, 0.42f), isStatic: false);
             var mc = body.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = stoneMesh; mc.convex = true;
             var rune = Prim(PrimitiveType.Sphere, "Rune", go.transform, new Vector3(0f, 1.6f, -0.44f), new Vector3(0.4f, 0.4f, 0.1f), m.Husk);
             // Small stones at its foot.
@@ -902,7 +911,7 @@ namespace GodsRhythm.EditorTools
             plantGo.transform.position = Ground(gen, island, new Vector3(-8f, 0f, -12f));
             Reserve(plantGo.transform.position, 2.5f);
             var seed = PM.Blob(5f, new Color(0.62f, 0.86f, 0.42f), new Color(0.22f, 0.5f, 0.3f), 0.15f, 2);
-            MeshObj("Seed", plantGo.transform, SaveMesh(seed.ToMesh("Seed"), "Seed"), m.Foliage, new Vector3(0f, 0.3f, 0f), Quaternion.identity, Vector3.one * 0.32f);
+            MeshObj("Seed", plantGo.transform, SaveMesh(seed.ToMesh("Seed"), "Seed"), m.Foliage, new Vector3(0f, 0.3f, 0f), Quaternion.identity, Vector3.one * 0.32f, isStatic: false);
             var grown = new GameObject("Leaf Ramp").transform;
             grown.SetParent(plantGo.transform, false);
             // Ramp rises from the seed toward the top of the pillar.
@@ -919,7 +928,7 @@ namespace GodsRhythm.EditorTools
                 foreach (float sx in new[] { -0.85f, 0.85f })
                     vine.Append(PM.Blob(i * 2f + sx, new Color(0.58f, 0.85f, 0.38f), new Color(0.2f, 0.48f, 0.28f), 0.3f, 1),
                         Matrix4x4.TRS(new Vector3(sx, 0.05f, i * len / n), Quaternion.Euler(0f, i * 40f, 0f), new Vector3(0.38f, 0.22f, 0.38f)), Color.white);
-            MeshObj("Vine Leaves", grown, SaveMesh(vine.ToMesh("Vine"), "Vine"), m.Foliage, Vector3.zero, Quaternion.identity, Vector3.one, local: true);
+            MeshObj("Vine Leaves", grown, SaveMesh(vine.ToMesh("Vine"), "Vine"), m.Foliage, Vector3.zero, Quaternion.identity, Vector3.one, local: true, isStatic: false);
             var plant = plantGo.AddComponent<SongPlant>();
             plant.grownShape = grown;
             // A reward on top.
@@ -936,10 +945,55 @@ namespace GodsRhythm.EditorTools
             col.center = new Vector3(0f, 0.85f, 0f);
             var body = new GameObject("Body").transform;
             body.SetParent(go.transform, false);
-            Prim(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 0.85f, 0f), new Vector3(0.9f, 0.85f, 0.9f), m.Husk);
-            Prim(PrimitiveType.Sphere, "EyeL", body, new Vector3(-0.15f, 1.3f, 0.38f), new Vector3(0.14f, 0.2f, 0.08f), m.Eye);
-            Prim(PrimitiveType.Sphere, "EyeR", body, new Vector3(0.15f, 1.3f, 0.38f), new Vector3(0.14f, 0.2f, 0.08f), m.Eye);
-            Prim(PrimitiveType.Cube, "Club", body, new Vector3(0.55f, 0.8f, 0.3f), new Vector3(0.15f, 0.15f, 0.9f), m.WoodDark);
+            float seed = name.GetHashCode() % 97;
+
+            // Colours are vivid on purpose: the husk is drawn grey (silenced) until it is freed,
+            // then its song (and this colour) floods back.
+            var hide = new Color(0.66f, 0.50f, 0.90f); var hideDark = new Color(0.30f, 0.19f, 0.50f);
+            var belly = new Color(0.93f, 0.84f, 0.97f); var coral = new Color(0.98f, 0.52f, 0.42f);
+            var flesh = new B();
+            // Hunched body and head as two overlapping lumpy masses, with a paler belly.
+            flesh.Append(PM.Blob(seed, hide, hideDark, 0.16f), Matrix4x4.TRS(new Vector3(0f, 0.78f, -0.02f), Quaternion.Euler(12f, 0f, 0f), new Vector3(0.56f, 0.74f, 0.5f)), Color.white);
+            flesh.Append(PM.Blob(seed + 3f, hide, hide * 0.75f, 0.12f), Matrix4x4.TRS(new Vector3(0f, 1.36f, 0.1f), Quaternion.identity, new Vector3(0.42f, 0.4f, 0.4f)), Color.white);
+            flesh.Append(PM.Blob(seed + 5f, belly, belly * 0.82f, 0.1f), Matrix4x4.TRS(new Vector3(0f, 0.72f, 0.24f), Quaternion.Euler(12f, 0f, 0f), new Vector3(0.38f, 0.46f, 0.3f)), Color.white);
+            // Long arms hanging from the shoulders, with knobbly hands.
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                // Shoulder, elbow and a big knobbly hand: overlapping soft lumps read better in toon than a tube.
+                flesh.Append(PM.Blob(seed + sx, hide, hideDark, 0.12f), Matrix4x4.TRS(new Vector3(sx * 0.5f, 1.02f, 0.04f), Quaternion.identity, new Vector3(0.17f, 0.2f, 0.17f)), Color.white);
+                flesh.Append(PM.Blob(seed + sx * 1.5f, hide * 0.92f, hideDark, 0.12f), Matrix4x4.TRS(new Vector3(sx * 0.6f, 0.72f, 0.08f), Quaternion.Euler(0f, 0f, sx * 10f), new Vector3(0.13f, 0.2f, 0.13f)), Color.white);
+                flesh.Append(PM.Blob(seed + sx * 2f, hide, hideDark, 0.28f, 1), Matrix4x4.TRS(new Vector3(sx * 0.66f, 0.42f, 0.12f), Quaternion.identity, Vector3.one * 0.17f), Color.white);
+                // Stubby feet.
+                flesh.Append(PM.Blob(seed + sx * 4f, hide * 0.8f, hideDark, 0.15f, 1), Matrix4x4.TRS(new Vector3(sx * 0.22f, 0.1f, 0.08f), Quaternion.identity, new Vector3(0.2f, 0.14f, 0.26f)), Color.white);
+            }
+            // Coral spikes down the back: the creature's lost song, still glowing faintly under the grey.
+            for (int i = 0; i < 5; i++)
+            {
+                float t = i / 4f;
+                var at = new Vector3(0f, Mathf.Lerp(1.5f, 0.55f, t), Mathf.Lerp(-0.12f, -0.38f, Mathf.Sin(t * Mathf.PI) * 0.6f + t * 0.4f));
+                flesh.Append(PM.Spike(0.08f, Mathf.Lerp(0.3f, 0.18f, t), coral * 0.8f, Color.Lerp(coral, Color.white, 0.4f)),
+                    Matrix4x4.TRS(at, Quaternion.Euler(-70f + t * 30f, 0f, 0f), Vector3.one), Color.white);
+            }
+            // A heavy brow ridge, so the hollow eyes glower.
+            flesh.Append(PM.Blob(seed + 8f, hide * 0.85f, hideDark, 0.1f), Matrix4x4.TRS(new Vector3(0f, 1.5f, 0.42f), Quaternion.Euler(-12f, 0f, 0f), new Vector3(0.34f, 0.07f, 0.12f)), Color.white);
+            var fleshMesh = SaveMesh(flesh.ToMesh("Husk"), "Husk");
+            MeshObj("Torso", body, fleshMesh, m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+            // Hollow eye sockets with a faint glow deep inside, and a grim little mouth.
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                // Set on the head's front surface (it bulges to z ~0.5 here).
+                Prim(PrimitiveType.Sphere, sx < 0 ? "EyeL" : "EyeR", body, new Vector3(sx * 0.15f, 1.41f, 0.48f), new Vector3(0.2f, 0.13f, 0.08f), m.Eye)
+                    .localRotation = Quaternion.Euler(0f, 0f, sx * 22f); // inner ends lower (towards the nose): a glower
+                Prim(PrimitiveType.Sphere, "Glint", body, new Vector3(sx * 0.14f, 1.405f, 0.52f), Vector3.one * 0.05f, m.Glow);
+            }
+            Prim(PrimitiveType.Sphere, "Mouth", body, new Vector3(0f, 1.24f, 0.47f), new Vector3(0.24f, 0.05f, 0.06f), m.Eye);
+            // Driftwood club in the right hand.
+            var club = new B();
+            club.Append(PM.Trunk(0.95f, 0.06f, 0.13f, 0.08f, seed + 9f, new Color(0.42f, 0.3f, 0.22f), new Color(0.58f, 0.45f, 0.33f), 7, 4), Matrix4x4.identity, Color.white);
+            for (int i = 0; i < 3; i++)
+                club.Append(PM.Blob(seed + i, new Color(0.55f, 0.42f, 0.3f), new Color(0.38f, 0.27f, 0.2f), 0.3f, 1),
+                    Matrix4x4.TRS(new Vector3(Mathf.Cos(i * 2.1f) * 0.1f, 0.8f + i * 0.06f, Mathf.Sin(i * 2.1f) * 0.1f), Quaternion.identity, Vector3.one * 0.08f), Color.white);
+            MeshObj("Club", body, SaveMesh(club.ToMesh("Club"), "Club"), m.Creature, new Vector3(0.66f, 0.38f, 0.14f), Quaternion.Euler(70f, 0f, 0f), Vector3.one, isStatic: false);
             var husk = go.AddComponent<SilentHusk>();
             husk.bodyRenderers = body.GetComponentsInChildren<Renderer>();
             husk.body = body;
@@ -963,21 +1017,43 @@ namespace GodsRhythm.EditorTools
             var go = new GameObject("Boat");
             go.transform.position = new Vector3(p.x, 0f, p.z);
             go.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            // Gameplay collider: the same box the boat always had, now invisible behind the real hull.
             var hull = Prim(PrimitiveType.Cube, "Hull", go.transform, new Vector3(0f, 0.25f, 0f), new Vector3(1.5f, 0.55f, 3.2f), m.Wood, collider: true);
-            var bow = Prim(PrimitiveType.Cube, "Bow", go.transform, new Vector3(0f, 0.3f, 1.75f), new Vector3(1.05f, 0.5f, 1.05f), m.Wood);
-            bow.localRotation = Quaternion.Euler(0f, 45f, 0f);
-            Prim(PrimitiveType.Cube, "Rim", go.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.6f, 0.1f, 3.3f), m.WoodDark);
-            Prim(PrimitiveType.Cylinder, "Mast", go.transform, new Vector3(0f, 2.1f, 0.5f), new Vector3(0.12f, 1.8f, 0.12f), m.WoodDark);
+            hull.GetComponent<MeshRenderer>().enabled = false;
+
+            // Painted, lofted hull: cream topsides, a blue band (the Helix's C colour), red bottom.
+            var hullMesh = PM.Hull(3.3f, 1.55f, new Color(0.95f, 0.91f, 0.82f), BaseCol(Base.C) * 0.9f,
+                new Color(0.62f, 0.22f, 0.2f), new Color(0.74f, 0.54f, 0.34f), new Color(0.46f, 0.31f, 0.21f));
+            MeshObj("Hull Model", go.transform, SaveMesh(hullMesh.ToMesh("BoatHull"), "BoatHull"), m.Roof, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+            Prim(PrimitiveType.Cube, "Thwart", go.transform, new Vector3(0f, 0.3f, 0.15f), new Vector3(1.3f, 0.06f, 0.32f), m.Wood);
+            Prim(PrimitiveType.Cube, "Stern Seat", go.transform, new Vector3(0f, 0.28f, -1.35f), new Vector3(1.0f, 0.06f, 0.4f), m.Wood);
+            // Rudder and tiller.
+            Prim(PrimitiveType.Cube, "Rudder", go.transform, new Vector3(0f, -0.05f, -1.72f), new Vector3(0.06f, 0.7f, 0.3f), m.WoodDark);
+            var tiller = Prim(PrimitiveType.Cylinder, "Tiller", go.transform, new Vector3(0f, 0.42f, -1.45f), new Vector3(0.05f, 0.3f, 0.05f), m.Wood);
+            tiller.localRotation = Quaternion.Euler(75f, 0f, 0f);
+
+            // Tall mast with a pennant in Asa's scarf red.
+            Prim(PrimitiveType.Cylinder, "Mast", go.transform, new Vector3(0f, 2.0f, 0.55f), new Vector3(0.11f, 2.0f, 0.11f), m.WoodDark);
+            Prim(PrimitiveType.Sphere, "Mast Cap", go.transform, new Vector3(0f, 4.02f, 0.55f), Vector3.one * 0.14f, m.Wood);
+            var pennant = PM.Spike(0.12f, 0.65f, m.Scarf.color, m.Scarf.color * 1.1f, 3);
+            var pen = MeshObj("Pennant", go.transform, SaveMesh(pennant.ToMesh("Pennant"), "Pennant"), m.FoliageThin, new Vector3(0f, 3.85f, 0.5f), Quaternion.Euler(-90f, 0f, 0f), new Vector3(0.15f, 1f, 1f), isStatic: false);
+            pen.GetComponent<MeshRenderer>().sharedMaterial = m.Scarf;
+
             var sailPivot = new GameObject("SailPivot").transform;
             sailPivot.SetParent(go.transform, false);
-            sailPivot.localPosition = new Vector3(0f, 0.8f, 0.5f);
-            Prim(PrimitiveType.Cube, "Sail", sailPivot, new Vector3(0f, 1.6f, -0.9f), new Vector3(0.04f, 2.6f, 1.7f), m.Sail, local: true);
-            // Stave lines painted on the sail (the boat's sail is drawn like music paper).
-            for (int i = 0; i < 5; i++)
-                Prim(PrimitiveType.Cube, "StaveLine", sailPivot, new Vector3(0.025f, 0.9f + i * 0.35f, -0.9f), new Vector3(0.01f, 0.03f, 1.5f), m.WoodDark, local: true);
+            sailPivot.localPosition = new Vector3(0f, 0.75f, 0.55f);
+            // Boom and gaff spars, then the billowing gaff sail drawn like music paper (five stave lines).
+            var boom = Prim(PrimitiveType.Cylinder, "Boom", sailPivot, new Vector3(0f, 0f, -0.95f), new Vector3(0.07f, 0.95f, 0.07f), m.WoodDark, local: true);
+            boom.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var gaff = Prim(PrimitiveType.Cylinder, "Gaff", sailPivot, new Vector3(0f, 2.62f, -0.8f), new Vector3(0.06f, 0.85f, 0.06f), m.WoodDark, local: true);
+            gaff.localRotation = Quaternion.Euler(90f + 15f, 0f, 0f); // rises ~15 degrees towards the peak (aft)
+            var sail = PM.Sail(new Vector3(0f, 0.04f, -0.08f), new Vector3(0f, 0.04f, -1.85f), new Vector3(0f, 2.82f, -1.6f), new Vector3(0f, 2.42f, -0.08f),
+                0.24f, new Color(0.98f, 0.95f, 0.86f), new Color(0.24f, 0.2f, 0.26f));
+            MeshObj("Sail", sailPivot, SaveMesh(sail.ToMesh("Sail"), "Sail"), m.SailCloth, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+
             var seat = new GameObject("Seat").transform;
             seat.SetParent(go.transform, false);
-            seat.localPosition = new Vector3(0f, 0.45f, -0.8f);
+            seat.localPosition = new Vector3(0f, 0.02f, -0.8f); // Asa stands on the floorboards, inside the hull
             var boat = go.AddComponent<BoatController>();
             boat.seat = seat;
             boat.sail = sailPivot;
@@ -1028,7 +1104,9 @@ namespace GodsRhythm.EditorTools
             return mesh;
         }
 
-        private static Transform MeshObj(string name, Transform parent, Mesh mesh, Material mat, Vector3 pos, Quaternion rot, Vector3 scale, bool outline = true, bool local = false)
+        /// <param name="isStatic">Only for scenery that never moves: static batching freezes static objects
+        /// in Play mode, so anything animated, grown, sailed or pulsed must pass false.</param>
+        private static Transform MeshObj(string name, Transform parent, Mesh mesh, Material mat, Vector3 pos, Quaternion rot, Vector3 scale, bool outline = true, bool local = false, bool isStatic = true)
         {
             var go = new GameObject(name);
             if (parent != null) go.transform.SetParent(parent, false);
@@ -1038,7 +1116,7 @@ namespace GodsRhythm.EditorTools
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
-            go.isStatic = true;
+            go.isStatic = isStatic;
             return go.transform;
         }
 

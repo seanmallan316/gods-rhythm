@@ -92,8 +92,14 @@ namespace GodsRhythm.Game
             if (sail != null)
             {
                 sail.localScale = new Vector3(1f, Mathf.Lerp(0.15f, 1f, _sailAmount), 1f);
+                // Trim like a real sail: eased out to leeward as the wind comes from further aft (about
+                // 80 degrees with the wind dead astern), sheeted in towards the centreline as it heads you.
+                // windRel is where the wind blows to, relative to the bow (0 = straight behind you).
                 float windRel = Mathf.DeltaAngle(Model.Heading * Mathf.Rad2Deg, Model.WindHeading * Mathf.Rad2Deg);
-                sail.localRotation = Quaternion.Euler(0f, Mathf.Clamp(windRel * 0.5f, -60f, 60f), 0f);
+                float ease = Mathf.Clamp((180f - Mathf.Abs(windRel)) * 0.5f, 5f, 80f);
+                float side = windRel >= 0f ? -1f : 1f; // the boom swings away from where the wind comes from
+                var trim = Quaternion.Euler(0f, side * ease, 0f);
+                sail.localRotation = Quaternion.Slerp(sail.localRotation, trim, 1f - Mathf.Exp(-4f * Time.deltaTime));
             }
         }
 
