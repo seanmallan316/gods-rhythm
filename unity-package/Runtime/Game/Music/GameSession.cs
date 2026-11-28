@@ -47,6 +47,19 @@ namespace GodsRhythm.Game
             if (Songs.Knows(song.Id)) return;
             Songs.Learn(song);
             GameAudio.Play(GameAudio.Sfx.SongLearned, Vector3.zero);
+            // A burst of the song's own notes around Asa.
+            var pc = PlayerController.Instance;
+            if (pc != null)
+            {
+                Vector3 at = pc.transform.position;
+                GameFX.Ring(at, new Color(1f, 0.88f, 0.5f), 5f, 56, 0.25f);
+                for (int i = 0; i < song.NoteCount; i++)
+                {
+                    var (r, g, b) = song.Note(i).Color();
+                    float a = i / (float)song.NoteCount * Mathf.PI * 2f;
+                    GameFX.Notes(at + new Vector3(Mathf.Cos(a) * 0.8f, 1f, Mathf.Sin(a) * 0.8f), new Color(r, g, b), 10);
+                }
+            }
             HUD.ShowMessage($"You learned the {song.DisplayName}!\n{song.Notation}", 4f);
         }
 

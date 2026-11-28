@@ -36,9 +36,22 @@ namespace GodsRhythm.Game
             if (grownShape == null) yield break;
             grownShape.gameObject.SetActive(true);
             GameAudio.Play(GameAudio.Sfx.Restore, transform.position, 0.6f, 1.3f);
+            var greens = new[] { new Color(0.45f, 0.82f, 0.3f), new Color(0.7f, 0.92f, 0.4f), new Color(0.3f, 0.65f, 0.3f) };
+            GameFX.Ring(transform.position, new Color(0.6f, 1f, 0.5f), 7f, 48);
+            GameFX.ColourBurst(transform.position + Vector3.up * 0.4f, greens, 30);
+            // The ramp's length (its leaf plank runs along local Z); it starts squashed flat, so read the plank's size.
+            var plank = grownShape.Find("Leaves");
+            float length = plank != null ? plank.localScale.z : 6f;
+            float nextLeaf = 0f;
             for (float t = 0f; t < growTime; t += Time.deltaTime)
             {
                 float u = Mathf.SmoothStep(0f, 1f, t / growTime);
+                // Leaves burst from the growing tip as it climbs.
+                if (t >= nextLeaf)
+                {
+                    nextLeaf = t + 0.08f;
+                    GameFX.ColourBurst(grownShape.position + grownShape.forward * (length * u), greens, 4);
+                }
                 // Overshoot a little for a springy, storybook feel.
                 float s = u + Mathf.Sin(u * Mathf.PI) * 0.08f;
                 grownShape.localScale = new Vector3(1f, 1f, Mathf.Max(0.001f, s));

@@ -22,6 +22,8 @@ namespace GodsRhythm.Game
     {
         [SerializeField] private CombatTuning tuning = new CombatTuning();
         public Transform swordVisual;
+        [Tooltip("Glowing trail on the staff tip, shown only during a swing.")]
+        public TrailRenderer trail;
         public float reach = 1.7f;
         [Range(10f, 180f)] public float arcDegrees = 110f;
         public LayerMask hitMask = ~0;
@@ -62,6 +64,9 @@ namespace GodsRhythm.Game
                 {
                     GameAudio.Play(GameAudio.Sfx.Parry, transform.position);
                     ThirdPersonCamera.Instance?.Shake(0.12f);
+                    Vector3 mid = Vector3.Lerp(transform.position, parryable.transform.position, 0.5f) + Vector3.up;
+                    GameFX.Sparks(mid, transform.position, new Color(1f, 0.85f, 0.45f), 22, 7f);
+                    GameFX.Ring(transform.position, new Color(1f, 0.85f, 0.45f), 7f, 40);
                     StartCoroutine(HitStop(tuning.HitStopFinisher));
                 }
                 else if (session != null) Combo.PressAttack(now, session.Beat);
@@ -81,6 +86,7 @@ namespace GodsRhythm.Game
             bool any = false;
             bool touched = false;
             bool killed = false;
+            Vector3 contact = center;
             for (int i = 0; i < n; i++)
             {
                 var c = _overlap[i];
@@ -95,13 +101,20 @@ namespace GodsRhythm.Game
                 {
                     any = true;
                     killed |= k;
+                    contact = c.ClosestPoint(center);
                 }
             }
             // One contact per swing, even if it was blocked (otherwise the next frame gets through).
             if (touched) Combo.RegisterHit();
             if (any)
             {
-                GameAudio.Play(GameAudio.Sfx.Hit, transform.position, 1f, Combo.Current.Grade == BeatGrade.Perfect ? 1.25f : 1f);
+                bool perfect = Combo.Current.Grade == BeatGrade.Perfect;
+                GameAudio.Play(GameAudio.Sfx.Hit, transform.position, 1f, perfect ? 1.25f : 1f);
+                // Sparks at the point of contact: bigger and golden on the beat, a burst on a finisher.
+                bool finisher = Combo.Current.Kind == SwingKind.Finisher;
+                GameFX.Sparks(contact, transform.position, perfect ? new Color(1f, 0.82f, 0.35f) : new Color(1f, 0.95f, 0.85f),
+                    finisher ? 30 : perfect ? 22 : 14, finisher ? 8f : 6f);
+                if (finisher || killed) GameFX.Dust(contact - Vector3.up * 0.8f, 6, 0.4f, 1.6f);
                 ThirdPersonCamera.Instance?.Shake(Combo.Current.Kind == SwingKind.Finisher ? 0.12f : 0.05f);
                 StartCoroutine(HitStop(Combo.HitStopFor(Combo.Current, killed)));
             }
@@ -122,6 +135,8 @@ namespace GodsRhythm.Game
         private void AnimateSword()
         {
             if (swordVisual == null) return;
+            // The trail draws only through the fast part of each swing.
+            if (trail != null) trail.emitting = Combo.Swinging && Combo.SwingTime < Combo.CurrentDuration * 0.55f;
             if (!Combo.Swinging)
             {
                 swordVisual.localRotation = Quaternion.Slerp(swordVisual.localRotation, Quaternion.Euler(30f, 0f, -20f), 1f - Mathf.Exp(-12f * Time.deltaTime));

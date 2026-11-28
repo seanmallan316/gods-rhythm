@@ -61,8 +61,8 @@ namespace GodsRhythm.Game
 
             Motor.LedgeStarted += OnLedgeStarted;
             Motor.Landed += OnLanded;
-            Motor.Jumped += () => { if (_visualFx != null) _visualFx.Stretch(); GameAudio.Play(GameAudio.Sfx.Jump, transform.position); };
-            Motor.Rolled += () => { if (_visualFx != null) _visualFx.Roll(Motor.Tuning.RollDuration); ThirdPersonCamera.Instance?.FovKick(4f); GameAudio.Play(GameAudio.Sfx.Roll, transform.position); };
+            Motor.Jumped += () => { if (_visualFx != null) _visualFx.Stretch(); GameAudio.Play(GameAudio.Sfx.Jump, transform.position); if (!IsOnBoat) GameFX.Dust(transform.position, 5, 0.28f); };
+            Motor.Rolled += () => { if (_visualFx != null) _visualFx.Roll(Motor.Tuning.RollDuration); ThirdPersonCamera.Instance?.FovKick(4f); GameAudio.Play(GameAudio.Sfx.Roll, transform.position); GameFX.Dust(transform.position, 7, 0.36f, 1.4f); };
             Motor.Bonked += () => { ThirdPersonCamera.Instance?.Shake(0.15f); GameAudio.Play(GameAudio.Sfx.Bonk, transform.position); };
             Motor.Drowned += () => { TakeDamage(2, Vector3.zero); Respawn(); };
             Health.Died += () => StartCoroutine(RespawnAfterDeath());
@@ -276,7 +276,12 @@ namespace GodsRhythm.Game
         private void OnLanded(FallOutcome outcome, float height)
         {
             if (_visualFx != null) _visualFx.Squash(Mathf.Clamp01(height / 4f));
-            if (height > 0.6f) GameAudio.Play(GameAudio.Sfx.Land, transform.position);
+            if (height > 0.6f)
+            {
+                GameAudio.Play(GameAudio.Sfx.Land, transform.position);
+                // A ring of dust, bigger for bigger drops.
+                GameFX.Dust(transform.position, Mathf.Clamp(Mathf.RoundToInt(5f + height * 3f), 5, 16), Mathf.Lerp(0.3f, 0.5f, Mathf.InverseLerp(0.6f, 4f, height)), 1.6f);
+            }
             switch (outcome)
             {
                 case FallOutcome.Stun:

@@ -100,6 +100,10 @@ namespace GodsRhythm.Game
         private IEnumerator RestoreRoutine()
         {
             GameAudio.Play(GameAudio.Sfx.Restore, transform.position);
+            // Colour pours out of the stone across the ground, in the notes it was waiting to hear.
+            var palette = GameFX.HelixPalette();
+            GameFX.Ring(transform.position, new Color(0.75f, 0.95f, 1f), 10f, 72, 0.28f);
+            for (int i = 0; i < 3; i++) GameFX.Notes(transform.position + Vector3.up * (1f + i * 0.6f), palette[i], 10);
             var zone = SongZone.At(transform.position);
             if (zone != null) zone.Place.RestoreBy(restoreAmount);
             for (float t = 0f; t < 2f; t += Time.deltaTime)

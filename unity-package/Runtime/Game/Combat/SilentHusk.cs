@@ -52,6 +52,8 @@ namespace GodsRhythm.Game
         private CombatTuning _tuning = new CombatTuning();
         private MaterialPropertyBlock _mpb;
         private static readonly int SatId = Shader.PropertyToID("_Saturation");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private float _flash;
         private Vector3 _home;
 
         private void Awake()
@@ -180,6 +182,7 @@ namespace GodsRhythm.Game
             }
             _hitsByCut[cut] = count + 1;
             GameAudio.Play(GameAudio.Sfx.HuskHurt, transform.position + Vector3.up, 0.9f);
+            _flash = 1f; // white hit flash
             Vector3 away = transform.position - from;
             away.y = 0f;
             transform.position += away.normalized * 0.35f;
@@ -204,6 +207,8 @@ namespace GodsRhythm.Game
             if (lockOn != null) lockOn.enabled = false;
             GameAudio.Play(GameAudio.Sfx.Restore, transform.position, 0.8f);
             GameAudio.Play(GameAudio.Sfx.HuskFreed, transform.position + Vector3.up);
+            GameFX.ColourBurst(transform.position + Vector3.up * 1.1f, GameFX.HelixPalette(), 48);
+            GameFX.Ring(transform.position, new Color(1f, 0.9f, 0.7f), 6f, 40);
             var zone = SongZone.At(transform.position);
             if (zone != null) zone.Place.RestoreBy(0.1f);
             for (float t = 0f; t < 1.5f; t += Time.deltaTime)
@@ -252,6 +257,17 @@ namespace GodsRhythm.Game
 
         private void AnimateBody()
         {
+            if (_flash > 0f)
+            {
+                _flash = Mathf.Max(0f, _flash - Time.deltaTime * 7f);
+                foreach (var r in bodyRenderers)
+                {
+                    if (r == null) continue;
+                    r.GetPropertyBlock(_mpb);
+                    _mpb.SetColor(EmissionId, Color.white * (_flash * _flash * 0.9f));
+                    r.SetPropertyBlock(_mpb);
+                }
+            }
             if (body == null) return;
             Vector3 scale = Vector3.one;
             float tilt = 0f;

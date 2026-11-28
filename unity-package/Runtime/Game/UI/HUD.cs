@@ -37,6 +37,7 @@ namespace GodsRhythm.Game
 
         private void Update()
         {
+            if (TitleScreen.Active) return; // the title owns the screen and the keys until the game starts
             var input = GameInput.Current;
             if (input.HelpPressed) _showHelp = !_showHelp;
             if (_showHelp && Time.unscaledTime > _helpAutoHide && _helpAutoHide > 0f) { _showHelp = false; _helpAutoHide = -1f; }
@@ -63,6 +64,7 @@ namespace GodsRhythm.Game
 
         private void OnGUI()
         {
+            if (TitleScreen.Active) return;
             EnsureStyles();
             float s = Screen.height / 1080f;
             var player = PlayerController.Instance;

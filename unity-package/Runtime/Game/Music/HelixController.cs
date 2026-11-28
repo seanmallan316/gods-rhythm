@@ -59,6 +59,9 @@ namespace GodsRhythm.Game
             LastGrade = BeatJudge.Grade(session.Beat, now);
             GameAudio.PlayNote(note);
             if (visual != null) visual.Pulse(note, LastGrade);
+            var (cr, cg, cb) = note.Color();
+            Vector3 fxAt = visual != null ? visual.transform.position : transform.position + Vector3.up;
+            GameFX.Notes(fxAt, new Color(cr, cg, cb), LastGrade == BeatGrade.Perfect ? 14 : 8);
             _recent.Add((note, Time.time));
             if (_recent.Count > 12) _recent.RemoveAt(0);
 
@@ -72,6 +75,7 @@ namespace GodsRhythm.Game
                 var pc = PlayerController.Instance;
                 if (pc != null && pc.visual != null) facing = pc.visual.forward;
                 HUD.ShowMessage(song.DisplayName, 2f);
+                GameFX.Ring(transform.position, new Color(1f, 0.9f, 0.6f), 9f, 64, 0.26f); // the song rolls out over the land
                 if (visual != null) visual.Celebrate();
                 GameSession.RaiseSongPlayed(song, transform.position, facing);
                 ApplyBuiltInEffect(song, facing);

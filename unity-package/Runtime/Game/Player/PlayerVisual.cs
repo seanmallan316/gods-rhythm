@@ -58,6 +58,8 @@ namespace GodsRhythm.Game
             bool wood = Physics.Raycast(p + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 1f, ~0, QueryTriggerInteraction.Ignore) &&
                         (hit.collider.name.Contains("Dock") || hit.collider.name.Contains("Plank") || hit.collider.name.Contains("Step"));
             GameAudio.Play(wood ? GameAudio.Sfx.FootstepWood : GameAudio.Sfx.Footstep, p, Mathf.Lerp(0.55f, 1f, speed01));
+            // Sprinting kicks up a little dust now and then (not on the boards).
+            if (!wood && speed01 > 0.75f && Random.value < 0.45f) GameFX.Dust(p, 1, 0.2f, 0.5f);
         }
 
         /// <summary>Blinks every few seconds (occasionally a double blink).</summary>

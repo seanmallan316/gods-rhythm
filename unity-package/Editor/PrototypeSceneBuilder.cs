@@ -104,6 +104,12 @@ namespace GodsRhythm.EditorTools
             systems.AddComponent<GameSession>();
             systems.AddComponent<GameAudio>();
             systems.AddComponent<HUD>();
+            systems.AddComponent<TitleScreen>();
+            var fx = systems.AddComponent<GameFX>();
+            fx.glowMaterial = m.Glow;
+            fx.puffMaterial = m.FXPuff;
+            fx.puffMesh = SaveMesh(PM.Blob(11f, Color.white, Color.white, 0.25f, 1).ToMesh("FXPuff"), "FXPuff");
+            fx.petalMesh = SaveMesh(PM.Blob(12f, Color.white, Color.white, 0.1f, 1).ToMesh("FXPetal"), "FXPetal");
             var wind = systems.AddComponent<WindSystem>();
             wind.windYaw = 90f;
             wind.strength = 0.8f;
@@ -226,7 +232,7 @@ namespace GodsRhythm.EditorTools
         private sealed class Mats
         {
             public readonly Material Island, Skin, Tunic, Hair, Scarf, Eye, Wood, WoodDark, Sail, Stone, Husk, Leaf, LeafGrey, Roof, Glow, Ocean, Sky, Sign;
-            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature, Petal, Spray, Smoke, Cloth;
+            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature, Petal, Spray, Smoke, Cloth, FXPuff;
             public readonly Material[] Butterfly;
 
             public Mats()
@@ -306,6 +312,11 @@ namespace GodsRhythm.EditorTools
                 Smoke = Toon("Smoke", new Color(0.93f, 0.93f, 0.95f), outline: false);
                 SetColor(Smoke, "_ShadeColor", new Color(0.72f, 0.74f, 0.84f));
                 SetFloat(Smoke, "_BandSoftness", 0.12f);
+                // Effects: colour comes from each particle (dust tan, petals in the Helix colours).
+                FXPuff = Toon("FXPuff", Color.white, vertexColor: true, outline: false);
+                SetColor(FXPuff, "_ShadeColor", new Color(0.78f, 0.78f, 0.88f));
+                SetFloat(FXPuff, "_BandSoftness", 0.2f);
+                SetFloat(FXPuff, "_SkyRim", 0f);
                 Cloth = Toon("Cloth", Color.white, vertexColor: true, outline: false);
                 SetColor(Cloth, "_ShadeColor", new Color(0.7f, 0.7f, 0.84f));
                 SetFloat(Cloth, "_WindAmount", 0.3f);
@@ -444,7 +455,20 @@ namespace GodsRhythm.EditorTools
             pivot.SetParent(visualGo.transform, false);
             pivot.localPosition = new Vector3(0.32f, 0.62f, 0.08f);
             var blade = Prim(PrimitiveType.Cube, "Staff", pivot, new Vector3(0f, 0f, 0.45f), new Vector3(0.05f, 0.05f, 0.9f), m.Wood);
-            Prim(PrimitiveType.Sphere, "StaffTip", pivot, new Vector3(0f, 0f, 0.92f), Vector3.one * 0.12f, m.Glow);
+            var tip = Prim(PrimitiveType.Sphere, "StaffTip", pivot, new Vector3(0f, 0f, 0.92f), Vector3.one * 0.12f, m.Glow);
+            // Glowing swing trail from the tip (SwordController turns it on during swings).
+            var trail = tip.gameObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = m.Glow;
+            trail.time = 0.14f;
+            trail.minVertexDistance = 0.03f;
+            trail.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
+            trail.widthMultiplier = 0.22f;
+            var tg = new Gradient();
+            tg.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.95f, 0.75f), 0f), new GradientColorKey(new Color(0.6f, 0.85f, 1f), 1f) },
+                       new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = tg;
+            trail.shadowCastingMode = ShadowCastingMode.Off;
+            trail.emitting = false;
             blade.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
 
             // The Helix, floating in front of Asa when drawn out.
@@ -458,6 +482,7 @@ namespace GodsRhythm.EditorTools
             pc.visual = visualGo.transform;
             var sword = go.AddComponent<SwordController>();
             sword.swordVisual = pivot;
+            sword.trail = trail;
             var helix = go.AddComponent<HelixController>();
             helix.visual = hv;
             return go;
