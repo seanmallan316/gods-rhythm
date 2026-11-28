@@ -30,6 +30,16 @@ Shader "GodsRhythm/Grass"
         _Translucency ("Back-lit Tip Glow", Range(0, 1)) = 0.35
         _NormalUp ("Normal Towards Up (shade like the ground)", Range(0, 1)) = 0.72
 
+        [Header(Shading Style (match GodsRhythm Toon))]
+        _ShadingStyle ("Shading Style (0 = banded toon, 1 = soft realistic)", Range(0, 1)) = 0
+        _Wrap ("Soft: Wrap Lighting", Range(0, 1)) = 0.5
+        _ShadowSoftness ("Soft: Shadow Edge (0 = crisp, 1 = full PCF)", Range(0, 1)) = 0.6
+        _SoftAmbient ("Soft: Ambient Strength", Range(0, 2)) = 1
+        _GroundBounceColor ("Soft: Ground Bounce Tint", Color) = (1, 0.86, 0.68, 1)
+        _AOStrength ("Soft: SSAO Strength", Range(0, 1)) = 1
+        _Smoothness ("Soft: Blade Sheen Smoothness", Range(0, 1)) = 0.35
+        _Specular ("Soft: Blade Sheen Strength (x 4% F0)", Range(0, 2)) = 0.8
+
         [Header(Shape)]
         _BladeWidth ("Blade Width (m)", Range(0.01, 0.2)) = 0.055
 
@@ -89,6 +99,14 @@ Shader "GodsRhythm/Grass"
             half   _AmbientStrength;
             half   _Translucency;
             half   _NormalUp;
+            half   _ShadingStyle;
+            half   _Wrap;
+            half   _ShadowSoftness;
+            half   _SoftAmbient;
+            half4  _GroundBounceColor;
+            half   _AOStrength;
+            half   _Smoothness;
+            half   _Specular;
             float  _BladeWidth;
             float  _WindBend;
             float  _WindSpeed;
@@ -247,6 +265,7 @@ Shader "GodsRhythm/Grass"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
 
             struct Attributes
@@ -280,10 +299,14 @@ Shader "GodsRhythm/Grass"
 
             half3 GR_GrassAdditionalLight(Light light, half3 albedo, half3 normalWS)
             {
-                half ndl = saturate(dot(normalWS, light.direction));
-                half band = GR_Band(ndl * light.shadowAttenuation, _BandThreshold, _BandSoftness);
+                half style = saturate(_ShadingStyle);
+                half ndlRaw = dot(normalWS, light.direction);
+                half band = GR_Band(saturate(ndlRaw) * light.shadowAttenuation, _BandThreshold, _BandSoftness);
                 half atten = min(floor(light.distanceAttenuation * 4.0h + 0.5h) * 0.25h, 2.0h);
-                return light.color * (atten * band) * albedo;
+                half3 toon = light.color * (atten * band) * albedo;
+                half3 soft = light.color * (light.distanceAttenuation * GR_WrapDiffuse(ndlRaw, _Wrap)
+                    * GR_SoftShadow(light.shadowAttenuation, _ShadowSoftness)) * albedo;
+                return lerp(toon, soft, style);
             }
 
             Varyings GrassVert(Attributes input)
@@ -296,7 +319,11 @@ Shader "GodsRhythm/Grass"
                 output.albedo = g.albedo;
                 // Cloud shadows and ambient vary slowly: per vertex is plenty.
                 output.extra = half4((half)g.t, g.sheen, GR_CloudShadowAt(g.positionWS), 0.0h);
-                output.ambient = SampleSH(half3(g.normalWS));
+                // Toon: plain SH. Soft: sky / ground hemisphere + SH (GodsRhythmCommon), like the island.
+                half3 shAmb = SampleSH(half3(g.normalWS));
+                output.ambient = _ShadingStyle > 0.001h
+                    ? lerp(shAmb, GR_HemiAmbient(half3(g.normalWS), _GroundBounceColor.rgb), saturate(_ShadingStyle))
+                    : shAmb;
                 output.fogFactor = ComputeFogFactor(output.positionCS.z);
             #if defined(_ADDITIONAL_LIGHTS_VERTEX)
                 half3 vLight = half3(0.0h, 0.0h, 0.0h);
@@ -305,7 +332,8 @@ Shader "GodsRhythm/Grass"
                 {
                     Light vl = GetAdditionalLight(vi, g.positionWS);
                     half vndl = saturate(dot(half3(g.normalWS), vl.direction));
-                    vLight += vl.color * (vl.distanceAttenuation * GR_Band(vndl, _BandThreshold, _BandSoftness));
+                    half vsoft = GR_WrapDiffuse(dot(half3(g.normalWS), vl.direction), _Wrap);
+                    vLight += vl.color * (vl.distanceAttenuation * lerp(GR_Band(vndl, _BandThreshold, _BandSoftness), vsoft, saturate(_ShadingStyle)));
                 }
                 output.vertexLight = vLight;
             #endif
@@ -335,18 +363,43 @@ Shader "GodsRhythm/Grass"
                 Light mainLight = GetMainLight(inputData.shadowCoord, positionWS, shadowMask);
                 half shadow = mainLight.shadowAttenuation * input.extra.z;
 
-                // ---- Main light: banded diffuse, like the island under it.
-                half ndl = saturate(dot(normalWS, mainLight.direction));
-                half lightAmount = ndl * shadow * mainLight.distanceAttenuation;
-                half litBand = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
-                half3 color = lerp(albedo * _ShadeColor.rgb, albedo * mainLight.color, litBand);
+                half style = saturate(_ShadingStyle);
+                half3 color = half3(0.0h, 0.0h, 0.0h);
 
-                // ---- Sun shining through the tips when looking towards it.
+                // ---- Main light, style 0: banded diffuse, like the island under it.
+                if (style < 0.999h)
+                {
+                    half ndl = saturate(dot(normalWS, mainLight.direction));
+                    half lightAmount = ndl * shadow * mainLight.distanceAttenuation;
+                    half litBand = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
+                    half3 toon = lerp(albedo * _ShadeColor.rgb, albedo * mainLight.color, litBand);
+                    toon += albedo * input.ambient * _AmbientStrength;
+                    color += toon * (1.0h - style);
+                }
+
+                // ---- Main light, style 1: wrapped diffuse, soft shadow edge, blade sheen, hemispheric ambient + SSAO.
+                if (style > 0.001h)
+                {
+                    half directAO = 1.0h;
+                    half indirectAO = 1.0h;
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(inputData.normalizedScreenSpaceUV);
+                    directAO = lerp(1.0h, aoFactor.directAmbientOcclusion, _AOStrength);
+                    indirectAO = lerp(1.0h, aoFactor.indirectAmbientOcclusion, _AOStrength);
+                #endif
+                    half softShadow = GR_SoftShadow(mainLight.shadowAttenuation, _ShadowSoftness) * input.extra.z;
+                    half3 radiance = mainLight.color * mainLight.distanceAttenuation;
+                    half ndlRaw = dot(normalWS, mainLight.direction);
+                    half3 soft = albedo * radiance * (GR_WrapDiffuse(ndlRaw, _Wrap) * softShadow * directAO);
+                    soft += radiance * (GR_GGXSpecular(normalWS, mainLight.direction, viewDirWS, _Smoothness, 0.04h * _Specular)
+                        * softShadow * directAO * t);
+                    soft += albedo * input.ambient * (_SoftAmbient * indirectAO);
+                    color += soft * style;
+                }
+
+                // ---- Sun shining through the tips when looking towards it (both styles).
                 half back = (half)pow(saturate(dot(-viewDirWS, mainLight.direction)), 4.0);
                 color += albedo * mainLight.color * (back * t * _Translucency * shadow * 0.6h);
-
-                // ---- Ambient.
-                color += albedo * input.ambient * _AmbientStrength;
 
                 // ---- Additional lights (lanterns at night).
             #if defined(_ADDITIONAL_LIGHTS) || USE_FORWARD_PLUS || USE_CLUSTER_LIGHT_LOOP

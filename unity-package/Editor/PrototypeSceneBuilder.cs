@@ -218,6 +218,12 @@ namespace GodsRhythm.EditorTools
             BuildFoliage(gen, island.transform, m, systems);
             BuildSea(gen, island.transform, m, systems);
             BuildMeta(gen, island.transform, m, systems);
+            BuildArchitecture(gen, island.transform, m, systems);
+            BuildLandform(gen, island.transform, m, systems);
+            BuildSurf(gen, island.transform, m, systems);
+            BuildStory(gen, island.transform, m, systems);
+            BuildFortress(gen, island.transform, m, systems);
+            BuildSailing(gen, island.transform, m, systems);
 
             // ---------------- Player
             var player = BuildPlayerV2(m, spawn + Vector3.up * 0.05f);
@@ -232,6 +238,11 @@ namespace GodsRhythm.EditorTools
             camGo.AddComponent<AudioListener>();
             var tpc = camGo.AddComponent<ThirdPersonCamera>();
             tpc.target = player.transform;
+            // Low and close behind Asa, like the target footage: the world fills the frame and he reads big.
+            tpc.distance = 5.2f;
+            tpc.height = 1.25f;
+            tpc.defaultPitch = 9f;
+            tpc.fieldOfView = 58f;
             camGo.transform.position = spawn + new Vector3(0f, 3f, -7f);
             camGo.transform.LookAt(spawn + Vector3.up * 1.2f);
 
@@ -246,10 +257,16 @@ namespace GodsRhythm.EditorTools
             ConfigureRenderQuality();
 #endif
 
+            // Soft, semi-realistic world lighting (materials, sun, ambient, post, SSAO): runs last, once
+            // everything exists.
+            BuildLighting(gen, island.transform, m, systems);
+
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
             Selection.activeGameObject = player;
+            if (_sanitizedMeshes > 0) Debug.Log("[God's Rhythm] Repaired NaN normals/positions in " + _sanitizedMeshes + " generated meshes.");
+            _sanitizedMeshes = 0;
             Debug.Log("[God's Rhythm] Prototype island built at " + ScenePath + ". Press Play!");
             if (!Application.isBatchMode && !SessionState.GetBool("GodsRhythm.QuietBuild", false))
                 EditorUtility.DisplayDialog("God's Rhythm", "The prototype island is ready.\n\nPress the Play button (top middle) to try it. Press F1 in game for controls.", "OK");
@@ -383,7 +400,7 @@ namespace GodsRhythm.EditorTools
                 SetColor(Ocean, "_HorizonColor", new Color(0.72f, 0.88f, 1f));
                 SetFloat(Ocean, "_HorizonStrength", 0.55f);
                 SetFloat(Ocean, "_ShoreFoamWidth", 3.2f);
-                SetFloat(Ocean, "_CrestFoamThreshold", 0.8f);
+                SetFloat(Ocean, "_CrestFoamThreshold", 0.74f);
                 SetFloat(Ocean, "_CrestFoamCoverage", 0.55f);
                 SetFloat(Ocean, "_FoamScale", 1.1f);
                 SetFloat(Ocean, "_FoamDistortion", 1.4f);
@@ -400,7 +417,7 @@ namespace GodsRhythm.EditorTools
                 SetFloat(Ocean, "_HorizonStrength", 0.65f);
                 SetFloat(Ocean, "_FresnelPower", 5f);
                 SetFloat(Ocean, "_SpecSoftness", 0.004f);
-                SetFloat(Ocean, "_CrestFoamCoverage", 0.35f);
+                SetFloat(Ocean, "_CrestFoamCoverage", 0.45f);
                 SetFloat(Ocean, "_DetailStrength", 0.7f); SetFloat(Ocean, "_DetailScale", 0.45f);
                 SetFloat(Ocean, "_DetailSpeed", 1f); SetFloat(Ocean, "_DetailChop", 0.55f);
                 SetFloat(Ocean, "_DetailWindStretch", 2f); SetFloat(Ocean, "_DiffuseDetail", 0.3f);
@@ -410,8 +427,8 @@ namespace GodsRhythm.EditorTools
                 SetFloat(Ocean, "_GlitterStrength", 0.9f); SetFloat(Ocean, "_GlitterScale", 16f); // fine sparkle, not big flakes up close
                 SetFloat(Ocean, "_GlitterSpread", 0.35f); SetFloat(Ocean, "_GlitterSpeed", 5f);
                 SetFloat(Ocean, "_SunStreak", 0.6f); SetFloat(Ocean, "_SunStreakPower", 300f);
-                SetFloat(Ocean, "_Whitecaps", 0.35f); SetFloat(Ocean, "_WhitecapThreshold", 0.74f);
-                SetFloat(Ocean, "_WhitecapSoftness", 0.12f); SetFloat(Ocean, "_FoamStreaks", 0.25f);
+                SetFloat(Ocean, "_Whitecaps", 0.5f); SetFloat(Ocean, "_WhitecapThreshold", 0.68f);
+                SetFloat(Ocean, "_WhitecapSoftness", 0.14f); SetFloat(Ocean, "_FoamStreaks", 0.4f);
 
                 Sky = Make("Sky", "GodsRhythm/SkyGradient", "Skybox/Procedural", Color.white);
                 SetColor(Sky, "_TopColor", new Color(0.20f, 0.47f, 0.92f));
@@ -1720,9 +1737,10 @@ namespace GodsRhythm.EditorTools
                 badN++;
             }
             if (badN > 0) mesh.normals = n;
-            if (badV > 0 || badN > 0)
-                Debug.LogWarning($"[God's Rhythm] Mesh '{mesh.name}': fixed {badV} bad positions and {badN} bad normals.");
+            if (badV > 0 || badN > 0) _sanitizedMeshes++;
         }
+
+        private static int _sanitizedMeshes;
 
         private static bool IsFinite(Vector3 p) =>
             !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));

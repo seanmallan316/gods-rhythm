@@ -39,6 +39,15 @@ namespace GodsRhythm.Game
         [Tooltip("How fast (m/s) the water must rise at the bow to throw spray.")]
         public float sprayRiseThreshold = 0.9f;
 
+        [Header("Open-sea foam")]
+        [Tooltip("Livens the ocean's whitecaps and crest foam out at sea and calms them near islands (the ocean's calm points), " +
+                 "through a property block on the ocean renderer. The material's own values are used when this is off.")]
+        public bool liveSeaFoam = true;
+        [Tooltip("Ocean foam near islands: whitecap amount, whitecap threshold, crest foam coverage, wind streaks.")]
+        public Vector4 nearShoreFoam = new Vector4(0.28f, 0.77f, 0.3f, 0.2f);
+        [Tooltip("Ocean foam on the open sea: whitecap amount, whitecap threshold, crest foam coverage, wind streaks.")]
+        public Vector4 openSeaFoam = new Vector4(0.72f, 0.62f, 0.6f, 0.55f);
+
         private const int MaxPoints = 40;
         private const int Samples = MaxPoints + 1;      // the live stern point plus the trail
         private const int StripVerts = Samples * 3;     // three verts across each strip (soft edges)
@@ -150,6 +159,7 @@ namespace GodsRhythm.Game
             if (_meshGo != null) Destroy(_meshGo);
             if (_mesh != null) Destroy(_mesh);
             if (_foamInstance != null) Destroy(_foamInstance);
+            if (_oceanRenderer != null) _oceanRenderer.SetPropertyBlock(null);
         }
 
         // ------------------------------------------------------------ per frame
@@ -268,6 +278,59 @@ namespace GodsRhythm.Game
             _mesh.RecalculateBounds();
 
             UpdateBowSpray(model, fwd, right, speed, dt, ocean);
+            UpdateSeaFoam(ocean);
+        }
+
+        // ------------------------------------------------------------ open-sea foam
+
+        private static readonly int WhitecapsId = Shader.PropertyToID("_Whitecaps");
+        private static readonly int WhitecapThresholdId = Shader.PropertyToID("_WhitecapThreshold");
+        private static readonly int CrestCoverageId = Shader.PropertyToID("_CrestFoamCoverage");
+        private static readonly int FoamStreaksId = Shader.PropertyToID("_FoamStreaks");
+        private MeshRenderer _oceanRenderer;
+        private MaterialPropertyBlock _seaBlock;
+        private float _openSea = -1f;
+
+        /// <summary>
+        /// 0 near an island (inside half the ocean's calm radius of a calm point), 1 out on the open sea
+        /// (beyond 1.6 calm radii): the same ramp the ocean uses to calm its waves.
+        /// </summary>
+        public static float OpenSeaAt(Vector3 pos, OceanSystem ocean)
+        {
+            if (ocean == null || ocean.calmPoints == null) return 1f;
+            float open = 1f;
+            foreach (var p in ocean.calmPoints)
+            {
+                if (p == null) continue;
+                float d = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(p.position.x, p.position.z));
+                open = Mathf.Min(open, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ocean.calmRadius * 0.5f, ocean.calmRadius * 1.6f, d)));
+            }
+            return open;
+        }
+
+        private void UpdateSeaFoam(OceanSystem ocean)
+        {
+            if (!liveSeaFoam || ocean == null) return;
+            if (_oceanRenderer == null)
+            {
+                _oceanRenderer = ocean.GetComponent<MeshRenderer>();
+                if (_oceanRenderer == null) return;
+                _seaBlock = new MaterialPropertyBlock();
+            }
+            var mat = _oceanRenderer.sharedMaterial;
+            if (mat == null || !mat.HasProperty(WhitecapsId)) return;
+            var cam = Camera.main;
+            Vector3 focus = cam != null ? cam.transform.position : transform.position;
+            float target = OpenSeaAt(focus, ocean);
+            // Ease like the ocean's own calm (about 1.5 s), so foam and wave height change together.
+            _openSea = _openSea < 0f ? target : Mathf.Lerp(_openSea, target, 1f - Mathf.Exp(-Time.unscaledDeltaTime / 1.5f));
+            Vector4 v = Vector4.Lerp(nearShoreFoam, openSeaFoam, _openSea);
+            _oceanRenderer.GetPropertyBlock(_seaBlock);
+            _seaBlock.SetFloat(WhitecapsId, v.x);
+            _seaBlock.SetFloat(WhitecapThresholdId, v.y);
+            _seaBlock.SetFloat(CrestCoverageId, v.z);
+            _seaBlock.SetFloat(FoamStreaksId, v.w);
+            _oceanRenderer.SetPropertyBlock(_seaBlock);
         }
 
         private void AddPoint(Vector3 pos, Vector3 right, float now, float speed)
@@ -317,7 +380,25 @@ namespace GodsRhythm.Game
             _hasPrevBow = true;
         }
 
-        private void BowBurst(Vector3 bow, Vector3 fwd, Vector3 right, float speed, float power)
+        /// <summary>
+        /// The bow slapping down after a crest (called by <see cref="BoatController"/>): a wide sheet of
+        /// spray off both shoulders of the bow. The controller plays the sound.
+        /// </summary>
+        public void BowSlap(float power)
+        {
+            if (_boat == null || _boat.Model == null) return;
+            var model = _boat.Model;
+            Vector3 fwd = new Vector3(Mathf.Sin(model.Heading), 0f, Mathf.Cos(model.Heading));
+            Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
+            Vector3 bow = transform.position + fwd * bowOffset;
+            if (OceanSystem.Instance != null) bow.y = OceanSystem.Instance.HeightAt(bow);
+            float p = Mathf.Clamp(power * 1.15f, 0.4f, 1f);
+            BowBurst(bow, fwd, right, Mathf.Abs(model.Speed), p, false);
+            if (power > 0.5f) BowBurst(bow - fwd * 0.45f, fwd, right, Mathf.Abs(model.Speed) * 0.8f, p * 0.8f, false);
+            _sprayCooldown = Mathf.Max(_sprayCooldown, 0.25f);
+        }
+
+        private void BowBurst(Vector3 bow, Vector3 fwd, Vector3 right, float speed, float power, bool sound = true)
         {
             if (_spray == null) return;
             int perSide = Mathf.RoundToInt(Mathf.Lerp(6f, 16f, power));
@@ -341,7 +422,7 @@ namespace GodsRhythm.Game
                     _spray.Emit(p, 1);
                 }
             }
-            if (power > 0.55f) GameAudio.Play(GameAudio.Sfx.Splash, bow, 0.18f + power * 0.2f, Random.Range(1.15f, 1.4f));
+            if (sound && power > 0.55f) GameAudio.Play(GameAudio.Sfx.Splash, bow, 0.18f + power * 0.2f, Random.Range(1.15f, 1.4f));
         }
 
         /// <summary>A big splash both sides and a burst of churned foam (the boat landing after a hop).</summary>

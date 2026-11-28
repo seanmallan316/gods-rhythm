@@ -3,7 +3,8 @@ using UnityEngine;
 namespace GodsRhythm.Game
 {
     /// <summary>
-    /// The current objective, a small line top-left under the hearts, worked out from live world state:
+    /// The current objective, a small line top-left under the hearts. While <see cref="ChapterOne"/> is in
+    /// progress it follows the chapter's objective; otherwise it is worked out from live world state:
     /// Answer the Singing Stone, Grow the Song Plant, Free the husks (x/n), Free the wisps (x/n),
     /// Face the Grey Warden, Sail to the far island. Steps whose objects don't exist are skipped.
     /// A finished step flashes a tick before the next one slides in.
@@ -75,6 +76,15 @@ namespace GodsRhythm.Game
         /// <summary>Works out the first unfinished objective.</summary>
         private int Evaluate(out string text)
         {
+            // 0. Chapter One owns the quest line while it is being played (empty until it starts after the intro).
+            //    Its steps count from 1000 so each new objective reads as progress; when the chapter ends the
+            //    free-play steps below (0..6) take over without a tick.
+            if (ChapterOne.InProgress)
+            {
+                text = ChapterOne.Objective;
+                return 1000 + ChapterOne.ObjectiveIndex;
+            }
+
             // 1. The Singing Stone
             var stones = FindObjectsByType<SongStone>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             foreach (var st in stones)

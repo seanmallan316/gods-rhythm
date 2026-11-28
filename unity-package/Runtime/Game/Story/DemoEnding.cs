@@ -146,6 +146,7 @@ namespace GodsRhythm.Game
 
         private bool GoalsDone()
         {
+            if (ChapterOne.BlocksDemoEnding) return false; // the story is still being told
             bool anyWarden = false, wardenFreed = true;
             foreach (var g in FindObjectsByType<GreyWarden>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
@@ -172,6 +173,7 @@ namespace GodsRhythm.Game
         private static bool Calm()
         {
             if (DialogueBox.IsOpen || HUD.IsMenuOpen || GameOverScreen.Active || TitleScreen.Active) return false;
+            if (ChapterOne.CutscenePlaying) return false;
             var pc = PlayerController.Instance;
             if (pc == null || pc.Health == null || pc.Health.IsDead) return false;
             if (!pc.IsOnBoat && !pc.IsOnGround) return false;

@@ -231,4 +231,80 @@ float GR_SunGlitter(float2 p, float time, float3 normalWS, float3 halfDir, float
     return flash * pinpoint * life * aa;
 }
 
+// Breaking surf on a sloping beach (shading only; never moves vertices).
+//   s          vertical water depth / surf-zone depth: 0 at the waterline, 1 at the outer edge of the zone
+//   p          undisplaced world xz (m), for variation along the coast
+//   period     seconds between breakers of one set (two sets run half a period apart)
+//   crestWidth width of the white crest line, as a fraction of the zone
+//   trail      length of the fresh foam wash behind a breaker, as a fraction of the zone
+//   breakAt    where a swell line starts to break, as a fraction of the zone
+// Returns x = crest (solid white lip of a breaking wave / the edge of the run-up),
+//         y = wash (foam sheet left behind by the breaker, 0..1),
+//         z = face (the unbroken swell line just before it breaks, for a bright turquoise face),
+//         w = age of the wash (0 fresh, 1 old: thin lace).
+// Each breaker rolls in from the outer edge, slows as it climbs the beach, breaks, runs up to the
+// waterline as a thin bore, then its edge slides back (backwash) while its foam thins to lace.
+float4 GR_ShoreSurf(float s, float2 p, float time, float period, float crestWidth, float trail, float breakAt)
+{
+    float4 o = float4(0.0, 0.0, 0.0, 1.0);
+    // Slow variation along the coast: neighbouring stretches break at different moments (curved,
+    // peeling lines rather than rings that follow the depth contour exactly).
+    float alongN = GR_DetailNoiseD(p * 0.045).x;
+    float wob = GR_DetailNoiseD(p * 0.23 + 13.7).x;
+    s = max(s + (wob - 0.5) * 0.08, 0.0);
+    float invP = 1.0 / max(period, 0.5);
+    float w = max(crestWidth, 0.005);
+    float tr = max(trail, 0.01);
+    const float runEnd = 0.58; // fraction of the cycle spent rolling in; the rest is backwash
+
+    [unroll]
+    for (int k = 0; k < 2; k++)
+    {
+        float kf = (float)k;
+        float tau = frac(time * invP + kf * 0.5 + alongN * (0.7 + kf * 0.25));
+        float u = saturate(tau / runEnd);
+        // Position of the line: decelerates as it climbs the beach.
+        float frontRun = lerp(1.15, 0.03, 1.0 - (1.0 - u) * (1.0 - u));
+        float back = smoothstep(runEnd, 1.0, tau);
+        float front = frontRun + back * 0.2; // the edge slides back down the beach
+        // Has it broken yet (from the break point inwards)?
+        float brk = smoothstep(breakAt + 0.06, breakAt - 0.12, frontRun);
+        // A little lull in strength between sets.
+        float setStrength = lerp(0.75, 1.0, GR_DetailHash12(float2(floor(time * invP + kf * 0.5 + alongN * (0.7 + kf * 0.25)), kf * 7.0)));
+
+        float d = s - front; // > 0: offshore of the line (behind it), < 0: shoreward (ahead of it)
+
+        // Crest: sharp leading edge, softer trailing side; fades out as the run-up ends.
+        float wd = d < 0.0 ? w * 0.55 : w * 1.3;
+        float crestI = brk * (1.0 - smoothstep(runEnd - 0.06, runEnd + 0.08, tau)) * setStrength;
+        // The run-up bore at the very end is thinner and dimmer.
+        crestI *= lerp(0.65, 1.0, smoothstep(0.03, 0.25, frontRun));
+        float crest = crestI * exp(-(d * d) / (wd * wd));
+
+        // Face: the steepening swell before it breaks, just ahead of where the crest will be.
+        float faceI = (1.0 - brk) * saturate((1.15 - frontRun) * 4.0) * (1.0 - back);
+        float df = d + w;
+        float face = faceI * exp(-(df * df) / (w * w * 6.0));
+
+        // Wash: the foam sheet the breaker leaves behind it, only where it has already broken.
+        float behind = smoothstep(0.0, w * 0.6, d) * smoothstep(breakAt + 0.12, breakAt - 0.08, s);
+        float fresh = exp(-max(d, 0.0) / tr);
+        float sheetFade = 1.0 - back * 0.8;
+        // During the backwash the thin water between the sliding edge and the beach stays foamy too.
+        float runup = back * smoothstep(0.0, 0.08, front - s) * (1.0 - back) * 1.4;
+        float wash = (brk * behind * lerp(0.3, 1.0, fresh) * sheetFade + runup) * setStrength;
+        float age = saturate(max(1.0 - fresh, back));
+
+        o.x = max(o.x, crest);
+        o.z = max(o.z, face);
+        if (wash > o.y)
+        {
+            o.y = wash;
+            o.w = age;
+        }
+    }
+    o.y = saturate(o.y);
+    return o;
+}
+
 #endif // GODS_RHYTHM_WAVES_INCLUDED

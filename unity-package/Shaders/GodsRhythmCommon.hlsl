@@ -198,7 +198,86 @@ half3 GR_MixFog(half3 color, float fogFactor, float3 positionWS)
 {
     return MixFogColor(color, GR_FogColor(positionWS), fogFactor);
 }
+
+// Soft hemispheric ambient: URP's SH in the normal direction, averaged with an explicit sky / ground
+// hemisphere (SH straight up vs straight down) whose lower half is tinted by a warm ground bounce.
+half3 GR_HemiAmbient(half3 normalWS, half3 groundBounceTint)
+{
+    half3 shN = SampleSH(normalWS);
+    half3 shUp = SampleSH(half3(0.0h, 1.0h, 0.0h));
+    half3 shDown = SampleSH(half3(0.0h, -1.0h, 0.0h)) * groundBounceTint;
+    half t = (half)smoothstep(-1.0, 1.0, (float)normalWS.y);
+    return lerp(shN, lerp(shDown, shUp, t), 0.5h);
+}
 #endif
+
+// ---------------------------------------------------------------------------
+// Soft, semi-realistic shading helpers (the Toon shader's _ShadingStyle = 1 path, and the grass).
+// Pure maths: no material properties, so any shader can use them.
+// ---------------------------------------------------------------------------
+
+// Wrapped diffuse with a soft terminator: wrap 0 = Lambert, 1 = half-Lambert squared. Peak stays 1.
+half GR_WrapDiffuse(half ndl, half wrap)
+{
+    float w = saturate((float)wrap);
+    return (half)pow(saturate(((float)ndl + w) / (1.0 + w)), 1.0 + w);
+}
+
+// Shadow edge: softness 1 keeps URP's linear PCF penumbra, 0 tightens it with a smoothstep.
+half GR_SoftShadow(half atten, half softness)
+{
+    half a = saturate(atten);
+    return lerp(a * a * (3.0h - 2.0h * a), a, saturate(softness));
+}
+
+// Warm, saturated light where it turns into shade (the N.L terminator and shadow penumbrae), like light
+// scattering under skin, bark or leaves. Returns a multiplier for the direct light (luminance preserved).
+half3 GR_TerminatorTint(half ndl, half wrap, half shadow, half3 tintColor, half strength)
+{
+    float n = (float)ndl;
+    float w = (float)wrap;
+    float term = smoothstep(-w - 0.05, 0.0, n) * (1.0 - smoothstep(0.0, 0.35 + 0.3 * w, n));
+    float pen = 4.0 * (float)shadow * (1.0 - (float)shadow) * saturate((n + w) * 2.0);
+    half k = (half)saturate(term + pen) * saturate(strength);
+    half3 tc = tintColor / max(GR_Luminance(tintColor), 0.05h);
+    return lerp(half3(1.0h, 1.0h, 1.0h), tc, k);
+}
+
+// GGX specular (URP's DirectBRDFSpecular form), already multiplied by N.L and F0. Float maths so a
+// glancing highlight can't overflow half precision.
+half GR_GGXSpecular(half3 normalWS, half3 lightDirWS, half3 viewDirWS, half smoothness, half f0)
+{
+    float3 n = (float3)normalWS;
+    float3 l = (float3)lightDirWS;
+    float3 h = SafeNormalize(l + (float3)viewDirWS);
+    float nh = saturate(dot(n, h));
+    float lh = saturate(dot(l, h));
+    float pr = 1.0 - saturate((float)smoothness);
+    float r = max(pr * pr, 0.0078125);
+    float r2 = r * r;
+    float d = nh * nh * (r2 - 1.0) + 1.00001;
+    float specTerm = r2 / ((d * d) * max(0.1, lh * lh) * (r * 4.0 + 2.0));
+    return (half)(min(specTerm, 100.0) * (float)f0 * saturate(dot(n, l)));
+}
+
+// Schlick Fresnel.
+half GR_FresnelSchlick(half ndv, half f0)
+{
+    half x = 1.0h - saturate(ndv);
+    half x2 = x * x;
+    return f0 + (1.0h - f0) * (x2 * x2 * x);
+}
+
+// Cheap cavity term from screen-space derivatives of the interpolated normal: signed curvature (1/m),
+// negative in creases. Pass ddx/ddy of positionWS and of the (unnormalised) normal, taken OUTSIDE any
+// dynamic branch. Returns 0..1 occlusion (1 = deep crease or overhang), faded with distance.
+half GR_CavityOcclusion(float3 dpdx, float3 dpdy, float3 dndx, float3 dndy, half3 normalWS, float distanceToCamera)
+{
+    float curv = (dot(dndx, dpdx) + dot(dndy, dpdy)) / max(dot(dpdx, dpdx) + dot(dpdy, dpdy), 1e-6);
+    float concave = saturate(-curv * 0.6) * (1.0 - smoothstep(25.0, 60.0, distanceToCamera));
+    float under = saturate(-(float)normalWS.y);
+    return (half)saturate(concave * 0.7 + under * 0.4);
+}
 
 // Hand-painted value variation in ~[-1, 1]: slow world-space blotches plus a finer grain.
 // Breaks up large flat-coloured surfaces (ground, stone, wood) without any texture.

@@ -54,6 +54,23 @@ Shader "GodsRhythm/Toon"
         _EmissionMap ("Emission Map", 2D) = "white" {}
         [HDR] _EmissionColor ("Emission Colour", Color) = (0, 0, 0, 1)
 
+        [Header(Shading Style)]
+        _ShadingStyle ("Shading Style (0 = banded toon, 1 = soft realistic; blends between)", Range(0, 1)) = 0
+        _Wrap ("Soft: Wrap Lighting (0 = Lambert, 1 = half-Lambert squared)", Range(0, 1)) = 0.5
+        _TerminatorColor ("Soft: Terminator / Penumbra Warmth Colour", Color) = (1, 0.55, 0.38, 1)
+        _TerminatorStrength ("Soft: Terminator Warmth", Range(0, 1)) = 0.25
+        _ShadowSoftness ("Soft: Shadow Edge (0 = crisp, 1 = full PCF penumbra)", Range(0, 1)) = 0.6
+        _SoftAmbient ("Soft: Ambient (sky / ground + SH) Strength", Range(0, 2)) = 1
+        _GroundBounceColor ("Soft: Ground Bounce Tint", Color) = (1, 0.86, 0.68, 1)
+        _AOStrength ("Soft: SSAO Strength", Range(0, 1)) = 1
+        _CavityAO ("Soft: Procedural Cavity AO (creases, undersides)", Range(0, 1)) = 0.35
+        _Smoothness ("Soft: Smoothness (GGX)", Range(0, 1)) = 0.25
+        _Specular ("Soft: Specular Strength (x 4% F0)", Range(0, 2)) = 1
+        _FresnelSky ("Soft: Fresnel Sky Reflection", Range(0, 1)) = 0.35
+        _Translucency ("Soft: Translucency (back-lit leaves)", Range(0, 1)) = 0
+        _TranslucencyColor ("Soft: Translucency Colour", Color) = (1, 0.9, 0.45, 1)
+        _SoftRim ("Soft: Rim Strength (uses Rim Colour / Power)", Range(0, 1)) = 0.15
+
         [Header(Grading)]
         _Saturation ("Saturation", Range(0, 2)) = 1
 
@@ -128,6 +145,21 @@ Shader "GodsRhythm/Toon"
             half   _MossAmount;
             half   _MossThreshold;
             half4  _EmissionColor;
+            half   _ShadingStyle;
+            half   _Wrap;
+            half4  _TerminatorColor;
+            half   _TerminatorStrength;
+            half   _ShadowSoftness;
+            half   _SoftAmbient;
+            half4  _GroundBounceColor;
+            half   _AOStrength;
+            half   _CavityAO;
+            half   _Smoothness;
+            half   _Specular;
+            half   _FresnelSky;
+            half   _Translucency;
+            half4  _TranslucencyColor;
+            half   _SoftRim;
             half   _Saturation;
             half   _OutlineEnabled;
             half4  _OutlineColor;
@@ -216,6 +248,27 @@ Shader "GodsRhythm/Toon"
                 return light.color * atten * (albedo * band + _SpecColor.rgb * spec);
             }
 
+            // Soft contribution of one additional light: wrapped diffuse, smooth fall-off, GGX highlight.
+            half3 GR_SoftAdditionalLight(Light light, half3 albedo, half3 normalWS, half3 viewDirWS)
+            {
+                half ndl = dot(normalWS, light.direction);
+                half shadow = GR_SoftShadow(light.shadowAttenuation, _ShadowSoftness);
+                half3 radiance = light.color * (light.distanceAttenuation * shadow);
+                half3 c = albedo * radiance * GR_WrapDiffuse(ndl, _Wrap);
+                c += radiance * GR_GGXSpecular(normalWS, light.direction, viewDirWS, _Smoothness, 0.04h * _Specular);
+                return c;
+            }
+
+            // Additional light in the material's shading style (0 = toon, 1 = soft, blends in between).
+            half3 GR_StyledAdditionalLight(Light light, half3 albedo, half3 normalWS, half3 viewDirWS, half style)
+            {
+                half3 toon = half3(0.0h, 0.0h, 0.0h);
+                half3 soft = half3(0.0h, 0.0h, 0.0h);
+                if (style < 0.999h) toon = GR_ToonAdditionalLight(light, albedo, normalWS, viewDirWS);
+                if (style > 0.001h) soft = GR_SoftAdditionalLight(light, albedo, normalWS, viewDirWS);
+                return lerp(toon, soft, style);
+            }
+
             Varyings ToonVert(Attributes input)
             {
                 Varyings output = (Varyings)0;
@@ -241,9 +294,10 @@ Shader "GodsRhythm/Toon"
                 for (uint vi = 0u; vi < vCount; ++vi)
                 {
                     Light vl = GetAdditionalLight(vi, posInputs.positionWS);
-                    half vndl = saturate(dot(half3(normInputs.normalWS), vl.direction));
-                    half vband = GR_Band(vndl, _BandThreshold, _BandSoftness);
-                    vLight += vl.color * (vl.distanceAttenuation * vband);
+                    half vndlRaw = dot(half3(normInputs.normalWS), vl.direction);
+                    half vband = GR_Band(saturate(vndlRaw), _BandThreshold, _BandSoftness);
+                    half vsoft = GR_WrapDiffuse(vndlRaw, _Wrap);
+                    vLight += vl.color * (vl.distanceAttenuation * lerp(vband, vsoft, saturate(_ShadingStyle)));
                 }
                 output.vertexLight = vLight;
             #endif
@@ -267,6 +321,11 @@ Shader "GodsRhythm/Toon"
                     vertexTint *= 1.0h + paint * _PaintStrength * half3(1.0h, 0.92h, 0.78h);
                 }
                 half3 normalWS = half3(NormalizeNormalPerPixel(input.normalWS));
+                // Screen-space derivatives for the soft style's cavity term (taken here, outside any branch).
+                float3 cavDpdx = ddx(positionWS);
+                float3 cavDpdy = ddy(positionWS);
+                float3 cavDndx = ddx(input.normalWS);
+                float3 cavDndy = ddy(input.normalWS);
                 // Painterly brush strokes on flat ground: long streaks laid in one direction, like grass painted
                 // with a broad brush. Fades out on slopes and with distance (where it would just shimmer).
                 if (_Strokes > 0.001h)
@@ -328,46 +387,101 @@ Shader "GodsRhythm/Toon"
                 indirectAO = aoFactor.indirectAmbientOcclusion;
             #endif
 
-                // ---- Main light: banded diffuse (drifting cloud shadows dim the sun) ----
+                // Drifting cloud shadows dim the sun in both styles.
                 mainLight.shadowAttenuation *= GR_CloudShadowAt(positionWS);
-                half ndl = saturate(dot(normalWS, mainLight.direction));
-                half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation * directAO;
+                half style = saturate(_ShadingStyle);
+                half3 color = half3(0.0h, 0.0h, 0.0h);
 
-                half3 shadeCol = shadeAlbedo;
-                half3 litCol = albedo * mainLight.color;
-                half litBand = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
-                half3 color;
-                if (_UseSecondBand > 0.5h)
+                // ===== Style 0: banded toon (the original look, unchanged) =====
+                if (style < 0.999h)
                 {
-                    // shade below the lower threshold, mid band between, lit above the higher one
-                    half lo = min(_BandThreshold, _SecondBandThreshold);
-                    half hi = max(_BandThreshold, _SecondBandThreshold);
-                    half bandLo = GR_Band(lightAmount, lo, _BandSoftness);
-                    litBand = GR_Band(lightAmount, hi, _BandSoftness);
-                    half3 midCol = albedo * _SecondBandColor.rgb * mainLight.color;
-                    color = lerp(lerp(shadeCol, midCol, bandLo), litCol, litBand);
+                    half ndl = saturate(dot(normalWS, mainLight.direction));
+                    half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation * directAO;
+
+                    half3 shadeCol = shadeAlbedo;
+                    half3 litCol = albedo * mainLight.color;
+                    half litBand = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
+                    half3 toon;
+                    if (_UseSecondBand > 0.5h)
+                    {
+                        // shade below the lower threshold, mid band between, lit above the higher one
+                        half lo = min(_BandThreshold, _SecondBandThreshold);
+                        half hi = max(_BandThreshold, _SecondBandThreshold);
+                        half bandLo = GR_Band(lightAmount, lo, _BandSoftness);
+                        litBand = GR_Band(lightAmount, hi, _BandSoftness);
+                        half3 midCol = albedo * _SecondBandColor.rgb * mainLight.color;
+                        toon = lerp(lerp(shadeCol, midCol, bandLo), litCol, litBand);
+                    }
+                    else
+                    {
+                        toon = lerp(shadeCol, litCol, litBand);
+                    }
+
+                    // ---- Stepped Blinn-Phong highlight (lit band only) ----
+                    half3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
+                    half ndh = saturate(dot(normalWS, halfDir));
+                    half specMask = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * litBand;
+                    toon += _SpecColor.rgb * mainLight.color * specMask;
+
+                    // ---- Rim light, lit side only ----
+                    half fresnel = 1.0h - saturate(dot(normalWS, viewDirWS));
+                    half rim = GR_Band(PositivePow(fresnel, _RimPower), 0.5h, 0.05h) * _RimStrength * litBand;
+                    toon += _RimColor.rgb * mainLight.color * rim;
+                    // Sky fill on the shade side: a cool rim of skylight keeps dark sides from going flat.
+                    half skyRim = GR_Band(PositivePow(fresnel, 3.0h), 0.45h, 0.08h) * _SkyRim * (1.0h - litBand);
+                    toon += albedo * SampleSH(half3(0.0h, 1.0h, 0.0h)) * skyRim;
+
+                    // ---- Ambient (spherical harmonics) ----
+                    toon += albedo * SampleSH(normalWS) * (_AmbientStrength * indirectAO);
+                    color += toon * (1.0h - style);
                 }
-                else
+
+                // ===== Style 1: soft, semi-realistic (wrapped diffuse, GGX, hemispheric ambient, AO) =====
+                if (style > 0.001h)
                 {
-                    color = lerp(shadeCol, litCol, litBand);
+                    half ndlRaw = dot(normalWS, mainLight.direction);
+                    half ndv = saturate(dot(normalWS, viewDirWS));
+                    half aoDirect = lerp(1.0h, directAO, _AOStrength);
+                    half cavity = 1.0h - _CavityAO * GR_CavityOcclusion(cavDpdx, cavDpdy, cavDndx, cavDndy, normalWS,
+                        distance(positionWS, GetCameraPositionWS()));
+                    half aoIndirect = lerp(1.0h, indirectAO, _AOStrength) * cavity;
+                    half shadow = GR_SoftShadow(mainLight.shadowAttenuation, _ShadowSoftness);
+                    half3 radiance = mainLight.color * mainLight.distanceAttenuation;
+                    half f0 = 0.04h * _Specular;
+
+                    // ---- Direct sun: wrapped diffuse with a warm terminator, soft-edged shadows ----
+                    half3 tint = GR_TerminatorTint(ndlRaw, _Wrap, shadow, _TerminatorColor.rgb, _TerminatorStrength);
+                    half3 soft = albedo * radiance * (GR_WrapDiffuse(ndlRaw, _Wrap) * shadow * aoDirect) * tint;
+                    // ---- Soft GGX highlight ----
+                    soft += radiance * (GR_GGXSpecular(normalWS, mainLight.direction, viewDirWS, _Smoothness, f0) * shadow * aoDirect);
+
+                    // ---- Translucency: sun glowing through thin leaves when they are back-lit ----
+                    if (_Translucency > 0.001h)
+                    {
+                        float3 scatterDir = -(float3(mainLight.direction) + float3(normalWS) * 0.35);
+                        half back = (half)pow(saturate(dot(float3(viewDirWS), SafeNormalize(scatterDir))), 4.0);
+                        half thin = saturate(-ndlRaw * 0.5h + 0.5h) * 0.35h;
+                        half transShadow = lerp(mainLight.shadowAttenuation, 1.0h, 0.25h);
+                        soft += albedo * _TranslucencyColor.rgb * radiance * ((back + thin) * _Translucency * transShadow);
+                    }
+
+                    // ---- Sky / ground hemispheric ambient + SH, with SSAO and cavity occlusion ----
+                    half3 ambient = GR_HemiAmbient(normalWS, _GroundBounceColor.rgb);
+                    soft += albedo * ambient * (_SoftAmbient * aoIndirect);
+
+                    // ---- Fresnel sky reflection: grazing surfaces pick up the sky colour ----
+                    float pr = 1.0 - (float)_Smoothness;
+                    half surfaceReduction = (half)(1.0 / (pr * pr * pr * pr + 1.0));
+                    half3 skyRefl = SampleSH(reflect(-viewDirWS, normalWS));
+                    soft += skyRefl * (GR_FresnelSchlick(ndv, f0) * surfaceReduction * _FresnelSky * aoIndirect);
+
+                    // ---- Soft rim: a gentle sky / sun sheen on silhouettes ----
+                    half rimF = PositivePow(1.0h - ndv, _RimPower) * _SoftRim;
+                    half3 rimLight = SampleSH(half3(0.0h, 1.0h, 0.0h)) * 0.6h + radiance * (saturate(ndlRaw + 0.3h) * shadow * 0.4h);
+                    soft += (albedo * 0.5h + 0.5h) * _RimColor.rgb * rimLight * rimF;
+
+                    color += soft * style;
                 }
-
-                // ---- Stepped Blinn-Phong highlight (lit band only) ----
-                half3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
-                half ndh = saturate(dot(normalWS, halfDir));
-                half specMask = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * litBand;
-                color += _SpecColor.rgb * mainLight.color * specMask;
-
-                // ---- Rim light, lit side only ----
-                half fresnel = 1.0h - saturate(dot(normalWS, viewDirWS));
-                half rim = GR_Band(PositivePow(fresnel, _RimPower), 0.5h, 0.05h) * _RimStrength * litBand;
-                color += _RimColor.rgb * mainLight.color * rim;
-                // Sky fill on the shade side: a cool rim of skylight keeps dark sides from going flat.
-                half skyRim = GR_Band(PositivePow(fresnel, 3.0h), 0.45h, 0.08h) * _SkyRim * (1.0h - litBand);
-                color += albedo * SampleSH(half3(0.0h, 1.0h, 0.0h)) * skyRim;
-
-                // ---- Ambient (spherical harmonics) ----
-                color += albedo * SampleSH(normalWS) * (_AmbientStrength * indirectAO);
 
                 // ---- Additional lights ----
             #if defined(_ADDITIONAL_LIGHTS) || USE_FORWARD_PLUS || USE_CLUSTER_LIGHT_LOOP
@@ -378,13 +492,13 @@ Shader "GodsRhythm/Toon"
                 for (uint dirIndex = 0u; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
                 {
                     Light dirLight = GetAdditionalLight(dirIndex, positionWS, shadowMask);
-                    color += GR_ToonAdditionalLight(dirLight, albedo, normalWS, viewDirWS);
+                    color += GR_StyledAdditionalLight(dirLight, albedo, normalWS, viewDirWS, style);
                 }
                 #endif
 
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light addLight = GetAdditionalLight(lightIndex, positionWS, shadowMask);
-                    color += GR_ToonAdditionalLight(addLight, albedo, normalWS, viewDirWS);
+                    color += GR_StyledAdditionalLight(addLight, albedo, normalWS, viewDirWS, style);
                 LIGHT_LOOP_END
             #endif
 

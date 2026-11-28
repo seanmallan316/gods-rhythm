@@ -70,6 +70,23 @@ Shader "GodsRhythm/Ocean"
         _WhitecapThreshold ("Whitecap Threshold", Range(0, 1)) = 0.66
         _WhitecapSoftness ("Whitecap Softness", Range(0.001, 0.5)) = 0.12
         _FoamStreaks ("Wind Foam Streaks", Range(0, 1)) = 0.4
+
+        [Header(Lagoon Shallows)]
+        _LagoonColor ("Lagoon Turquoise", Color) = (0.36, 0.95, 0.86, 1)
+        _LagoonDepth ("Lagoon Depth (m, vertical)", Float) = 3.5
+        _LagoonStrength ("Lagoon Strength", Range(0, 1)) = 0.55
+
+        [Header(Breaking Surf)]
+        _Surf ("Breaking Surf Amount", Range(0, 1)) = 1
+        _SurfDepth ("Surf Zone Depth (m, vertical)", Float) = 2.2
+        _SurfPeriod ("Breaker Period (s)", Float) = 7
+        _SurfBreakDepth ("Break Point (fraction of zone)", Range(0.2, 1)) = 0.72
+        _SurfCrestWidth ("Crest Width (fraction of zone)", Range(0.01, 0.3)) = 0.07
+        _SurfTrail ("Foam Wash Length (fraction of zone)", Range(0.05, 1)) = 0.4
+        _SurfLaceScale ("Lace Cells per m", Float) = 1.6
+        _SurfLace ("Lingering Lace", Range(0, 1)) = 0.8
+        _SurfFaceColor ("Wave Face Colour", Color) = (0.45, 1.0, 0.88, 1)
+        _SurfFaceStrength ("Wave Face Strength", Range(0, 1)) = 0.45
     }
 
     SubShader
@@ -139,6 +156,19 @@ Shader "GodsRhythm/Ocean"
             half  _WhitecapThreshold;
             half  _WhitecapSoftness;
             half  _FoamStreaks;
+            half4 _LagoonColor;
+            float _LagoonDepth;
+            half  _LagoonStrength;
+            half  _Surf;
+            float _SurfDepth;
+            float _SurfPeriod;
+            float _SurfBreakDepth;
+            float _SurfCrestWidth;
+            float _SurfTrail;
+            float _SurfLaceScale;
+            half  _SurfLace;
+            half4 _SurfFaceColor;
+            half  _SurfFaceStrength;
         CBUFFER_END
 
         // Object space -> world space -> Gerstner displacement in world space.
@@ -258,6 +288,24 @@ Shader "GodsRhythm/Ocean"
                 {
                     depthDiff = 1e4;
                 }
+                // Vertical water depth below the resting surface (the seabed under this pixel). Unlike the
+                // view-ray thickness it doesn't grow at grazing angles, so the surf hugs the depth contours.
+                float floorDepth = 1e4;
+                if (depthDiff < 1e3)
+                {
+                    float3 sceneWS;
+                    if (unity_OrthoParams.w > 0.5)
+                    {
+                        float3 camFwd = -UNITY_MATRIX_V[2].xyz;
+                        sceneWS = positionWS + camFwd * depthDiff;
+                    }
+                    else
+                    {
+                        sceneWS = _WorldSpaceCameraPos + (positionWS - _WorldSpaceCameraPos) * (sceneEye / max(input.eyeDepth, 1e-4));
+                    }
+                    floorDepth = max((positionWS.y - wave.displacement.y) - sceneWS.y, 0.0);
+                }
+
                 half depth01 = (half)saturate(depthDiff / max(_DepthFade, 1e-3));
                 // Ease the shallow-to-deep blend so the lagoon colour hugs the coast instead of a hard ring.
                 depth01 = depth01 * depth01 * (3.0h - 2.0h * depth01);
@@ -265,6 +313,9 @@ Shader "GodsRhythm/Ocean"
                 // Broad, slow colour drift on the open sea (painted, never one flat blue).
                 float drift = GR_FBM(input.baseXZ * 0.012 + _Time.y * 0.004);
                 waterCol *= 0.9h + (half)drift * 0.2h;
+                // Lagoon: bright turquoise over shallow sand, by true vertical depth.
+                half lagoon = (half)(1.0 - smoothstep(0.0, max(_LagoonDepth, 0.01), floorDepth)) * _LagoonStrength;
+                waterCol = lerp(waterCol, _LagoonColor.rgb, lagoon);
                 // Light passing through the thin tops of the waves.
                 waterCol = lerp(waterCol, _ShallowColor.rgb * 1.05h, (half)(saturate(wave.height01 - 0.55) * 0.55));
 
@@ -362,6 +413,7 @@ Shader "GodsRhythm/Ocean"
                 float wash = frac(shore01 * 2.2 + t * 0.35 + wobble);       // travels towards the shore
                 float lineW = 0.16 * (1.0 - shore01);                        // bands thin out offshore
                 float bands = (1.0 - smoothstep(lineW, lineW + 0.06, wash)) * (1.0 - smoothstep(0.55, 1.0, shore01));
+                bands *= 1.0 - (float)_Surf * 0.85; // the breaking surf below replaces these simple bands
                 float shoreFoam = saturate(max(lip, bands * (0.35 + 0.65 * pattern)));
 
                 // Crests: only the sharpest crests, and only in drifting patches, so open water stays clean.
@@ -403,7 +455,34 @@ Shader "GodsRhythm/Ocean"
                 float capFade = 1.0 - saturate((input.eyeDepth - 140.0) / 260.0);
                 float caps = max(whitecap, trail) * capFade;
 
+                // ---- Breaking surf: white lines rolling up the beach, breaking, washing up and sliding
+                // back, leaving a lace of bubbles. Driven by vertical depth and a travelling phase.
+                float surfFoam = 0.0;
+                if (_Surf > 0.001h && floorDepth < _SurfDepth * 1.35)
+                {
+                    float sN = floorDepth / max(_SurfDepth, 0.05);
+                    float4 surf = GR_ShoreSurf(sN, baseXZ, _Time.y, _SurfPeriod, _SurfCrestWidth, _SurfTrail, _SurfBreakDepth);
+                    float surfFade = (float)_Surf * (1.0 - saturate((input.eyeDepth - 120.0) / 220.0));
+                    // Lace: a net of bubble lines; thick and filled when fresh, thin threads as it ages.
+                    float2 vorL = GR_Voronoi(baseXZ * _SurfLaceScale + warp * _FoamDistortion, t * 0.6);
+                    float laceW = lerp(0.55, 0.09, surf.w);
+                    // Analytic AA (no derivatives inside this branch): F2-F1 changes ~1 per cell.
+                    float laceAA = max(footprint * _SurfLaceScale * 1.5, 1e-3);
+                    float laceNet = 1.0 - smoothstep(laceW - laceAA, laceW + laceAA, vorL.y);
+                    float lingering = (float)_SurfLace * 0.32 * smoothstep(_SurfBreakDepth, 0.12, sN);
+                    float washAmt = max(surf.y, lingering);
+                    float washAge = surf.y >= lingering ? surf.w : 1.0;
+                    float lace = washAmt * lerp(laceNet, 1.0, (1.0 - washAge) * 0.6);
+                    lace = lerp(washAmt * 0.45, lace, distFade); // cells below a pixel: their average density
+                    float crest = surf.x * (0.82 + 0.18 * pattern);
+                    surfFoam = saturate(max(crest, lace)) * surfFade;
+                    // The unbroken wave face glows bright turquoise as it steepens over the sand.
+                    half faceAmt = (half)(surf.z * surfFade) * _SurfFaceStrength;
+                    color = lerp(color, _SurfFaceColor.rgb * lerp(_ShadowTint.rgb, mainLight.color, max(band, 0.5h)), faceAmt);
+                }
+
                 float foam = max(max(shoreFoam, crestFoam) * distFade, caps);
+                foam = max(foam, surfFoam);
                 half3 foamCol = _FoamColor.rgb * lerp(_ShadowTint.rgb, mainLight.color, max(band, 0.5h));
                 color = lerp(color, foamCol, (half)foam * _FoamColor.a);
 

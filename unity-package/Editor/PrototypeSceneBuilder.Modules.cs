@@ -43,5 +43,17 @@ namespace GodsRhythm.EditorTools
         static partial void BuildSea(IslandGenerator gen, Transform island, Mats m, GameObject systems);
         /// <summary>Meta: photo mode, accessibility, autosave icon, intro and ending.</summary>
         static partial void BuildMeta(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+
+        // ---- Round 4 modules
+        /// <summary>Breaking surf, spray on rocks, shoreline foam.</summary>
+        static partial void BuildSurf(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Tall cliffs behind the village, tropical plants, more palms.</summary>
+        static partial void BuildLandform(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Chapter one: story director, training ground, the abduction, the crew.</summary>
+        static partial void BuildStory(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>The Hush Fortress stealth stage.</summary>
+        static partial void BuildFortress(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Village architecture dressing (detailed huts, docks); runs after the village exists.</summary>
+        static partial void BuildArchitecture(IslandGenerator gen, Transform island, Mats m, GameObject systems);
     }
 }

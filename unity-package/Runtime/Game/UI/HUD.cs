@@ -24,7 +24,7 @@ namespace GodsRhythm.Game
         /// <summary>True while the pause menu itself is open.</summary>
         public static bool IsPaused => _paused;
         /// <summary>True while a full-screen sequence (photo mode, the intro, the demo ending) hides the HUD.</summary>
-        public static bool Hidden => PhotoMode.Active || IntroCutscene.Playing || DemoEnding.Playing;
+        public static bool Hidden => PhotoMode.Active || IntroCutscene.Playing || DemoEnding.Playing || ChapterOne.CutscenePlaying;
 
         private enum Page { Main, Settings, Controls }
 

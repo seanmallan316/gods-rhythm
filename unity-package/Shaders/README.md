@@ -95,10 +95,35 @@ Passes:
 | `_CrackStrength`, `_CrackScale`, `_CavityStrength` | 0.6, 0.3, 0.5 | Vertical crevices on walls (normal-weighted on the X and Z planes), ledge undersides and pockets darkened, plus a wet tide line near sea level |
 | `_MossColor`, `_MossAmount`, `_MossThreshold` | green, 0 (off), 0.6 | Moss on upward-facing surfaces (`normal.y` above the threshold, noise-broken) |
 
+### Shading style: banded toon or soft semi-realistic
+
+`_ShadingStyle` picks the lighting model. It is a float: values in between blend the two results (characters use 0.5).
+- **0 (default):** the banded toon look described above. Existing materials are unchanged until the style is raised.
+- **1:** soft, semi-realistic, Pixar-like lighting. In this style `_ShadeColor`, the bands, the stepped specular, the stepped rim and `_AmbientStrength` are not used. The albedo, paint, strokes, rock, moss, emission, caustics, fog, saturation and silence features work in both styles.
+
+The builder's Lighting module (`Editor/PrototypeSceneBuilder.Lighting.cs`) sets the world to style 1 and characters to 0.5.
+
+| Property (style 1) | Default | Notes |
+|---|---|---|
+| `_Wrap` | 0.5 | Wrapped diffuse `pow(saturate((NdotL + w) / (1 + w)), 1 + w)`. 0 = Lambert, 1 = half-Lambert squared. The terminator is soft and the peak stays 1. |
+| `_TerminatorColor`, `_TerminatorStrength` | warm orange, 0.25 | Saturated, luminance-preserving warmth where light turns to shade, at the N·L terminator and in shadow penumbrae (fakes subsurface scattering) |
+| `_ShadowSoftness` | 0.6 | 1 keeps URP's linear PCF penumbra and 0 tightens it with a smoothstep. The builder also sets the sun's soft-shadow quality to High. |
+| `_SoftAmbient`, `_GroundBounceColor` | 1, warm | Ambient = 50% `SampleSH(normal)` + 50% sky/ground hemisphere (SH straight up vs straight down, with the lower half tinted by the bounce colour) |
+| `_AOStrength` | 1 | How much URP SSAO applies: the indirect factor on ambient and reflection, the direct factor on sun and specular |
+| `_CavityAO` | 0.35 | Cheap procedural cavity on ambient only. It combines signed screen-space curvature of the interpolated normal (creases darken, fading out by ~60 m) and downward-facing undersides. Vertex alpha is the wind weight, so it is **not** used for AO. |
+| `_Smoothness`, `_Specular` | 0.25, 1 | GGX highlight in URP's `DirectBRDFSpecular` form, with F0 = 0.04 × `_Specular` |
+| `_FresnelSky` | 0.35 | Schlick Fresnel × `SampleSH(reflect)`: grazing surfaces pick up the sky tint, reduced on rough surfaces |
+| `_Translucency`, `_TranslucencyColor` | 0, yellow-green | Sun glowing through back-lit leaves (view-aligned scatter plus back-face wrap), mostly kept even in self-shadow |
+| `_SoftRim` | 0.15 | Smooth sky and sun sheen on silhouettes. It uses `_RimColor` and `_RimPower`. |
+
+The outline stays optional per material (`_OutlineEnabled`). The Lighting module turns it off on terrain, rock and foliage, and thins it to 0.5–0.6 px on world props.
+
+`GodsRhythm/Grass` has the same `_ShadingStyle`, `_Wrap`, `_ShadowSoftness`, `_SoftAmbient`, `_GroundBounceColor`, `_AOStrength`, `_Smoothness` and `_Specular` (blade sheen, scaled up the blade), and now reads SSAO. The shared maths lives in `GodsRhythmCommon.hlsl`: `GR_WrapDiffuse`, `GR_SoftShadow`, `GR_TerminatorTint`, `GR_GGXSpecular`, `GR_FresnelSchlick`, `GR_CavityOcclusion` and `GR_HemiAmbient`.
+
 Additional lights:
 - Per pixel (`_ADDITIONAL_LIGHTS`), with Forward+ supported through `LIGHT_LOOP_BEGIN/END`.
 - Per vertex (`_ADDITIONAL_LIGHTS_VERTEX`).
-- Light falls off in 4 stepped rings.
+- In the toon style, light falls off in 4 stepped rings. In the soft style it falls off smoothly, with wrapped diffuse and GGX.
 
 SSAO is applied through `_SCREEN_SPACE_OCCLUSION`.
 
