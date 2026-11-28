@@ -1,0 +1,353 @@
+// God's Rhythm - stylized toon ocean with Gerstner waves (shared with C# buoyancy).
+// Unity 6 / URP 17. SRP-Batcher compatible.
+// Rendered in the Transparent queue (opaque output, ZWrite On) so that the camera depth
+// texture it samples for shoreline foam / depth colour does not contain the water itself.
+Shader "GodsRhythm/Ocean"
+{
+    Properties
+    {
+        [Header(Water Colour)]
+        _ShallowColor ("Shallow Colour", Color) = (0.30, 0.88, 0.85, 1)
+        _DeepColor ("Deep Colour", Color) = (0.04, 0.32, 0.60, 1)
+        _DepthFade ("Depth Fade Distance (m)", Float) = 5
+        _ShadowTint ("Shadow / Shade Tint", Color) = (0.55, 0.62, 0.85, 1)
+        _BandThreshold ("Light Band Threshold", Range(0, 1)) = 0.35
+        _BandSoftness ("Light Band Softness", Range(0.001, 0.5)) = 0.05
+        _AmbientStrength ("Ambient (SH) Strength", Range(0, 2)) = 0.25
+
+        [Header(Sky Reflection)]
+        _HorizonColor ("Horizon / Sky Tint", Color) = (0.78, 0.92, 1.0, 1)
+        _FresnelPower ("Fresnel Power", Range(0.5, 10)) = 4
+        _HorizonStrength ("Horizon Tint Strength", Range(0, 1)) = 0.65
+
+        [Header(Toon Sun Highlight)]
+        [HDR] _SpecColor ("Highlight Colour", Color) = (1.4, 1.35, 1.2, 1)
+        _SpecSize ("Highlight Size", Range(0, 0.2)) = 0.012
+        _SpecSoftness ("Highlight Softness", Range(0.0005, 0.05)) = 0.003
+
+        [Header(Foam)]
+        _FoamColor ("Foam Colour (alpha = opacity)", Color) = (1, 1, 1, 1)
+        _ShoreFoamWidth ("Shore Foam Width (m)", Float) = 1.5
+        _CrestFoamThreshold ("Crest Foam Threshold", Range(0, 1)) = 0.72
+        _CrestFoamSoftness ("Crest Foam Softness", Range(0.001, 0.5)) = 0.08
+        _CrestFoamCoverage ("Crest Foam Coverage", Range(0, 1)) = 0.75
+        _FoamScale ("Foam Pattern Scale (cells per m)", Float) = 0.6
+        _FoamSpeed ("Foam Animation Speed", Float) = 0.8
+        _FoamDistortion ("Foam Swirl Distortion", Range(0, 3)) = 1.2
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "RenderType" = "Transparent"
+            "RenderPipeline" = "UniversalPipeline"
+            "Queue" = "Transparent"
+            "IgnoreProjector" = "True"
+        }
+        LOD 300
+
+        HLSLINCLUDE
+        // Tell URP's shadow code this surface is drawn after opaques (no screen-space shadow texture lookups).
+        #define _SURFACE_TYPE_TRANSPARENT 1
+
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+        #include "GodsRhythmCommon.hlsl"
+        #include "GodsRhythmWaves.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _ShallowColor;
+            half4 _DeepColor;
+            float _DepthFade;
+            half4 _ShadowTint;
+            half  _BandThreshold;
+            half  _BandSoftness;
+            half  _AmbientStrength;
+            half4 _HorizonColor;
+            half  _FresnelPower;
+            half  _HorizonStrength;
+            half4 _SpecColor;
+            half  _SpecSize;
+            half  _SpecSoftness;
+            half4 _FoamColor;
+            float _ShoreFoamWidth;
+            half  _CrestFoamThreshold;
+            half  _CrestFoamSoftness;
+            half  _CrestFoamCoverage;
+            float _FoamScale;
+            float _FoamSpeed;
+            float _FoamDistortion;
+        CBUFFER_END
+
+        // Object space -> world space -> Gerstner displacement in world space.
+        float3 GR_OceanDisplacedPositionWS(float3 positionOS, out float2 baseXZ)
+        {
+            float3 positionWS = TransformObjectToWorld(positionOS);
+            baseXZ = positionWS.xz;
+            return positionWS + GR_GerstnerDisplacement(positionWS);
+        }
+        ENDHLSL
+
+        // -------------------------------------------------------------------
+        // Pass 1: toon water
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "ForwardOcean"
+            Tags { "LightMode" = "UniversalForward" }
+
+            Cull Back
+            ZWrite On
+            ZTest LEqual
+            Blend Off
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex OceanVert
+            #pragma fragment OceanFrag
+
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0; // displaced
+                float2 baseXZ     : TEXCOORD1; // undisplaced world xz (wave parameter)
+                float  eyeDepth   : TEXCOORD2;
+                float  fogFactor  : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            // Eye-space depth of the opaque scene behind this pixel (perspective or orthographic).
+            float GR_SceneEyeDepth(float rawDepth)
+            {
+                if (unity_OrthoParams.w > 0.5)
+                {
+                #if UNITY_REVERSED_Z
+                    rawDepth = 1.0 - rawDepth;
+                #endif
+                    return lerp(_ProjectionParams.y, _ProjectionParams.z, rawDepth);
+                }
+                return LinearEyeDepth(rawDepth, _ZBufferParams);
+            }
+
+            Varyings OceanVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+                float2 baseXZ;
+                float3 positionWS = GR_OceanDisplacedPositionWS(input.positionOS.xyz, baseXZ);
+                output.positionWS = positionWS;
+                output.baseXZ = baseXZ;
+                output.positionCS = TransformWorldToHClip(positionWS);
+                output.eyeDepth = -TransformWorldToView(positionWS).z;
+                output.fogFactor = ComputeFogFactor(output.positionCS.z);
+                return output;
+            }
+
+            half4 OceanFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                float3 positionWS = input.positionWS;
+                // Per-pixel analytic normal / crest data from the undisplaced position.
+                GRWaveSample wave = GR_SampleWaves(float3(input.baseXZ.x, 0.0, input.baseXZ.y));
+                half3 normalWS = half3(wave.normal);
+                half3 viewDirWS = GetWorldSpaceNormalizeViewDir(positionWS);
+                float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
+
+                // ---- Depth difference (water thickness along the view ray) ----
+                float sceneEye = GR_SceneEyeDepth(SampleSceneDepth(screenUV));
+                float depthDiff = sceneEye - input.eyeDepth;
+                // Negative = no valid scene depth (e.g. depth texture missing on a non-reversed-Z API): treat as open sea.
+                if (depthDiff < 0.0)
+                {
+                    depthDiff = 1e4;
+                }
+                half depth01 = (half)saturate(depthDiff / max(_DepthFade, 1e-3));
+                half3 waterCol = lerp(_ShallowColor.rgb, _DeepColor.rgb, depth01);
+
+                // ---- Main light, banded ----
+                float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
+                Light mainLight = GetMainLight(shadowCoord, positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
+                half ndl = saturate(dot(normalWS, mainLight.direction));
+                half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
+                half band = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
+                half3 lightTint = lerp(_ShadowTint.rgb, mainLight.color, band);
+
+                half3 color = waterCol * lightTint;
+                color += waterCol * SampleSH(normalWS) * _AmbientStrength;
+
+                // ---- Fresnel sky tint ----
+                half fresnel = PositivePow(1.0h - saturate(dot(normalWS, viewDirWS)), _FresnelPower) * _HorizonStrength;
+                color = lerp(color, _HorizonColor.rgb * lerp(_ShadowTint.rgb, half3(1.0h, 1.0h, 1.0h), band), saturate(fresnel));
+
+                // ---- Stepped sun highlight ----
+                half3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
+                half ndh = saturate(dot(normalWS, halfDir));
+                half spec = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
+                color += _SpecColor.rgb * mainLight.color * spec;
+
+                // ---- Foam ----
+                float t = _Time.y * _FoamSpeed;
+                float2 foamUV = input.baseXZ * _FoamScale;
+                // Swirl: warp the cell lattice with slow value noise so the cells curl like hand-drawn foam.
+                float2 warp = float2(GR_ValueNoise(foamUV * 0.35 + float2(t * 0.11, 0.0)),
+                                     GR_ValueNoise(foamUV * 0.35 + float2(5.2, 1.3 - t * 0.09))) - 0.5;
+                float2 vor = GR_Voronoi(foamUV + warp * _FoamDistortion, t);
+                // 0 on cell borders, 1 in cell centres. Foam fills from the borders inwards as "amount" rises.
+                float pattern = saturate(vor.y * 2.0);
+                float aa = max(fwidth(pattern), 1e-4);
+
+                float shoreAmount = 1.0 - saturate(depthDiff / max(_ShoreFoamWidth, 1e-3));
+                shoreAmount = saturate(shoreAmount * 1.15);
+                float crestMetric = max(wave.height01, saturate(1.0 - wave.jacobian));
+                float crestAmount = GR_Band((half)crestMetric, _CrestFoamThreshold, _CrestFoamSoftness) * _CrestFoamCoverage;
+                float foamAmount = max(shoreAmount, crestAmount);
+
+                float foam = 1.0 - smoothstep(foamAmount - aa, foamAmount + aa, pattern);
+                foam *= saturate(foamAmount * 20.0); // no stray border lines where there is no foam
+                half3 foamCol = _FoamColor.rgb * lerp(_ShadowTint.rgb, mainLight.color, max(band, 0.5h));
+                color = lerp(color, foamCol, (half)foam * _FoamColor.a);
+
+                // ---- Fog, then the silence mechanic ----
+                color = MixFog(color, input.fogFactor);
+                color = GR_ApplySilence(color);
+                return half4(color, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        // -------------------------------------------------------------------
+        // Pass 2: depth only (used only if the material is moved into the opaque queue range)
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+
+            ZWrite On
+            ColorMask R
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex OceanDepthVert
+            #pragma fragment OceanDepthFrag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings OceanDepthVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                float2 baseXZ;
+                float3 positionWS = GR_OceanDisplacedPositionWS(input.positionOS.xyz, baseXZ);
+                output.positionCS = TransformWorldToHClip(positionWS);
+                return output;
+            }
+
+            half OceanDepthFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        // -------------------------------------------------------------------
+        // Pass 3: depth + normals (same caveat as DepthOnly)
+        // -------------------------------------------------------------------
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex OceanDepthNormalsVert
+            #pragma fragment OceanDepthNormalsFrag
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 baseXZ     : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings OceanDepthNormalsVert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                float2 baseXZ;
+                float3 positionWS = GR_OceanDisplacedPositionWS(input.positionOS.xyz, baseXZ);
+                output.positionCS = TransformWorldToHClip(positionWS);
+                output.baseXZ = baseXZ;
+                return output;
+            }
+
+            half4 OceanDepthNormalsFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                float3 normalWS = GR_SampleWaves(float3(input.baseXZ.x, 0.0, input.baseXZ.y)).normal;
+            #if defined(_GBUFFER_NORMALS_OCT)
+                float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
+                float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
+                half3 packedNormalWS = half3(PackFloat2To888(remappedOctNormalWS));
+                return half4(packedNormalWS, 0.0h);
+            #else
+                return half4(half3(normalWS), 0.0h);
+            #endif
+            }
+            ENDHLSL
+        }
+    }
+
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}

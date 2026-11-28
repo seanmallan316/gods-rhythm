@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compile-only check of the Unity scripts outside Unity, against UnityEngine reference
+    assemblies (NuGet UnityEngine.Modules) plus small stubs for packages/editor APIs.
+    Usage: dotnet build -p:UnityRef=<folder with UnityEngine.*.dll> [-p:InputMode=legacy]
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UnityRef Condition="'$(UnityRef)'==''">/tmp/claude-0/-home-user/781181ea-fab8-5a68-a3ff-4a0ac7585451/scratchpad/unityref/mods/lib/netstandard2.0</UnityRef>
+    <DefineConstants Condition="'$(InputMode)'=='legacy'">UNITY_EDITOR;GR_URP;ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
+    <DefineConstants Condition="'$(InputMode)'!='legacy'">UNITY_EDITOR;GR_URP;GR_INPUT_SYSTEM;ENABLE_INPUT_SYSTEM</DefineConstants>
+    <NoWarn>CS0649;CS0414;CS0169;CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity-package/Runtime/**/*.cs" />
+    <Compile Include="../../unity-package/Editor/**/*.cs" />
+    <Compile Include="Stubs/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityRef)/UnityEngine.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.CoreModule.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.PhysicsModule.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.AudioModule.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.IMGUIModule.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.TextRenderingModule.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.InputLegacyModule.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.AnimationModule.dll" />
+    <Reference Include="$(UnityRef)/UnityEngine.ParticleSystemModule.dll" />
+  </ItemGroup>
+</Project>

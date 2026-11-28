@@ -1,0 +1,21 @@
+{
+    "name": "GodsRhythm.Editor",
+    "rootNamespace": "GodsRhythm.EditorTools",
+    "references": [
+        "GodsRhythm.Core",
+        "GodsRhythm.Game",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        { "name": "com.unity.render-pipelines.universal", "expression": "14.0.0", "define": "GR_URP" }
+    ],
+    "noEngineReferences": false
+}

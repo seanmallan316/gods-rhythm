@@ -11,6 +11,7 @@ Shader "GodsRhythm/Toon"
         _BandThreshold ("Band Threshold", Range(0, 1)) = 0.5
         _BandSoftness ("Band Softness", Range(0.001, 0.5)) = 0.03
         _AmbientStrength ("Ambient (SH) Strength", Range(0, 2)) = 0.4
+        [ToggleUI] _UseVertexColor ("Use Vertex Colour (tints base + shade)", Float) = 0
 
         [Header(Optional Mid Band)]
         [ToggleUI] _UseSecondBand ("Use Second Band", Float) = 0
@@ -46,7 +47,6 @@ Shader "GodsRhythm/Toon"
         {
             "RenderType" = "Opaque"
             "RenderPipeline" = "UniversalPipeline"
-            "UniversalMaterialType" = "Unlit"
             "Queue" = "Geometry"
         }
         LOD 300
@@ -77,6 +77,7 @@ Shader "GodsRhythm/Toon"
             half   _BandThreshold;
             half   _BandSoftness;
             half   _AmbientStrength;
+            half   _UseVertexColor;
             half   _UseSecondBand;
             half   _SecondBandThreshold;
             half4  _SecondBandColor;
@@ -127,12 +128,14 @@ Shader "GodsRhythm/Toon"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
+                half4  color      : COLOR; // Unity supplies white when the mesh has no vertex colours
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionCS   : SV_POSITION;
+                half4  vertexColor  : COLOR;
                 float2 uv           : TEXCOORD0;
                 float3 positionWS   : TEXCOORD1;
                 float3 normalWS     : TEXCOORD2;
@@ -181,6 +184,7 @@ Shader "GodsRhythm/Toon"
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = normInputs.normalWS;
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.vertexColor = input.color;
                 output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
 
             #if defined(_ADDITIONAL_LIGHTS_VERTEX)
@@ -204,7 +208,9 @@ Shader "GodsRhythm/Toon"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
                 half4 baseTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
-                half3 albedo = baseTex.rgb * _BaseColor.rgb;
+                // Optional vertex-colour tint (procedural island grass/sand/rock bands).
+                half3 vertexTint = lerp(half3(1.0h, 1.0h, 1.0h), input.vertexColor.rgb, saturate(_UseVertexColor));
+                half3 albedo = baseTex.rgb * _BaseColor.rgb * vertexTint;
 
                 float3 positionWS = input.positionWS;
                 half3 normalWS = half3(NormalizeNormalPerPixel(input.normalWS));
@@ -236,7 +242,7 @@ Shader "GodsRhythm/Toon"
                 half ndl = saturate(dot(normalWS, mainLight.direction));
                 half lightAmount = ndl * mainLight.shadowAttenuation * mainLight.distanceAttenuation * directAO;
 
-                half3 shadeCol = baseTex.rgb * _ShadeColor.rgb;
+                half3 shadeCol = baseTex.rgb * _ShadeColor.rgb * vertexTint;
                 half3 litCol = albedo * mainLight.color;
                 half litBand = GR_Band(lightAmount, _BandThreshold, _BandSoftness);
                 half3 color;
@@ -293,8 +299,8 @@ Shader "GodsRhythm/Toon"
             #endif
 
                 // ---- Emission ----
-                float2 emissionUV = input.uv * _EmissionMap_ST.xy + _EmissionMap_ST.zw;
-                color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, emissionUV).rgb * _EmissionColor.rgb;
+                // Emission shares the Base Map tiling/offset (input.uv is already transformed).
+                color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb * _EmissionColor.rgb;
 
                 // ---- Fog, then grading: material saturation, then global silence ----
                 color = MixFog(color, inputData.fogCoord);

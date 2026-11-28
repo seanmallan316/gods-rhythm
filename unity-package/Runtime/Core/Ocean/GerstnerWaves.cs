@@ -67,11 +67,12 @@ namespace GodsRhythm.Core.Ocean
             for (int i = 0; i < MaxWaves; i++)
             {
                 var wv = Waves[i];
-                if (wv.Amplitude <= 0f || wv.Wavelength <= 0f) continue;
+                if (wv.Amplitude <= 0f) continue;
+                // Same guards as GodsRhythmWaves.hlsl: zero direction -> (1, 0), wavelength >= 0.001.
                 float len = (float)Math.Sqrt(wv.DirX * wv.DirX + wv.DirZ * wv.DirZ);
-                if (len < 1e-6f) continue;
-                float ddx = wv.DirX / len, ddz = wv.DirZ / len;
-                float k = 2f * (float)Math.PI / wv.Wavelength;
+                float ddx = 1f, ddz = 0f;
+                if (len >= 1e-6f) { ddx = wv.DirX / len; ddz = wv.DirZ / len; }
+                float k = 2f * (float)Math.PI / Math.Max(wv.Wavelength, 0.001f);
                 float w = (float)Math.Sqrt(G * k);
                 float f = k * (ddx * x + ddz * z) - w * t + wv.Phase;
                 float a = wv.Amplitude * AmplitudeScale;
