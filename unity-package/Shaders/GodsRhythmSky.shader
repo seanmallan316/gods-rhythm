@@ -27,6 +27,12 @@ Shader "GodsRhythm/SkyGradient"
         _CloudScale ("Cloud Scale", Range(0.1, 10)) = 1.6
         _CloudSpeed ("Cloud Speed", Range(0, 1)) = 0.012
         _CloudStretch ("Cloud Horizontal Stretch", Range(1, 6)) = 2.5
+        _CloudPuff ("Cloud Puffiness (domain warp)", Range(0, 2)) = 0.9
+        _CloudLining ("Silver Lining Strength", Range(0, 2)) = 0.6
+
+        [Header(Horizon Cloud Bank)]
+        _BankHeight ("Bank Height", Range(0, 0.3)) = 0.09
+        _BankStrength ("Bank Opacity", Range(0, 1)) = 0.85
     }
 
     SubShader
@@ -72,6 +78,10 @@ Shader "GodsRhythm/SkyGradient"
                 float  _CloudScale;
                 float  _CloudSpeed;
                 float  _CloudStretch;
+                float  _CloudPuff;
+                half   _CloudLining;
+                float  _BankHeight;
+                half   _BankStrength;
             CBUFFER_END
 
             struct Attributes
@@ -127,27 +137,56 @@ Shader "GodsRhythm/SkyGradient"
                 float3 sunDir = GR_SunDirection();
                 float sd = dot(dir, sunDir);              // 1 at the sun centre
                 float distFromSun = 1.0 - sd;              // 0 at the centre
+                // Soft, natural glow: a tight bright core plus a wide gentle bloom (hard toon rings read as a target).
                 float haloRaw = saturate(1.0 - distFromSun / max(_SunHaloSize, 1e-4));
-                half halo = (GR_Band((half)haloRaw, 0.25h, 0.02h) + GR_Band((half)haloRaw, 0.65h, 0.02h)) * 0.5h;
+                half halo = (half)(pow(haloRaw, 6.0) * 0.8 + pow(haloRaw, 2.0) * 0.25);
                 float discEdge = max(_SunSoftness, 1e-5);
                 half disc = (half)(1.0 - smoothstep(_SunSize - discEdge, _SunSize + discEdge, distFromSun));
                 half aboveHorizon = (half)saturate(y * 40.0 + 1.0); // hide the disc below the horizon line
 
-                // ---- Procedural cloud bands ----
+                // ---- Puffy cumulus layer ----
+                // Domain-warped FBM gives rounded, billowing shapes; a second sample offset towards the sun
+                // tells which side of each puff faces the light (density falling towards the sun = lit),
+                // which gives two-tone toon volume: bright tops, cool shaded undersides, silver linings.
                 half cloudMask = 0.0h;
                 half3 cloudCol = _CloudColor.rgb;
                 if (y > 0.0)
                 {
-                    // Project onto a virtual cloud plane; +0.12 keeps the horizon from exploding.
-                    float2 uv = dir.xz / (y + 0.12) * _CloudScale * 0.25;
-                    uv.y *= _CloudStretch;            // flatten into horizontal streaks
+                    // Project onto a virtual cloud plane; +0.1 keeps the horizon from exploding.
+                    float2 uv = dir.xz / (y + 0.1) * _CloudScale * 0.22;
+                    uv.y *= _CloudStretch * 0.6;
                     uv += float2(_Time.y * _CloudSpeed, _Time.y * _CloudSpeed * 0.3);
-                    float n = GR_FBM(uv);
+                    float2 warp = float2(GR_FBM(uv * 0.5 + 3.1), GR_FBM(uv * 0.5 - 7.7)) - 0.5;
+                    float2 wuv = uv + warp * _CloudPuff;
+                    float n = GR_FBM(wuv) + (GR_ValueNoise(wuv * 4.3) - 0.5) * 0.07; // small billows on the edges
                     half threshold = 1.0h - _CloudCoverage;
                     cloudMask = GR_Band((half)n, threshold, _CloudSoftness);
-                    half core = GR_Band((half)n, threshold + 0.07h, _CloudSoftness);
-                    cloudCol = lerp(_CloudShadeColor.rgb, _CloudColor.rgb, core);
-                    cloudMask *= (half)saturate(y * 6.0);   // fade out towards the horizon
+
+                    float2 toSun = sunDir.xz / max(length(sunDir.xz), 1e-3);
+                    float nSun = GR_FBM(wuv + toSun * 0.07);
+                    half lit = GR_Band((half)(n - nSun), -0.005h, 0.012h);
+                    half depth = GR_Band((half)n, threshold + 0.12h, 0.04h);       // thick cores are darker below
+                    half3 shade = lerp(_CloudShadeColor.rgb, _CloudShadeColor.rgb * 0.88h, depth);
+                    cloudCol = lerp(shade, _CloudColor.rgb, lit);
+                    // Silver lining: the thin rims of puffs glow when they sit near the sun.
+                    half rim = cloudMask * (1.0h - GR_Band((half)n, threshold + 0.03h, _CloudSoftness));
+                    cloudCol += _SunColor.rgb * rim * _CloudLining * (half)pow(saturate(sd), 12.0);
+                    cloudMask *= (half)saturate(y * 7.0);   // fade into the haze towards the horizon
+                }
+
+                // ---- Distant cloud bank sitting on the horizon ----
+                {
+                    // Noise sampled around a circle (not on the raw angle) so the bank has no seam where
+                    // the angle wraps from +180 to -180 degrees.
+                    float2 ring = normalize(dir.xz + 1e-5);
+                    float ridge = GR_FBM(ring * 2.2 + 11.0) * 0.75 + GR_FBM(ring * 7.0 + 4.1) * 0.25;
+                    float top = _BankHeight * smoothstep(0.32, 0.7, ridge);
+                    // The base melts into the haze (a hard cut showed as a straight line from high viewpoints).
+                    half bank = GR_Band((half)(top - y), 0.0h, 0.002h) * (half)smoothstep(-0.04, 0.012, y) * (half)(top > 0.004);
+                    half bankLit = (half)saturate(y / max(top, 1e-3));       // lit crowns, hazy bases
+                    half3 bankCol = lerp(lerp(_HorizonColor.rgb, _CloudShadeColor.rgb, 0.6h), _CloudColor.rgb, bankLit * bankLit);
+                    bankCol += _SunColor.rgb * 0.15h * (half)pow(saturate(sd), 6.0);
+                    color = lerp(color, bankCol, bank * _BankStrength);
                 }
 
                 color += _SunColor.rgb * halo * _SunHaloStrength * aboveHorizon * (1.0h - cloudMask * 0.6h);

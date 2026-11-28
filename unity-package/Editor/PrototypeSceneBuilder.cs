@@ -69,6 +69,7 @@ namespace GodsRhythm.EditorTools
             EnsureFolder(Root + "/Meshes", "Generated");
             _rng = new System.Random(1234);
             _meshCount = 0;
+            _smokeMesh = null;
             Clear.Clear();
 
             var m = new Mats();
@@ -225,7 +226,7 @@ namespace GodsRhythm.EditorTools
         private sealed class Mats
         {
             public readonly Material Island, Skin, Tunic, Hair, Scarf, Eye, Wood, WoodDark, Sail, Stone, Husk, Leaf, LeafGrey, Roof, Glow, Ocean, Sky, Sign;
-            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature, Petal, Spray;
+            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature, Petal, Spray, Smoke, Cloth;
             public readonly Material[] Butterfly;
 
             public Mats()
@@ -237,6 +238,8 @@ namespace GodsRhythm.EditorTools
                 SetFloat(Island, "_RimStrength", 0f);
                 SetFloat(Island, "_AmbientStrength", 0.22f); // the lit band is already at full sun
                 SetFloat(Island, "_Caustics", 1f);
+                SetFloat(Island, "_Strokes", 0.16f);
+                SetFloat(Island, "_SkyRim", 0f);
                 Paint(Island, 0.14f, 0.05f);
 
                 Skin = Toon("Skin", new Color(0.98f, 0.80f, 0.66f));
@@ -300,6 +303,13 @@ namespace GodsRhythm.EditorTools
                 SetColor(Petal, "_ShadeColor", new Color(0.86f, 0.56f, 0.76f));
                 Spray = Toon("Spray", new Color(0.97f, 0.99f, 1f), outline: false);
                 SetColor(Spray, "_ShadeColor", new Color(0.78f, 0.86f, 0.95f));
+                Smoke = Toon("Smoke", new Color(0.93f, 0.93f, 0.95f), outline: false);
+                SetColor(Smoke, "_ShadeColor", new Color(0.72f, 0.74f, 0.84f));
+                SetFloat(Smoke, "_BandSoftness", 0.12f);
+                Cloth = Toon("Cloth", Color.white, vertexColor: true, outline: false);
+                SetColor(Cloth, "_ShadeColor", new Color(0.7f, 0.7f, 0.84f));
+                SetFloat(Cloth, "_WindAmount", 0.3f);
+                SetFloat(Cloth, "_WindSpeed", 3.2f);
                 Butterfly = new Material[3];
                 for (int i = 0; i < 3; i++)
                 {
@@ -334,6 +344,17 @@ namespace GodsRhythm.EditorTools
                 SetColor(Sky, "_TopColor", new Color(0.20f, 0.47f, 0.92f));
                 SetColor(Sky, "_HorizonColor", new Color(0.80f, 0.90f, 1f));
                 SetColor(Sky, "_BottomColor", new Color(0.60f, 0.76f, 0.92f));
+                SetColor(Sky, "_CloudShadeColor", new Color(0.70f, 0.77f, 0.92f));
+                SetFloat(Sky, "_CloudCoverage", 0.44f);
+                SetFloat(Sky, "_CloudScale", 1.25f);
+                SetFloat(Sky, "_CloudSoftness", 0.012f);
+                SetFloat(Sky, "_CloudPuff", 1.0f);
+                SetFloat(Sky, "_BankHeight", 0.075f);
+                SetColor(Sky, "_SunColor", new Color(3.2f, 2.9f, 2.3f)); // HDR, so bloom gives it a natural glare
+                SetFloat(Sky, "_SunSize", 0.0018f);
+                SetFloat(Sky, "_SunHaloSize", 0.12f);
+                SetFloat(Sky, "_SunHaloStrength", 0.22f);
+                SetFloat(Sky, "_CloudLining", 0.3f); // the HDR sun makes linings glow; keep them a rim, not a flare
 
                 Text = Make("WorldText", "GodsRhythm/WorldText", "GUI/Text Shader", new Color(1f, 0.98f, 0.9f));
                 var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -349,6 +370,7 @@ namespace GodsRhythm.EditorTools
                 SetColor(mat, "_OutlineColor", Color.Lerp(c * 0.25f, new Color(0.06f, 0.05f, 0.08f), 0.55f));
                 SetFloat(mat, "_OutlineWidth", 1.3f);
                 SetFloat(mat, "_RimStrength", 0.25f);
+                SetFloat(mat, "_SkyRim", 0.3f);
                 SetFloat(mat, "_BandSoftness", 0.04f);
                 // No plastic highlights by default (they read as glossy "eyes" on round foliage).
                 SetColor(mat, "_SpecColor", Color.black);
@@ -472,6 +494,105 @@ namespace GodsRhythm.EditorTools
             // A low fence around the village edge.
             BuildFence(gen, island, parent, m, new Vector2(-15f, -31f), new Vector2(-7f, -35.5f));
             BuildFence(gen, island, parent, m, new Vector2(9.5f, -35.5f), new Vector2(13f, -29f));
+            BuildVillageProps(gen, island, parent, m);
+        }
+
+        private static Mesh _smokeMesh;
+
+        private static void ChimneySmoke(Transform hut, Vector3 localTop, Mats m)
+        {
+            if (_smokeMesh == null) _smokeMesh = SaveMesh(PM.Blob(3f, Color.white, Color.white, 0.22f, 1).ToMesh("SmokePuff"), "SmokePuff");
+            var ps = new GameObject("Chimney Smoke").AddComponent<ParticleSystem>();
+            ps.transform.SetParent(hut, false);
+            ps.transform.localPosition = localTop;
+            ps.transform.rotation = Quaternion.Euler(-90f, 0f, 0f); // emit upwards whatever the hut's yaw
+            var main = ps.main;
+            main.loop = true; main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 0.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.4f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.maxParticles = 40;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission; em.rateOverTime = 2.2f;
+            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 8f; shape.radius = 0.08f;
+            var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(0.35f, 0.6f); vel.y = new ParticleSystem.MinMaxCurve(0.1f); vel.z = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
+            var sol = ps.sizeOverLifetime; sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.35f, 1f), new Keyframe(0.8f, 1.15f), new Keyframe(1f, 0f)));
+            var noise = ps.noise; noise.enabled = true; noise.strength = 0.25f; noise.frequency = 0.5f;
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Mesh;
+            r.mesh = _smokeMesh;
+            r.sharedMaterial = m.Smoke;
+            r.alignment = ParticleSystemRenderSpace.World;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private static void BuildVillageProps(IslandGenerator gen, Transform island, Transform parent, Mats m)
+        {
+            // Barrels and crates by the cottages and the dock.
+            (Vector2 at, bool barrel)[] props =
+            {
+                (new Vector2(-1.6f, -33.4f), true), (new Vector2(-0.9f, -33.9f), true), (new Vector2(-1.3f, -34.6f), false),
+                (new Vector2(8.4f, -30.4f), false), (new Vector2(8.9f, -31.2f), true),
+                (new Vector2(-14.6f, -24.6f), true),
+            };
+            foreach (var (at, barrel) in props) Prop(parent, Ground(gen, island, new Vector3(at.x, 0f, at.y)), barrel, m);
+            Vector3 shore = FindShore(gen, island, Vector3.right);
+            // On the first dock plank, at its edges so the walkway stays clear.
+            Prop(parent, shore + new Vector3(-1.45f, 0.41f, 0.78f), true, m);
+            Prop(parent, shore + new Vector3(-1.0f, 0.41f, -0.78f), false, m);
+
+            // A washing line between two posts, the laundry flapping in the wind.
+            var a = Ground(gen, island, new Vector3(-8.5f, 0f, -35.6f));
+            var b = Ground(gen, island, new Vector3(-3.8f, 0f, -36.8f));
+            var line = new GameObject("Washing Line").transform;
+            line.SetParent(parent, true);
+            foreach (var p in new[] { a, b })
+                Prim(PrimitiveType.Cylinder, "Post", line, p + Vector3.up * 0.9f, new Vector3(0.08f, 0.9f, 0.08f), m.WoodDark);
+            Vector3 ta = a + Vector3.up * 1.75f, tb = b + Vector3.up * 1.75f;
+            var rope = Prim(PrimitiveType.Cylinder, "Rope", line, (ta + tb) * 0.5f, new Vector3(0.015f, Vector3.Distance(ta, tb) * 0.5f, 0.015f), m.Sail);
+            rope.rotation = Quaternion.FromToRotation(Vector3.up, tb - ta);
+            var cloth = new B();
+            Color[] cols = { new Color(0.96f, 0.95f, 0.9f), BaseCol(Base.C) * 0.95f, new Color(0.95f, 0.85f, 0.55f), BaseCol(Base.A) * 0.9f, new Color(0.96f, 0.95f, 0.9f) };
+            for (int i = 0; i < cols.Length; i++)
+            {
+                float t = (i + 0.6f) / (cols.Length + 0.2f);
+                var at = Vector3.Lerp(ta, tb, t);
+                var top = cols[i]; top.a = 0f;                       // pinned to the line
+                var bottom = cols[i] * 0.86f; bottom.a = 1f;          // free hem flutters
+                float h = RRange(0.45f, 0.7f), w = RRange(0.4f, 0.6f);
+                cloth.Append(PM.Box(new Vector3(w, h, 0.02f), top, bottom),
+                    Matrix4x4.TRS(at - Vector3.up * (h * 0.5f + 0.02f), Quaternion.LookRotation(Vector3.Cross(tb - ta, Vector3.up)), Vector3.one), Color.white);
+            }
+            MeshObj("Laundry", line, SaveMesh(cloth.ToMesh("Laundry"), "Laundry"), m.Cloth, Vector3.zero, Quaternion.identity, Vector3.one);
+        }
+
+        private static void Prop(Transform parent, Vector3 p, bool barrel, Mats m)
+        {
+            var t = new GameObject(barrel ? "Barrel" : "Crate").transform;
+            t.SetParent(parent, true);
+            t.position = p;
+            t.rotation = Quaternion.Euler(0f, R01() * 360f, 0f);
+            if (barrel)
+            {
+                Prim(PrimitiveType.Cylinder, "Staves", t, new Vector3(0f, 0.45f, 0f), new Vector3(0.62f, 0.45f, 0.62f), m.Wood, collider: true);
+                foreach (float y in new[] { 0.16f, 0.74f })
+                    Prim(PrimitiveType.Cylinder, "Hoop", t, new Vector3(0f, y, 0f), new Vector3(0.66f, 0.035f, 0.66f), m.WoodDark);
+                Prim(PrimitiveType.Cylinder, "Lid", t, new Vector3(0f, 0.905f, 0f), new Vector3(0.54f, 0.01f, 0.54f), m.WoodDark);
+            }
+            else
+            {
+                Prim(PrimitiveType.Cube, "Crate", t, new Vector3(0f, 0.32f, 0f), Vector3.one * 0.64f, m.Wood, collider: true);
+                // Planked frame on the edges.
+                for (int i = 0; i < 4; i++)
+                {
+                    float sx = (i & 1) == 0 ? -1f : 1f, sz = (i & 2) == 0 ? -1f : 1f;
+                    Prim(PrimitiveType.Cube, "Edge", t, new Vector3(sx * 0.31f, 0.32f, sz * 0.31f), new Vector3(0.07f, 0.66f, 0.07f), m.WoodDark);
+                }
+                Prim(PrimitiveType.Cube, "Band", t, new Vector3(0f, 0.32f, 0f), new Vector3(0.66f, 0.08f, 0.66f), m.WoodDark);
+            }
         }
 
         private static void BuildHut(Transform parent, Vector3 p, float yaw, Color roofCol, Mats m, int index)
@@ -525,8 +646,9 @@ namespace GodsRhythm.EditorTools
                 var boxMesh = SaveMesh(box.ToMesh("Flowers"), "WindowFlowers");
                 MeshObj("Flowers", hut, boxMesh, m.Foliage, wp + new Vector3(sx * 0.12f, -0.4f, 0f), Quaternion.identity, Vector3.one, outline: false);
             }
-            // Stone chimney on one side of the ridge.
+            // Stone chimney on one side of the ridge, with puffs of cartoon smoke drifting downwind.
             Prim(PrimitiveType.Cube, "Chimney", hut, new Vector3(0.75f, H + rise * 0.9f, 0.7f), new Vector3(0.45f, 1.3f, 0.45f), m.Stone);
+            ChimneySmoke(hut, new Vector3(0.75f, H + rise * 0.9f + 0.7f, 0.7f), m);
             footing.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
         }
 
@@ -1444,13 +1566,7 @@ namespace GodsRhythm.EditorTools
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.2f);
             vignette.smoothness.Override(0.45f);
-            // Soft distance blur: far islands and the horizon melt slightly, like a painted backdrop.
-            var dof = profile.Add<DepthOfField>(true);
-            dof.mode.Override(DepthOfFieldMode.Gaussian);
-            dof.gaussianStart.Override(110f);
-            dof.gaussianEnd.Override(500f);
-            dof.gaussianMaxRadius.Override(0.55f);
-            dof.highQualitySampling.Override(true);
+            // (No depth of field: URP's distance blur also blurs the sky, which reads as out-of-focus clouds.)
             // Shadows and midtones a touch cooler, highlights warmer: sunlit storybook contrast.
             var smh = profile.Add<ShadowsMidtonesHighlights>(true);
             smh.shadows.Override(new Vector4(0.94f, 0.97f, 1.06f, 0f));

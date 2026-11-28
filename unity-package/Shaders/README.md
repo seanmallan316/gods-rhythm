@@ -139,7 +139,11 @@ Use it as the skybox material.
 | `_SunColor`, `_SunSize`, `_SunSoftness` | Sun disc. Size is `1 - cos(angle)`. |
 | `_SunHaloSize`, `_SunHaloStrength` | Halo drawn as two toon rings |
 | `_UseCustomSunDirection`, `_SunDirection` | Normally follows `_MainLightPosition` (the URP main light). The custom direction is used when this is toggled on or when there is no main light. |
-| `_CloudColor`, `_CloudShadeColor`, `_CloudCoverage`, `_CloudSoftness`, `_CloudScale`, `_CloudSpeed`, `_CloudStretch` | Two-tone FBM cloud bands projected onto a virtual plane and animated with `_Time` |
+| `_CloudColor`, `_CloudShadeColor`, `_CloudCoverage`, `_CloudSoftness`, `_CloudScale`, `_CloudSpeed`, `_CloudStretch` | Puffy cumulus projected onto a virtual plane and animated with `_Time`. A second sample offset towards the sun decides each puff's lit and shaded side (two-tone toon volume). |
+| `_CloudPuff`, `_CloudLining` | Domain-warp amount (rounder, billowing shapes) and the silver-lining glow on thin rims near the sun |
+| `_BankHeight`, `_BankStrength` | A distant cloud bank along the horizon (seamless all the way round), lit on top and melting into the haze at its base |
+
+The sun is a small HDR disc (bloom gives it glare) with a soft glow: `_SunHaloSize` sets the glow radius and `_SunHaloStrength` its brightness.
 
 ## GodsRhythm/HelixGlow
 

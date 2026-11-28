@@ -34,6 +34,8 @@ Shader "GodsRhythm/Toon"
         _RimColor ("Rim Colour", Color) = (1, 0.97, 0.9, 1)
         _RimPower ("Rim Power", Range(0.5, 16)) = 4
         _RimStrength ("Rim Strength", Range(0, 2)) = 0.35
+        _SkyRim ("Sky Rim on Shade Side", Range(0, 1)) = 0
+        _Strokes ("Brush Strokes on Flat Ground", Range(0, 0.5)) = 0
 
         [Header(Emission)]
         _EmissionMap ("Emission Map", 2D) = "white" {}
@@ -99,6 +101,8 @@ Shader "GodsRhythm/Toon"
             half4  _RimColor;
             half   _RimPower;
             half   _RimStrength;
+            half   _SkyRim;
+            half   _Strokes;
             half4  _EmissionColor;
             half   _Saturation;
             half   _OutlineEnabled;
@@ -238,9 +242,19 @@ Shader "GodsRhythm/Toon"
                     // Slightly warmer where lighter, cooler where darker, like layered paint.
                     vertexTint *= 1.0h + paint * _PaintStrength * half3(1.0h, 0.92h, 0.78h);
                 }
+                half3 normalWS = half3(NormalizeNormalPerPixel(input.normalWS));
+                // Painterly brush strokes on flat ground: long streaks laid in one direction, like grass painted
+                // with a broad brush. Fades out on slopes and with distance (where it would just shimmer).
+                if (_Strokes > 0.001h)
+                {
+                    float2 q = float2(positionWS.x * 0.83 + positionWS.z * 0.56, -positionWS.x * 0.56 + positionWS.z * 0.83);
+                    half stroke = (half)(GR_ValueNoise(float2(q.x * 0.55, q.y * 4.5)) * 0.65 + GR_ValueNoise(float2(q.x * 1.3, q.y * 11.0)) * 0.35);
+                    half flat = (half)smoothstep(0.75, 0.95, normalWS.y);
+                    half near = (half)(1.0 - saturate(distance(positionWS, GetCameraPositionWS()) / 70.0));
+                    vertexTint *= 1.0h + (stroke - 0.5h) * 2.0h * _Strokes * flat * near;
+                }
                 half3 albedo = baseTex.rgb * _BaseColor.rgb * vertexTint;
 
-                half3 normalWS = half3(NormalizeNormalPerPixel(input.normalWS));
                 half3 viewDirWS = GetWorldSpaceNormalizeViewDir(positionWS);
 
                 // InputData is required by the Forward+ LIGHT_LOOP_BEGIN macro (name must be inputData).
@@ -299,6 +313,9 @@ Shader "GodsRhythm/Toon"
                 half fresnel = 1.0h - saturate(dot(normalWS, viewDirWS));
                 half rim = GR_Band(PositivePow(fresnel, _RimPower), 0.5h, 0.05h) * _RimStrength * litBand;
                 color += _RimColor.rgb * mainLight.color * rim;
+                // Sky fill on the shade side: a cool rim of skylight keeps dark sides from going flat.
+                half skyRim = GR_Band(PositivePow(fresnel, 3.0h), 0.45h, 0.08h) * _SkyRim * (1.0h - litBand);
+                color += albedo * SampleSH(half3(0.0h, 1.0h, 0.0h)) * skyRim;
 
                 // ---- Ambient (spherical harmonics) ----
                 color += albedo * SampleSH(normalWS) * (_AmbientStrength * indirectAO);

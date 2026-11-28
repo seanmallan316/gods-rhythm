@@ -28,6 +28,10 @@ namespace GodsRhythm.Game
         private float _rollTimer, _rollDuration;
         private float _flashTimer;
         private Renderer[] _renderers;
+        private Transform[] _eyes;
+        private Vector3[] _eyeScale;
+        private float _nextBlink, _blinkT = -1f;
+        private float _breathPhase;
 
         private void Awake()
         {
@@ -35,6 +39,38 @@ namespace GodsRhythm.Game
             _body = transform.Find("Body");
             _scarfTail = _body != null ? _body.Find("ScarfTail") : null;
             _renderers = GetComponentsInChildren<Renderer>();
+            // Eye parts close together when Asa blinks.
+            var names = new[] { "EyeL", "EyeR", "EyeWhiteL", "EyeWhiteR" };
+            _eyes = new Transform[names.Length];
+            _eyeScale = new Vector3[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                _eyes[i] = _body != null ? _body.Find(names[i]) : null;
+                if (_eyes[i] != null) _eyeScale[i] = _eyes[i].localScale;
+            }
+            _nextBlink = Time.time + Random.Range(1.5f, 4f);
+        }
+
+        /// <summary>Blinks every few seconds (occasionally a double blink).</summary>
+        private void UpdateBlink()
+        {
+            if (_eyes == null) return;
+            if (_blinkT < 0f && Time.time >= _nextBlink) _blinkT = 0f;
+            float open = 1f;
+            if (_blinkT >= 0f)
+            {
+                _blinkT += Time.deltaTime;
+                const float dur = 0.14f;
+                open = Mathf.Abs(_blinkT / dur * 2f - 1f); // 1 -> 0 -> 1
+                if (_blinkT >= dur)
+                {
+                    _blinkT = -1f;
+                    open = 1f;
+                    _nextBlink = Time.time + (Random.value < 0.15f ? 0.18f : Random.Range(2f, 5.5f));
+                }
+            }
+            for (int i = 0; i < _eyes.Length; i++)
+                if (_eyes[i] != null) _eyes[i].localScale = new Vector3(_eyeScale[i].x, _eyeScale[i].y * Mathf.Max(open, 0.08f), _eyeScale[i].z);
         }
 
         /// <summary>Builds the placeholder character from primitives (also used by the editor scene builder).</summary>
@@ -123,9 +159,12 @@ namespace GodsRhythm.Game
         {
             if (_body == null) return;
 
-            // Spring the scale back to normal.
+            // Spring the scale back to normal, with a slow breath when standing still.
             _scale = Vector3.SmoothDamp(_scale, Vector3.one, ref _scaleVel, 0.08f, Mathf.Infinity, dt);
-            _body.localScale = _scale;
+            _breathPhase += dt * 2.1f;
+            float breath = (state == MoveState.Grounded && speed01 < 0.05f) ? Mathf.Sin(_breathPhase) * 0.018f : 0f;
+            _body.localScale = Vector3.Scale(_scale, new Vector3(1f - breath * 0.4f, 1f + breath, 1f - breath * 0.4f));
+            UpdateBlink();
 
             // Running bob and forward lean.
             float bob = 0f;
