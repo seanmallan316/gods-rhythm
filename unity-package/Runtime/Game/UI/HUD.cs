@@ -72,6 +72,7 @@ namespace GodsRhythm.Game
             if (player != null) DrawHearts(player.Health, s);
             DrawWind(s);
             DrawHelix(s);
+            DrawEnemyBars(player, s);
             DrawCombatMarkers(player, s);
 
             if (!string.IsNullOrEmpty(_message) && Time.unscaledTime < _messageUntil)
@@ -199,13 +200,60 @@ namespace GodsRhythm.Game
                 }
             }
 
-            var husk = SilentHusk.ParryPromptNear(player.transform.position, 3.5f);
-            if (husk != null)
+            var parry = EnemyRegistry.ParryPromptNear(player.transform.position, 4.2f);
+            if (parry != null)
             {
-                Vector3 sp = cam.WorldToScreenPoint(husk.transform.position + Vector3.up * 2.4f);
+                Vector3 sp = cam.WorldToScreenPoint(parry.ParryPosition + Vector3.up * 2.9f);
                 if (sp.z > 0f)
                     Shadowed(new Rect(sp.x - 120f * s, Screen.height - sp.y - 30f * s, 240f * s, 50f * s), "PARRY! (attack now)", _big, 1f);
             }
+        }
+
+        /// <summary>
+        /// Small bars over enemies you've hurt, and a big named bar at the top of the screen for a boss.
+        /// Each bar keeps a trailing "recent damage" segment that drains after the hit, so chunks read clearly.
+        /// </summary>
+        private readonly System.Collections.Generic.Dictionary<IEnemyStatus, float> _trail = new System.Collections.Generic.Dictionary<IEnemyStatus, float>();
+
+        private void DrawEnemyBars(PlayerController player, float s)
+        {
+            var cam = Camera.main;
+            if (player == null || cam == null) return;
+            IEnemyStatus boss = null;
+            foreach (var e in EnemyRegistry.All)
+            {
+                if (e == null) continue;
+                if (!_trail.TryGetValue(e, out float trail)) trail = e.Health01;
+                trail = trail > e.Health01 ? Mathf.MoveTowards(trail, e.Health01, Time.unscaledDeltaTime * 0.35f) : e.Health01;
+                _trail[e] = trail;
+                if (!e.ShowBar) continue;
+                if (e.IsBoss) { boss = e; continue; }
+                Vector3 wp = e.BarPosition;
+                if ((wp - player.transform.position).sqrMagnitude > 30f * 30f) continue;
+                Vector3 sp = cam.WorldToScreenPoint(wp);
+                if (sp.z <= 0f) continue;
+                float w = 84f * s, h = 9f * s;
+                var r = new Rect(sp.x - w / 2, Screen.height - sp.y - h / 2, w, h);
+                Bar(r, e.Health01, trail, new Color(0.95f, 0.34f, 0.3f), s);
+            }
+            if (boss != null)
+            {
+                _trail.TryGetValue(boss, out float bt);
+                float w = Mathf.Min(760f * s, Screen.width * 0.6f), h = 18f * s;
+                var r = new Rect(Screen.width * 0.5f - w / 2, 70f * s, w, h);
+                Shadowed(new Rect(r.x, r.y - 34f * s, w, 30f * s), boss.DisplayName, _center, 1f);
+                Bar(r, boss.Health01, bt, new Color(0.86f, 0.3f, 0.95f), s);
+            }
+        }
+
+        private void Bar(Rect r, float value, float trail, Color fill, float s)
+        {
+            float b = Mathf.Max(1f, 2f * s);
+            Fill(new Rect(r.x - b, r.y - b, r.width + 2 * b, r.height + 2 * b), new Color(0f, 0f, 0f, 0.65f));
+            Fill(r, new Color(0.12f, 0.1f, 0.14f, 0.85f));
+            Fill(new Rect(r.x, r.y, r.width * trail, r.height), new Color(1f, 0.92f, 0.75f, 0.85f));
+            Fill(new Rect(r.x, r.y, r.width * value, r.height), fill);
+            Fill(new Rect(r.x, r.y, r.width * value, r.height * 0.35f), new Color(1f, 1f, 1f, 0.22f)); // sheen
         }
 
         private void DrawHelp(float s)
@@ -221,8 +269,9 @@ namespace GodsRhythm.Game
                 "  Gamepad: hold LB and press A B X Y\n" +
                 "Boat: E to board / go ashore, Space sail, A/D steer, Shift hop\n\n" +
                 "Try: answer the singing stone, play the Song of Breath (G A C  C A G)\n" +
-                "to turn the wind, then sail. Free the grey husks.";
-            GUI.Box(new Rect(Screen.width - 640f * s, Screen.height - 440f * s, 610f * s, 400f * s), text, _box);
+                "to turn the wind, then sail. Free the grey husks.\n" +
+                "Wisps: swing at their silence orbs to bat them back (on the beat = faster).";
+            GUI.Box(new Rect(Screen.width - 640f * s, Screen.height - 470f * s, 610f * s, 430f * s), text, _box);
         }
 
         private void DrawPause(float s)

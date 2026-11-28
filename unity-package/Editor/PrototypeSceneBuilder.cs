@@ -171,6 +171,18 @@ namespace GodsRhythm.EditorTools
             BuildHusk(m, huskB, "Silent Husk B");
             Reserve(huskA, 4f); Reserve(huskB, 4f);
 
+            // Mute Wisps: ranged enemies that float near the husks' meadow and the eastern slope.
+            Vector3 wispA = Ground(gen, island.transform, new Vector3(-20f, 0f, 14f));
+            Vector3 wispB = Ground(gen, island.transform, new Vector3(16f, 0f, 6f));
+            BuildWisp(m, wispA, "Mute Wisp A");
+            BuildWisp(m, wispB, "Mute Wisp B");
+            Reserve(wispA, 3f); Reserve(wispB, 3f);
+
+            // The Grey Warden kneels in a clearing on the north side: a mini-boss arena kept free of trees.
+            Vector3 warden = Ground(gen, island.transform, new Vector3(4f, 0f, 28f));
+            BuildWarden(m, warden, "The Grey Warden");
+            Reserve(warden, 10f);
+
             // ---------------- Boat at the shore (east side, downwind)
             Vector3 shore = FindShore(gen, island.transform, Vector3.right);
             BuildDock(m, shore);
@@ -234,6 +246,7 @@ namespace GodsRhythm.EditorTools
             public readonly Material Island, Skin, Tunic, Hair, Scarf, Eye, Wood, WoodDark, Sail, Stone, Husk, Leaf, LeafGrey, Roof, Glow, Ocean, Sky, Sign;
             public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite, SailCloth, Creature, Petal, Spray, Smoke, Cloth, FXPuff;
             public readonly Material[] Butterfly;
+            public readonly Material OrbCore, OrbHalo, Shock;
 
             public Mats()
             {
@@ -332,6 +345,19 @@ namespace GodsRhythm.EditorTools
                 SetColor(Window, "_SpecColor", new Color(0.9f, 0.95f, 1f)); SetFloat(Window, "_SpecSize", 0.12f);
 
                 Glow = Make("HelixGlow", "GodsRhythm/HelixGlow", "Universal Render Pipeline/Unlit", new Color(1f, 0.95f, 0.8f));
+                // Enemy attacks: a wisp's orb of silence (an ink-dark core in a pale violet haze) and the
+                // Warden's ground shockwave.
+                OrbCore = Toon("SilenceOrb", new Color(0.13f, 0.10f, 0.22f));
+                SetColor(OrbCore, "_ShadeColor", new Color(0.06f, 0.05f, 0.12f));
+                SetColor(OrbCore, "_SpecColor", new Color(0.8f, 0.75f, 1f)); SetFloat(OrbCore, "_SpecSize", 0.06f);
+                SetFloat(OrbCore, "_RimStrength", 0.8f);
+                OrbHalo = Make("SilenceOrbHalo", "GodsRhythm/HelixGlow", "Universal Render Pipeline/Unlit", new Color(0.32f, 0.27f, 0.6f));
+                SetFloat(OrbHalo, "_PulseAmount", 0.45f); SetFloat(OrbHalo, "_PulseSpeed", 9f);
+                SetFloat(OrbHalo, "_FresnelStrength", 0f);
+                SetFloat(OrbHalo, "_Intensity", 1f);
+                Shock = Make("Shockwave", "GodsRhythm/HelixGlow", "Universal Render Pipeline/Unlit", new Color(0.9f, 0.8f, 1f));
+                SetFloat(Shock, "_FresnelStrength", 0f); SetFloat(Shock, "_PulseAmount", 0f);
+                SetFloat(Shock, "_Cull", 0f); // the line is seen from both sides
                 Ocean = Make("Ocean", "GodsRhythm/Ocean", "Universal Render Pipeline/Lit", new Color(0.12f, 0.45f, 0.7f));
                 SetColor(Ocean, "_ShallowColor", new Color(0.30f, 0.86f, 0.80f));
                 SetColor(Ocean, "_DeepColor", new Color(0.05f, 0.30f, 0.62f));
@@ -1356,6 +1382,146 @@ namespace GodsRhythm.EditorTools
             husk.bodyRenderers = body.GetComponentsInChildren<Renderer>();
             husk.body = body;
             go.AddComponent<LockOnTarget>().markerHeight = 2.1f;
+        }
+
+        /// <summary>
+        /// A Mute Wisp: a small floating spirit with a tattered tail and a round, soundless mouth,
+        /// drawn grey until freed. The root floats at hover height.
+        /// </summary>
+        private static void BuildWisp(Mats m, Vector3 ground, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.position = ground + Vector3.up * 3.1f;
+            var col = go.AddComponent<SphereCollider>();
+            col.radius = 0.6f;
+            col.isTrigger = true; // the staff still finds it; it never blocks or lifts the player
+            var body = new GameObject("Body").transform;
+            body.SetParent(go.transform, false);
+            float seed = (name.GetHashCode() & 0xff) * 0.37f;
+
+            var pale = new Color(0.62f, 0.86f, 0.98f); var deep = new Color(0.26f, 0.44f, 0.86f);
+            var gold = new Color(1f, 0.82f, 0.38f);
+            var head = new B();
+            head.Append(PM.Blob(seed, pale, deep, 0.1f), Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(0.48f, 0.44f, 0.46f)), Color.white);
+            // Three swept-back crest feathers and two little fins at the sides.
+            for (int i = 0; i < 3; i++)
+                head.Append(PM.Spike(0.07f, 0.42f - i * 0.08f, deep, gold),
+                    Matrix4x4.TRS(new Vector3((i - 1) * 0.12f, 0.36f, -0.08f), Quaternion.Euler(-55f, 0f, (i - 1) * -18f), Vector3.one), Color.white);
+            foreach (float sx in new[] { -1f, 1f })
+                head.Append(PM.Spike(0.06f, 0.3f, pale, gold), Matrix4x4.TRS(new Vector3(sx * 0.42f, 0.04f, -0.05f), Quaternion.Euler(-20f, 0f, sx * 80f), Vector3.one), Color.white);
+            MeshObj("Head", body, SaveMesh(head.ToMesh("WispHead"), "WispHead"), m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+
+            // A tattered, streaming tail: a downward cone with ragged points around its hem.
+            var tailT = new GameObject("Tail").transform;
+            tailT.SetParent(body, false);
+            tailT.localPosition = new Vector3(0f, -0.1f, -0.05f);
+            var tail = new B();
+            tail.Append(PM.ConeTier(0.4f, 1.05f, seed + 2f, pale, deep), Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(180f + 14f, 0f, 0f), Vector3.one), Color.white);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i / 6f * Mathf.PI * 2f;
+                tail.Append(PM.Spike(0.08f, 0.45f + (i % 2) * 0.2f, deep, pale),
+                    Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 0.12f, -0.9f, Mathf.Sin(a) * 0.12f - 0.22f), Quaternion.Euler(180f + 25f * Mathf.Sin(a), 0f, 25f * Mathf.Cos(a)), Vector3.one), Color.white);
+            }
+            MeshObj("TailMesh", tailT, SaveMesh(tail.ToMesh("WispTail"), "WispTail"), m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+
+            // Big sad eyes and a little round "O" of a mouth that makes no sound.
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                Prim(PrimitiveType.Sphere, sx < 0 ? "EyeL" : "EyeR", body, new Vector3(sx * 0.17f, 0.06f, 0.4f), new Vector3(0.15f, 0.19f, 0.08f), m.Eye);
+                Prim(PrimitiveType.Sphere, "Glint", body, new Vector3(sx * 0.16f, 0.1f, 0.44f), Vector3.one * 0.045f, m.Glow);
+            }
+            Prim(PrimitiveType.Sphere, "Mouth", body, new Vector3(0f, -0.14f, 0.42f), new Vector3(0.1f, 0.1f, 0.05f), m.Eye);
+
+            var wisp = go.AddComponent<MuteWisp>();
+            wisp.body = body;
+            wisp.bodyRenderers = body.GetComponentsInChildren<Renderer>();
+            wisp.orbMaterial = m.OrbCore;
+            wisp.orbHaloMaterial = m.OrbHalo;
+            go.AddComponent<LockOnTarget>().markerHeight = 0.85f;
+        }
+
+        /// <summary>
+        /// The Grey Warden: a husk twice Asa's height in plates of weathered stone, kneeling over a huge
+        /// stone maul. The armour plates are separate objects so they can be knocked loose in phase 2.
+        /// </summary>
+        private static void BuildWarden(Mats m, Vector3 p, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.position = p;
+            go.transform.rotation = Quaternion.Euler(0f, 200f, 0f); // faces the way Asa arrives (from the south)
+            var col = go.AddComponent<CapsuleCollider>();
+            col.height = 4.2f;
+            col.radius = 1.1f;
+            col.center = new Vector3(0f, 2.1f, 0f);
+            var body = new GameObject("Body").transform;
+            body.SetParent(go.transform, false);
+            var model = new GameObject("Model").transform;
+            model.SetParent(body, false);
+            model.localScale = Vector3.one * 2.4f;
+            const float seed = 41f;
+
+            var hide = new Color(0.52f, 0.58f, 0.86f); var hideDark = new Color(0.22f, 0.24f, 0.46f);
+            var belly = new Color(0.86f, 0.88f, 0.98f); var ember = new Color(1f, 0.62f, 0.3f);
+            var flesh = new B();
+            flesh.Append(PM.Blob(seed, hide, hideDark, 0.14f), Matrix4x4.TRS(new Vector3(0f, 0.8f, -0.04f), Quaternion.Euler(14f, 0f, 0f), new Vector3(0.62f, 0.72f, 0.52f)), Color.white);
+            flesh.Append(PM.Blob(seed + 3f, hide, hideDark, 0.1f), Matrix4x4.TRS(new Vector3(0f, 1.38f, 0.16f), Quaternion.identity, new Vector3(0.34f, 0.32f, 0.34f)), Color.white);
+            flesh.Append(PM.Blob(seed + 5f, belly, belly * 0.8f, 0.08f), Matrix4x4.TRS(new Vector3(0f, 0.7f, 0.26f), Quaternion.Euler(14f, 0f, 0f), new Vector3(0.42f, 0.44f, 0.3f)), Color.white);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                flesh.Append(PM.Blob(seed + sx, hide, hideDark, 0.12f), Matrix4x4.TRS(new Vector3(sx * 0.6f, 1.04f, 0.02f), Quaternion.identity, new Vector3(0.24f, 0.26f, 0.24f)), Color.white);
+                flesh.Append(PM.Blob(seed + sx * 1.5f, hide * 0.92f, hideDark, 0.12f), Matrix4x4.TRS(new Vector3(sx * 0.72f, 0.66f, 0.1f), Quaternion.Euler(0f, 0f, sx * 8f), new Vector3(0.17f, 0.26f, 0.17f)), Color.white);
+                flesh.Append(PM.Blob(seed + sx * 2f, hide, hideDark, 0.25f, 1), Matrix4x4.TRS(new Vector3(sx * 0.76f, 0.34f, 0.16f), Quaternion.identity, Vector3.one * 0.21f), Color.white);
+                flesh.Append(PM.Blob(seed + sx * 4f, hide * 0.8f, hideDark, 0.15f, 1), Matrix4x4.TRS(new Vector3(sx * 0.26f, 0.1f, 0.08f), Quaternion.identity, new Vector3(0.24f, 0.15f, 0.3f)), Color.white);
+            }
+            // Ember-coloured spines: its song, smouldering under the grey.
+            for (int i = 0; i < 6; i++)
+            {
+                float t = i / 5f;
+                var at = new Vector3(0f, Mathf.Lerp(1.45f, 0.5f, t), Mathf.Lerp(-0.18f, -0.42f, Mathf.Sin(t * Mathf.PI) * 0.6f + t * 0.4f));
+                flesh.Append(PM.Spike(0.09f, Mathf.Lerp(0.34f, 0.2f, t), ember * 0.75f, Color.Lerp(ember, Color.white, 0.4f)),
+                    Matrix4x4.TRS(at, Quaternion.Euler(-70f + t * 30f, 0f, 0f), Vector3.one), Color.white);
+            }
+            MeshObj("Torso", model, SaveMesh(flesh.ToMesh("Warden"), "Warden"), m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+
+            // Eyes deep under the helmet.
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                Prim(PrimitiveType.Sphere, sx < 0 ? "EyeL" : "EyeR", model, new Vector3(sx * 0.12f, 1.4f, 0.47f), new Vector3(0.15f, 0.08f, 0.06f), m.Eye)
+                    .localRotation = Quaternion.Euler(0f, 0f, sx * 18f);
+                Prim(PrimitiveType.Sphere, "Glint", model, new Vector3(sx * 0.115f, 1.4f, 0.5f), Vector3.one * 0.045f, m.Glow);
+            }
+
+            // Stone armour plates (separate, so they can fly off). Weathered stone colours, slightly mossy.
+            var plates = new System.Collections.Generic.List<Transform>();
+            var stoneL = new Color(0.74f, 0.73f, 0.7f); var stoneD = new Color(0.42f, 0.42f, 0.46f);
+            void Plate(string pn, Vector3 at, Vector3 euler, Vector3 size, float s)
+            {
+                var mesh = SaveMesh(PM.Rock(seed + s, stoneL, stoneD, 0.18f).ToMesh("WardenPlate" + pn), "WardenPlate" + pn);
+                plates.Add(MeshObj("Plate " + pn, model, mesh, m.RockMat, at, Quaternion.Euler(euler), size, isStatic: false));
+            }
+            Plate("Helm", new Vector3(0f, 1.52f, 0.14f), new Vector3(-8f, 0f, 0f), new Vector3(0.4f, 0.22f, 0.4f), 1f);
+            Plate("Chest", new Vector3(0f, 0.92f, 0.3f), new Vector3(16f, 0f, 0f), new Vector3(0.46f, 0.36f, 0.16f), 2f);
+            Plate("Back", new Vector3(0f, 1.0f, -0.3f), new Vector3(-12f, 0f, 0f), new Vector3(0.5f, 0.4f, 0.16f), 3f);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                Plate(sx < 0 ? "ShoulderL" : "ShoulderR", new Vector3(sx * 0.64f, 1.18f, 0.02f), new Vector3(0f, 0f, -sx * 25f), new Vector3(0.3f, 0.14f, 0.3f), 4f + sx);
+                Plate(sx < 0 ? "ArmL" : "ArmR", new Vector3(sx * 0.76f, 0.6f, 0.14f), new Vector3(0f, 0f, sx * 8f), new Vector3(0.18f, 0.2f, 0.2f), 6f + sx);
+            }
+
+            // The maul: a driftwood haft with a great lump of song-stone lashed on.
+            var maul = new B();
+            maul.Append(PM.Trunk(1.1f, 0.05f, 0.07f, 0.04f, seed + 9f, new Color(0.42f, 0.3f, 0.22f), new Color(0.58f, 0.45f, 0.33f), 7, 4), Matrix4x4.identity, Color.white);
+            MeshObj("Haft", model, SaveMesh(maul.ToMesh("WardenHaft"), "WardenHaft"), m.Creature, new Vector3(0.78f, 0.3f, 0.2f), Quaternion.Euler(70f, 0f, 0f), Vector3.one, isStatic: false);
+            var headMesh = SaveMesh(PM.Rock(seed + 12f, stoneL, stoneD, 0.25f).ToMesh("WardenMaul"), "WardenMaul");
+            MeshObj("MaulHead", model, headMesh, m.RockMat, new Vector3(0.78f, 0.68f, 1.2f), Quaternion.Euler(20f, 30f, 0f), new Vector3(0.36f, 0.3f, 0.3f), isStatic: false);
+
+            var w = go.AddComponent<GreyWarden>();
+            w.body = body;
+            w.bodyRenderers = body.GetComponentsInChildren<Renderer>();
+            w.armorPlates = plates.ToArray();
+            w.shockMaterial = m.Shock;
+            go.AddComponent<LockOnTarget>().markerHeight = 4.3f;
         }
 
         private static void BuildDock(Mats m, Vector3 shore)

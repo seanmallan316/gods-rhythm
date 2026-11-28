@@ -13,7 +13,7 @@ namespace GodsRhythm.Game
     /// timer, telegraphs with a parry window, and blocks a cut it has been hit by twice.
     /// When beaten it is not destroyed: its song returns and it becomes a friendly creature.
     /// </summary>
-    public sealed class SilentHusk : MonoBehaviour, IHittable
+    public sealed class SilentHusk : MonoBehaviour, IHittable, IEnemyStatus, IParryable
     {
         private static readonly List<SilentHusk> All = new List<SilentHusk>();
 
@@ -53,38 +53,44 @@ namespace GodsRhythm.Game
         private MaterialPropertyBlock _mpb;
         private static readonly int SatId = Shader.PropertyToID("_Saturation");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly Color EyeIdle = new Color(1f, 0.95f, 0.8f);
         private float _flash;
         private Vector3 _home;
+        private float _hurtAt = -99f;
+        private float _eyeGlow;
+        private readonly List<Renderer> _eyes = new List<Renderer>();
+        private readonly List<Vector3> _eyeScale = new List<Vector3>();
+        private LockOnTarget _lock;
+
+        // ---- IEnemyStatus (HUD health bars)
+        public string DisplayName => "Silent Husk";
+        public float Health01 => Mathf.Clamp01(_hp / (float)Mathf.Max(1, hitPoints));
+        public bool IsBoss => false;
+        public bool ShowBar => Current != State.Freed && _hp < hitPoints && (Current != State.Idle || Time.time - _hurtAt < 3f);
+        public Vector3 BarPosition => transform.position + Vector3.up * 2.25f;
+        /// <summary>True while this husk holds the attack token (or is mid-attack).</summary>
+        public bool Attacking => Current == State.WindUp || Current == State.Strike || Current == State.Recover;
 
         private void Awake()
         {
             _hp = hitPoints;
             _mpb = new MaterialPropertyBlock();
             _home = transform.position;
+            _lock = GetComponent<LockOnTarget>();
+            foreach (var r in bodyRenderers)
+                if (r != null && r.name == "Glint") { _eyes.Add(r); _eyeScale.Add(r.transform.localScale); }
             SetSaturation(0.05f);
         }
 
-        private void OnEnable() => All.Add(this);
-        private void OnDisable() => All.Remove(this);
+        private void OnEnable() { All.Add(this); EnemyRegistry.Register(this); }
+        private void OnDisable() { All.Remove(this); EnemyRegistry.Unregister(this); AttackTokens.Forget(this); }
 
-        public static SilentHusk FindParryable(Vector3 from, float range)
-        {
-            foreach (var h in All)
-                if (h != null && h.Current == State.WindUp && Vector3.Distance(h.transform.position, from) <= range &&
-                    new ParryWindow(h.parryStart, h.parryEnd).Accepts(h._stateTime, h._tuning, false))
-                    return h;
-            return null;
-        }
-
+        // ---- IParryable
+        public Vector3 ParryPosition => transform.position;
+        public bool CanParry => Current == State.WindUp && new ParryWindow(parryStart, parryEnd).Accepts(_stateTime, _tuning, false);
         /// <summary>True while the parry prompt should show (for the HUD).</summary>
         public bool ParryPromptVisible => Current == State.WindUp && new ParryWindow(parryStart, parryEnd).PromptVisible(_stateTime, _tuning);
-
-        public static SilentHusk ParryPromptNear(Vector3 from, float range)
-        {
-            foreach (var h in All)
-                if (h != null && h.ParryPromptVisible && Vector3.Distance(h.transform.position, from) <= range) return h;
-            return null;
-        }
 
         public bool TryParry(bool onBeat)
         {
@@ -122,17 +128,20 @@ namespace GodsRhythm.Game
                 case State.Circle:
                     if (dist > sightRange * 1.6f || player.IsOnBoat) { Enter(State.Idle); break; }
                     Face(to);
-                    // Keep at ring distance and strafe around the player.
+                    // Keep at ring distance and strafe around the player. Husks waiting for their turn
+                    // hang back a little further so the one attacking reads clearly.
                     Vector3 dir = to.normalized;
                     Vector3 tangent = Vector3.Cross(Vector3.up, dir) * _circleDir;
-                    float radial = Mathf.Clamp(dist - ringDistance, -1f, 1f);
-                    Vector3 move = dir * radial + tangent * 0.55f;
+                    float ring = ringDistance + (OtherAttacking() ? 1.4f : 0f);
+                    float radial = Mathf.Clamp(dist - ring, -1f, 1f);
+                    Vector3 move = dir * radial + tangent * 0.55f + Separation() * 0.8f;
                     transform.position += move * (moveSpeed * Time.deltaTime);
                     if (Random.value < 0.004f) _circleDir = -_circleDir;
                     if (Time.time >= _nextRoll)
                     {
                         _nextRoll = Time.time + attackRollInterval;
-                        if (Random.value < attackChance && dist < ringDistance + 1.5f) Enter(State.WindUp);
+                        // Only one enemy swings at Asa at a time (attack token).
+                        if (Random.value < attackChance && dist < ringDistance + 1.5f && AttackTokens.TryTake(this)) Enter(State.WindUp);
                     }
                     break;
                 case State.WindUp:
@@ -181,6 +190,7 @@ namespace GodsRhythm.Game
                 return false;
             }
             _hitsByCut[cut] = count + 1;
+            _hurtAt = Time.time;
             GameAudio.Play(GameAudio.Sfx.HuskHurt, transform.position + Vector3.up, 0.9f);
             _flash = 1f; // white hit flash
             Vector3 away = transform.position - from;
@@ -203,8 +213,7 @@ namespace GodsRhythm.Game
         private IEnumerator Free()
         {
             Enter(State.Freed);
-            var lockOn = GetComponent<LockOnTarget>();
-            if (lockOn != null) lockOn.enabled = false;
+            if (_lock != null) _lock.enabled = false;
             GameAudio.Play(GameAudio.Sfx.Restore, transform.position, 0.8f);
             GameAudio.Play(GameAudio.Sfx.HuskFreed, transform.position + Vector3.up);
             GameFX.ColourBurst(transform.position + Vector3.up * 1.1f, GameFX.HelixPalette(), 48);
@@ -246,10 +255,37 @@ namespace GodsRhythm.Game
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 1f - Mathf.Exp(-10f * Time.deltaTime));
         }
 
+        private bool OtherAttacking()
+        {
+            foreach (var h in All)
+                if (h != this && h != null && h.Attacking) return true;
+            return false;
+        }
+
+        /// <summary>Push away from nearby husks so they don't stack on one spot.</summary>
+        private Vector3 Separation()
+        {
+            Vector3 push = Vector3.zero;
+            foreach (var h in All)
+            {
+                if (h == this || h == null || h.Current == State.Freed) continue;
+                Vector3 d = transform.position - h.transform.position;
+                d.y = 0f;
+                float m = d.magnitude;
+                if (m > 0.01f && m < 2.2f) push += d / m * (2.2f - m);
+            }
+            return Vector3.ClampMagnitude(push, 1f);
+        }
+
         private void Enter(State s)
         {
             Current = s;
             _stateTime = 0f;
+            if (!Attacking) AttackTokens.Release(this);
+            if (_lock != null) _lock.priority = s == State.Idle || s == State.Freed ? 0f : (Attacking ? 6f : 3f);
+            // Telegraph: the hollow eyes flare and gleam as it rears back.
+            if (s == State.WindUp && _eyes.Count > 0)
+                GameFX.Sparks(_eyes[0].transform.position + transform.forward * 0.1f, transform.position - transform.forward, new Color(1f, 0.55f, 0.3f), 10, 2.5f);
             // Voice: a hollow groan when it spots you, a strained growl as it winds up a swing.
             if (s == State.Surprised) GameAudio.Play(GameAudio.Sfx.HuskAlert, transform.position + Vector3.up);
             else if (s == State.WindUp) GameAudio.Play(GameAudio.Sfx.HuskWindup, transform.position + Vector3.up);
@@ -257,12 +293,28 @@ namespace GodsRhythm.Game
 
         private void AnimateBody()
         {
+            // Eyes flare hot during the wind-up: the main "it's about to swing" read.
+            float eyeTarget = Current == State.WindUp ? 1f : Current == State.Strike ? 0.6f : 0f;
+            float prevGlow = _eyeGlow;
+            _eyeGlow = Mathf.MoveTowards(_eyeGlow, eyeTarget, Time.deltaTime * (eyeTarget > _eyeGlow ? 6f : 3f));
+            if (_eyeGlow > 0f || prevGlow > 0f)
+                for (int i = 0; i < _eyes.Count; i++)
+                {
+                    var r = _eyes[i];
+                    if (r == null) continue;
+                    float pulse = 1f + 0.25f * Mathf.Sin(Time.time * 30f) * _eyeGlow;
+                    r.transform.localScale = _eyeScale[i] * (1f + 1.6f * _eyeGlow * pulse);
+                    r.GetPropertyBlock(_mpb);
+                    // Eyes use the HelixGlow shader (HDR _Color): from a faint ember to white-hot orange.
+                    _mpb.SetColor(ColorId, Color.Lerp(EyeIdle, new Color(4f, 1.5f, 0.5f), _eyeGlow));
+                    r.SetPropertyBlock(_mpb);
+                }
             if (_flash > 0f)
             {
                 _flash = Mathf.Max(0f, _flash - Time.deltaTime * 7f);
                 foreach (var r in bodyRenderers)
                 {
-                    if (r == null) continue;
+                    if (r == null || _eyes.Contains(r)) continue;
                     r.GetPropertyBlock(_mpb);
                     _mpb.SetColor(EmissionId, Color.white * (_flash * _flash * 0.9f));
                     r.SetPropertyBlock(_mpb);

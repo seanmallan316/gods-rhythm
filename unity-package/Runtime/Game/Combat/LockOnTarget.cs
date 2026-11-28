@@ -10,6 +10,8 @@ namespace GodsRhythm.Game
 
         [Tooltip("Height of the lock-on marker above the object's origin.")]
         public float markerHeight = 2f;
+        [Tooltip("Set by enemies while they are fighting Asa: lock-on prefers whoever is engaging you.")]
+        public float priority;
 
         private void OnEnable() => All.Add(this);
         private void OnDisable() => All.Remove(this);
@@ -32,7 +34,8 @@ namespace GodsRhythm.Game
                 to.y = 0f;
                 float angle = Vector3.Angle(viewForward, to);
                 if (angle > 100f) continue;
-                float score = dist + angle * 0.08f;
+                // Near and engaged beats merely centred: a husk swinging at you wins over one idling far off.
+                float score = dist * 1.2f + angle * 0.05f - t.priority;
                 if (score < bestScore) { bestScore = score; best = t; }
             }
             return best;

@@ -46,6 +46,9 @@ namespace GodsRhythm.Game
         private Vector3 _prevStepPos, _currStepPos;
 
         public bool IsClimbing => _climbing;
+        /// <summary>Feet on the ground (walking, skidding, rolling or landing). Ground shockwaves hit only then.</summary>
+        public bool IsOnGround => Motor.State == MoveState.Grounded || Motor.State == MoveState.Skid ||
+                                  Motor.State == MoveState.Roll || Motor.State == MoveState.Landing;
 
         private void Awake()
         {

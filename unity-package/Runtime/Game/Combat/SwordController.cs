@@ -59,12 +59,12 @@ namespace GodsRhythm.Game
             {
                 double now = AudioSettings.dspTime;
                 // A parry takes priority when an enemy attack is inside its window.
-                var parryable = SilentHusk.FindParryable(transform.position, 3f);
+                var parryable = EnemyRegistry.FindParryable(transform.position, 3.6f);
                 if (parryable != null && parryable.TryParry(session != null && session.Beat.IsOnBeat(now, BeatJudge.GoodWindow)))
                 {
                     GameAudio.Play(GameAudio.Sfx.Parry, transform.position);
                     ThirdPersonCamera.Instance?.Shake(0.12f);
-                    Vector3 mid = Vector3.Lerp(transform.position, parryable.transform.position, 0.5f) + Vector3.up;
+                    Vector3 mid = Vector3.Lerp(transform.position, parryable.ParryPosition, 0.5f) + Vector3.up;
                     GameFX.Sparks(mid, transform.position, new Color(1f, 0.85f, 0.45f), 22, 7f);
                     GameFX.Ring(transform.position, new Color(1f, 0.85f, 0.45f), 7f, 40);
                     StartCoroutine(HitStop(tuning.HitStopFinisher));
