@@ -11,6 +11,7 @@ not available when they were written. Check the **Known risks** section first.
 | `GodsRhythmOcean.shader` | `GodsRhythm/Ocean` | Gerstner-wave toon sea with depth colour and foam |
 | `GodsRhythmSky.shader` | `GodsRhythm/SkyGradient` | Skybox: gradient, toon sun, procedural clouds |
 | `GodsRhythmHelixGlow.shader` | `GodsRhythm/HelixGlow` | Additive glow for the Helix keyboard and note particles |
+| `GodsRhythmWorldText.shader` | `GodsRhythm/WorldText` | Sign text (TextMesh) that is hidden by terrain and fades with distance, with a soft drop shadow |
 | `GodsRhythmWaves.hlsl` | (include) | The Gerstner wave function. C# buoyancy must match it |
 | `GodsRhythmCommon.hlsl` | (include) | `_GR_Silence`, saturation, toon band step, procedural noise |
 
@@ -20,7 +21,7 @@ Do **not** add these to any material's Properties block. A material value would 
 
 | Global | Type | Set with | Meaning |
 |---|---|---|---|
-| `_GR_Silence` | float 0..1 | `Shader.SetGlobalFloat` | 0 (or never set) gives the normal world. 1 makes the world fully silenced: colour goes to luminance grey and is 20% darker. Toon, Ocean and Sky use it; HelixGlow ignores it. |
+| `_GR_Silence` | float 0..1 | `Shader.SetGlobalFloat` | 0 (or never set) gives the normal world. 1 makes the world fully silenced: a cold, overcast grey that keeps 14% of its colour and a little extra contrast, 12% darker. Toon, Ocean and Sky use it; HelixGlow and WorldText ignore it. |
 | `_GR_WaveTime` | float, seconds | `Shader.SetGlobalFloat` | Wave clock. Use the **same** value the CPU buoyancy code uses, not `_Time`. |
 | `_GR_Wave0`..`_GR_Wave3` | float4 | `Shader.SetGlobalVector` | (dirX, dirZ, wavelength m, amplitude m) |
 | `_GR_WaveSteepness` | float4 | `Shader.SetGlobalVector` | Q for waves 0..3, from 0 to 1 |
@@ -78,6 +79,7 @@ Passes:
 | `_BandThreshold` / `_BandSoftness` | 0.5 / 0.03 | Applied to `NdotL * shadowAtten * distanceAtten` |
 | `_AmbientStrength` | 0.4 | Scales `SampleSH(normal)` ambient light |
 | `_UseVertexColor` | 0 | When 1, base and shade colours are multiplied by the mesh vertex colour. Unity supplies white for meshes without vertex colours, so this is safe on any mesh. |
+| `_PaintStrength`, `_PaintScale` | 0, 0.15 | Hand-painted value variation: world-space FBM blotches (warmer where lighter) multiplied into base and shade. Breaks up big flat surfaces with no texture. 0 = off. |
 | `_UseSecondBand`, `_SecondBandThreshold`, `_SecondBandColor` | off, 0.2 | Adds a mid band. Below the lower threshold is shade, between the thresholds is `albedo*SecondBandColor*light`, above the higher threshold is lit. |
 | `_SpecColor`, `_SpecSize`, `_SpecSoftness` | white, 0.03, 0.01 | Stepped Blinn-Phong: `smoothstep` on NdotH around `1 - SpecSize`. Lit band only. |
 | `_RimColor`, `_RimPower`, `_RimStrength` | -, 4, 0.35 | Stepped fresnel rim, multiplied by the lit band so it appears only on the lit side |
@@ -114,7 +116,9 @@ Rendering setup:
 | `_FoamColor` | Alpha sets foam opacity |
 | `_ShoreFoamWidth` | Foam where thickness is less than this width (m) |
 | `_CrestFoamThreshold`, `_CrestFoamSoftness`, `_CrestFoamCoverage` | Crest foam from `max(height01, 1 - jacobian)` |
-| `_FoamScale`, `_FoamSpeed`, `_FoamDistortion` | Animated, domain-warped Voronoi cell borders that look like hand-drawn foam swirls. No textures are used. |
+| `_FoamScale`, `_FoamSpeed`, `_FoamDistortion` | Animated, domain-warped Voronoi cells. No textures are used. |
+
+Foam has two parts. **Shore foam** is a solid lip at the waterline plus bands that wash in towards the beach, thinning offshore. **Crest foam** is small flecks (a finer cell pattern) on the sharpest crests, only inside slowly drifting patches, so open water stays clean. All foam fades out past ~90 m, where the cells would shrink below a pixel. The open sea also gets a slow, broad colour drift, lighter wave tops, and a sun glint broken into moving glitter (a plain stepped glint forms big white shapes that read as foam).
 
 The sea needs **Depth Texture** enabled on the URP asset or camera. If it is off, `_CameraDepthTexture` is
 black. With reversed-Z (D3D11/12, Vulkan, Metal) black reads as the far plane, so the sea shows the deep colour

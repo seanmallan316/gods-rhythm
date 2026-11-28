@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using GodsRhythm.Core.Music;
 using GodsRhythm.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -7,6 +9,8 @@ using UnityEngine.SceneManagement;
 #if GR_URP
 using UnityEngine.Rendering.Universal;
 #endif
+using B = GodsRhythm.EditorTools.ProceduralMeshes.Builder;
+using PM = GodsRhythm.EditorTools.ProceduralMeshes;
 
 namespace GodsRhythm.EditorTools
 {
@@ -14,13 +18,14 @@ namespace GodsRhythm.EditorTools
     /// One-click builder for the playable prototype: a cel-shaded island with a village,
     /// a ledge course, a singing stone, a song plant, two silent husks, a sailboat, the
     /// ocean, sky, lighting and post-processing. Menu: God's Rhythm > Build Prototype Island.
-    /// Everything is generated, so it works with no art assets yet.
+    /// Everything is generated (meshes, colours, scatter), so it works with no art assets yet.
     /// </summary>
     [InitializeOnLoad]
     public static class PrototypeSceneBuilder
     {
         public const string Root = "Assets/GodsRhythm";
         public const string ScenePath = Root + "/Scenes/PrototypeIsland.unity";
+        private const string GenMeshes = Root + "/Meshes/Generated";
         private const string AskedKey = "GodsRhythm.AskedToBuild";
 
         static PrototypeSceneBuilder()
@@ -42,16 +47,29 @@ namespace GodsRhythm.EditorTools
                 Build();
         }
 
+        // Places kept clear of trees, rocks and bushes (world XZ centre, radius).
+        private static readonly List<(Vector2 c, float r)> Clear = new List<(Vector2, float)>();
+        private static System.Random _rng;
+        private static float R01() => (float)_rng.NextDouble();
+        private static float RRange(float a, float b) => a + (b - a) * R01();
+
         [MenuItem("God's Rhythm/Build Prototype Island", priority = 0)]
         public static void Build()
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            // A quiet rebuild (set by editor tooling) replaces the prototype scene without asking to save it first.
+            bool quiet = SessionState.GetBool("GodsRhythm.QuietBuild", false);
+            if (!(quiet && SceneManager.GetActiveScene().path == ScenePath) && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             EnsureFolder("Assets", "GodsRhythm");
             EnsureFolder(Root, "Materials");
             EnsureFolder(Root, "Meshes");
             EnsureFolder(Root, "Scenes");
             EnsureFolder(Root, "Settings");
+            if (AssetDatabase.IsValidFolder(GenMeshes)) AssetDatabase.DeleteAsset(GenMeshes);
+            EnsureFolder(Root + "/Meshes", "Generated");
+            _rng = new System.Random(1234);
+            _meshCount = 0;
+            Clear.Clear();
 
             var m = new Mats();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -59,21 +77,26 @@ namespace GodsRhythm.EditorTools
             // ---------------- Lighting, sky, fog
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
-            sun.color = new Color(1f, 0.95f, 0.84f);
-            sun.intensity = 1.35f;
+            sun.transform.rotation = Quaternion.Euler(38f, -40f, 0f);
+            // Toon lighting puts the full light colour on the lit band (no N.L fall-off), so the sun stays
+            // near 1: brighter just bleaches the grass to yellow.
+            sun.color = new Color(1f, 0.95f, 0.86f);
+            sun.intensity = 1.05f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.85f;
+            sun.shadowStrength = 0.9f;
+            sun.shadowBias = 0.04f;
+            sun.shadowNormalBias = 0.35f;
             RenderSettings.sun = sun;
             RenderSettings.skybox = m.Sky;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.75f, 0.95f);
-            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.78f, 0.82f);
-            RenderSettings.ambientGroundColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientSkyColor = new Color(0.56f, 0.70f, 0.98f);
+            RenderSettings.ambientEquatorColor = new Color(0.74f, 0.78f, 0.80f);
+            RenderSettings.ambientGroundColor = new Color(0.44f, 0.39f, 0.33f);
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0042f;
-            RenderSettings.fogColor = new Color(0.74f, 0.86f, 0.96f);
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 70f;
+            RenderSettings.fogEndDistance = 650f;
+            RenderSettings.fogColor = new Color(0.76f, 0.87f, 0.98f);
 
             // ---------------- Systems
             var systems = new GameObject("GodsRhythm Systems");
@@ -88,11 +111,26 @@ namespace GodsRhythm.EditorTools
             var island = new GameObject("Home Island");
             island.transform.position = Vector3.zero;
             var gen = island.AddComponent<IslandGenerator>();
+            gen.resolution = 200; // ~0.8 m grid over the 165 m mesh
+            gen.pathPoints = new[]
+            {
+                // spawn -> village square, with spurs to the huts
+                new Vector2(0f, -24f), new Vector2(-1f, -28f), new Vector2(-4f, -30.5f), new Vector2(float.NaN, 0f),
+                new Vector2(-1f, -28f), new Vector2(5f, -31f), new Vector2(float.NaN, 0f),
+                new Vector2(-1f, -28f), new Vector2(-11f, -26.5f), new Vector2(float.NaN, 0f),
+                // spawn -> song tree, branching to the stone and the plant
+                new Vector2(0f, -24f), new Vector2(1f, -17f), new Vector2(2f, -10f), new Vector2(float.NaN, 0f),
+                new Vector2(1f, -17f), new Vector2(-7f, -16.5f), new Vector2(-9f, -13f), new Vector2(float.NaN, 0f),
+                // spawn -> ledge course -> east shore and the dock
+                new Vector2(0f, -24f), new Vector2(9f, -22f), new Vector2(12f, -20f), new Vector2(float.NaN, 0f),
+                new Vector2(2f, -10f), new Vector2(18f, -6f), new Vector2(34f, -2f), new Vector2(48f, 0f),
+            };
             island.GetComponent<MeshRenderer>().sharedMaterial = m.Island;
             gen.Generate();
             var islandMesh = island.GetComponent<MeshFilter>().sharedMesh;
             SaveAsset(islandMesh, Root + "/Meshes/HomeIsland.asset");
             island.GetComponent<MeshCollider>().sharedMesh = islandMesh;
+            island.isStatic = true;
             var zone = island.AddComponent<SongZone>();
             zone.zoneId = "home-island";
             zone.startingSong = 0.25f;
@@ -105,23 +143,40 @@ namespace GodsRhythm.EditorTools
             ocean.calmPoints = new[] { island.transform };
             oceanGo.GetComponent<MeshRenderer>().sharedMaterial = m.Ocean;
 
-            // ---------------- Spawn area and village (south side of the island)
+            // ---------------- Places (each one also reserves clear ground around it)
             Vector3 spawn = Ground(gen, island.transform, new Vector3(0f, 0f, -24f));
+            Reserve(spawn, 4.5f);
             BuildVillage(gen, island.transform, m);
-            BuildLedgeCourse(gen, island.transform, m, Ground(gen, island.transform, new Vector3(14f, 0f, -20f)));
+            Vector3 ledgeStart = Ground(gen, island.transform, new Vector3(14f, 0f, -20f));
+            for (int i = 0; i < 5; i++) Reserve(ledgeStart + Vector3.right * (i * 3.2f), 3.4f);
+            BuildLedgeCourse(gen, island.transform, m, ledgeStart);
             BuildSongTree(gen, island.transform, m);
 
             var stone = BuildSongStone(m, Ground(gen, island.transform, new Vector3(-9f, 0f, -16f)));
             stone.transform.rotation = Quaternion.Euler(0f, 150f, 0f);
+            Reserve(stone.transform.position, 3.5f);
 
             BuildSongPlant(gen, island.transform, m);
 
-            BuildHusk(m, Ground(gen, island.transform, new Vector3(-14f, 0f, 6f)), "Silent Husk A");
-            BuildHusk(m, Ground(gen, island.transform, new Vector3(-6f, 0f, 12f)), "Silent Husk B");
+            Vector3 huskA = Ground(gen, island.transform, new Vector3(-14f, 0f, 6f));
+            Vector3 huskB = Ground(gen, island.transform, new Vector3(-6f, 0f, 12f));
+            BuildHusk(m, huskA, "Silent Husk A");
+            BuildHusk(m, huskB, "Silent Husk B");
+            Reserve(huskA, 4f); Reserve(huskB, 4f);
 
             // ---------------- Boat at the shore (east side, downwind)
             Vector3 shore = FindShore(gen, island.transform, Vector3.right);
+            BuildDock(m, shore);
             BuildBoat(m, shore + Vector3.right * 5f);
+            Reserve(shore, 6f);
+
+            // ---------------- Nature: trees, bushes, rocks, grass and flowers
+            var nature = new GameObject("Nature").transform;
+            nature.gameObject.isStatic = true;
+            BuildTrees(gen, island.transform, m, nature);
+            BuildRocks(gen, island.transform, m, nature);
+            BuildBushes(gen, island.transform, m, nature);
+            BuildGroundCover(gen, island.transform, m, nature);
 
             // ---------------- Player
             var player = BuildPlayer(m, spawn + Vector3.up * 0.05f);
@@ -144,7 +199,9 @@ namespace GodsRhythm.EditorTools
             camData.renderPostProcessing = true;
             camData.requiresDepthTexture = true;
             camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasingQuality = AntialiasingQuality.High;
             BuildPostProcessing();
+            ConfigureRenderQuality();
 #endif
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -152,7 +209,8 @@ namespace GodsRhythm.EditorTools
             AssetDatabase.SaveAssets();
             Selection.activeGameObject = player;
             Debug.Log("[God's Rhythm] Prototype island built at " + ScenePath + ". Press Play!");
-            EditorUtility.DisplayDialog("God's Rhythm", "The prototype island is ready.\n\nPress the Play button (top middle) to try it. Press F1 in game for controls.", "OK");
+            if (!Application.isBatchMode && !SessionState.GetBool("GodsRhythm.QuietBuild", false))
+                EditorUtility.DisplayDialog("God's Rhythm", "The prototype island is ready.\n\nPress the Play button (top middle) to try it. Press F1 in game for controls.", "OK");
         }
 
         // =====================================================================
@@ -162,43 +220,109 @@ namespace GodsRhythm.EditorTools
         private sealed class Mats
         {
             public readonly Material Island, Skin, Tunic, Hair, Scarf, Eye, Wood, WoodDark, Sail, Stone, Husk, Leaf, LeafGrey, Roof, Glow, Ocean, Sky, Sign;
+            public readonly Material Foliage, FoliageThin, Grass, RockMat, Plaster, Window, Text, EyeWhite;
 
             public Mats()
             {
                 Island = Toon("Island", Color.white, vertexColor: true, outline: false);
-                Skin = Toon("Skin", new Color(0.98f, 0.82f, 0.68f));
-                Tunic = Toon("Tunic", new Color(0.22f, 0.56f, 0.72f));
-                Hair = Toon("Hair", new Color(0.33f, 0.21f, 0.14f));
-                Scarf = Toon("Scarf", new Color(0.92f, 0.3f, 0.26f));
+                SetColor(Island, "_ShadeColor", new Color(0.68f, 0.68f, 0.80f));
+                SetFloat(Island, "_BandSoftness", 0.16f);
+                SetFloat(Island, "_BandThreshold", 0.42f);
+                SetFloat(Island, "_RimStrength", 0f);
+                SetFloat(Island, "_AmbientStrength", 0.22f); // the lit band is already at full sun
+                Paint(Island, 0.14f, 0.05f);
+
+                Skin = Toon("Skin", new Color(0.98f, 0.80f, 0.66f));
+                Tunic = Toon("Tunic", new Color(0.20f, 0.52f, 0.74f));
+                Hair = Toon("Hair", new Color(0.30f, 0.19f, 0.13f));
+                Scarf = Toon("Scarf", new Color(0.93f, 0.28f, 0.24f));
                 Eye = Toon("Eye", new Color(0.08f, 0.08f, 0.12f), outline: false);
-                Wood = Toon("Wood", new Color(0.72f, 0.5f, 0.3f));
-                WoodDark = Toon("WoodDark", new Color(0.48f, 0.32f, 0.2f));
+                SetColor(Eye, "_SpecColor", Color.white); SetFloat(Eye, "_SpecSize", 0.08f); // a catch-light
+                EyeWhite = Toon("EyeWhite", new Color(0.98f, 0.97f, 0.95f), outline: false);
+                SetColor(EyeWhite, "_ShadeColor", new Color(0.82f, 0.82f, 0.9f));
+                Wood = Toon("Wood", new Color(0.74f, 0.52f, 0.32f)); Paint(Wood, 0.12f, 1.1f);
+                WoodDark = Toon("WoodDark", new Color(0.46f, 0.31f, 0.21f)); Paint(WoodDark, 0.12f, 1.1f);
                 Sail = Toon("Sail", new Color(0.97f, 0.94f, 0.85f));
-                Stone = Toon("Stone", new Color(0.66f, 0.68f, 0.75f));
+                Stone = Toon("Stone", new Color(0.70f, 0.70f, 0.74f)); Paint(Stone, 0.18f, 0.45f);
                 Husk = Toon("Husk", new Color(0.55f, 0.42f, 0.78f));
-                Leaf = Toon("Leaf", new Color(0.4f, 0.75f, 0.35f));
+                Leaf = Toon("Leaf", new Color(0.33f, 0.60f, 0.25f)); Paint(Leaf, 0.14f, 0.8f);
+                SetFloat(Leaf, "_AmbientStrength", 0.25f);
                 LeafGrey = Toon("SongTreeLeaf", new Color(0.95f, 0.58f, 0.75f));
-                Roof = Toon("Roof", new Color(0.85f, 0.42f, 0.3f));
+                Roof = Toon("Roof", Color.white, vertexColor: true); Paint(Roof, 0.1f, 1.4f);
                 Sign = Toon("Sign", new Color(0.95f, 0.9f, 0.75f));
+
+                Foliage = Toon("Foliage", Color.white, vertexColor: true);
+                SetColor(Foliage, "_ShadeColor", new Color(0.58f, 0.62f, 0.80f));
+                SetColor(Foliage, "_OutlineColor", new Color(0.09f, 0.17f, 0.12f));
+                SetFloat(Foliage, "_BandSoftness", 0.06f);
+                SetFloat(Foliage, "_RimStrength", 0.18f);
+                SetFloat(Foliage, "_AmbientStrength", 0.25f);
+                Paint(Foliage, 0.1f, 1.3f);
+                // Thin leaves (palm fronds) are mostly outline at a distance and turn black: no outline.
+                FoliageThin = Toon("FoliageThin", Color.white, vertexColor: true, outline: false);
+                SetColor(FoliageThin, "_ShadeColor", new Color(0.58f, 0.62f, 0.80f));
+                SetFloat(FoliageThin, "_BandSoftness", 0.1f);
+                SetFloat(FoliageThin, "_AmbientStrength", 0.3f);
+                Grass = Toon("GroundCover", Color.white, vertexColor: true, outline: false);
+                SetColor(Grass, "_ShadeColor", new Color(0.70f, 0.70f, 0.82f));
+                SetFloat(Grass, "_BandSoftness", 0.2f);
+                SetFloat(Grass, "_BandThreshold", 0.42f);
+                SetFloat(Grass, "_RimStrength", 0f);
+                SetFloat(Grass, "_AmbientStrength", 0.22f);
+                RockMat = Toon("Rock", Color.white, vertexColor: true);
+                SetColor(RockMat, "_ShadeColor", new Color(0.60f, 0.60f, 0.76f));
+                SetFloat(RockMat, "_AmbientStrength", 0.28f);
+                Paint(RockMat, 0.12f, 0.9f);
+                Plaster = Toon("Plaster", new Color(0.96f, 0.90f, 0.78f)); Paint(Plaster, 0.08f, 0.9f);
+                Window = Toon("Window", new Color(0.20f, 0.30f, 0.44f));
+                SetColor(Window, "_SpecColor", new Color(0.9f, 0.95f, 1f)); SetFloat(Window, "_SpecSize", 0.12f);
+
                 Glow = Make("HelixGlow", "GodsRhythm/HelixGlow", "Universal Render Pipeline/Unlit", new Color(1f, 0.95f, 0.8f));
                 Ocean = Make("Ocean", "GodsRhythm/Ocean", "Universal Render Pipeline/Lit", new Color(0.12f, 0.45f, 0.7f));
+                SetColor(Ocean, "_ShallowColor", new Color(0.30f, 0.86f, 0.80f));
+                SetColor(Ocean, "_DeepColor", new Color(0.05f, 0.30f, 0.62f));
+                SetFloat(Ocean, "_DepthFade", 7f);
+                SetColor(Ocean, "_HorizonColor", new Color(0.72f, 0.88f, 1f));
+                SetFloat(Ocean, "_HorizonStrength", 0.55f);
+                SetFloat(Ocean, "_ShoreFoamWidth", 3.2f);
+                SetFloat(Ocean, "_CrestFoamThreshold", 0.8f);
+                SetFloat(Ocean, "_CrestFoamCoverage", 0.55f);
+                SetFloat(Ocean, "_FoamScale", 1.1f);
+                SetFloat(Ocean, "_FoamDistortion", 1.4f);
+                SetColor(Ocean, "_SpecColor", new Color(1.25f, 1.15f, 0.95f));
+                SetFloat(Ocean, "_SpecSize", 0.02f);   // wider glint area, broken into glitter by the shader
+                SetFloat(Ocean, "_SpecSoftness", 0.002f);
+
                 Sky = Make("Sky", "GodsRhythm/SkyGradient", "Skybox/Procedural", Color.white);
-                SetColor(Ocean, "_ShallowColor", new Color(0.35f, 0.86f, 0.85f));
-                SetColor(Ocean, "_DeepColor", new Color(0.08f, 0.36f, 0.68f));
-                SetColor(Sky, "_TopColor", new Color(0.33f, 0.58f, 0.95f));
-                SetColor(Sky, "_HorizonColor", new Color(0.8f, 0.9f, 0.98f));
+                SetColor(Sky, "_TopColor", new Color(0.20f, 0.47f, 0.92f));
+                SetColor(Sky, "_HorizonColor", new Color(0.80f, 0.90f, 1f));
+                SetColor(Sky, "_BottomColor", new Color(0.60f, 0.76f, 0.92f));
+
+                Text = Make("WorldText", "GodsRhythm/WorldText", "GUI/Text Shader", new Color(1f, 0.98f, 0.9f));
+                var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                if (font != null && font.material != null) Text.mainTexture = font.material.mainTexture;
             }
 
             private static Material Toon(string name, Color c, bool vertexColor = false, bool outline = true)
             {
                 var mat = Make(name, "GodsRhythm/Toon", "Universal Render Pipeline/Lit", c);
-                SetColor(mat, "_ShadeColor", Color.Lerp(c * 0.62f, new Color(0.35f, 0.32f, 0.55f), 0.35f));
+                SetColor(mat, "_ShadeColor", Color.Lerp(c * 0.64f, new Color(0.38f, 0.36f, 0.6f), 0.32f));
                 SetFloat(mat, "_UseVertexColor", vertexColor ? 1f : 0f);
                 SetFloat(mat, "_OutlineEnabled", outline ? 1f : 0f);
-                SetColor(mat, "_OutlineColor", Color.Lerp(c * 0.25f, Color.black, 0.5f));
-                SetFloat(mat, "_OutlineWidth", 1.4f);
-                SetFloat(mat, "_RimStrength", 0.35f);
+                SetColor(mat, "_OutlineColor", Color.Lerp(c * 0.25f, new Color(0.06f, 0.05f, 0.08f), 0.55f));
+                SetFloat(mat, "_OutlineWidth", 1.3f);
+                SetFloat(mat, "_RimStrength", 0.25f);
+                SetFloat(mat, "_BandSoftness", 0.04f);
+                // No plastic highlights by default (they read as glossy "eyes" on round foliage).
+                SetColor(mat, "_SpecColor", Color.black);
+                SetFloat(mat, "_PaintStrength", 0f);
                 return mat;
+            }
+
+            private static void Paint(Material m, float strength, float scale)
+            {
+                SetFloat(m, "_PaintStrength", strength);
+                SetFloat(m, "_PaintScale", scale);
             }
 
             /// <summary>Creates (or updates) a material, falling back to a stock URP shader if ours has errors.</summary>
@@ -252,6 +376,8 @@ namespace GodsRhythm.EditorTools
             visual.hairMaterial = m.Hair;
             visual.scarfMaterial = m.Scarf;
             visual.eyeMaterial = m.Eye;
+            visual.eyeWhiteMaterial = m.EyeWhite;
+            visual.leatherMaterial = m.WoodDark;
             visual.Build();
 
             // Song-staff "sword" in the right hand.
@@ -278,66 +404,411 @@ namespace GodsRhythm.EditorTools
             return go;
         }
 
+        // ---------------------------------------------------------------- village
+
+        private static readonly Color[] RoofColours =
+        {
+            new Color(0.86f, 0.40f, 0.28f), // terracotta
+            new Color(0.36f, 0.50f, 0.70f), // slate blue
+            new Color(0.80f, 0.56f, 0.26f), // straw
+        };
+
         private static void BuildVillage(IslandGenerator gen, Transform island, Mats m)
         {
             var parent = new GameObject("Village").transform;
-            Vector3[] huts = { new Vector3(-4f, 0f, -30f), new Vector3(6f, 0f, -32f), new Vector3(-12f, 0f, -26f) };
-            foreach (var h in huts)
+            (Vector3 at, float yaw)[] huts = { (new Vector3(-4f, 0f, -31f), 8f), (new Vector3(6f, 0f, -32.5f), -20f), (new Vector3(-12f, 0f, -27f), 30f) };
+            for (int i = 0; i < huts.Length; i++)
             {
-                var p = Ground(gen, island, h);
-                var hut = new GameObject("Hut").transform;
-                hut.SetParent(parent, true);
-                hut.position = p;
-                hut.rotation = Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f);
-                Prim(PrimitiveType.Cube, "Walls", hut, new Vector3(0f, 1.1f, 0f), new Vector3(3.2f, 2.2f, 2.8f), m.Wood, collider: true);
-                var roof = Prim(PrimitiveType.Cube, "Roof", hut, new Vector3(0f, 2.55f, 0f), new Vector3(2.6f, 2.6f, 3.3f), m.Roof, collider: true);
-                roof.localRotation = Quaternion.Euler(0f, 0f, 45f);
-                roof.localScale = new Vector3(2.4f, 2.4f, 3.3f);
-                Prim(PrimitiveType.Cube, "Door", hut, new Vector3(0f, 0.75f, -1.41f), new Vector3(0.9f, 1.5f, 0.05f), m.WoodDark);
+                var p = Ground(gen, island, huts[i].at);
+                Reserve(p, 4.2f);
+                // Face the village square (the path junction).
+                Vector3 square = Ground(gen, island, new Vector3(-1f, 0f, -28f));
+                Vector3 to = square - p; to.y = 0f;
+                float yaw = Quaternion.LookRotation(-to.normalized).eulerAngles.y + huts[i].yaw * 0.3f;
+                BuildHut(parent, p, yaw, RoofColours[i % RoofColours.Length], m, i);
             }
-            // Trees around the village.
-            for (int i = 0; i < 14; i++)
+
+            // Lantern posts along the village path.
+            Vector2[] lamps = { new Vector2(1.5f, -26f), new Vector2(-3f, -28.2f), new Vector2(2.4f, -30.2f) };
+            foreach (var l in lamps) BuildLantern(parent, Ground(gen, island, new Vector3(l.x, 0f, l.y)), m);
+
+            // A low fence around the village edge.
+            BuildFence(gen, island, parent, m, new Vector2(-15f, -31f), new Vector2(-7f, -35.5f));
+            BuildFence(gen, island, parent, m, new Vector2(9.5f, -35.5f), new Vector2(13f, -29f));
+        }
+
+        private static void BuildHut(Transform parent, Vector3 p, float yaw, Color roofCol, Mats m, int index)
+        {
+            var hut = new GameObject("Hut").transform;
+            hut.SetParent(parent, true);
+            hut.position = p;
+            hut.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            const float W = 3.4f, D = 3.0f, H = 2.3f;
+            // Plaster walls on a stone footing (the footing hides the slope under the hut).
+            var footing = Prim(PrimitiveType.Cube, "Footing", hut, new Vector3(0f, -0.25f, 0f), new Vector3(W + 0.25f, 0.9f, D + 0.25f), m.Stone);
+            Prim(PrimitiveType.Cube, "Walls", hut, new Vector3(0f, H * 0.5f, 0f), new Vector3(W, H, D), m.Plaster, collider: true);
+            // Timber frame: corner posts, a mid beam and the top plate.
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    Prim(PrimitiveType.Cube, "Post", hut, new Vector3(sx * (W * 0.5f), H * 0.5f, sz * (D * 0.5f)), new Vector3(0.22f, H + 0.05f, 0.22f), m.WoodDark);
+            Prim(PrimitiveType.Cube, "Beam", hut, new Vector3(0f, H - 0.06f, 0f), new Vector3(W + 0.12f, 0.16f, D + 0.12f), m.WoodDark);
+            Prim(PrimitiveType.Cube, "Beam", hut, new Vector3(0f, 0.95f, -D * 0.5f), new Vector3(W, 0.1f, 0.06f), m.WoodDark);
+
+            // Gable roof with overhang, plus the plaster gable triangles.
+            float rise = 1.55f;
+            // The roof mesh's ridge runs along its local Z; turned 90 degrees it runs along the hut's X,
+            // so its "width" (across the ridge) is the hut depth and its "depth" is the hut width.
+            var roofMesh = SaveMesh(PM.GableRoof(D + 0.9f, W + 0.9f, rise, 0.18f, roofCol, roofCol * 0.55f + new Color(0.05f, 0.03f, 0.03f)).ToMesh("HutRoof" + index), "HutRoof" + index);
+            var roof = MeshObj("Roof", hut, roofMesh, m.Roof, new Vector3(0f, H + 0.05f, 0f), Quaternion.Euler(0f, 90f, 0f), Vector3.one);
+            var rc = roof.gameObject.AddComponent<MeshCollider>(); rc.sharedMesh = roofMesh; rc.convex = true;
+            var gableMesh = SaveMesh(PM.GableWall(D - 0.02f, rise - 0.1f, W - 0.02f, Color.white).ToMesh("Gable" + index), "Gable" + index);
+            MeshObj("Gables", hut, gableMesh, m.Plaster, new Vector3(0f, H, 0f), Quaternion.Euler(0f, 90f, 0f), Vector3.one, outline: true);
+
+            // Door with frame and step; two windows with sills and shutters.
+            Prim(PrimitiveType.Cube, "DoorFrame", hut, new Vector3(0f, 0.85f, -D * 0.5f - 0.03f), new Vector3(1.15f, 1.75f, 0.06f), m.WoodDark);
+            Prim(PrimitiveType.Cube, "Door", hut, new Vector3(0f, 0.8f, -D * 0.5f - 0.06f), new Vector3(0.9f, 1.6f, 0.05f), m.Wood);
+            Prim(PrimitiveType.Sphere, "Knob", hut, new Vector3(0.3f, 0.8f, -D * 0.5f - 0.1f), Vector3.one * 0.08f, m.WoodDark);
+            Prim(PrimitiveType.Cube, "Step", hut, new Vector3(0f, 0.05f, -D * 0.5f - 0.35f), new Vector3(1.3f, 0.22f, 0.6f), m.Stone, collider: true);
+            foreach (float sx in new[] { -1f, 1f })
             {
-                float a = i * 2.39996f; // golden angle
-                float r = 14f + (i % 5) * 4.5f;
-                var p = Ground(gen, island, new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r - 8f));
-                if (p.y < 1.4f) continue;
-                BuildTree(parent, p, m.Leaf, m.WoodDark, 0.8f + (i % 3) * 0.25f);
+                Vector3 wp = new Vector3(sx * W * 0.5f + sx * 0.02f, 1.35f, 0f);
+                Prim(PrimitiveType.Cube, "Window", hut, wp, new Vector3(0.05f, 0.7f, 0.8f), m.Window);
+                Prim(PrimitiveType.Cube, "WindowFrame", hut, wp + new Vector3(sx * 0.01f, 0f, 0f), new Vector3(0.04f, 0.08f, 0.85f), m.WoodDark);
+                Prim(PrimitiveType.Cube, "Sill", hut, wp + new Vector3(sx * 0.06f, -0.4f, 0f), new Vector3(0.14f, 0.08f, 0.95f), m.WoodDark);
+                // Flower box under the window, in the Helix colours.
+                Prim(PrimitiveType.Cube, "FlowerBox", hut, wp + new Vector3(sx * 0.12f, -0.52f, 0f), new Vector3(0.18f, 0.16f, 0.85f), m.Wood);
+                var box = new B();
+                for (int f = 0; f < 5; f++)
+                {
+                    var col = BaseCol((Base)((f + index) % 3)); // A, T or C (green G would vanish in the leaves)
+                    box.Append(PM.Blob(f * 3.3f + index, col * 1.1f, col * 0.7f, 0.25f, 1),
+                        Matrix4x4.TRS(new Vector3(0f, 0f, -0.32f + f * 0.16f), Quaternion.identity, Vector3.one * 0.09f), Color.white);
+                }
+                var boxMesh = SaveMesh(box.ToMesh("Flowers"), "WindowFlowers");
+                MeshObj("Flowers", hut, boxMesh, m.Foliage, wp + new Vector3(sx * 0.12f, -0.4f, 0f), Quaternion.identity, Vector3.one, outline: false);
             }
-            // Dock posts toward the boat.
-            Vector3 shore = FindShore(gen, island, Vector3.right);
-            for (int i = 0; i < 4; i++)
+            // Stone chimney on one side of the ridge.
+            Prim(PrimitiveType.Cube, "Chimney", hut, new Vector3(0.75f, H + rise * 0.9f, 0.7f), new Vector3(0.45f, 1.3f, 0.45f), m.Stone);
+            footing.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
+        }
+
+        private static void BuildLantern(Transform parent, Vector3 p, Mats m)
+        {
+            var t = new GameObject("Lantern").transform;
+            t.SetParent(parent, true);
+            t.position = p;
+            Prim(PrimitiveType.Cylinder, "Pole", t, new Vector3(0f, 1.1f, 0f), new Vector3(0.09f, 1.1f, 0.09f), m.WoodDark, collider: true);
+            Prim(PrimitiveType.Cube, "Arm", t, new Vector3(0.22f, 2.1f, 0f), new Vector3(0.5f, 0.06f, 0.06f), m.WoodDark);
+            // Open lantern: a cap and a base with the glowing light between them.
+            Prim(PrimitiveType.Cube, "Cap", t, new Vector3(0.42f, 2.0f, 0f), new Vector3(0.28f, 0.07f, 0.28f), m.WoodDark);
+            Prim(PrimitiveType.Cube, "Base", t, new Vector3(0.42f, 1.7f, 0f), new Vector3(0.2f, 0.05f, 0.2f), m.WoodDark);
+            Prim(PrimitiveType.Sphere, "Light", t, new Vector3(0.42f, 1.85f, 0f), new Vector3(0.18f, 0.24f, 0.18f), m.Glow);
+        }
+
+        private static void BuildFence(IslandGenerator gen, Transform island, Transform parent, Mats m, Vector2 a, Vector2 b)
+        {
+            var t = new GameObject("Fence").transform;
+            t.SetParent(parent, true);
+            int posts = Mathf.Max(2, Mathf.RoundToInt(Vector2.Distance(a, b) / 1.6f) + 1);
+            Vector3 prev = Vector3.zero;
+            for (int i = 0; i < posts; i++)
             {
-                var p = shore + Vector3.right * (i * 1.4f - 1.5f);
-                Prim(PrimitiveType.Cube, "DockPlank", parent, p + Vector3.up * 0.35f, new Vector3(1.3f, 0.12f, 2.2f), m.Wood, collider: true);
-                Prim(PrimitiveType.Cylinder, "DockPost", parent, p + new Vector3(0f, -0.4f, 1.1f), new Vector3(0.18f, 0.9f, 0.18f), m.WoodDark);
+                var q = Vector2.Lerp(a, b, i / (float)(posts - 1));
+                var p = Ground(gen, island, new Vector3(q.x, 0f, q.y));
+                Prim(PrimitiveType.Cube, "FencePost", t, p + Vector3.up * 0.45f, new Vector3(0.14f, 0.95f, 0.14f), m.Wood);
+                if (i > 0)
+                {
+                    foreach (float h in new[] { 0.35f, 0.7f })
+                    {
+                        var rail = Prim(PrimitiveType.Cube, "Rail", t, (p + prev) * 0.5f + Vector3.up * h, new Vector3(0.06f, 0.08f, Vector3.Distance(p, prev) + 0.1f), m.Wood);
+                        rail.rotation = Quaternion.LookRotation(p - prev);
+                    }
+                }
+                prev = p;
             }
         }
 
-        private static void BuildTree(Transform parent, Vector3 p, Material leaf, Material wood, float scale)
+        // ---------------------------------------------------------------- nature
+
+        private static void BuildTrees(IslandGenerator gen, Transform island, Mats m, Transform parent)
         {
-            var t = new GameObject("Tree").transform;
-            t.SetParent(parent, true);
-            t.position = p;
-            t.localScale = Vector3.one * scale;
-            Prim(PrimitiveType.Cylinder, "Trunk", t, new Vector3(0f, 1.3f, 0f), new Vector3(0.45f, 1.3f, 0.45f), wood, collider: true);
-            Prim(PrimitiveType.Sphere, "Canopy", t, new Vector3(0f, 3.2f, 0f), new Vector3(2.8f, 2.3f, 2.8f), leaf);
-            Prim(PrimitiveType.Sphere, "Canopy2", t, new Vector3(0.7f, 2.7f, 0.4f), new Vector3(1.8f, 1.5f, 1.8f), leaf);
+            var placed = new List<Vector3>();
+            int attempts = 0, broad = 0, pines = 0, palms = 0;
+            while (attempts++ < 2600 && broad + pines + palms < 70)
+            {
+                float a = R01() * Mathf.PI * 2f, r = Mathf.Sqrt(R01()) * gen.radius * 1.05f;
+                var lp = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                float h = gen.HeightAt(lp.x, lp.z);
+                if (h < gen.beachHeight - 0.25f) continue;
+                Vector3 p = island.TransformPoint(new Vector3(lp.x, h, lp.z));
+                if (Slope(gen, lp) > 0.3f || IsReserved(p, 1.5f) || gen.PathDistance(new Vector2(lp.x, lp.z)) < 2.4f) continue;
+                bool tooClose = false;
+                foreach (var q in placed) if ((q - p).sqrMagnitude < 4.2f * 4.2f) { tooClose = true; break; }
+                if (tooClose) continue;
+                // Groves: trees cluster where a slow noise is high, leaving open meadows elsewhere.
+                float grove = Mathf.PerlinNoise(lp.x * 0.045f + 3.3f, lp.z * 0.045f + 8.1f);
+                bool beach = h < gen.beachHeight + 0.9f;
+                if (!beach && grove < 0.48f && R01() > 0.15f) continue;
+
+                if (beach) { if (palms >= 14) continue; BuildPalm(parent, p, m, RRange(0.85f, 1.2f)); palms++; }
+                else if (h > 6.5f && R01() < 0.55f) { BuildPine(parent, p, m, RRange(0.8f, 1.25f)); pines++; }
+                else { BuildBroadleaf(parent, p, m, RRange(0.8f, 1.3f)); broad++; }
+                placed.Add(p);
+            }
+        }
+
+        private static Color Jitter(Color c, float amount)
+        {
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            h = Mathf.Repeat(h + RRange(-amount, amount) * 0.08f, 1f);
+            s = Mathf.Clamp01(s * RRange(1f - amount, 1f + amount * 0.5f));
+            v = Mathf.Clamp01(v * RRange(1f - amount * 0.6f, 1f + amount * 0.4f));
+            return Color.HSVToRGB(h, s, v);
+        }
+
+        private static void BuildBroadleaf(Transform parent, Vector3 p, Mats m, float scale)
+        {
+            var tree = new B();
+            float seed = RRange(0f, 100f);
+            float height = RRange(2.2f, 2.9f);
+            var barkLo = new Color(0.36f, 0.24f, 0.17f); var barkHi = new Color(0.52f, 0.36f, 0.24f);
+            tree.Append(PM.Trunk(height + 0.4f, 0.3f, 0.15f, RRange(0.1f, 0.45f), seed, barkLo, barkHi), Matrix4x4.identity, Color.white);
+            var top = Jitter(new Color(0.44f, 0.72f, 0.24f), 0.35f);
+            var bottom = Jitter(new Color(0.09f, 0.30f, 0.22f), 0.3f);
+            int clumps = 3 + _rng.Next(3);
+            for (int i = 0; i < clumps; i++)
+            {
+                float a = i / (float)clumps * Mathf.PI * 2f + R01();
+                float rr = i == 0 ? 0f : RRange(0.55f, 0.95f);
+                Vector3 c = new Vector3(Mathf.Cos(a) * rr, height + 0.6f + RRange(-0.2f, 0.55f) + (i == 0 ? 0.45f : 0f), Mathf.Sin(a) * rr);
+                float s = i == 0 ? RRange(1.25f, 1.5f) : RRange(0.85f, 1.15f);
+                tree.Append(PM.Blob(seed + i * 7.1f, top, bottom), Matrix4x4.TRS(c, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s), Color.white);
+            }
+            PlaceTree(parent, "Tree", p, scale, tree, m.Foliage, 0.28f, height);
+        }
+
+        private static void BuildPine(Transform parent, Vector3 p, Mats m, float scale)
+        {
+            var tree = new B();
+            float seed = RRange(0f, 100f);
+            tree.Append(PM.Trunk(4.2f, 0.26f, 0.08f, 0.05f, seed, new Color(0.34f, 0.22f, 0.16f), new Color(0.45f, 0.30f, 0.2f)), Matrix4x4.identity, Color.white);
+            var top = Jitter(new Color(0.30f, 0.62f, 0.38f), 0.25f);
+            var rim = Jitter(new Color(0.12f, 0.34f, 0.28f), 0.2f);
+            int tiers = 4;
+            for (int i = 0; i < tiers; i++)
+            {
+                float t = i / (float)(tiers - 1);
+                float rad = Mathf.Lerp(1.9f, 0.7f, t);
+                tree.Append(PM.ConeTier(rad, Mathf.Lerp(1.7f, 1.2f, t), seed + i, Color.Lerp(top, top * 1.15f, t), rim),
+                    Matrix4x4.TRS(Vector3.up * (1.3f + i * 1.05f), Quaternion.Euler(0f, i * 23f + seed, 0f), Vector3.one), Color.white);
+            }
+            PlaceTree(parent, "Pine", p, scale, tree, m.Foliage, 0.26f, 2.5f);
+        }
+
+        private static void BuildPalm(Transform parent, Vector3 p, Mats m, float scale)
+        {
+            var tree = new B();
+            float seed = RRange(0f, 100f);
+            float height = RRange(3.6f, 4.6f), bend = RRange(0.9f, 1.6f);
+            // Ringed trunk: alternate light/dark bands per ring.
+            var trunk = PM.Trunk(height, 0.2f, 0.13f, bend, seed, new Color(0.50f, 0.38f, 0.26f), new Color(0.66f, 0.52f, 0.36f), 6, 9);
+            for (int i = 0; i < trunk.C.Count; i++) if ((i / 7) % 2 == 1) trunk.C[i] *= 0.82f;
+            tree.Append(trunk, Matrix4x4.identity, Color.white);
+            var dir = new Vector3(Mathf.Cos(seed * 3.1f), 0f, Mathf.Sin(seed * 3.1f));
+            Vector3 crown = Vector3.up * height + dir * bend;
+            int fronds = 7 + _rng.Next(3);
+            var c0 = Jitter(new Color(0.26f, 0.52f, 0.26f), 0.2f); var c1 = Jitter(new Color(0.55f, 0.80f, 0.32f), 0.25f);
+            for (int i = 0; i < fronds; i++)
+            {
+                float yaw = i / (float)fronds * 360f + RRange(-12f, 12f);
+                tree.Append(PM.Frond(RRange(1.9f, 2.5f), 0.42f, RRange(0.55f, 0.9f), c0, c1),
+                    Matrix4x4.TRS(crown, Quaternion.Euler(RRange(-12f, 8f), yaw, 0f), Vector3.one), Color.white);
+            }
+            for (int i = 0; i < 3; i++)
+                tree.Append(PM.Blob(seed + i, new Color(0.5f, 0.34f, 0.2f), new Color(0.3f, 0.2f, 0.12f), 0.1f, 1),
+                    Matrix4x4.TRS(crown + new Vector3(Mathf.Cos(i * 2.1f) * 0.2f, -0.2f, Mathf.Sin(i * 2.1f) * 0.2f), Quaternion.identity, Vector3.one * 0.16f), Color.white);
+            PlaceTree(parent, "Palm", p, scale, tree, m.FoliageThin, 0.2f, height);
+        }
+
+        private static void PlaceTree(Transform parent, string name, Vector3 p, float scale, B mesh, Material mat, float trunkRadius, float trunkHeight)
+        {
+            var saved = SaveMesh(mesh.ToMesh(name), name);
+            var t = MeshObj(name, parent, saved, mat, p - Vector3.up * 0.15f, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * scale);
+            var col = t.gameObject.AddComponent<CapsuleCollider>();
+            col.radius = trunkRadius;
+            col.height = trunkHeight;
+            col.center = new Vector3(0f, trunkHeight * 0.5f, 0f);
+        }
+
+        private static void BuildRocks(IslandGenerator gen, Transform island, Mats m, Transform parent)
+        {
+            var light = new Color(0.78f, 0.74f, 0.70f); var dark = new Color(0.46f, 0.43f, 0.46f);
+            var all = new B();
+            int count = 0, attempts = 0;
+            while (attempts++ < 3000 && count < 90)
+            {
+                float a = R01() * Mathf.PI * 2f, r = Mathf.Lerp(0.55f, 1.12f, Mathf.Sqrt(R01())) * gen.radius;
+                var lp = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                float h = gen.HeightAt(lp.x, lp.z);
+                float slope = Slope(gen, lp);
+                bool shoreline = h > -0.8f && h < gen.beachHeight + 0.2f;
+                bool cliff = slope > 0.25f && h > gen.beachHeight;
+                if (!shoreline && !cliff) continue;
+                Vector3 p = island.TransformPoint(new Vector3(lp.x, h, lp.z));
+                if (IsReserved(p, 1f) || gen.PathDistance(new Vector2(lp.x, lp.z)) < 1.8f) continue;
+                float size = shoreline ? RRange(0.35f, 1.5f) : RRange(0.3f, 0.9f);
+                if (R01() < 0.08f) size *= 1.8f; // the odd boulder
+                var rock = PM.Rock(RRange(0f, 50f), Jitter(light, 0.1f), dark, RRange(0.22f, 0.38f));
+                var mtx = Matrix4x4.TRS(p - Vector3.up * size * 0.25f, Quaternion.Euler(RRange(-8f, 8f), R01() * 360f, RRange(-8f, 8f)),
+                    new Vector3(size * RRange(0.9f, 1.4f), size * RRange(0.6f, 1f), size * RRange(0.9f, 1.3f)));
+                if (size > 1.2f)
+                {
+                    // Big rocks get their own object and a collider.
+                    var mesh = SaveMesh(rock.ToMesh("Boulder"), "Boulder");
+                    var go = MeshObj("Boulder", parent, mesh, m.RockMat, Vector3.zero, Quaternion.identity, Vector3.one);
+                    go.position = mtx.GetColumn(3);
+                    go.rotation = mtx.rotation;
+                    go.localScale = mtx.lossyScale;
+                    var mc = go.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mesh; mc.convex = true;
+                }
+                else all.Append(rock, mtx, Color.white);
+                count++;
+            }
+            var small = SaveMesh(all.ToMesh("Rocks"), "Rocks");
+            MeshObj("Rocks", parent, small, m.RockMat, Vector3.zero, Quaternion.identity, Vector3.one);
+        }
+
+        private static void BuildBushes(IslandGenerator gen, Transform island, Mats m, Transform parent)
+        {
+            var all = new B();
+            int count = 0, attempts = 0;
+            while (attempts++ < 2500 && count < 70)
+            {
+                float a = R01() * Mathf.PI * 2f, r = Mathf.Sqrt(R01()) * gen.radius;
+                var lp = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                float h = gen.HeightAt(lp.x, lp.z);
+                if (h < gen.beachHeight + 0.2f || Slope(gen, lp) > 0.28f) continue;
+                Vector3 p = island.TransformPoint(new Vector3(lp.x, h, lp.z));
+                if (IsReserved(p, 0.8f) || gen.PathDistance(new Vector2(lp.x, lp.z)) < 1.6f) continue;
+                float s = RRange(0.45f, 0.9f);
+                var top = Jitter(new Color(0.40f, 0.68f, 0.24f), 0.3f);
+                var bottom = Jitter(new Color(0.08f, 0.28f, 0.20f), 0.25f);
+                int lumps = 1 + _rng.Next(3);
+                for (int i = 0; i < lumps; i++)
+                {
+                    var off = new Vector3(RRange(-0.5f, 0.5f), 0f, RRange(-0.5f, 0.5f)) * s;
+                    all.Append(PM.Blob(RRange(0f, 80f), top, bottom, 0.25f, 1),
+                        Matrix4x4.TRS(p + off + Vector3.up * s * 0.45f, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s * RRange(0.8f, 1.1f)), Color.white);
+                }
+                // Some bushes flower in the Helix colours.
+                if (R01() < 0.45f)
+                {
+                    var col = BaseCol((Base)_rng.Next(3));
+                    for (int f = 0; f < 6; f++)
+                    {
+                        float fa = R01() * Mathf.PI * 2f;
+                        var fp = p + new Vector3(Mathf.Cos(fa) * s * 0.75f, s * RRange(0.6f, 1.15f), Mathf.Sin(fa) * s * 0.75f);
+                        all.Append(PM.Blob(f, col * 1.15f, col * 0.8f, 0.2f, 0), Matrix4x4.TRS(fp, Quaternion.identity, Vector3.one * 0.1f), Color.white);
+                    }
+                }
+                count++;
+            }
+            var mesh = SaveMesh(all.ToMesh("Bushes"), "Bushes");
+            MeshObj("Bushes", parent, mesh, m.Foliage, Vector3.zero, Quaternion.identity, Vector3.one);
+        }
+
+        /// <summary>Grass tufts and flower patches, merged into a few big meshes (cheap to draw, no shadows).</summary>
+        private static void BuildGroundCover(IslandGenerator gen, Transform island, Mats m, Transform parent)
+        {
+            const float cell = 1.05f;
+            float extent = gen.radius * 1.1f;
+            var chunks = new Dictionary<Vector2Int, B>();
+            Color[] petals = { BaseCol(Base.A), BaseCol(Base.T), BaseCol(Base.C), new Color(0.98f, 0.97f, 0.92f), new Color(0.96f, 0.62f, 0.82f) };
+            for (float x = -extent; x < extent; x += cell)
+                for (float z = -extent; z < extent; z += cell)
+                {
+                    float jx = x + RRange(-0.45f, 0.45f) * cell, jz = z + RRange(-0.45f, 0.45f) * cell;
+                    float h = gen.HeightAt(jx, jz);
+                    if (h < gen.beachHeight + 0.15f) continue;
+                    var lp = new Vector3(jx, h, jz);
+                    Vector3 n = Normal(gen, lp);
+                    if (1f - n.y > 0.22f) continue;
+                    float pathD = gen.PathDistance(new Vector2(jx, jz));
+                    if (pathD < gen.pathWidth * 0.75f) continue;
+                    Vector3 p = island.TransformPoint(lp);
+                    if (IsReserved(p, -1.2f)) continue; // keep the very centre of each place tidy
+                    // Lush meadows and thinner patches.
+                    float lush = Mathf.PerlinNoise(jx * 0.07f + 11f, jz * 0.07f - 4f);
+                    if (R01() > Mathf.Lerp(0.15f, 0.95f, lush) * (pathD < gen.pathWidth * 1.5f ? 0.35f : 1f)) continue;
+
+                    var key = new Vector2Int(Mathf.FloorToInt(jx / 24f), Mathf.FloorToInt(jz / 24f));
+                    if (!chunks.TryGetValue(key, out var b)) { b = new B(); chunks[key] = b; }
+                    Color ground = gen.ColourAt(lp, n);
+                    var rot = Quaternion.FromToRotation(Vector3.up, Vector3.Lerp(Vector3.up, n, 0.5f)) * Quaternion.Euler(0f, R01() * 360f, 0f);
+                    var mtx = Matrix4x4.TRS(p - Vector3.up * 0.03f, rot, Vector3.one * RRange(0.8f, 1.25f));
+                    b.Append(PM.GrassTuft(_rng, ground * 0.92f, Color.Lerp(ground * 1.22f, new Color(0.85f, 0.92f, 0.5f), 0.2f), 5 + _rng.Next(4), RRange(0.28f, 0.48f)), mtx, Color.white);
+
+                    // Flower patches.
+                    float bloom = Mathf.PerlinNoise(jx * 0.11f - 7f, jz * 0.11f + 2f);
+                    if (bloom > 0.68f && R01() < 0.55f)
+                    {
+                        var petal = petals[Mathf.Abs(Mathf.FloorToInt(jx * 0.05f + jz * 0.03f + bloom * 9f)) % petals.Length];
+                        var fm = Matrix4x4.TRS(p + new Vector3(RRange(-0.3f, 0.3f), 0f, RRange(-0.3f, 0.3f)), Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one);
+                        b.Append(PM.Flower(petal, new Color(1f, 0.86f, 0.35f), ground * 0.8f, RRange(0.07f, 0.11f)), fm, Color.white);
+                    }
+                }
+            int idx = 0;
+            foreach (var kv in chunks)
+            {
+                var mesh = SaveMesh(kv.Value.ToMesh("GroundCover" + idx), "GroundCover" + idx);
+                var t = MeshObj("Ground Cover", parent, mesh, m.Grass, Vector3.zero, Quaternion.identity, Vector3.one, outline: false);
+                t.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                idx++;
+            }
         }
 
         private static void BuildSongTree(IslandGenerator gen, Transform island, Mats m)
         {
             // The island's song-tree, silenced at the start of the story.
             var p = Ground(gen, island, new Vector3(2f, 0f, -6f));
+            Reserve(p, 6f);
             var t = new GameObject("Song Tree (silenced)").transform;
             t.position = p;
-            Prim(PrimitiveType.Cylinder, "Trunk", t, new Vector3(0f, 3f, 0f), new Vector3(1.4f, 3f, 1.4f), m.WoodDark, collider: true);
-            for (int i = 0; i < 6; i++)
+            var tree = new B();
+            var barkLo = new Color(0.32f, 0.22f, 0.18f); var barkHi = new Color(0.50f, 0.36f, 0.28f);
+            tree.Append(PM.Trunk(6.2f, 1.05f, 0.5f, 0.5f, 3f, barkLo, barkHi, 10, 7), Matrix4x4.identity, Color.white);
+            // Boughs reaching out from the upper trunk.
+            for (int i = 0; i < 5; i++)
             {
-                float a = i * 60f * Mathf.Deg2Rad;
-                Prim(PrimitiveType.Sphere, "Blossom", t, new Vector3(Mathf.Cos(a) * 2.6f, 6.8f + (i % 2) * 0.8f, Mathf.Sin(a) * 2.6f), Vector3.one * 3.2f, m.LeafGrey);
+                float yaw = i * 72f + 15f;
+                tree.Append(PM.Trunk(3.2f, 0.34f, 0.12f, 0.6f, i * 2.3f, barkLo * 1.1f, barkHi, 7, 4),
+                    Matrix4x4.TRS(new Vector3(0f, 4.6f + (i % 2) * 0.6f, 0f), Quaternion.Euler(0f, yaw, 52f), Vector3.one), Color.white);
             }
-            Prim(PrimitiveType.Sphere, "Crown", t, new Vector3(0f, 8.2f, 0f), Vector3.one * 4f, m.LeafGrey);
+            // Blossom crown: big soft clumps in pinks, the brightest on top.
+            var pinkTop = new Color(0.99f, 0.74f, 0.86f); var pinkBottom = new Color(0.72f, 0.36f, 0.58f);
+            for (int i = 0; i < 11; i++)
+            {
+                float a = i * 2.39996f;
+                float rr = i == 0 ? 0f : Mathf.Lerp(1.6f, 3.6f, (i % 4) / 3f);
+                Vector3 c = new Vector3(Mathf.Cos(a) * rr, 7.4f + (i == 0 ? 1.6f : (i % 3) * 0.55f) - rr * 0.18f, Mathf.Sin(a) * rr);
+                float s = i == 0 ? 2.6f : RRange(1.5f, 2.1f);
+                tree.Append(PM.Blob(i * 4.4f, Jitter(pinkTop, 0.12f), pinkBottom), Matrix4x4.TRS(c, Quaternion.Euler(0f, a * 57f, 0f), Vector3.one * s), Color.white);
+            }
+            var mesh = SaveMesh(tree.ToMesh("SongTree"), "SongTree");
+            var go = MeshObj("Tree", t, mesh, m.Foliage, Vector3.zero, Quaternion.identity, Vector3.one);
+            var col = go.gameObject.AddComponent<CapsuleCollider>();
+            col.radius = 1.0f; col.height = 6f; col.center = new Vector3(0f, 3f, 0f);
+            // A ring of stones around its roots.
+            var ring = new B();
+            for (int i = 0; i < 10; i++)
+            {
+                float a = i / 10f * Mathf.PI * 2f;
+                var rp = Ground(gen, island, new Vector3(p.x + Mathf.Cos(a) * 2.6f, 0f, p.z + Mathf.Sin(a) * 2.6f)) - p;
+                ring.Append(PM.Rock(i * 3.1f, new Color(0.8f, 0.76f, 0.72f), new Color(0.5f, 0.47f, 0.5f)),
+                    Matrix4x4.TRS(rp, Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f), new Vector3(0.45f, 0.35f, 0.4f)), Color.white);
+            }
+            MeshObj("Root Stones", t, SaveMesh(ring.ToMesh("RootStones"), "RootStones"), m.RockMat, Vector3.zero, Quaternion.identity, Vector3.one);
         }
 
         private static void BuildLedgeCourse(IslandGenerator gen, Transform island, Mats m, Vector3 start)
@@ -364,9 +835,9 @@ namespace GodsRhythm.EditorTools
                 var p = island.TransformPoint(new Vector3(local.x, hi, local.z));
                 float bottom = lo - hi - 0.3f; // relative to p
                 float height = blocks[i].h - bottom;
-                var b = Prim(PrimitiveType.Cube, "Ledge " + blocks[i].label, parent, p + Vector3.up * (bottom + height * 0.5f),
+                Prim(PrimitiveType.Cube, "Ledge " + blocks[i].label, parent, p + Vector3.up * (bottom + height * 0.5f),
                     new Vector3(2.4f, height, 2.4f), m.Stone, collider: true);
-                Label(parent, blocks[i].label, p + new Vector3(0f, blocks[i].h + 0.9f, -1.3f));
+                Label(parent, blocks[i].label, p + new Vector3(0f, blocks[i].h + 0.9f, -1.3f), m);
             }
         }
 
@@ -374,15 +845,27 @@ namespace GodsRhythm.EditorTools
         {
             var go = new GameObject("Singing Stone");
             go.transform.position = p;
-            var body = Prim(PrimitiveType.Cube, "Stone", go.transform, new Vector3(0f, 1.3f, 0f), new Vector3(1.2f, 2.6f, 0.7f), m.Stone, collider: true);
-            body.localRotation = Quaternion.Euler(0f, 0f, 4f);
-            var rune = Prim(PrimitiveType.Sphere, "Rune", go.transform, new Vector3(0f, 1.8f, -0.36f), new Vector3(0.45f, 0.45f, 0.1f), m.Husk);
+            // A weathered standing stone (faceted), leaning slightly.
+            var stoneMesh = SaveMesh(PM.Rock(17f, new Color(0.86f, 0.84f, 0.86f), new Color(0.56f, 0.54f, 0.62f), 0.18f).ToMesh("SingingStone"), "SingingStone");
+            // The rock mesh's base sits ~0.45 below its centre, so a 2x height scale puts the centre at 0.85.
+            var body = MeshObj("Stone", go.transform, stoneMesh, m.RockMat, new Vector3(0f, 0.85f, 0f), Quaternion.Euler(0f, 0f, 4f), new Vector3(0.75f, 2.0f, 0.42f));
+            var mc = body.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = stoneMesh; mc.convex = true;
+            var rune = Prim(PrimitiveType.Sphere, "Rune", go.transform, new Vector3(0f, 1.6f, -0.44f), new Vector3(0.4f, 0.4f, 0.1f), m.Husk);
+            // Small stones at its foot.
+            var foot = new B();
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i * 1.3f + 0.4f;
+                foot.Append(PM.Rock(i + 40f, new Color(0.8f, 0.77f, 0.74f), new Color(0.5f, 0.47f, 0.5f)),
+                    Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 1.05f, 0.05f, Mathf.Sin(a) * 0.9f), Quaternion.Euler(0f, a * 60f, 0f), Vector3.one * RRange(0.22f, 0.4f)), Color.white);
+            }
+            MeshObj("Foot Stones", go.transform, SaveMesh(foot.ToMesh("FootStones"), "FootStones"), m.RockMat, Vector3.zero, Quaternion.identity, Vector3.one);
             var s = go.AddComponent<SongStone>();
             s.phrase = "GAC";
             s.teachesSongId = "roots";
             s.glowRenderers = new[] { body.GetComponent<Renderer>(), rune.GetComponent<Renderer>() };
             go.AddComponent<LockOnTarget>().markerHeight = 3f;
-            Label(go.transform, "Singing Stone\nanswer: C T G", p + new Vector3(0f, 3.3f, 0f));
+            Label(go.transform, "Singing Stone\nanswer: C T G", p + new Vector3(0f, 3.3f, 0f), m);
             return go;
         }
 
@@ -390,15 +873,36 @@ namespace GodsRhythm.EditorTools
         {
             // A lookout pillar only reachable once the Song of Roots grows a ramp of leaves.
             var basePos = Ground(gen, island, new Vector3(-16f, 0f, -12f));
+            Reserve(basePos, 3.5f);
+            Reserve(Ground(gen, island, new Vector3(-12f, 0f, -12f)), 3f);
             var pillar = Prim(PrimitiveType.Cylinder, "Lookout Pillar", null, basePos + Vector3.up * 2f, new Vector3(3f, 2.4f, 3f), m.Stone, collider: false);
             // Flat-topped collider (a primitive cylinder gets a domed capsule collider).
             pillar.gameObject.AddComponent<MeshCollider>().convex = true;
             pillar.gameObject.isStatic = true;
-            Label(null, "Play the Song of Roots here\n(learn it from the stone)", basePos + new Vector3(0f, 5.4f, 0f));
+            // Dress the pillar: a mossy crown on top and tumbled stones around its foot.
+            var dress = new B();
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i / 9f * Mathf.PI * 2f;
+                dress.Append(PM.Blob(i * 1.7f, new Color(0.46f, 0.72f, 0.28f), new Color(0.16f, 0.4f, 0.24f), 0.3f, 1),
+                    Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 1.35f, 4.4f, Mathf.Sin(a) * 1.35f), Quaternion.Euler(0f, a * 50f, 0f), new Vector3(0.55f, 0.28f, 0.55f)), Color.white);
+            }
+            MeshObj("Moss", null, SaveMesh(dress.ToMesh("PillarMoss"), "PillarMoss"), m.Foliage, basePos, Quaternion.identity, Vector3.one);
+            var rubble = new B();
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i / 8f * Mathf.PI * 2f + 0.3f;
+                rubble.Append(PM.Rock(i * 5.3f, new Color(0.8f, 0.77f, 0.74f), new Color(0.48f, 0.45f, 0.5f)),
+                    Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * 1.75f, 0.1f, Mathf.Sin(a) * 1.75f), Quaternion.Euler(0f, a * 60f, 0f), Vector3.one * RRange(0.3f, 0.55f)), Color.white);
+            }
+            MeshObj("Rubble", null, SaveMesh(rubble.ToMesh("PillarRubble"), "PillarRubble"), m.RockMat, basePos, Quaternion.identity, Vector3.one);
+            Label(null, "Play the Song of Roots here\n(learn it from the stone)", basePos + new Vector3(0f, 5.4f, 0f), m);
 
             var plantGo = new GameObject("Song Plant");
             plantGo.transform.position = Ground(gen, island, new Vector3(-8f, 0f, -12f));
-            Prim(PrimitiveType.Sphere, "Seed", plantGo.transform, new Vector3(0f, 0.3f, 0f), Vector3.one * 0.6f, m.Leaf);
+            Reserve(plantGo.transform.position, 2.5f);
+            var seed = PM.Blob(5f, new Color(0.62f, 0.86f, 0.42f), new Color(0.22f, 0.5f, 0.3f), 0.15f, 2);
+            MeshObj("Seed", plantGo.transform, SaveMesh(seed.ToMesh("Seed"), "Seed"), m.Foliage, new Vector3(0f, 0.3f, 0f), Quaternion.identity, Vector3.one * 0.32f);
             var grown = new GameObject("Leaf Ramp").transform;
             grown.SetParent(plantGo.transform, false);
             // Ramp rises from the seed toward the top of the pillar.
@@ -408,10 +912,18 @@ namespace GodsRhythm.EditorTools
             grown.rotation = Quaternion.LookRotation(top - from);
             float len = Vector3.Distance(from, top);
             Prim(PrimitiveType.Cube, "Leaves", grown, new Vector3(0f, 0f, len * 0.5f), new Vector3(1.6f, 0.25f, len + 0.4f), m.Leaf, collider: true, local: true);
+            // Leafy edges along the ramp so it reads as a vine, not a plank.
+            var vine = new B();
+            int n = Mathf.CeilToInt(len / 0.7f);
+            for (int i = 0; i <= n; i++)
+                foreach (float sx in new[] { -0.85f, 0.85f })
+                    vine.Append(PM.Blob(i * 2f + sx, new Color(0.58f, 0.85f, 0.38f), new Color(0.2f, 0.48f, 0.28f), 0.3f, 1),
+                        Matrix4x4.TRS(new Vector3(sx, 0.05f, i * len / n), Quaternion.Euler(0f, i * 40f, 0f), new Vector3(0.38f, 0.22f, 0.38f)), Color.white);
+            MeshObj("Vine Leaves", grown, SaveMesh(vine.ToMesh("Vine"), "Vine"), m.Foliage, Vector3.zero, Quaternion.identity, Vector3.one, local: true);
             var plant = plantGo.AddComponent<SongPlant>();
             plant.grownShape = grown;
             // A reward on top.
-            Label(null, "Lookout", basePos + new Vector3(0f, 4.9f, 0f));
+            Label(null, "Lookout", basePos + new Vector3(0f, 4.9f, 0f), m);
         }
 
         private static void BuildHusk(Mats m, Vector3 p, string name)
@@ -424,7 +936,7 @@ namespace GodsRhythm.EditorTools
             col.center = new Vector3(0f, 0.85f, 0f);
             var body = new GameObject("Body").transform;
             body.SetParent(go.transform, false);
-            var torso = Prim(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 0.85f, 0f), new Vector3(0.9f, 0.85f, 0.9f), m.Husk);
+            Prim(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 0.85f, 0f), new Vector3(0.9f, 0.85f, 0.9f), m.Husk);
             Prim(PrimitiveType.Sphere, "EyeL", body, new Vector3(-0.15f, 1.3f, 0.38f), new Vector3(0.14f, 0.2f, 0.08f), m.Eye);
             Prim(PrimitiveType.Sphere, "EyeR", body, new Vector3(0.15f, 1.3f, 0.38f), new Vector3(0.14f, 0.2f, 0.08f), m.Eye);
             Prim(PrimitiveType.Cube, "Club", body, new Vector3(0.55f, 0.8f, 0.3f), new Vector3(0.15f, 0.15f, 0.9f), m.WoodDark);
@@ -432,6 +944,18 @@ namespace GodsRhythm.EditorTools
             husk.bodyRenderers = body.GetComponentsInChildren<Renderer>();
             husk.body = body;
             go.AddComponent<LockOnTarget>().markerHeight = 2.1f;
+        }
+
+        private static void BuildDock(Mats m, Vector3 shore)
+        {
+            var parent = new GameObject("Dock").transform;
+            for (int i = 0; i < 4; i++)
+            {
+                var p = shore + Vector3.right * (i * 1.4f - 1.5f);
+                Prim(PrimitiveType.Cube, "DockPlank", parent, p + Vector3.up * 0.35f, new Vector3(1.3f, 0.12f, 2.2f), m.Wood, collider: true);
+                foreach (float z in new[] { -1.1f, 1.1f })
+                    Prim(PrimitiveType.Cylinder, "DockPost", parent, p + new Vector3(0f, -0.3f, z), new Vector3(0.18f, 1.0f, 0.18f), m.WoodDark);
+            }
         }
 
         private static void BuildBoat(Mats m, Vector3 p)
@@ -458,12 +982,65 @@ namespace GodsRhythm.EditorTools
             boat.seat = seat;
             boat.sail = sailPivot;
             hull.gameObject.layer = 0;
-            Label(go.transform, "Boat (press E)", go.transform.position + Vector3.up * 4.8f);
+            Label(go.transform, "Boat (press E)", go.transform.position + Vector3.up * 4.8f, m);
         }
 
         // =====================================================================
         // Helpers
         // =====================================================================
+
+        private static Color BaseCol(Base b)
+        {
+            var (r, g, bl) = b.Color();
+            return new Color(r, g, bl);
+        }
+
+        private static void Reserve(Vector3 p, float radius) => Clear.Add((new Vector2(p.x, p.z), radius));
+
+        /// <summary>True if p is inside any reserved place (grown by margin; a negative margin shrinks them).</summary>
+        private static bool IsReserved(Vector3 p, float margin)
+        {
+            var q = new Vector2(p.x, p.z);
+            foreach (var (c, r) in Clear)
+            {
+                float rr = r + margin;
+                if (rr > 0f && (q - c).sqrMagnitude < rr * rr) return true;
+            }
+            return false;
+        }
+
+        private static Vector3 Normal(IslandGenerator gen, Vector3 lp)
+        {
+            const float e = 0.5f;
+            float hx = gen.HeightAt(lp.x + e, lp.z) - gen.HeightAt(lp.x - e, lp.z);
+            float hz = gen.HeightAt(lp.x, lp.z + e) - gen.HeightAt(lp.x, lp.z - e);
+            return new Vector3(-hx, 2f * e, -hz).normalized;
+        }
+
+        private static float Slope(IslandGenerator gen, Vector3 lp) => 1f - Normal(gen, lp).y;
+
+        private static int _meshCount;
+
+        private static Mesh SaveMesh(Mesh mesh, string name)
+        {
+            string path = $"{GenMeshes}/{name}_{_meshCount++}.asset";
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        private static Transform MeshObj(string name, Transform parent, Mesh mesh, Material mat, Vector3 pos, Quaternion rot, Vector3 scale, bool outline = true, bool local = false)
+        {
+            var go = new GameObject(name);
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = rot;
+            go.transform.localScale = scale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            go.isStatic = true;
+            return go.transform;
+        }
 
         private static Transform Prim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat, bool collider = false, bool local = false)
         {
@@ -478,7 +1055,7 @@ namespace GodsRhythm.EditorTools
             return go.transform;
         }
 
-        private static void Label(Transform parent, string text, Vector3 worldPos)
+        private static void Label(Transform parent, string text, Vector3 worldPos, Mats m)
         {
             var go = new GameObject("Label: " + text.Split('\n')[0]);
             if (parent != null) go.transform.SetParent(parent, true);
@@ -494,7 +1071,8 @@ namespace GodsRhythm.EditorTools
             if (font != null)
             {
                 tm.font = font;
-                go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                // Depth-tested, distance-faded sign text (the stock font material draws through hills).
+                go.GetComponent<MeshRenderer>().sharedMaterial = m.Text.shader.name == "GodsRhythm/WorldText" ? m.Text : font.material;
             }
             go.AddComponent<Billboard>();
         }
@@ -533,7 +1111,7 @@ namespace GodsRhythm.EditorTools
 
         private static void AddToBuildSettings(string path)
         {
-            var list = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             list.RemoveAll(s => s.path == path);
             list.Insert(0, new EditorBuildSettingsScene(path, true));
             EditorBuildSettings.scenes = list.ToArray();
@@ -549,16 +1127,24 @@ namespace GodsRhythm.EditorTools
             AssetDatabase.CreateAsset(profile, path);
 
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.65f);
-            bloom.threshold.Override(1.05f);
-            bloom.scatter.Override(0.65f);
+            bloom.intensity.Override(0.45f);
+            bloom.threshold.Override(1.0f);
+            bloom.scatter.Override(0.7f);
+            bloom.tint.Override(new Color(1f, 0.93f, 0.82f));
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.Neutral);
             var color = profile.Add<ColorAdjustments>(true);
-            color.saturation.Override(12f);
-            color.contrast.Override(6f);
+            color.postExposure.Override(0f);
+            color.saturation.Override(14f);
+            color.contrast.Override(16f);
+            var white = profile.Add<WhiteBalance>(true);
+            white.temperature.Override(2f);
+            var lgg = profile.Add<LiftGammaGain>(true);
+            lgg.lift.Override(new Vector4(0.98f, 0.99f, 1.03f, 0f));  // cool shadows
+            lgg.gain.Override(new Vector4(1.01f, 1.0f, 0.98f, 0f));   // faintly warm highlights
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.16f);
+            vignette.intensity.Override(0.2f);
+            vignette.smoothness.Override(0.45f);
             foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
             EditorUtility.SetDirty(profile);
 
@@ -566,6 +1152,24 @@ namespace GodsRhythm.EditorTools
             var vol = go.AddComponent<Volume>();
             vol.isGlobal = true;
             vol.sharedProfile = profile;
+        }
+
+        /// <summary>
+        /// Raises the active URP asset to what the island needs: shadows that reach across it (the
+        /// template's 50 m stopped mid-island) and MSAA so the outlines and foliage edges are smooth.
+        /// </summary>
+        private static void ConfigureRenderQuality()
+        {
+            if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
+            bool changed = false;
+            if (urp.shadowDistance < 140f) { urp.shadowDistance = 140f; changed = true; }
+            if (urp.shadowCascadeCount < 4) { urp.shadowCascadeCount = 4; changed = true; }
+            if (urp.msaaSampleCount < 4) { urp.msaaSampleCount = 4; changed = true; }
+            if (changed)
+            {
+                EditorUtility.SetDirty(urp);
+                Debug.Log("[God's Rhythm] Render quality raised on " + urp.name + ": shadow distance 140 m, 4 cascades, 4x MSAA.");
+            }
         }
 #endif
 

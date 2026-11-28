@@ -15,6 +15,10 @@ namespace GodsRhythm.Game
         public Material hairMaterial;
         public Material scarfMaterial;
         public Material eyeMaterial;
+        [Tooltip("Optional: eye whites (falls back to the skin material).")]
+        public Material eyeWhiteMaterial;
+        [Tooltip("Optional: boots and belt (falls back to the hair material).")]
+        public Material leatherMaterial;
 
         private Transform _body;
         private Transform _scarfTail;
@@ -39,19 +43,58 @@ namespace GodsRhythm.Game
             var body = new GameObject("Body").transform;
             body.SetParent(transform, false);
 
+            var white = eyeWhiteMaterial != null ? eyeWhiteMaterial : skinMaterial;
+            var leather = leatherMaterial != null ? leatherMaterial : hairMaterial;
+
             // Proportions: a young boy ~1.25 m tall with a big head (storybook style).
-            Part(body, PrimitiveType.Capsule, "Torso", new Vector3(0f, 0.55f, 0f), new Vector3(0.42f, 0.34f, 0.34f), tunicMaterial);
-            Part(body, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.02f, 0f), new Vector3(0.52f, 0.5f, 0.5f), skinMaterial);
-            Part(body, PrimitiveType.Sphere, "Hair", new Vector3(0f, 1.12f, -0.04f), new Vector3(0.56f, 0.38f, 0.54f), hairMaterial);
-            Part(body, PrimitiveType.Sphere, "EyeL", new Vector3(-0.1f, 1.04f, 0.22f), new Vector3(0.09f, 0.13f, 0.05f), eyeMaterial);
-            Part(body, PrimitiveType.Sphere, "EyeR", new Vector3(0.1f, 1.04f, 0.22f), new Vector3(0.09f, 0.13f, 0.05f), eyeMaterial);
-            Part(body, PrimitiveType.Capsule, "Scarf", new Vector3(0f, 0.8f, 0f), new Vector3(0.46f, 0.07f, 0.4f), scarfMaterial);
+            // Body: tunic with a flared hem, a belt, sleeves and hands.
+            Part(body, PrimitiveType.Capsule, "Torso", new Vector3(0f, 0.56f, 0f), new Vector3(0.40f, 0.32f, 0.32f), tunicMaterial);
+            Part(body, PrimitiveType.Cylinder, "Hem", new Vector3(0f, 0.36f, 0f), new Vector3(0.46f, 0.07f, 0.38f), tunicMaterial);
+            Part(body, PrimitiveType.Cylinder, "Belt", new Vector3(0f, 0.45f, 0f), new Vector3(0.42f, 0.03f, 0.35f), leather);
+            Part(body, PrimitiveType.Cube, "Buckle", new Vector3(0f, 0.45f, 0.175f), new Vector3(0.07f, 0.06f, 0.02f), scarfMaterial);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                string side = sx < 0 ? "L" : "R";
+                var sleeve = Part(body, PrimitiveType.Capsule, "Sleeve" + side, new Vector3(sx * 0.25f, 0.62f, 0f), new Vector3(0.12f, 0.14f, 0.12f), tunicMaterial);
+                sleeve.localRotation = Quaternion.Euler(0f, 0f, sx * 12f);
+                var arm = Part(body, PrimitiveType.Capsule, "Arm" + side, new Vector3(sx * 0.28f, 0.5f, 0.01f), new Vector3(0.085f, 0.14f, 0.085f), skinMaterial);
+                arm.localRotation = Quaternion.Euler(0f, 0f, sx * 8f);
+                Part(body, PrimitiveType.Sphere, "Hand" + side, new Vector3(sx * 0.3f, 0.38f, 0.02f), Vector3.one * 0.1f, skinMaterial);
+                // Legs (trousers) and chunky boots.
+                Part(body, PrimitiveType.Capsule, "Leg" + side, new Vector3(sx * 0.1f, 0.2f, 0f), new Vector3(0.13f, 0.16f, 0.13f), hairMaterial);
+                Part(body, PrimitiveType.Capsule, "Boot" + side, new Vector3(sx * 0.1f, 0.06f, 0.03f), new Vector3(0.15f, 0.08f, 0.2f), leather)
+                    .localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+
+            // Head: round face with ears and a button nose.
+            Part(body, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.0f, 0f), new Vector3(0.52f, 0.5f, 0.48f), skinMaterial);
+            Part(body, PrimitiveType.Sphere, "Nose", new Vector3(0f, 0.97f, 0.24f), new Vector3(0.07f, 0.06f, 0.06f), skinMaterial);
+            Part(body, PrimitiveType.Sphere, "EarL", new Vector3(-0.255f, 1.0f, 0f), new Vector3(0.07f, 0.11f, 0.06f), skinMaterial);
+            Part(body, PrimitiveType.Sphere, "EarR", new Vector3(0.255f, 1.0f, 0f), new Vector3(0.07f, 0.11f, 0.06f), skinMaterial);
+            // Big storybook eyes: whites with dark pupils looking slightly up.
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                string side = sx < 0 ? "L" : "R";
+                Part(body, PrimitiveType.Sphere, "EyeWhite" + side, new Vector3(sx * 0.1f, 1.04f, 0.2f), new Vector3(0.11f, 0.15f, 0.06f), white);
+                Part(body, PrimitiveType.Sphere, "Eye" + side, new Vector3(sx * 0.098f, 1.05f, 0.225f), new Vector3(0.07f, 0.1f, 0.04f), eyeMaterial);
+                Part(body, PrimitiveType.Cube, "Brow" + side, new Vector3(sx * 0.1f, 1.15f, 0.215f), new Vector3(0.09f, 0.02f, 0.02f), hairMaterial)
+                    .localRotation = Quaternion.Euler(0f, 0f, -sx * 8f);
+            }
+            // Hair: a cap, a fringe of tufts and a cowlick at the crown.
+            Part(body, PrimitiveType.Sphere, "Hair", new Vector3(0f, 1.11f, -0.05f), new Vector3(0.56f, 0.4f, 0.53f), hairMaterial);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -0.15f + i * 0.1f;
+                Part(body, PrimitiveType.Sphere, "Fringe", new Vector3(x, 1.2f - Mathf.Abs(x) * 0.25f, 0.17f), new Vector3(0.14f, 0.1f, 0.12f), hairMaterial)
+                    .localRotation = Quaternion.Euler(-25f, 0f, x * -60f);
+            }
+            Part(body, PrimitiveType.Capsule, "Cowlick", new Vector3(0.03f, 1.33f, -0.06f), new Vector3(0.06f, 0.08f, 0.06f), hairMaterial)
+                .localRotation = Quaternion.Euler(-30f, 0f, -20f);
+
+            // Scarf (the hero's red scarf streams behind him when he runs).
+            Part(body, PrimitiveType.Capsule, "Scarf", new Vector3(0f, 0.79f, 0f), new Vector3(0.44f, 0.07f, 0.38f), scarfMaterial);
             var tail = Part(body, PrimitiveType.Cube, "ScarfTail", new Vector3(0.08f, 0.72f, -0.2f), new Vector3(0.1f, 0.03f, 0.32f), scarfMaterial);
             tail.localRotation = Quaternion.Euler(20f, 10f, 0f);
-            Part(body, PrimitiveType.Capsule, "LegL", new Vector3(-0.1f, 0.17f, 0f), new Vector3(0.13f, 0.18f, 0.13f), tunicMaterial);
-            Part(body, PrimitiveType.Capsule, "LegR", new Vector3(0.1f, 0.17f, 0f), new Vector3(0.13f, 0.18f, 0.13f), tunicMaterial);
-            Part(body, PrimitiveType.Capsule, "ArmL", new Vector3(-0.27f, 0.6f, 0f), new Vector3(0.1f, 0.2f, 0.1f), skinMaterial);
-            Part(body, PrimitiveType.Capsule, "ArmR", new Vector3(0.27f, 0.6f, 0f), new Vector3(0.1f, 0.2f, 0.1f), skinMaterial);
         }
 
         private static Transform Part(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material mat)

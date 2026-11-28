@@ -12,6 +12,8 @@ Shader "GodsRhythm/Toon"
         _BandSoftness ("Band Softness", Range(0.001, 0.5)) = 0.03
         _AmbientStrength ("Ambient (SH) Strength", Range(0, 2)) = 0.4
         [ToggleUI] _UseVertexColor ("Use Vertex Colour (tints base + shade)", Float) = 0
+        _PaintStrength ("Painted Variation Strength", Range(0, 0.5)) = 0
+        _PaintScale ("Painted Variation Scale (per m)", Float) = 0.15
 
         [Header(Optional Mid Band)]
         [ToggleUI] _UseSecondBand ("Use Second Band", Float) = 0
@@ -78,6 +80,8 @@ Shader "GodsRhythm/Toon"
             half   _BandSoftness;
             half   _AmbientStrength;
             half   _UseVertexColor;
+            half   _PaintStrength;
+            float  _PaintScale;
             half   _UseSecondBand;
             half   _SecondBandThreshold;
             half4  _SecondBandColor;
@@ -210,9 +214,16 @@ Shader "GodsRhythm/Toon"
                 half4 baseTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 // Optional vertex-colour tint (procedural island grass/sand/rock bands).
                 half3 vertexTint = lerp(half3(1.0h, 1.0h, 1.0h), input.vertexColor.rgb, saturate(_UseVertexColor));
+                float3 positionWS = input.positionWS;
+                // Painted value variation (world space, so it never stretches or tiles visibly).
+                if (_PaintStrength > 0.001h)
+                {
+                    half paint = GR_PaintVariation(positionWS, _PaintScale);
+                    // Slightly warmer where lighter, cooler where darker, like layered paint.
+                    vertexTint *= 1.0h + paint * _PaintStrength * half3(1.0h, 0.92h, 0.78h);
+                }
                 half3 albedo = baseTex.rgb * _BaseColor.rgb * vertexTint;
 
-                float3 positionWS = input.positionWS;
                 half3 normalWS = half3(NormalizeNormalPerPixel(input.normalWS));
                 half3 viewDirWS = GetWorldSpaceNormalizeViewDir(positionWS);
 

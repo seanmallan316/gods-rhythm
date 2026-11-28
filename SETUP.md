@@ -108,7 +108,8 @@ Then tell Claude in the chat. Claude can then read Unity's error log, fix proble
 | "Enter Safe Mode?" when opening the project | Choose **Ignore**, then send Claude the Console errors. |
 | It runs slowly | Go to **Edit → Project Settings → Quality** and pick a lower level such as "Mobile" or "Balanced". Also make the Game view window smaller. |
 | Black cartoon outlines are missing | In the Project window, search `t:UniversalRendererData`, select the renderer, and set **Depth Priming Mode** to **Disabled**. |
-| Floating sign text shows through hills | This is a known placeholder issue with the built-in sign font. It's harmless, and the signs get replaced later. |
+| Floating sign text shows through hills | Run **God's Rhythm → Build Prototype Island** again. Newer builds draw signs with their own shader, which hides them behind terrain and fades them with distance. |
+| The game runs slowly after rebuilding the island | The builder raises the active URP quality asset to 140 m shadows and 4x MSAA. Lower **Shadow Distance** or set **Anti Aliasing (MSAA)** to Disabled on that asset under **Edit → Project Settings → Quality**. |
 | The camera won't turn | Click inside the Game view. Esc frees the mouse again. |
 | You fall off the world | You're placed back automatically where you last stood on solid ground. |
 

@@ -11,7 +11,9 @@
 // ---------------------------------------------------------------------------
 float _GR_Silence;
 
-#define GR_SILENCE_DARKEN 0.2 // how much darker a fully silenced world becomes
+#define GR_SILENCE_DARKEN 0.12        // how much darker a fully silenced world becomes
+#define GR_SILENCE_KEEP_COLOUR 0.14   // colour that survives full silence (keeps shapes readable)
+#define GR_SILENCE_TINT half3(0.90h, 0.95h, 1.06h) // cold, overcast tint of the grey fog
 
 half GR_Luminance(half3 c)
 {
@@ -25,13 +27,16 @@ half3 GR_ApplySaturation(half3 c, half saturation)
     return max(lerp(l.xxx, c, saturation), 0.0h);
 }
 
-// Story mechanic: silenced islands lose colour.
+// Story mechanic: silenced islands lose colour. The drained look is a cold, overcast grey that keeps
+// a trace of hue and its contrast (a flat luminance grey read as "washed out", not "silenced").
 half3 GR_ApplySilence(half3 c)
 {
     half s = (half)saturate(_GR_Silence);
     half l = GR_Luminance(c);
-    half3 grey = l.xxx * (1.0h - (half)GR_SILENCE_DARKEN);
-    return lerp(c, grey, s);
+    half3 drained = lerp(l.xxx, c, (half)GR_SILENCE_KEEP_COLOUR) * GR_SILENCE_TINT;
+    // Push the drained tones apart a little around mid grey so silhouettes stay crisp.
+    drained = max((drained - 0.5h) * 1.08h + 0.5h, 0.0h) * (1.0h - (half)GR_SILENCE_DARKEN);
+    return lerp(c, drained, s);
 }
 
 // Toon band: soft step around a threshold. Softness is clamped so smoothstep
@@ -120,6 +125,16 @@ float2 GR_Voronoi(float2 p, float time)
     f1 = sqrt(f1);
     f2 = sqrt(f2);
     return float2(f1, f2 - f1);
+}
+
+// Hand-painted value variation in ~[-1, 1]: slow world-space blotches plus a finer grain.
+// Breaks up large flat-coloured surfaces (ground, stone, wood) without any texture.
+half GR_PaintVariation(float3 positionWS, float scale)
+{
+    float2 p = positionWS.xz * scale + positionWS.y * (scale * 0.37);
+    float broad = GR_FBM(p);
+    float fine = GR_ValueNoise(p * 6.3 + 11.0);
+    return (half)(broad * 0.8 + fine * 0.2) * 2.0h - 1.0h;
 }
 
 #endif // GODS_RHYTHM_COMMON_INCLUDED

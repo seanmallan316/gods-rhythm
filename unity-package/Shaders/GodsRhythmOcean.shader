@@ -181,7 +181,14 @@ Shader "GodsRhythm/Ocean"
                     depthDiff = 1e4;
                 }
                 half depth01 = (half)saturate(depthDiff / max(_DepthFade, 1e-3));
+                // Ease the shallow-to-deep blend so the lagoon colour hugs the coast instead of a hard ring.
+                depth01 = depth01 * depth01 * (3.0h - 2.0h * depth01);
                 half3 waterCol = lerp(_ShallowColor.rgb, _DeepColor.rgb, depth01);
+                // Broad, slow colour drift on the open sea (painted, never one flat blue).
+                float drift = GR_FBM(input.baseXZ * 0.012 + _Time.y * 0.004);
+                waterCol *= 0.9h + (half)drift * 0.2h;
+                // Light passing through the thin tops of the waves.
+                waterCol = lerp(waterCol, _ShallowColor.rgb * 1.05h, (half)(saturate(wave.height01 - 0.55) * 0.55));
 
                 // ---- Main light, banded ----
                 float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
@@ -202,6 +209,11 @@ Shader "GodsRhythm/Ocean"
                 half3 halfDir = SafeNormalize(float3(mainLight.direction) + float3(viewDirWS));
                 half ndh = saturate(dot(normalWS, halfDir));
                 half spec = GR_Band(ndh, 1.0h - _SpecSize, _SpecSoftness) * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
+                // Break the stepped glint into glitter: on its own the toon highlight forms large, flat
+                // white shapes (they read as foam blobs) wherever the waves face the sun's reflection.
+                float sparkle = GR_ValueNoise(input.baseXZ * 3.1 + float2(_Time.y * 0.9, -_Time.y * 0.6));
+                sparkle *= GR_ValueNoise(input.baseXZ * 1.3 - float2(_Time.y * 0.4, _Time.y * 0.7));
+                spec *= (half)smoothstep(0.32, 0.5, sparkle);
                 color += _SpecColor.rgb * mainLight.color * spec;
 
                 // ---- Foam ----
@@ -211,18 +223,35 @@ Shader "GodsRhythm/Ocean"
                 float2 warp = float2(GR_ValueNoise(foamUV * 0.35 + float2(t * 0.11, 0.0)),
                                      GR_ValueNoise(foamUV * 0.35 + float2(5.2, 1.3 - t * 0.09))) - 0.5;
                 float2 vor = GR_Voronoi(foamUV + warp * _FoamDistortion, t);
-                // 0 on cell borders, 1 in cell centres. Foam fills from the borders inwards as "amount" rises.
+                // 0 on cell borders, 1 in cell centres.
                 float pattern = saturate(vor.y * 2.0);
                 float aa = max(fwidth(pattern), 1e-4);
+                // Far away the cells shrink below a pixel and turn into grey noise: fade the foam out.
+                float distFade = 1.0 - saturate((input.eyeDepth - 90.0) / 160.0);
 
-                float shoreAmount = 1.0 - saturate(depthDiff / max(_ShoreFoamWidth, 1e-3));
-                shoreAmount = saturate(shoreAmount * 1.15);
-                float crestMetric = max(wave.height01, saturate(1.0 - wave.jacobian));
-                float crestAmount = GR_Band((half)crestMetric, _CrestFoamThreshold, _CrestFoamSoftness) * _CrestFoamCoverage;
-                float foamAmount = max(shoreAmount, crestAmount);
+                // Shore: a solid lip right at the waterline, then bands that wash in towards the beach.
+                float shoreW = max(_ShoreFoamWidth, 1e-3);
+                float shore01 = saturate(depthDiff / shoreW);              // 0 at the waterline, 1 at the outer edge
+                float lip = 1.0 - smoothstep(0.08, 0.2, shore01);
+                float wobble = GR_ValueNoise(input.baseXZ * 0.45 + t * 0.15) * 0.35;
+                float wash = frac(shore01 * 2.2 + t * 0.35 + wobble);       // travels towards the shore
+                float lineW = 0.16 * (1.0 - shore01);                        // bands thin out offshore
+                float bands = (1.0 - smoothstep(lineW, lineW + 0.06, wash)) * (1.0 - smoothstep(0.55, 1.0, shore01));
+                float shoreFoam = saturate(max(lip, bands * (0.35 + 0.65 * pattern)));
 
-                float foam = 1.0 - smoothstep(foamAmount - aa, foamAmount + aa, pattern);
-                foam *= saturate(foamAmount * 20.0); // no stray border lines where there is no foam
+                // Crests: only the sharpest crests, and only in drifting patches, so open water stays clean.
+                float crestMetric = max(wave.height01 * 0.85, saturate(1.0 - wave.jacobian));
+                float patch = smoothstep(0.45, 0.75, GR_FBM(input.baseXZ * 0.035 + float2(t * 0.03, -t * 0.02)));
+                float crestAmount = GR_Band((half)crestMetric, _CrestFoamThreshold, _CrestFoamSoftness) * _CrestFoamCoverage * patch;
+                // Crest foam: small flecks from a finer cell pattern (cell centres, not borders, which read
+                // as cracks). Coverage is capped so a fleck never grows into a big white blob up close.
+                float2 vorC = GR_Voronoi(foamUV * 2.4 + warp * _FoamDistortion * 2.0, t * 1.3);
+                float blob = 1.0 - saturate(vorC.x * 1.7);
+                float baa = max(fwidth(blob), 1e-4);
+                float fleck = min(crestAmount, 0.42);
+                float crestFoam = smoothstep(1.0 - fleck - baa, 1.0 - fleck + baa, blob) * saturate(crestAmount * 20.0);
+
+                float foam = max(shoreFoam, crestFoam) * distFade;
                 half3 foamCol = _FoamColor.rgb * lerp(_ShadowTint.rgb, mainLight.color, max(band, 0.5h));
                 color = lerp(color, foamCol, (half)foam * _FoamColor.a);
 
