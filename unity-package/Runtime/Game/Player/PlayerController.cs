@@ -202,8 +202,11 @@ namespace GodsRhythm.Game
 
             Vector3 fwd = new Vector3(Mathf.Sin(Motor.Heading), 0f, Mathf.Cos(Motor.Heading));
 
-            // Wall directly ahead at knee height.
-            Vector3 knee = feet + Vector3.up * 0.35f;
+            // Wall directly ahead, probed below step height. The CharacterController auto-steps only
+            // what is lower than its stepOffset, so probing any higher (it used to be 0.35 m) left a dead
+            // zone where ledges just over the step height were neither stepped nor detected: the player
+            // walked into them and stuck. Anything this ray finds that is too tall to step gets a hop-up.
+            Vector3 knee = feet + Vector3.up * (t.StepHeight * 0.5f);
             if (Physics.Raycast(knee, fwd, out RaycastHit wall, radius + 0.35f, groundMask, QueryTriggerInteraction.Ignore) && wall.normal.y < 0.5f)
             {
                 probe.WallAhead = true;
@@ -217,6 +220,8 @@ namespace GodsRhythm.Game
                         standAt + Vector3.up * (Controller.height * 0.5f - radius),
                         standAt - Vector3.up * (Controller.height * 0.5f - radius - 0.02f),
                         radius * 0.9f, groundMask, QueryTriggerInteraction.Ignore);
+                    // Low enough for the controller to step over by itself: not a wall (no slow-down, no roll bonk).
+                    if (probe.LedgeTopAbove <= t.StepHeight) probe.WallAhead = false;
                 }
                 else probe.LedgeTopAbove = 99f;
             }
