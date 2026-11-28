@@ -12,11 +12,11 @@ namespace GodsRhythm.Game
     {
         public int seed = 7;
         public float radius = 55f;
-        public float peakHeight = 14f;
+        public float peakHeight = 9f;
         [Tooltip("Height of the beach above sea level before grass starts.")]
         public float beachHeight = 1.1f;
         [Tooltip("Number of terrace steps on the hill (0 = smooth).")]
-        public int terraces = 4;
+        public int terraces = 2;
         [Range(16, 200)] public int resolution = 120;
         public Color sand = new Color(0.96f, 0.86f, 0.62f);
         public Color grass = new Color(0.45f, 0.78f, 0.36f);
@@ -52,7 +52,7 @@ namespace GodsRhythm.Game
             float dome = Mathf.Clamp01(1f - rr * rr);
             dome = Mathf.Pow(dome, 0.9f);
             float n = Mathf.PerlinNoise(x * 0.035f + seed * 13.1f, z * 0.035f + seed * 7.7f) - 0.5f;
-            float h = dome * peakHeight + n * 3.5f * dome;
+            float h = dome * peakHeight + n * 2.5f * dome;
             // Terraces give natural ledges to climb.
             if (terraces > 0 && h > beachHeight + 0.5f)
             {

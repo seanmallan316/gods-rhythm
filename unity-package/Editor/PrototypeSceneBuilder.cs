@@ -108,7 +108,7 @@ namespace GodsRhythm.EditorTools
             // ---------------- Spawn area and village (south side of the island)
             Vector3 spawn = Ground(gen, island.transform, new Vector3(0f, 0f, -24f));
             BuildVillage(gen, island.transform, m);
-            BuildLedgeCourse(gen, island.transform, m, Ground(gen, island.transform, new Vector3(10f, 0f, -20f)));
+            BuildLedgeCourse(gen, island.transform, m, Ground(gen, island.transform, new Vector3(14f, 0f, -20f)));
             BuildSongTree(gen, island.transform, m);
 
             var stone = BuildSongStone(m, Ground(gen, island.transform, new Vector3(-9f, 0f, -16f)));

@@ -5,9 +5,16 @@ A cel-shaded open-sea action-adventure for PC. The game's premise is that the Ma
 - **Engine:** Unity 6 with URP (planned)
 - **Platform:** Windows PC
 
+## Start here
+- **`SETUP.md`**: step-by-step setup of Unity on your laptop, from install to Play.
+- **`docs/ARCHITECTURE.md`**: how the code is organised.
+- **`docs/ROADMAP.md`**: what's done and what's next.
+
 ## Docs
 | Path | What it is |
 |---|---|
+| `unity-package/` | The game itself: a Unity package (scripts, shaders, scene builder) |
+| `tests/` | Unit tests for the gameplay core (`dotnet test tests/GodsRhythm.Core.Tests`) |
 | `docs/concept/00-game-concept.md` | Premise, pillars, the Helix mechanic, story draft, art direction |
 | `docs/reference/wind-waker/10-player-locomotion.md` | Measured movement numbers (run, roll, jumps, ledges, swim) |
 | `docs/reference/wind-waker/20-combat-and-ai.md` | Sword combos, parry, damage, items, enemy AI |
