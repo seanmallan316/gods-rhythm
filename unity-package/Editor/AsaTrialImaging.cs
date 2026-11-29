@@ -419,6 +419,108 @@ namespace GodsRhythm.EditorTools
             });
         }
 
+        // ------------------------------------------------------------------ painterly look
+
+        /// <summary>
+        /// Turns a photo-projected atlas into clean painted colour: a Kuwahara filter (each texel takes the mean of
+        /// its calmest neighbouring quadrant, which wipes grain but keeps design lines crisp), a soft posterise of
+        /// brightness into a few tones, and a saturation lift.
+        /// </summary>
+        public static void Painterly(Color32[] c, int W, int H, int radius, int passes, float levels, float posterise, float saturation, bool wrapU)
+        {
+            for (int pass = 0; pass < passes; pass++)
+            {
+                var src = (Color32[])c.Clone();
+                int r = radius;
+                Parallel.For(0, H, y =>
+                {
+                    for (int x = 0; x < W; x++)
+                    {
+                        float bestVar = float.MaxValue, br = 0f, bg = 0f, bb = 0f;
+                        for (int q = 0; q < 4; q++)
+                        {
+                            int x0 = (q & 1) == 0 ? -r : 0, y0 = (q & 2) == 0 ? -r : 0;
+                            float sr = 0f, sg = 0f, sb = 0f, sl = 0f, sl2 = 0f; int n = 0;
+                            for (int dy = y0; dy <= y0 + r; dy++)
+                            {
+                                int yy = y + dy; if (yy < 0) yy = 0; else if (yy >= H) yy = H - 1;
+                                for (int dx = x0; dx <= x0 + r; dx++)
+                                {
+                                    int xx = x + dx;
+                                    if (xx < 0) xx = wrapU ? xx + W : 0; else if (xx >= W) xx = wrapU ? xx - W : W - 1;
+                                    Color32 s = src[yy * W + xx];
+                                    float l = s.r * 0.299f + s.g * 0.587f + s.b * 0.114f;
+                                    sr += s.r; sg += s.g; sb += s.b; sl += l; sl2 += l * l; n++;
+                                }
+                            }
+                            float mean = sl / n, vr = sl2 / n - mean * mean;
+                            if (vr < bestVar) { bestVar = vr; br = sr / n; bg = sg / n; bb = sb / n; }
+                        }
+                        c[y * W + x] = new Color32(B(br), B(bg), B(bb), src[y * W + x].a);
+                    }
+                });
+            }
+            Parallel.For(0, H, y =>
+            {
+                for (int x = 0; x < W; x++)
+                {
+                    Color32 s = c[y * W + x];
+                    float l = (s.r * 0.299f + s.g * 0.587f + s.b * 0.114f) / 255f;
+                    if (l > 0.004f)
+                    {
+                        // soft steps: flat tones with a short smooth transition between them
+                        float t = l * levels, fl = Mathf.Floor(t), fr = t - fl;
+                        float step = (fl + Smooth(0.3f, 0.7f, fr)) / levels;
+                        float l2 = Mathf.Lerp(l, step, posterise);
+                        float k = l2 / l;
+                        float r2 = s.r * k, g2 = s.g * k, b2 = s.b * k;
+                        float grey = r2 * 0.299f + g2 * 0.587f + b2 * 0.114f;
+                        c[y * W + x] = new Color32(B(grey + (r2 - grey) * saturation), B(grey + (g2 - grey) * saturation), B(grey + (b2 - grey) * saturation), s.a);
+                    }
+                }
+            });
+        }
+
+        private static float SkinWeight(Color32 s)
+        {
+            if (!(s.r > s.g && s.g > s.b) || s.r < 95) return 0f;
+            float gr = s.g / (float)s.r, brr = s.b / (float)s.r;
+            // warm, moderately saturated: excludes auburn hair and brown leather (too red / too dark) and cream cloth (too grey)
+            float w = Smooth(0.56f, 0.64f, gr) * (1f - Smooth(0.84f, 0.9f, gr)) * Smooth(0.36f, 0.46f, brr) * (1f - Smooth(0.76f, 0.84f, brr));
+            return w * Smooth(95f, 130f, s.r);
+        }
+
+        /// <summary>Lifts the skin tones of an atlas so their average matches a target colour (the picture's fair, warm skin). Returns the share of texels treated.</summary>
+        public static float LiftSkin(Color32[] c, Color target, bool liftBlueMarks)
+        {
+            double sr = 0, sg = 0, sb = 0, sw = 0;
+            for (int i = 0; i < c.Length; i += 3)
+            {
+                float w = SkinWeight(c[i]);
+                if (w <= 0f) continue;
+                sr += c[i].r * w; sg += c[i].g * w; sb += c[i].b * w; sw += w;
+            }
+            if (sw < 200) return 0f;
+            float gr = Mathf.Clamp(target.r * 255f / (float)(sr / sw), 0.85f, 1.7f);
+            float gg = Mathf.Clamp(target.g * 255f / (float)(sg / sw), 0.85f, 1.7f);
+            float gb = Mathf.Clamp(target.b * 255f / (float)(sb / sw), 0.85f, 1.7f);
+            Parallel.For(0, c.Length, i =>
+            {
+                float w = SkinWeight(c[i]);
+                Color32 s = c[i];
+                if (w <= 0f)
+                {
+                    // the iridescent scale marks sit in the skin and must brighten with it (clean light glints, not bruises)
+                    if (!liftBlueMarks || s.b < s.r + 12 || s.b < 95) return;
+                    float gm = (gr + gg + gb) / 3f * 1.12f;
+                    c[i] = new Color32(B(s.r * gm), B(s.g * gm), B(s.b * gm), s.a);
+                    return;
+                }
+                c[i] = new Color32(B(s.r * Mathf.Lerp(1f, gr, w)), B(s.g * Mathf.Lerp(1f, gg, w)), B(s.b * Mathf.Lerp(1f, gb, w)), s.a);
+            });
+            return (float)(sw * 3 / c.Length);
+        }
+
         /// <summary>Tangent-space normal map from the albedo's luminance (bright = raised), lightly pre-blurred.</summary>
         public static Color32[] NormalFromAlbedo(Color32[] c, int W, int H, float strength, bool wrapU)
         {

@@ -255,7 +255,7 @@ namespace GodsRhythm.EditorTools
         public float[] dz, zc;
         public float expo = 2.4f, capStart, capEnd;
         public Func<float, float, float, float, float, float> frontEmit, backEmit;
-        public Func<float, float> hemY; // optional: lowest picture row the part reaches at lateral position a (alpha-cut hem)
+        public Func<float, float, float> hemY; // optional: lowest picture row the part reaches at lateral position a, depth side d (the mesh is cut there)
 
         public static void Lat(float u, float expo, out float a, out float d)
         {
@@ -280,7 +280,9 @@ namespace GodsRhythm.EditorTools
             float k = Cap(v);
             front.Eval(v, out float cx, out float cy, out float ax, out float ay, out float h);
             h *= k;
-            return new Vector3(cx + ax * h * a, cy + ay * h * a, AsaRig.Tab(zc, v) + AsaRig.Tab(dz, v) * k * d);
+            float py = cy + ay * h * a;
+            if (hemY != null) py = Mathf.Min(py, hemY(a, d));
+            return new Vector3(cx + ax * h * a, py, AsaRig.Tab(zc, v) + AsaRig.Tab(dz, v) * k * d);
         }
 
         public Vector3 Centre(float u, float v)
@@ -294,7 +296,6 @@ namespace GodsRhythm.EditorTools
         {
             Lat(u, expo, out float a, out float d);
             float k = Cap(v);
-            if (hemY != null && p.y > hemY(a)) o.alpha = 0f;
             // Where the surface turns edge-on to the camera a straight projection smears the outline pixels into
             // streaks; pull those samples in toward the part's centre line instead, so the flank continues the
             // texture just inside the outline. Texels facing the camera keep the exact projection.
@@ -415,8 +416,9 @@ namespace GodsRhythm.EditorTools
                 895, 316, 665,
             });
             t.capStart = 0.06f;
+            t.capEnd = 0.025f; // closed underneath (single-sided toon surface)
             // the hem hangs lower on his left (picture-right) and ripples a little
-            t.hemY = a => Mathf.Lerp(947f, 988f, AsaImg.Smooth(-0.3f, 0.9f, a)) + 4f * Mathf.Sin(a * 9f);
+            t.hemY = (a, d) => Mathf.Lerp(947f, 988f, AsaImg.Smooth(-0.3f, 0.9f, a)) + 4f * Mathf.Sin(a * 9f);
             t.backMirror = true; // puts the back picture's plaid on his right, under the cape (the front picture's side)
             // No profile ribbons here on purpose: in both profile pictures an arm hangs across the tunic's flank,
             // and projecting them paints a flat extra arm onto the torso. The flanks borrow from front/back instead.
@@ -456,6 +458,9 @@ namespace GodsRhythm.EditorTools
                 372, 312, 654,
             });
             t.expo = 2.2f;
+            t.capStart = 0.1f; t.capEnd = 0.06f; // a closed solid collar (the neck passes through the top)
+            // in front the cowl dips only to the brooch at the centre and hangs lower over the shoulders, as in the picture
+            t.hemY = (a, d) => Mathf.Lerp(428f, Mathf.Lerp(352f, 428f, AsaImg.Smooth(0.12f, 0.7f, Mathf.Abs(a))), AsaImg.Smooth(0f, 0.35f, d));
             t.backMirror = true;
             t.sideL = AsaRibbon.Edges(262, 472, 600, 285, 452, 650, 310, 441, 685, 340, 430, 693, 370, 423, 694, 400, 417, 690, 426, 412, 688);
             t.sideR = AsaRibbon.Edges(262, 400, 520, 285, 360, 525, 310, 332, 548, 340, 322, 565, 370, 321, 572, 400, 322, 571, 426, 319, 578);
@@ -542,9 +547,9 @@ namespace GodsRhythm.EditorTools
                 694, 650, 40, 44, 6,
                 697, 700, 38, 42, 10,
                 700, 752, 32, 34, 14,
-                701, 800, 32, 22, 18,
-                697, 850, 29, 19, 20,
-                692, 888, 12, 10, 20,
+                701, 800, 36, 24, 18,
+                697, 852, 33, 21, 20,
+                692, 894, 15, 11, 20,
             }, new float[]
             {
                 345, 330, 35,
@@ -577,8 +582,8 @@ namespace GodsRhythm.EditorTools
                 302, 538, 38, 42, 32,   // elbow, rounded with two keys so the tube does not pinch
                 274, 538, 36, 36, 64,
                 241, 500, 30, 31, 97,
-                213, 452, 34, 34, 122,
-                206, 420, 24, 28, 124,
+                213, 452, 38, 37, 122,
+                206, 416, 27, 30, 124,
             }, new float[]
             {
                 640, 330, 36,
@@ -628,10 +633,20 @@ namespace GodsRhythm.EditorTools
             return z + (11f * Mathf.Sin(s * 19f + y * 0.006f) + 5f * Mathf.Sin(s * 43f + 1.7f - y * 0.004f)) * fold;
         }
 
+        /// <summary>The hem: lower toward the inner edge, as in the front picture, with a scalloped ragged edge.</summary>
+        private static float Hem(float a) { return Mathf.Min(1176f, 1062f + (a + 1f) * 115f); }
+
+        /// <summary>Picture row of the sheet at (a, v): straight rows down to the hem, whose last stretch is scalloped (ragged edge).</summary>
+        private static float RowY(float a, float v)
+        {
+            float scallop = 9f * Mathf.Sin(a * 31f) + 5f * Mathf.Sin(a * 67f + 1f);
+            return Mathf.Lerp(Y0, Hem(a), v) + scallop * AsaImg.Smooth(0.9f, 1f, v);
+        }
+
         public Vector3 P(float u, float v)
         {
             Lat(u, out float a, out float d);
-            float y = Mathf.Lerp(Y0, Y1, v);
+            float y = RowY(a, v);
             float xo = AsaRig.Lin(OutY, OutX, y);
             float xc = (xo + XIn) * 0.5f, h = (XIn - xo) * 0.5f;
             return new Vector3(xc + h * a, y, Mid((a + 1f) * 0.5f, y) + 7f * d);
@@ -640,7 +655,7 @@ namespace GodsRhythm.EditorTools
         public Vector3 Centre(float u, float v)
         {
             Lat(u, out float a, out float d);
-            float y = Mathf.Lerp(Y0, Y1, v);
+            float y = RowY(a, v);
             float xo = AsaRig.Lin(OutY, OutX, y);
             float xc = (xo + XIn) * 0.5f, h = (XIn - xo) * 0.5f;
             return new Vector3(xc + h * a * 0.98f, y, Mid((a + 1f) * 0.5f, y));
@@ -649,11 +664,6 @@ namespace GodsRhythm.EditorTools
         public void Shade(float u, float v, Vector3 p, Vector3 n, ref AsaTexel o)
         {
             Lat(u, out float a, out float d);
-            // ragged hem, sloping the way the front picture shows it
-            float yb = Mathf.Min(1184f, 1060f + (p.x - 170f) / 195f * 120f);
-            yb += (AsaImg.Noise(p.x * 0.35f, 3.1f) - 0.5f) * 22f + (AsaImg.Noise(p.x * 1.7f, 9.2f) - 0.5f) * 14f;
-            if (p.y > yb) o.alpha = 0f;
-
             if (n.z > 0f)
             {
                 // the clean plaid band beside the body in the front picture, mirror-repeated across the sheet

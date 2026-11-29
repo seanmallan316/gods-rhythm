@@ -6,9 +6,9 @@ namespace GodsRhythm.EditorTools
 {
     /// <summary>
     /// Asa's head and neck: stacked superellipse rings fitted to the front picture (width) and the two profile
-    /// pictures (front and back depth), with smooth facial relief (brow, eye sockets, nose, lips, chin, cheeks,
-    /// ears) placed where the features sit in the front picture. The front picture looks slightly up at him, so
-    /// the head is authored level (matching the profiles) and then sheared back ~8 degrees to match the front.
+    /// pictures (front and back depth), with smooth, slightly simplified facial relief (brow, eye sockets, small
+    /// nose, clear lips, chin, ears) placed where the features sit in the front picture. The front picture looks
+    /// slightly up at him, so the head is authored level (matching the profiles) and then sheared back ~8 degrees.
     /// </summary>
     internal class AsaHead
     {
@@ -49,7 +49,24 @@ namespace GodsRhythm.EditorTools
             return (2f * t3 - 3f * t2 + 1f) * ys[i] + (t3 - 2f * t2 + t) * h * m0 + (-2f * t3 + 3f * t2) * ys[i + 1] + (t3 - t2) * h * m1;
         }
 
-        public float YL(float v) { return AsaRig.Tab(ty, v); }
+        /// <summary>Fraction of the ring stack used at this place round the head (the hair cap stops at the hairline).</summary>
+        protected virtual float VScale(float u) { return 1f; }
+
+        /// <summary>Level height of the surface point (u, v).</summary>
+        public float YLof(float u, float v) { return AsaRig.Tab(ty, v * VScale(u)); }
+
+        /// <summary>The v (0..1 down the whole ring stack) whose level height is y.</summary>
+        protected float InvYL(float y)
+        {
+            float lo = 0f, hi = 1f;
+            for (int i = 0; i < 18; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (AsaRig.Tab(ty, mid) < y) lo = mid; else hi = mid;
+            }
+            return (lo + hi) * 0.5f;
+        }
+
         public float HalfWidth(float yl) { return Herm(KY, KW, yl); }
         protected static float ShearAt(float yl) { return ShearK * (1f - AsaImg.Smooth(212f, 262f, yl)); }
 
@@ -60,23 +77,21 @@ namespace GodsRhythm.EditorTools
             if (f <= 0f) return 0f;
             float ax = Mathf.Abs(xo);
             float r = 0f;
-            // nose: bridge rising to the tip, then a sharp drop under it
-            float hN, sN = Mathf.Lerp(8f, 12.5f, Mathf.Clamp01((y - 118f) / 40f));
-            if (y < 118f) hN = 5f * Mathf.Exp(-(118f - y) * (118f - y) / 81f);
-            else if (y <= NoseTipY) hN = Mathf.Lerp(5f, 21f, Mathf.Pow((y - 118f) / 40f, 1.3f));
-            else hN = 21f * Mathf.Exp(-(y - NoseTipY) * (y - NoseTipY) / 30f);
+            // nose: a small one; bridge rising gently to the tip, then a soft drop under it
+            float hN, sN = Mathf.Lerp(8f, 11.5f, Mathf.Clamp01((y - 118f) / 40f));
+            if (y < 118f) hN = 4f * Mathf.Exp(-(118f - y) * (118f - y) / 81f);
+            else if (y <= NoseTipY) hN = Mathf.Lerp(4f, 16f, Mathf.Pow((y - 118f) / 40f, 1.3f));
+            else hN = 16f * Mathf.Exp(-(y - NoseTipY) * (y - NoseTipY) / 40f);
             r += hN * Mathf.Exp(-0.5f * xo * xo / (sN * sN));
-            r += 7f * AsaImg.Gauss(ax - 12f, y - 160f, 6.5f, 6f);            // nostril wings
-            r -= 7f * AsaImg.Gauss(ax - 31.5f, y - 133f, 17f, 10f);          // eye sockets
-            r += 3.5f * AsaImg.Gauss(ax - 31.5f, y - 133f, 10f, 6f);         // lids over the eyeballs
-            r += 3.5f * AsaImg.Gauss(ax - 30f, y - 114f, 22f, 6f);           // brow ridge
-            r += 3f * AsaImg.Gauss(ax - 44f, y - 158f, 18f, 16f);            // cheekbones
-            r -= 2f * AsaImg.Gauss(xo, y - 171f, 10f, 4f);                   // under the nose
-            r += 4.5f * AsaImg.Gauss(xo, y - 183f, 20f, 4f);                 // upper lip
-            r += 4.5f * AsaImg.Gauss(xo, y - 192f, 17f, 4.5f);               // lower lip
-            r -= 3f * AsaImg.Gauss(xo, y - MouthY, 24f, 2.2f);               // mouth line
-            r -= 2.5f * AsaImg.Gauss(xo, y - 201f, 16f, 4f);                 // dip above the chin
-            r += 5f * AsaImg.Gauss(xo, y - 212f, 17f, 11f);                  // chin
+            r += 3.5f * AsaImg.Gauss(ax - 11f, y - 160f, 7f, 6f);            // nostril wings (soft)
+            r -= 6f * AsaImg.Gauss(ax - 31.5f, y - 133f, 19f, 11f);          // eye sockets
+            r += 2.5f * AsaImg.Gauss(ax - 30f, y - 114f, 24f, 7f);           // brow ridge
+            r += 1.5f * AsaImg.Gauss(ax - 44f, y - 160f, 22f, 20f);          // smooth cheeks
+            r += 3.5f * AsaImg.Gauss(xo, y - 183f, 20f, 4.5f);               // upper lip
+            r += 3.5f * AsaImg.Gauss(xo, y - 192f, 17f, 5f);                 // lower lip
+            r -= 1.8f * AsaImg.Gauss(xo, y - MouthY, 24f, 2.6f);             // mouth line
+            r -= 1.5f * AsaImg.Gauss(xo, y - 201f, 16f, 5f);                 // dip above the chin
+            r += 4.5f * AsaImg.Gauss(xo, y - 212f, 18f, 12f);                // chin
             return r * f;
         }
 
@@ -84,7 +99,7 @@ namespace GodsRhythm.EditorTools
 
         public Vector3 P(float u, float v)
         {
-            float yl = YL(v);
+            float yl = YLof(u, v);
             AsaTube.Lat(u, Expo, out float a, out float d);
             float hw = Herm(KY, KW, yl);
             float depth = d >= 0f ? Herm(KY, KF, yl) : Herm(KY, KB, yl);
@@ -101,7 +116,7 @@ namespace GodsRhythm.EditorTools
 
         public Vector3 Centre(float u, float v)
         {
-            float yl = YL(v);
+            float yl = YLof(u, v);
             return new Vector3(CXH, yl + ShearAt(yl) * ShearPivot, ZH);
         }
 
@@ -128,8 +143,8 @@ namespace GodsRhythm.EditorTools
 
         protected static float FaceEmit(float x, float y, float r, float g, float b)
         {
-            // the iridescent scale marks glow a little; the eyes must not
-            if (Mathf.Abs(y - 133f) < 11f && (Mathf.Abs(x - EyeR.x) < 21f || Mathf.Abs(x - EyeL.x) < 21f)) return 0f;
+            // the iridescent scale marks glint a little; the eyes and the hair must not
+            if (Mathf.Abs(y - 133f) < 12f && (Mathf.Abs(x - EyeR.x) < 24f || Mathf.Abs(x - EyeL.x) < 24f)) return 0f;
             return AsaRig.Glow(r, g, b) * 0.8f;
         }
 
@@ -146,12 +161,12 @@ namespace GodsRhythm.EditorTools
 
         public virtual void Shade(float u, float v, Vector3 p, Vector3 n, ref AsaTexel o)
         {
-            ShadeViews(YL(v), p, n, ref o, true);
+            ShadeViews(YLof(u, v), p, n, ref o, true);
             if (o.w < 0.03f) AsaRig.Acc(ref o, AsaRig.Front, p.x, p.y, 0.03f);
         }
     }
 
-    /// <summary>The scalp cap: the head's hair volume as a shell just outside the skull, textured from the hair in the pictures and cut off (alpha) along the hairline.</summary>
+    /// <summary>The scalp cap: the hair volume as a solid shell just outside the skull, ending along the hairline, textured from the hair in the pictures.</summary>
     internal sealed class AsaHairCap : AsaHead
     {
         public AsaHairCap()
@@ -171,13 +186,14 @@ namespace GodsRhythm.EditorTools
         {
             AsaTube.Lat(u, Expo, out float a, out float d);
             float y = d > 0f ? Mathf.Lerp(160f, 88f, AsaImg.Smooth(0.1f, 0.8f, d)) : Mathf.Lerp(160f, 246f, AsaImg.Smooth(-0.05f, -0.5f, d));
-            return y + (AsaImg.Noise(u * 60f, 1.3f) - 0.5f) * 16f;
+            return y + 6f * Mathf.Sin(u * 6.2832f * 9f) + 4f * Mathf.Sin(u * 6.2832f * 23f + 1f); // scalloped edge (periodic in u)
         }
+
+        protected override float VScale(float u) { return InvYL(Low(u)); }
 
         public override void Shade(float u, float v, Vector3 p, Vector3 n, ref AsaTexel o)
         {
-            float yl = YL(v);
-            if (yl > Low(u)) o.alpha = 0f;
+            float yl = YLof(u, v);
             ShadeViews(yl, p, n, ref o, false);
             if (n.y < 0f)
             {
@@ -189,7 +205,7 @@ namespace GodsRhythm.EditorTools
         }
     }
 
-    /// <summary>Hair strands, brows, lashes, eyes: the small card geometry that sits on the head.</summary>
+    /// <summary>Hair locks, brows and eyes: the small solid geometry that sits on the head.</summary>
     internal static class AsaHairWork
     {
         /// <summary>How far (pixels) the curls stand out beyond the scalp cap at each picture row, read from the front silhouette.</summary>
@@ -214,55 +230,51 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>
-        /// Several hundred curled ribbon strands rooted in the scalp cap: each follows a helix that leaves the head
-        /// along the surface normal and droops, sized so the curls fill the hair silhouette of the front picture.
+        /// Chunky curl locks: a few hundred solid, flattened, tapering tubes that leave the scalp cap, curl in a
+        /// helix and droop, sized so together they fill the hair silhouette of the front picture. Solid (not alpha
+        /// cards), so they toon-light and outline like the rest of the world.
         /// </summary>
-        public static Mesh BuildStrands(AsaHairCap cap, float[] reach, Vector3 pivot, int strands, int segs)
+        public static Mesh BuildLocks(AsaHairCap cap, float[] reach, Vector3 pivot, int locks, int segs, int sides)
         {
             var rng = new System.Random(4711);
             Func<float, float, float> R = (lo, hi) => lo + (hi - lo) * (float)rng.NextDouble();
-            var vs = new List<Vector3>(strands * (segs + 1) * 2);
+            var vs = new List<Vector3>(locks * (segs + 1) * (sides + 1));
             var ns = new List<Vector3>(vs.Capacity);
             var uv = new List<Vector2>(vs.Capacity);
-            var tris = new List<int>(strands * segs * 6);
+            var tris = new List<int>(locks * segs * sides * 6);
             Func<float, float, Vector3> P = cap.P, C = cap.Centre;
             Vector3 down = new Vector3(0f, 1f, 0f); // picture space: y grows downward
             var pts = new Vector3[segs + 1];
             int made = 0;
-            for (int attempt = 0; attempt < strands * 12 && made < strands; attempt++)
+            for (int attempt = 0; attempt < locks * 12 && made < locks; attempt++)
             {
-                float u = R(0f, 1f), v = R(0.03f, 1f);
-                float yl = cap.YL(v);
-                if (yl > cap.Low(u) - 5f) continue;
-                Vector3 nrm = AsaImg.SurfNormal(P, C, u, v, true);
-                Vector3 root = P(u, v) - nrm * 7f;
+                float u = R(0f, 1f), v = R(0.04f, 0.97f);
+                float yl = cap.YLof(u, v);
                 AsaTube.Lat(u, AsaHead.Expo, out float la, out float ld);
-                bool fringe = ld > 0.35f && yl > 40f;  // over the forehead: short locks falling forward
-                bool lockStrand = rng.Next(10) < 8;    // thick curl clumps; the rest are fine flyaway strands
+                bool fringe = ld > 0.35f && yl > 40f;               // over the forehead: short locks falling forward
+                if (fringe && yl > 74f) continue;                   // nothing rooted low on the forehead: brows stay clear
+                bool temple = !fringe && ld > -0.2f && yl > 105f;   // beside the face: keep the cheek and ear clear
+                Vector3 nrm = AsaImg.SurfNormal(P, C, u, v, true);
+                Vector3 root = P(u, v) - nrm * 9f;
                 float rc = reach[Mathf.Clamp((int)root.y, 0, reach.Length - 1)];
-                bool temple = !fringe && ld > -0.2f && yl > 105f; // beside the face: keep the cheek and ear clear
-                float len = Mathf.Min(92f, (rc * 1.1f + 12f) / 0.55f * R(0.75f, 1.1f)) * (fringe ? 0.3f : (temple ? 0.5f : 1f));
-                if (fringe && yl > 72f) continue;      // nothing rooted low on the forehead: the brows stay clear
+                float len = Mathf.Min(96f, (rc * 1.1f + 14f) / 0.55f * R(0.8f, 1.15f)) * (fringe ? 0.36f : (temple ? 0.5f : 1f));
                 Vector3 tang = Vector3.Cross(nrm, down);
                 tang = tang.sqrMagnitude > 1e-4f ? tang.normalized : new Vector3(1f, 0f, 0f);
-                Vector3 dir;
-                if (fringe) dir = nrm * 0.25f + down * R(0.6f, 1f) + tang * R(-0.6f, 0.6f);
-                else if (lockStrand) dir = nrm * R(0.3f, 0.6f) + down * R(0.2f, 0.8f) + tang * R(-0.7f, 0.7f);
-                else dir = nrm * 0.8f + down * R(0.1f, 0.6f) + tang * R(-0.5f, 0.5f);
+                Vector3 dir = fringe ? nrm * 0.3f + down * R(0.6f, 1f) + tang * R(-0.6f, 0.6f)
+                                     : nrm * R(0.35f, 0.65f) + down * R(0.2f, 0.8f) + tang * R(-0.7f, 0.7f);
                 if (temple) dir += new Vector3(0f, 0f, -0.7f); // sweep back, away from the face
                 dir = dir.normalized;
                 Vector3 e1 = Vector3.Cross(dir, tang);
                 e1 = e1.sqrMagnitude > 1e-4f ? e1.normalized : new Vector3(0f, 0f, 1f);
                 Vector3 e2 = Vector3.Cross(dir, e1).normalized;
-                float rad = lockStrand ? R(9f, 16f) : R(4f, 8f);
-                float turns = (lockStrand ? R(0.9f, 1.5f) : R(1f, 1.8f)) * (rng.Next(2) == 0 ? 1f : -1f);
-                float phase = R(0f, 6.283f), width = lockStrand ? R(18f, 28f) : R(8f, 12f);
-                int column = lockStrand ? rng.Next(2) : 2 + rng.Next(2);
+                float rad = R(9f, 16f) * (fringe ? 0.6f : 1f);
+                float turns = R(0.65f, 1.1f) * (rng.Next(2) == 0 ? 1f : -1f);
+                float phase = R(0f, 6.283f), width = R(24f, 34f) * (fringe ? 0.8f : 1f), thick = R(15f, 21f);
                 for (int s = 0; s <= segs; s++)
                 {
                     float t = s / (float)segs;
                     float ang = phase + 6.2832f * turns * t;
-                    pts[s] = root + dir * (len * t) + (e1 * Mathf.Cos(ang) + e2 * Mathf.Sin(ang)) * (rad * Mathf.Min(1f, t * 3.5f)) + down * (6f * t * t);
+                    pts[s] = root + dir * (len * t) + (e1 * Mathf.Cos(ang) + e2 * Mathf.Sin(ang)) * (rad * Mathf.Min(1f, t * 3f)) + down * (7f * t * t);
                 }
                 int b0 = vs.Count;
                 for (int s = 0; s <= segs; s++)
@@ -275,132 +287,110 @@ namespace GodsRhythm.EditorTools
                     side = side.sqrMagnitude > 1e-5f ? side.normalized : e1;
                     Vector3 fn = Vector3.Cross(side, tan).normalized;
                     if (Vector3.Dot(fn, outw) < 0f) fn = -fn;
-                    float w = width * (1f - 0.55f * t * t) * 0.5f;
-                    Vector3 nw = AsaRig.WN((fn + outw * 0.6f).normalized);
-                    vs.Add(AsaRig.W(pts[s] - side * w) - pivot); ns.Add(nw); uv.Add(new Vector2((column + 0.04f) / 4f, t));
-                    vs.Add(AsaRig.W(pts[s] + side * w) - pivot); ns.Add(nw); uv.Add(new Vector2((column + 0.96f) / 4f, t));
+                    // plump in the middle, a blunt point at the tip
+                    float taper = s == segs ? 0.02f : Mathf.Sqrt(Mathf.Max(0f, 1f - t * t * t * 0.8f)) * Mathf.Min(1f, 0.55f + t * 3f);
+                    float w = width * 0.5f * taper, th = thick * 0.5f * taper;
+                    for (int k = 0; k <= sides; k++)
+                    {
+                        float a = k / (float)sides * 6.2831853f;
+                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        Vector3 nn = (side * (ca * thick) + fn * (sa * width)).normalized; // ellipse normal
+                        vs.Add(AsaRig.W(pts[s] + side * (w * ca) + fn * (th * sa)) - pivot);
+                        ns.Add(AsaRig.WN(nn));
+                        uv.Add(new Vector2(k / (float)sides, 0.02f + 0.96f * t));
+                    }
                 }
                 for (int s = 0; s < segs; s++)
-                {
-                    int a = b0 + s * 2;
-                    AsaRig.Quad(tris, vs, ns, a, a + 1, a + 3, a + 2);
-                }
+                    for (int k = 0; k < sides; k++)
+                    {
+                        int a = b0 + s * (sides + 1) + k;
+                        AsaRig.Quad(tris, vs, ns, a, a + 1, a + sides + 2, a + sides + 1);
+                    }
                 made++;
             }
             return AsaRig.ListMesh("AsaHairStrands", vs, ns, uv, tris);
         }
 
         /// <summary>
-        /// Procedural hair-card texture: four columns, each a lock of about nine fine wavy fibres (opaque fibres,
-        /// clear gaps, thinning to the tips), dark at the root and lighter at the tip, in the auburn sampled from
-        /// the picture. Also returns the matching normal map (round fibres) so highlights run along the hair.
+        /// Painted lock texture (u round the lock, v root to tip): a dark-to-light auburn gradient in a few flat
+        /// tones, a soft highlight band on the outward face, and a handful of darker strand lines.
         /// </summary>
-        public static void StrandTexture(Color baseCol, int size, out Color32[] albedo, out Color32[] normal)
+        public static Color32[] LockTexture(Color baseCol, int W, int H)
         {
-            albedo = new Color32[size * size];
-            normal = new Color32[size * size];
-            var height = new float[size * size];
-            int cw = size / 4;
-            var rng = new System.Random(99);
-            byte br = (byte)(Mathf.Clamp01(baseCol.r) * 255f), bg = (byte)(Mathf.Clamp01(baseCol.g) * 255f), bb = (byte)(Mathf.Clamp01(baseCol.b) * 255f);
-            for (int i = 0; i < albedo.Length; i++) albedo[i] = new Color32(br, bg, bb, 0);
-            for (int col = 0; col < 4; col++)
+            var o = new Color32[W * H];
+            float[] lineU = { 0.07f, 0.19f, 0.33f, 0.46f, 0.62f, 0.78f, 0.9f };
+            for (int y = 0; y < H; y++)
             {
-                // columns 0-1: dense locks (curl clumps); columns 2-3: a few fine separate hairs (flyaways)
-                bool dense = col < 2;
-                int fibres = dense ? 14 : 7;
-                for (int f = 0; f < fibres; f++)
+                float v = y / (float)(H - 1);
+                for (int x = 0; x < W; x++)
                 {
-                    float x0 = cw * (0.08f + 0.84f * (f + (float)rng.NextDouble() * 0.7f) / fibres);
-                    float th = cw * (dense ? 0.040f + 0.035f * (float)rng.NextDouble() : 0.022f + 0.02f * (float)rng.NextDouble());
-                    float amp = cw * (0.012f + 0.025f * (float)rng.NextDouble());
-                    float freq = 5f + 9f * (float)rng.NextDouble(), ph = 6.28f * (float)rng.NextDouble();
-                    float vEnd = (dense ? 0.8f : 0.7f) + (dense ? 0.2f : 0.3f) * (float)rng.NextDouble();
-                    float tone = 0.72f + 0.5f * (float)rng.NextDouble();
-                    for (int y = 0; y < size; y++)
+                    float u = x / (float)W;
+                    float shade = Mathf.Lerp(0.62f, 1.12f, AsaImg.Smooth(0f, 0.85f, v));
+                    float face = Mathf.Sin(u * 6.2832f);                       // +1 on the outward face (u = .25)
+                    shade *= 0.9f + 0.1f * face;
+                    shade += 0.2f * Mathf.Exp(-(v - 0.5f) * (v - 0.5f) / 0.012f) * Mathf.Clamp01(face); // highlight band
+                    shade = Mathf.Floor(shade * 6f + 0.5f) / 6f;               // a few painted tones
+                    float line = 0f;
+                    for (int k = 0; k < lineU.Length; k++)
                     {
-                        float v = y / (float)(size - 1);
-                        if (v > vEnd) break;
-                        float xc = x0 + amp * Mathf.Sin(v * freq + ph);
-                        xc = Mathf.Lerp(xc, cw * 0.5f, v * v * 0.45f);
-                        float thv = th * Mathf.Lerp(1.15f, 0.45f, v / vEnd) * (v > vEnd - 0.08f ? (vEnd - v) / 0.08f : 1f);
-                        if (thv < 0.3f) continue;
-                        int xa = Mathf.Max(0, Mathf.FloorToInt(xc - thv - 1f)), xb = Mathf.Min(cw - 1, Mathf.CeilToInt(xc + thv + 1f));
-                        float shade = Mathf.Lerp(0.5f, 1.08f, v) * tone * (1f + 0.3f * Mathf.Exp(-(v - 0.45f) * (v - 0.45f) / 0.012f));
-                        for (int x = xa; x <= xb; x++)
-                        {
-                            float dx = Mathf.Abs(x + 0.5f - xc) / thv;
-                            float al = Mathf.Clamp01((1.15f - dx) * 2.2f);
-                            if (al <= 0f) continue;
-                            int idx = y * size + col * cw + x;
-                            float hgt = Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Min(1f, dx) * Mathf.Min(1f, dx)));
-                            if (al * 255f < albedo[idx].a && hgt < height[idx]) continue;
-                            height[idx] = Mathf.Max(height[idx], hgt);
-                            float sh = shade * (0.8f + 0.2f * hgt);
-                            albedo[idx] = new Color32(
-                                (byte)Mathf.Clamp(baseCol.r * sh * 255f, 0f, 255f),
-                                (byte)Mathf.Clamp(baseCol.g * sh * 255f, 0f, 255f),
-                                (byte)Mathf.Clamp(baseCol.b * sh * 255f, 0f, 255f),
-                                (byte)Mathf.Max(albedo[idx].a, al * 255f));
-                        }
+                        float lu = lineU[k] + 0.012f * Mathf.Sin(v * (9f + k * 2f) + k);
+                        float du = Mathf.Abs(u - lu); du = Mathf.Min(du, 1f - du);
+                        line = Mathf.Max(line, 1f - AsaImg.Smooth(0.006f, 0.016f, du));
                     }
+                    shade *= 1f - 0.14f * line;
+                    o[y * W + x] = new Color32(
+                        (byte)Mathf.Clamp(baseCol.r * shade * 255f, 0f, 255f),
+                        (byte)Mathf.Clamp(baseCol.g * shade * 255f, 0f, 255f),
+                        (byte)Mathf.Clamp(baseCol.b * shade * 255f, 0f, 255f), 255);
                 }
             }
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float l = height[y * size + Mathf.Max(x - 1, 0)], r = height[y * size + Mathf.Min(x + 1, size - 1)];
-                    float nx = (l - r) * 1.6f, nz = 1f;
-                    float inv = 1f / Mathf.Sqrt(nx * nx + nz * nz);
-                    normal[y * size + x] = new Color32((byte)((nx * inv * 0.5f + 0.5f) * 255f), 128, (byte)((nz * inv * 0.5f + 0.5f) * 255f), 255);
-                }
+            return o;
         }
 
-        private static void Strip(AsaHead head, Vector2[] line, int steps, float up, float downAmt, float liftTop, float liftBottom,
-            bool uvAlong, Vector3 pivot, List<Vector3> vs, List<Vector3> ns, List<Vector2> uv, List<int> tris)
-        {
-            int b0 = vs.Count;
-            for (int s = 0; s <= steps; s++)
-            {
-                float f = s / (float)steps * (line.Length - 1);
-                int i = Mathf.Min((int)f, line.Length - 2);
-                Vector2 q = Vector2.Lerp(line[i], line[i + 1], f - i);
-                float t = s / (float)steps;
-                vs.Add(AsaRig.W(head.FrontPoint(q.x, q.y - up, liftTop)) - pivot);
-                vs.Add(AsaRig.W(head.FrontPoint(q.x, q.y + downAmt, liftBottom)) - pivot);
-                ns.Add(new Vector3(0f, 0f, 1f)); ns.Add(new Vector3(0f, 0f, 1f)); // the face looks down +Z
-                if (uvAlong) { uv.Add(new Vector2(0.52f, 0.1f + t * 0.5f)); uv.Add(new Vector2(0.73f, 0.1f + t * 0.5f)); } // fine fibres run along the strip
-                else { uv.Add(new Vector2(t, 0.55f)); uv.Add(new Vector2(t, 0.05f)); }                                     // fibres stand up from the strip
-            }
-            for (int s = 0; s < steps; s++)
-            {
-                int a = b0 + s * 2;
-                AsaRig.Quad(tris, vs, ns, a, a + 1, a + 3, a + 2); // the material is double-sided
-            }
-        }
-
-        /// <summary>Eyebrow and upper-lash card strips laid on the face exactly where the front picture has them.</summary>
-        public static Mesh BuildBrowsAndLashes(AsaHead head, Vector3 pivot)
+        /// <summary>Solid, tapered eyebrow strips laid on the face where the front picture has them (clean painted shapes).</summary>
+        public static Mesh BuildBrows(AsaHead head, Vector3 pivot)
         {
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
-            var browR = new[] { new Vector2(452f, 119.5f), new Vector2(464f, 114.5f), new Vector2(477f, 112.5f), new Vector2(489f, 113f), new Vector2(498f, 114.5f) };
-            var browL = new[] { new Vector2(520f, 114.5f), new Vector2(530f, 113f), new Vector2(543f, 112.5f), new Vector2(556f, 115f), new Vector2(566f, 121f) };
-            Strip(head, browR, 10, 3f, 3f, 1.3f, 1.3f, true, pivot, vs, ns, uv, tris);
-            Strip(head, browL, 10, 3f, 3f, 1.3f, 1.3f, true, pivot, vs, ns, uv, tris);
-            var lashR = new[] { new Vector2(461f, 133f), new Vector2(468f, 128.5f), new Vector2(478f, 126.8f), new Vector2(488f, 128.3f), new Vector2(496f, 133f) };
-            var lashL = new[] { new Vector2(523f, 133f), new Vector2(531f, 128.3f), new Vector2(541f, 126.8f), new Vector2(551f, 128.5f), new Vector2(558f, 133f) };
-            Strip(head, lashR, 10, 3.2f, 0.4f, 4.2f, 1.2f, false, pivot, vs, ns, uv, tris);
-            Strip(head, lashL, 10, 3.2f, 0.4f, 4.2f, 1.2f, false, pivot, vs, ns, uv, tris);
+            var browR = new[] { new Vector2(451f, 120f), new Vector2(464f, 114.5f), new Vector2(477f, 112.5f), new Vector2(489f, 113f), new Vector2(499f, 115f) };
+            var browL = new[] { new Vector2(519f, 115f), new Vector2(530f, 113f), new Vector2(543f, 112.5f), new Vector2(556f, 115f), new Vector2(567f, 121.5f) };
+            for (int side = 0; side < 2; side++)
+            {
+                var line = side == 0 ? browR : browL;
+                const int steps = 12;
+                int b0 = vs.Count;
+                for (int s = 0; s <= steps; s++)
+                {
+                    float t = s / (float)steps;
+                    float f = t * (line.Length - 1);
+                    int i = Mathf.Min((int)f, line.Length - 2);
+                    Vector2 q = Vector2.Lerp(line[i], line[i + 1], f - i);
+                    // thick toward the nose, tapering to the temple
+                    float inner = side == 0 ? t : 1f - t;
+                    float half = 0.4f + 3.6f * Mathf.Sqrt(Mathf.Sin(Mathf.PI * Mathf.Clamp01(0.08f + inner * 0.8f)));
+                    vs.Add(AsaRig.W(head.FrontPoint(q.x, q.y - half, 1.4f)) - pivot);
+                    vs.Add(AsaRig.W(head.FrontPoint(q.x, q.y + half, 1.4f)) - pivot);
+                    ns.Add(new Vector3(0f, 0f, 1f)); ns.Add(new Vector3(0f, 0f, 1f));
+                    uv.Add(new Vector2(t, 1f)); uv.Add(new Vector2(t, 0f));
+                }
+                for (int s = 0; s < steps; s++)
+                {
+                    int a = b0 + s * 2;
+                    AsaRig.Quad(tris, vs, ns, a, a + 1, a + 3, a + 2);
+                }
+            }
             return AsaRig.ListMesh("AsaBrowsLashes", vs, ns, uv, tris);
         }
 
-        public const float EyeHalfW = 18f, EyeHalfH = 8.5f;
+        // Stylised eyes: about a quarter larger than in the picture.
+        public const float EyeHalfW = 20f, EyeHalfH = 9.2f;
 
-        /// <summary>Two glossy lens patches bulging slightly out of the eye openings (wet-looking eyes with a real highlight).</summary>
+        private static float EyeLim(float ex) { return 0.82f * Mathf.Pow(Mathf.Max(0f, 1f - ex * ex), 0.55f); }
+
+        /// <summary>Two almond-shaped solid patches over the eye openings (the almond is geometry, so no alpha is needed).</summary>
         public static Mesh BuildEyes(AsaHead head, Vector3 pivot)
         {
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
-            const int nx = 16, ny = 10;
+            const int nx = 20, ny = 8;
             for (int eye = 0; eye < 2; eye++)
             {
                 Vector2 c = eye == 0 ? AsaHead.EyeR : AsaHead.EyeL;
@@ -409,9 +399,9 @@ namespace GodsRhythm.EditorTools
                     for (int i = 0; i <= nx; i++)
                     {
                         float ex = i / (float)nx * 2f - 1f, ey = j / (float)ny * 2f - 1f;
-                        float bulge = 0.7f + 1.5f * (1f - ex * ex) * (1f - ey * ey);
-                        vs.Add(AsaRig.W(head.FrontPoint(c.x + ex * EyeHalfW, c.y + ey * EyeHalfH, bulge)) - pivot);
-                        ns.Add(new Vector3(-ex * 0.35f, ey * -0.25f, 1f).normalized);
+                        float lift = 1.1f + 1.3f * (1f - ex * ex) * (1f - ey * ey);
+                        vs.Add(AsaRig.W(head.FrontPoint(c.x + ex * EyeHalfW, c.y + 0.6f + ey * EyeLim(ex) * EyeHalfH, lift)) - pivot);
+                        ns.Add(new Vector3(-ex * 0.25f, ey * -0.2f, 1f).normalized);
                         uv.Add(new Vector2((eye + (ex * 0.5f + 0.5f)) * 0.5f, 0.5f - ey * 0.5f));
                     }
                 for (int j = 0; j < ny; j++)
@@ -424,8 +414,11 @@ namespace GodsRhythm.EditorTools
             return AsaRig.ListMesh("AsaEyes", vs, ns, uv, tris);
         }
 
-        /// <summary>The eye texture: both eyes cut out of the front picture side by side, alpha-masked to the almond opening.</summary>
-        public static Color32[] EyeTexture(AsaRefView front, int W, int H)
+        /// <summary>
+        /// Painted eyes (both side by side): clean white, a large blue iris with a dark rim and lighter lower half,
+        /// pupil, a bright catchlight, and a dark upper lash line. Texture rows follow the almond (see BuildEyes).
+        /// </summary>
+        public static Color32[] EyeTexture(Color iris, int W, int H)
         {
             var o = new Color32[W * H];
             int half = W / 2;
@@ -433,13 +426,33 @@ namespace GodsRhythm.EditorTools
                 for (int x = 0; x < W; x++)
                 {
                     int eye = x < half ? 0 : 1;
-                    Vector2 c = eye == 0 ? AsaHead.EyeR : AsaHead.EyeL;
                     float ex = ((x - eye * half) + 0.5f) / half * 2f - 1f;
-                    float ey = 1f - (y + 0.5f) / H * 2f; // matches BuildEyes: uv.y = 0.5 - ey / 2, ey > 0 = lower in the picture
-                    front.SampleRaw(c.x + ex * EyeHalfW, c.y + ey * EyeHalfH, out float r, out float g, out float b);
-                    float lim = 0.74f * Mathf.Pow(Mathf.Max(0f, 1f - ex * ex * 1.04f), 0.6f);
-                    float al = Mathf.Clamp01((lim - Mathf.Abs(ey + 0.04f)) * 7f + 0.5f);
-                    o[y * W + x] = new Color32((byte)Mathf.Clamp(r * 1.06f, 0f, 255f), (byte)Mathf.Clamp(g * 1.06f, 0f, 255f), (byte)Mathf.Clamp(b * 1.08f, 0f, 255f), (byte)(al * 255f));
+                    float ey = 1f - (y + 0.5f) / H * 2f;            // matches BuildEyes: uv.y = 0.5 - ey / 2 (ey > 0 = lower)
+                    float lim = EyeLim(ex);
+                    float px = ex * EyeHalfW, py = ey * lim * EyeHalfH; // picture pixels from the eye centre
+                    // sclera, shaded a little toward the corners and under the upper lid
+                    float sh = 1f - 0.16f * ex * ex - 0.12f * Mathf.Clamp01(-ey);
+                    Vector3 col = new Vector3(0.97f, 0.96f, 0.94f) * sh;
+                    // iris: slightly tucked under the upper lid
+                    float ir = Mathf.Sqrt(px * px + (py + 1.6f) * (py + 1.6f));
+                    const float R = 8.7f;
+                    if (ir < R + 0.8f)
+                    {
+                        float k = Mathf.Lerp(0.72f, 1.2f, Mathf.Clamp01((py + R) / (2f * R)));      // lighter toward the bottom
+                        Vector3 ic = new Vector3(iris.r, iris.g, iris.b) * k;
+                        ic = Vector3.Lerp(ic, ic * 0.35f, AsaImg.Smooth(R - 1.6f, R, ir));           // dark rim
+                        if (ir < 3.6f) ic = new Vector3(0.05f, 0.05f, 0.08f);                        // pupil
+                        col = Vector3.Lerp(ic, col, AsaImg.Smooth(R, R + 0.8f, ir));
+                    }
+                    // catchlights
+                    float c1 = Mathf.Sqrt((px + 2.9f) * (px + 2.9f) + (py + 3.6f) * (py + 3.6f));
+                    float c2 = Mathf.Sqrt((px - 2.8f) * (px - 2.8f) + (py - 2.4f) * (py - 2.4f));
+                    col = Vector3.Lerp(col, new Vector3(1f, 1f, 1f), 1f - AsaImg.Smooth(1.5f, 2.1f, c1));
+                    col = Vector3.Lerp(col, new Vector3(0.9f, 0.96f, 1f), (1f - AsaImg.Smooth(0.7f, 1.2f, c2)) * 0.8f);
+                    // lash line along the upper edge, thin dark line along the lower
+                    col = Vector3.Lerp(col, new Vector3(0.16f, 0.09f, 0.07f), AsaImg.Smooth(-0.62f, -0.82f, ey));
+                    col = Vector3.Lerp(col, new Vector3(0.45f, 0.28f, 0.22f), AsaImg.Smooth(0.86f, 0.97f, ey) * 0.8f);
+                    o[y * W + x] = new Color32((byte)Mathf.Clamp(col.x * 255f, 0f, 255f), (byte)Mathf.Clamp(col.y * 255f, 0f, 255f), (byte)Mathf.Clamp(col.z * 255f, 0f, 255f), 255);
                 }
             return o;
         }

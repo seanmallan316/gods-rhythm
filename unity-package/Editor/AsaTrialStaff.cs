@@ -7,7 +7,7 @@ namespace GodsRhythm.EditorTools
     /// <summary>
     /// The twisted vine staff from the character sheet: a core with three vines wound round it, a thin glowing
     /// strand, a cage of four prongs holding the crystal, and a few leaves. Authored in front-picture pixels
-    /// like the body. Sub-meshes: 0 bark, 1 glow (strand + crystal), 2 leaves.
+    /// like the body. Sub-meshes: 0 bark, 1 glowing strand, 2 crystal, 3 leaves.
     /// </summary>
     internal static class AsaStaff
     {
@@ -52,7 +52,7 @@ namespace GodsRhythm.EditorTools
         public static Mesh Build(Vector3 pivot)
         {
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>();
-            var bark = new List<int>(); var glow = new List<int>(); var leaves = new List<int>();
+            var bark = new List<int>(); var strand = new List<int>(); var glow = new List<int>(); var leaves = new List<int>();
             const float vPerPx = 1f / 150f;
 
             // core
@@ -109,7 +109,7 @@ namespace GodsRhythm.EditorTools
                     float ang = 1f - (YBottom - y) / 300f * 6.2832f;
                     path[i] = new Vector3(AxisX(y) + Mathf.Cos(ang) * 21.5f, y, ZS + Mathf.Sin(ang) * 21.5f);
                 }
-                PathTube(vs, ns, uv, glow, path, t => 2.4f * Mathf.Min(1f, Mathf.Min(t, 1f - t) * 12f + 0.15f), 6, 1f, vPerPx, pivot);
+                PathTube(vs, ns, uv, strand, path, t => 2.4f * Mathf.Min(1f, Mathf.Min(t, 1f - t) * 12f + 0.15f), 6, 1f, vPerPx, pivot);
             }
 
             // crystal: a six-sided double pyramid, flat faces
@@ -159,9 +159,13 @@ namespace GodsRhythm.EditorTools
                 ns.Add(nw); ns.Add(nw); ns.Add(nw); ns.Add(nw);
                 uv.Add(new Vector2(0.5f, 0f)); uv.Add(new Vector2(0f, 0.5f)); uv.Add(new Vector2(0.5f, 1f)); uv.Add(new Vector2(1f, 0.5f));
                 AsaRig.Quad(leaves, vs, ns, b0, b0 + 1, b0 + 2, b0 + 3);
+                // the other face (single-sided toon surface): same corners, opposite normal
+                int b1 = vs.Count;
+                for (int k = 0; k < 4; k++) { vs.Add(vs[b0 + k]); ns.Add(-nw); uv.Add(uv[b0 + k]); }
+                AsaRig.Quad(leaves, vs, ns, b1, b1 + 1, b1 + 2, b1 + 3);
             }
 
-            return AsaRig.ListMesh("AsaStaff", vs, ns, uv, bark, glow, leaves);
+            return AsaRig.ListMesh("AsaStaff", vs, ns, uv, bark, strand, glow, leaves);
         }
 
         /// <summary>

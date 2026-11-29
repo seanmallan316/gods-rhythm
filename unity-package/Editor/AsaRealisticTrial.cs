@@ -5,17 +5,18 @@ using GodsRhythm.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace GodsRhythm.EditorTools
 {
     /// <summary>
-    /// Likeness trial: one realistic Asa built entirely by editor code from the four concept pictures.
-    /// Shape comes from the pictures' silhouettes (per-part fitted cross-sections), colour from projecting the
-    /// pictures onto the parts (baked atlases + derived normal / smoothness / emission maps), hair from a
-    /// photo-textured scalp cap plus curled strand cards. Menu: God's Rhythm > Trials > Build Realistic Asa.
-    /// It only adds its own root object and its own asset folder; the prototype builder's output is untouched.
+    /// Likeness trial: one stylised-realistic Asa built entirely by editor code from the four concept pictures.
+    /// Shape comes from the pictures' silhouettes (per-part fitted cross-sections, head slightly enlarged), colour
+    /// from projecting the pictures onto the parts and then repainting the atlases into clean flat tones, hair from
+    /// a painted scalp cap plus chunky solid curl locks. Everything is lit and outlined by the game's own
+    /// "GodsRhythm/Toon" shader so he belongs in the cel-shaded world.
+    /// Menu: God's Rhythm > Trials > Build Realistic Asa. It only adds its own root object and its own asset
+    /// folder; the prototype builder's output is untouched.
     /// </summary>
     public static class AsaRealisticTrial
     {
@@ -24,18 +25,17 @@ namespace GodsRhythm.EditorTools
         private const string TexDir = AssetDir + "/Textures";
         private const string MeshDir = AssetDir + "/Meshes";
         private const string MatDir = AssetDir + "/Materials";
-        private const float PlinthTop = 0.13f;
-        private const float Fill = 0.62f;     // share of the albedo that is emitted (self-lit)
-        private const float BaseDim = 0.62f;  // how much of the albedo still reacts to scene light
-        private const float Bump = 0.35f;     // normal-map strength (the maps are derived from picture brightness: keep them gentle)
+        private const float HeadScale = 1.13f;     // stylisation: about 6 heads tall instead of 6.9
+        private const float OutlineWidth = 1.15f;  // the builder's lighting pass caps character outlines at this
+        private static readonly Color OutlineColor = new Color(0.17f, 0.10f, 0.07f, 1f); // dark brown, like the other characters
         private static readonly Vector3 TrialPosition = new Vector3(2.5f, 0f, -24.5f);
 
         private sealed class TexJob
         {
-            public string path; public bool normal, linear, alphaClip, hq; public TextureWrapMode wu, wv; public Texture2D tex;
+            public string path; public bool hq; public TextureWrapMode wu, wv; public Texture2D tex;
         }
 
-        private sealed class PartTex { public TexJob albedo, normal, mask, emission; }
+        private sealed class PartTex { public TexJob albedo, emission; }
 
         private static readonly List<TexJob> Jobs = new List<TexJob>();
         private static string _step = "start";
@@ -126,26 +126,29 @@ namespace GodsRhythm.EditorTools
             Directory.CreateDirectory(AsaImg.ProjectPath(TexDir));
         }
 
-        private static TexJob Png(string name, Color32[] data, int w, int h, bool normal, bool linear, bool alphaClip,
-            TextureWrapMode wu, TextureWrapMode wv, bool hq = false)
+        private static TexJob Png(string name, Color32[] data, int w, int h, TextureWrapMode wu, TextureWrapMode wv, bool hq = false)
         {
-            var job = new TexJob { path = TexDir + "/" + name + ".png", normal = normal, linear = linear, alphaClip = alphaClip, wu = wu, wv = wv, hq = hq };
+            var job = new TexJob { path = TexDir + "/" + name + ".png", wu = wu, wv = wv, hq = hq };
             AsaImg.WritePng(job.path, data, w, h);
             Jobs.Add(job);
             return job;
         }
 
-        /// <summary>Bakes one part's photo atlas and derives its normal / smoothness-metal / emission maps.</summary>
+        /// <summary>
+        /// Bakes one part's photo atlas and repaints it: baked shading flattened, skin lifted to the picture's fair
+        /// tone (where the part has skin), then the painterly pass (grain removed, a few clean tones, crisp design lines).
+        /// </summary>
         private static PartTex BakePart(string name, int w, int h, Func<float, float, Vector3> p, Func<float, float, Vector3> centre, AsaTexelShader shade,
-            float delight, float normalStrength, bool mask, bool allowMetal, bool hasSkin, bool emission, float emitGain, Color emitTint, bool alphaClip, bool hq)
+            bool hasSkin, Color skinTarget, bool emission, bool hq, bool isHead = false)
         {
             var atlas = AsaImg.Bake(w, h, p, centre, true, shade);
-            if (delight > 0f) AsaImg.Delight(atlas.albedo, w, h, delight);
+            AsaImg.Delight(atlas.albedo, w, h, 0.55f);
+            if (hasSkin) AsaImg.LiftSkin(atlas.albedo, skinTarget, isHead);
+            // the face keeps a finer brush and softer steps (freckles, scale marks, brows must stay clean)
+            AsaImg.Painterly(atlas.albedo, w, h, isHead ? (w >= 2048 ? 3 : 2) : (w >= 2048 ? 4 : 3), 1, isHead ? 10f : 8f, isHead ? 0.3f : 0.5f, 1.15f, true);
             var t = new PartTex();
-            t.albedo = Png(name + "_Albedo", atlas.albedo, w, h, false, false, alphaClip, TextureWrapMode.Repeat, TextureWrapMode.Clamp, hq);
-            t.normal = Png(name + "_Normal", AsaImg.NormalFromAlbedo(atlas.albedo, w, h, normalStrength, true), w, h, true, true, false, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
-            if (mask) t.mask = Png(name + "_Mask", AsaImg.MaskFromAlbedo(atlas.albedo, w, h, allowMetal, hasSkin), w, h, false, true, false, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
-            if (emission) t.emission = Png(name + "_Emission", AsaImg.EmissionFromAtlas(atlas, emitGain, emitTint), w, h, false, false, false, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
+            t.albedo = Png(name + "_Albedo", atlas.albedo, w, h, TextureWrapMode.Repeat, TextureWrapMode.Clamp, hq);
+            if (emission) t.emission = Png(name + "_Emission", AsaImg.EmissionFromAtlas(atlas, 1f, Color.black), w, h, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
             return t;
         }
 
@@ -154,75 +157,40 @@ namespace GodsRhythm.EditorTools
         private static void SetC(Material m, string prop, Color v) { if (m.HasProperty(prop)) m.SetColor(prop, v); }
         private static void SetT(Material m, string prop, Texture v) { if (m.HasProperty(prop)) m.SetTexture(prop, v); }
 
-        private static Material Lit(string name, Color baseColor, Texture2D albedo, Texture2D normal, float bump, Texture2D mask, float smoothness,
-            Texture2D emission, Color emissionColor, bool doubleSided, bool alphaClip, bool specular = false, float fill = Fill)
+        /// <summary>
+        /// A material on the game's own cel shader ("GodsRhythm/Toon": base map, lit / shade band, rim, emission,
+        /// inverted-hull outline), so the trial is lit and outlined exactly like the rest of the world.
+        /// </summary>
+        private static Material Toon(string name, Color baseColor, Texture2D albedo, Color shade, bool outline,
+            Texture2D emission, Color emissionColor, float bandSoftness = 0.05f, float rim = 0.2f)
         {
-            // "Self-lit" fill: the pictures already carry soft studio shading, and the game's hard sun + bloom +
-            // high exposure bleach a plain Lit surface. So the base colour is turned down and part of the albedo
-            // is emitted instead: he reads like the picture from any sun angle and the shadow side never goes black.
-            Color lit = baseColor;
-            if (fill > 0f)
+            var sh = Shader.Find("GodsRhythm/Toon");
+            if (sh == null || ShaderUtil.ShaderHasError(sh))
             {
-                baseColor = new Color(baseColor.r * BaseDim, baseColor.g * BaseDim, baseColor.b * BaseDim, baseColor.a);
-                if (emission == null && albedo != null) { emission = albedo; emissionColor = new Color(lit.r * fill, lit.g * fill, lit.b * fill, 1f); }
-                else if (emission == null) emissionColor = new Color(emissionColor.r + lit.r * fill, emissionColor.g + lit.g * fill, emissionColor.b + lit.b * fill, 1f);
-            }
-            var sh = Shader.Find("Universal Render Pipeline/Lit");
-            if (sh == null)
-            {
-                Debug.LogError("[God's Rhythm] Asa realistic trial: shader \"Universal Render Pipeline/Lit\" not found; using Standard (is URP installed?).");
-                sh = Shader.Find("Standard");
+                Debug.LogWarning("[God's Rhythm] Asa realistic trial: shader \"GodsRhythm/Toon\" missing or has errors; using URP Lit for " + name + ".");
+                sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             }
             var m = new Material(sh) { name = name };
             SetC(m, "_BaseColor", baseColor);
             SetC(m, "_Color", baseColor);
             if (albedo != null) { SetT(m, "_BaseMap", albedo); SetT(m, "_MainTex", albedo); }
-            if (normal != null)
-            {
-                SetT(m, "_BumpMap", normal);
-                SetF(m, "_BumpScale", bump);
-                m.EnableKeyword("_NORMALMAP");
-            }
-            if (mask != null)
-            {
-                SetT(m, "_MetallicGlossMap", mask);
-                m.EnableKeyword("_METALLICSPECGLOSSMAP");
-                SetF(m, "_Metallic", 1f);
-                SetF(m, "_Smoothness", 1f);
-                SetF(m, "_SmoothnessTextureChannel", 0f);
-            }
-            else
-            {
-                SetF(m, "_Metallic", 0f);
-                SetF(m, "_Smoothness", smoothness);
-                SetF(m, "_Glossiness", smoothness);
-            }
-            if (emission != null || emissionColor.maxColorComponent > 0.0001f)
-            {
-                if (emission != null) SetT(m, "_EmissionMap", emission);
-                SetC(m, "_EmissionColor", emissionColor);
-                m.EnableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
-            }
-            // no environment reflections anywhere (they tint him sky/grass colour); highlights only where asked
-            SetF(m, "_EnvironmentReflections", 0f);
-            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-            SetF(m, "_SpecularHighlights", specular ? 1f : 0f);
-            if (specular) m.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); else m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
-            if (doubleSided)
-            {
-                SetF(m, "_Cull", (float)CullMode.Off);
-                m.doubleSidedGI = true;
-            }
-            if (alphaClip)
-            {
-                SetF(m, "_AlphaClip", 1f);
-                SetF(m, "_Cutoff", 0.4f);
-                SetF(m, "_AlphaToMask", 1f);
-                m.EnableKeyword("_ALPHATEST_ON");
-                m.SetOverrideTag("RenderType", "TransparentCutout");
-                m.renderQueue = (int)RenderQueue.AlphaTest;
-            }
+            SetC(m, "_ShadeColor", new Color(baseColor.r * shade.r, baseColor.g * shade.g, baseColor.b * shade.b, 1f));
+            SetF(m, "_UseVertexColor", 0f);
+            SetF(m, "_BandThreshold", 0.5f);
+            SetF(m, "_BandSoftness", bandSoftness);
+            SetF(m, "_OutlineEnabled", outline ? 1f : 0f);
+            SetC(m, "_OutlineColor", OutlineColor);
+            SetF(m, "_OutlineWidth", OutlineWidth);
+            SetF(m, "_RimStrength", rim);
+            SetF(m, "_SkyRim", 0.3f);
+            SetC(m, "_SpecColor", Color.black);
+            SetF(m, "_PaintStrength", 0f);
+            SetF(m, "_ShadingStyle", 0f);
+            if (emission != null) SetT(m, "_EmissionMap", emission);
+            SetC(m, "_EmissionColor", emissionColor);
+            // only matter on the URP Lit fallback
+            SetF(m, "_Smoothness", 0.05f);
+            SetF(m, "_Metallic", 0f);
             AssetDatabase.CreateAsset(m, MatDir + "/" + name + ".mat");
             return m;
         }
@@ -267,14 +235,7 @@ namespace GodsRhythm.EditorTools
             AsaRig.SideL = AsaImg.Load(Path.Combine(refDir, RefNames[2]), "side_left");
             AsaRig.SideR = AsaImg.Load(Path.Combine(refDir, RefNames[3]), "side_right");
             var front = AsaRig.Front;
-            float headPx = AsaHead.ChinY - front.top;
-            float heads = headPx > 1f ? (AsaRig.SOLE - front.top) / headPx : 0f;
-            string measure = string.Format(
-                "pictures {0}x{1}; figure masks (ref px) front x{2}-{3} y{4}-{5}, back x{6}-{7} y{8}-{9}, left x{10}-{11} y{12}-{13}, right x{14}-{15} y{16}-{17}; {18:0.0} heads tall",
-                front.w, front.h, front.left, front.right, front.top, front.bottom,
-                AsaRig.Back.left, AsaRig.Back.right, AsaRig.Back.top, AsaRig.Back.bottom,
-                AsaRig.SideL.left, AsaRig.SideL.right, AsaRig.SideL.top, AsaRig.SideL.bottom,
-                AsaRig.SideR.left, AsaRig.SideR.right, AsaRig.SideR.top, AsaRig.SideR.bottom, heads);
+            string measure = string.Format("pictures {0}x{1}; front figure mask (ref px) x{2}-{3} y{4}-{5}", front.w, front.h, front.left, front.right, front.top, front.bottom);
             if (front.bottom - front.top < 900 || front.right - front.left < 200)
                 Debug.LogWarning("[God's Rhythm] Asa realistic trial: the front picture's mask looks wrong (" + measure + "); continuing with the measured landmarks.");
 
@@ -298,7 +259,6 @@ namespace GodsRhythm.EditorTools
             int snapped = legL.front.SnapToMask(front, 1000f, 1508f, 12) + legR.front.SnapToMask(front, 1000f, 1508f, 12);
             float[] reach = AsaHairWork.HairReach(front, cap);
 
-            Vector3 up = new Vector3(0f, PlinthTop, 0f);
             Vector3 pvHead = Wp(AsaHead.CXH, AsaHead.NeckY, AsaHead.ZH);
             Vector3 pvTorso = Wp(AsaRig.CX, 640f, 0f);
             Vector3 pvCloak = Wp(AsaRig.CX, 300f, -60f);
@@ -309,51 +269,55 @@ namespace GodsRhythm.EditorTools
             Vector3 pvStaff = Wp(AsaStaff.AxisX(AsaStaff.GripY), AsaStaff.GripY, AsaStaff.ZS);
 
             Step("build the meshes", 0.12f);
-            Mesh mTorso = AsaRig.SurfaceMesh("AsaTorso", torso.P, torso.Centre, 96, 140, true, pvTorso);
-            Mesh mCowl = AsaRig.SurfaceMesh("AsaCowl", cowl.P, cowl.Centre, 96, 40, true, pvCloak);
-            Mesh mCape = AsaRig.SurfaceMesh("AsaCape", cape.P, cape.Centre, 160, 90, true, pvCloak);
-            Mesh mArmL = AsaRig.SurfaceMesh("AsaArmL", armL.P, armL.Centre, 48, 90, true, pvArmL);
-            Mesh mArmR = AsaRig.SurfaceMesh("AsaArmR", armR.P, armR.Centre, 48, 90, true, pvArmR);
-            Mesh mLegL = AsaRig.SurfaceMesh("AsaLegL", legL.P, legL.Centre, 56, 120, true, pvLegL);
-            Mesh mLegR = AsaRig.SurfaceMesh("AsaLegR", legR.P, legR.Centre, 56, 120, true, pvLegR);
-            Mesh mHead = AsaRig.SurfaceMesh("AsaHead", head.P, head.Centre, 200, 190, true, pvHead);
-            Mesh mCap = AsaRig.SurfaceMesh("AsaHairCap", cap.P, cap.Centre, 96, 80, true, pvHead);
-            Step("grow the hair strands", 0.18f);
-            Mesh mStrands = AsaHairWork.BuildStrands(cap, reach, pvHead, 1500, 14);
-            Mesh mBrows = AsaHairWork.BuildBrowsAndLashes(head, pvHead);
+            Mesh mTorso = AsaRig.SurfaceMesh("AsaTorso", torso.P, torso.Centre, 88, 120, true, pvTorso);
+            Mesh mCowl = AsaRig.SurfaceMesh("AsaCowl", cowl.P, cowl.Centre, 88, 40, true, pvCloak);
+            Mesh mCape = AsaRig.SurfaceMesh("AsaCape", cape.P, cape.Centre, 112, 64, true, pvCloak);
+            Mesh mArmL = AsaRig.SurfaceMesh("AsaArmL", armL.P, armL.Centre, 44, 84, true, pvArmL);
+            Mesh mArmR = AsaRig.SurfaceMesh("AsaArmR", armR.P, armR.Centre, 44, 84, true, pvArmR);
+            Mesh mLegL = AsaRig.SurfaceMesh("AsaLegL", legL.P, legL.Centre, 52, 110, true, pvLegL);
+            Mesh mLegR = AsaRig.SurfaceMesh("AsaLegR", legR.P, legR.Centre, 52, 110, true, pvLegR);
+            Mesh mHead = AsaRig.SurfaceMesh("AsaHead", head.P, head.Centre, 140, 140, true, pvHead);
+            Mesh mCap = AsaRig.SurfaceMesh("AsaHairCap", cap.P, cap.Centre, 96, 60, true, pvHead);
+            Step("shape the hair locks", 0.18f);
+            Mesh mLocks = AsaHairWork.BuildLocks(cap, reach, pvHead, 240, 14, 6);
+            Mesh mBrows = AsaHairWork.BuildBrows(head, pvHead);
             Mesh mEyes = AsaHairWork.BuildEyes(head, pvHead);
             Step("build the staff", 0.2f);
             Mesh mStaff = AsaStaff.Build(pvStaff);
-            Mesh mPlinth = AsaStaff.BuildPlinth(PlinthTop);
 
-            // ---------------- photo projection
-            Color black = Color.black;
-            Color fillTint = new Color(Fill, Fill, Fill, 1f);
-            Step("project the pictures: head", 0.24f);
-            var tHead = BakePart("AsaHead", 2048, 2048, head.P, head.Centre, head.Shade, 0.22f, 0.8f, false, false, true, true, 0.35f, new Color(Fill + 0.03f, Fill, Fill, 1f), false, true);
-            Step("project the pictures: torso", 0.34f);
-            var tTorso = BakePart("AsaTorso", 2048, 2048, torso.P, torso.Centre, torso.Shade, 0.3f, 2f, true, true, false, true, 1.2f, fillTint, true, true);
-            Step("project the pictures: cowl and cape", 0.44f);
-            var tCowl = BakePart("AsaCowl", 1024, 1024, cowl.P, cowl.Centre, cowl.Shade, 0.3f, 2f, true, true, false, false, 0f, black, false, false);
-            var tCape = BakePart("AsaCape", 1024, 1024, cape.P, cape.Centre, cape.Shade, 0.3f, 2f, false, false, false, false, 0f, black, true, false);
-            Step("project the pictures: arms", 0.52f);
-            var tArmL = BakePart("AsaArmL", 1024, 1024, armL.P, armL.Centre, armL.Shade, 0.3f, 1.6f, true, false, true, false, 0f, black, false, false);
-            var tArmR = BakePart("AsaArmR", 1024, 1024, armR.P, armR.Centre, armR.Shade, 0.3f, 1.6f, true, false, true, false, 0f, black, false, false);
-            Step("project the pictures: legs", 0.6f);
-            var tLegL = BakePart("AsaLegL", 1024, 1024, legL.P, legL.Centre, legL.Shade, 0.3f, 2f, true, false, false, false, 0f, black, false, false);
-            var tLegR = BakePart("AsaLegR", 1024, 1024, legR.P, legR.Centre, legR.Shade, 0.3f, 2f, true, false, false, false, 0f, black, false, false);
-            Step("project the pictures: hair", 0.68f);
-            var tCap = BakePart("AsaHairCap", 1024, 1024, cap.P, cap.Centre, cap.Shade, 0.15f, 1.5f, false, false, false, false, 0f, black, true, false);
-            Step("make the hair, eye and bark textures", 0.72f);
+            // ---------------- photo projection, then repainting
+            // Skin target: the picture's own lit skin (chin / upper lip, clear of scale marks), nudged fair and warm.
+            Color skinPic = AsaImg.MeanColor(front, 486f, 197f, 530f, 214f, new Color(0.86f, 0.66f, 0.54f));
+            Color skin = new Color(
+                Mathf.Clamp01(Mathf.Lerp(skinPic.r * 1.1f, 0.97f, 0.4f)),
+                Mathf.Clamp01(Mathf.Lerp(skinPic.g * 1.1f, 0.79f, 0.4f)),
+                Mathf.Clamp01(Mathf.Lerp(skinPic.b * 1.1f, 0.67f, 0.4f)), 1f);
+            Step("project and repaint: head", 0.24f);
+            var tHead = BakePart("AsaHead", 2048, 2048, head.P, head.Centre, head.Shade, true, skin, true, true, true);
+            Step("project and repaint: torso", 0.34f);
+            var tTorso = BakePart("AsaTorso", 2048, 2048, torso.P, torso.Centre, torso.Shade, false, skin, true, true);
+            Step("project and repaint: cowl and cape", 0.44f);
+            var tCowl = BakePart("AsaCowl", 1024, 1024, cowl.P, cowl.Centre, cowl.Shade, false, skin, false, false);
+            var tCape = BakePart("AsaCape", 1024, 1024, cape.P, cape.Centre, cape.Shade, false, skin, false, false);
+            Step("project and repaint: arms", 0.52f);
+            var tArmL = BakePart("AsaArmL", 1024, 1024, armL.P, armL.Centre, armL.Shade, true, skin, false, false);
+            var tArmR = BakePart("AsaArmR", 1024, 1024, armR.P, armR.Centre, armR.Shade, true, skin, false, false);
+            Step("project and repaint: legs", 0.6f);
+            var tLegL = BakePart("AsaLegL", 1024, 1024, legL.P, legL.Centre, legL.Shade, false, skin, false, false);
+            var tLegR = BakePart("AsaLegR", 1024, 1024, legR.P, legR.Centre, legR.Shade, false, skin, false, false);
+            Step("project and repaint: hair", 0.68f);
+            var tCap = BakePart("AsaHairCap", 1024, 1024, cap.P, cap.Centre, cap.Shade, false, skin, false, false);
+
+            Step("paint the hair, eye and bark textures", 0.72f);
             Color hairCol = AsaImg.MeanColor(front, 440f, 28f, 580f, 70f, new Color(0.50f, 0.26f, 0.13f));
-            hairCol = new Color(Mathf.Clamp01(hairCol.r * 1.15f), Mathf.Clamp01(hairCol.g * 0.95f), Mathf.Clamp01(hairCol.b * 0.75f), 1f);
-            AsaHairWork.StrandTexture(hairCol, 512, out Color32[] strandAlbedo, out Color32[] strandNormal);
-            var jStrandA = Png("AsaHairStrand_Albedo", strandAlbedo, 512, 512, false, false, true, TextureWrapMode.Clamp, TextureWrapMode.Clamp);
-            var jStrandN = Png("AsaHairStrand_Normal", strandNormal, 512, 512, true, true, false, TextureWrapMode.Clamp, TextureWrapMode.Clamp);
-            var jEyes = Png("AsaEyes_Albedo", AsaHairWork.EyeTexture(front, 512, 128), 512, 128, false, false, true, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
+            hairCol = new Color(Mathf.Clamp01(hairCol.r * 1.3f), Mathf.Clamp01(hairCol.g * 1.02f), Mathf.Clamp01(hairCol.b * 0.75f), 1f);
+            var jLock = Png("AsaHairLock_Albedo", AsaHairWork.LockTexture(hairCol, 128, 256), 128, 256, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
+            Color irisPic = AsaImg.MeanColor(front, AsaHead.EyeR.x - 5f, 130f, AsaHead.EyeR.x + 5f, 137f, new Color(0.25f, 0.5f, 0.8f));
+            Color iris = Color.Lerp(irisPic, new Color(0.22f, 0.55f, 0.90f, 1f), 0.6f);
+            var jEyes = Png("AsaEyes_Albedo", AsaHairWork.EyeTexture(iris, 512, 128), 512, 128, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
             var bark = AsaStaff.BarkTexture(front, 64, 512);
-            var jBarkA = Png("AsaStaffBark_Albedo", bark, 64, 512, false, false, false, TextureWrapMode.Mirror, TextureWrapMode.Mirror);
-            var jBarkN = Png("AsaStaffBark_Normal", AsaImg.NormalFromAlbedo(bark, 64, 512, 5f, false), 64, 512, true, true, false, TextureWrapMode.Mirror, TextureWrapMode.Mirror);
+            AsaImg.Painterly(bark, 64, 512, 2, 1, 6f, 0.6f, 1.15f, false);
+            var jBark = Png("AsaStaffBark_Albedo", bark, 64, 512, TextureWrapMode.Mirror, TextureWrapMode.Mirror);
 
             Step("import the textures", 0.78f);
             AssetDatabase.Refresh();
@@ -362,33 +326,37 @@ namespace GodsRhythm.EditorTools
                 var j = Jobs[i];
                 EditorUtility.DisplayProgressBar("God's Rhythm: realistic Asa trial", "import " + Path.GetFileName(j.path), 0.78f + 0.12f * i / Jobs.Count);
                 _step = "import texture " + j.path;
-                j.tex = AsaImg.Import(j.path, j.normal, j.linear, j.alphaClip, j.wu, j.wv, 2048, j.hq);
+                j.tex = AsaImg.Import(j.path, false, false, false, j.wu, j.wv, 2048, j.hq);
             }
 
-            // ---------------- materials
+            // ---------------- toon materials (the game's own cel shader)
             Step("create the materials", 0.9f);
-            Color white = Color.white;
-            // Skin, cloth and hair: matte, no highlights. Leather / bronze parts: mild highlights through their masks.
-            var matHead = Lit("AsaSkinHead", white, Tex(tHead.albedo), Tex(tHead.normal), Bump, null, 0.1f, Tex(tHead.emission), white, false, false);
-            var matTorso = Lit("AsaTunic", white, Tex(tTorso.albedo), Tex(tTorso.normal), Bump, Tex(tTorso.mask), 0.06f, Tex(tTorso.emission), white, true, true, true);
-            var matCowl = Lit("AsaCowl", white, Tex(tCowl.albedo), Tex(tCowl.normal), Bump, Tex(tCowl.mask), 0.06f, null, black, true, false, true);
-            var matCape = Lit("AsaCape", white, Tex(tCape.albedo), Tex(tCape.normal), Bump, null, 0.05f, null, black, true, true);
-            var matArmL = Lit("AsaArmL", white, Tex(tArmL.albedo), Tex(tArmL.normal), Bump, Tex(tArmL.mask), 0.1f, null, black, false, false, true);
-            var matArmR = Lit("AsaArmR", white, Tex(tArmR.albedo), Tex(tArmR.normal), Bump, Tex(tArmR.mask), 0.1f, null, black, false, false, true);
-            var matLegL = Lit("AsaLegL", white, Tex(tLegL.albedo), Tex(tLegL.normal), Bump, Tex(tLegL.mask), 0.1f, null, black, false, false, true);
-            var matLegR = Lit("AsaLegR", white, Tex(tLegR.albedo), Tex(tLegR.normal), Bump, Tex(tLegR.mask), 0.1f, null, black, false, false, true);
-            var matCap = Lit("AsaHairCap", white, Tex(tCap.albedo), Tex(tCap.normal), Bump * 0.6f, null, 0.08f, null, black, true, true);
-            var matStrand = Lit("AsaHairStrands", white, jStrandA.tex, jStrandN.tex, Bump * 0.6f, null, 0.08f, null, black, true, true);
-            var matBrow = Lit("AsaBrowsLashes", new Color(0.30f, 0.20f, 0.15f, 1f), jStrandA.tex, null, 1f, null, 0.05f, null, black, true, true);
-            var matEyes = Lit("AsaEyes", white, jEyes.tex, null, 1f, null, 0.8f, null, black, false, true, true, 0.5f);
-            var matBark = Lit("AsaStaffBark", white, jBarkA.tex, jBarkN.tex, Bump, null, 0.08f, null, black, false, false);
-            var matGlow = Lit("AsaStaffGlow", new Color(0.55f, 0.9f, 1f, 1f), null, null, 1f, null, 0.3f, null, new Color(0.25f, 1.1f, 1.3f, 1f), false, false, false, 0.3f);
-            var matLeaf = Lit("AsaStaffLeaf", new Color(0.55f, 0.72f, 0.28f, 1f), null, null, 1f, null, 0.05f, null, black, true, false);
-            var matStone = Lit("AsaPlinthStone", new Color(0.50f, 0.50f, 0.48f, 1f), null, null, 1f, null, 0.1f, null, black, false, false, false, 0f);
-            Step("save the meshes", 0.93f);
-            foreach (var m in new[] { mTorso, mCowl, mCape, mArmL, mArmR, mLegL, mLegR, mHead, mCap, mStrands, mBrows, mEyes, mStaff, mPlinth }) Save(m);
+            Color white = Color.white, black = Color.black;
+            Color skinShade = new Color(0.80f, 0.63f, 0.64f);    // slightly rosy
+            Color clothShade = new Color(0.58f, 0.62f, 0.82f);   // cooler blue
+            Color leatherShade = new Color(0.62f, 0.55f, 0.62f);
+            Color hairShade = new Color(0.62f, 0.48f, 0.54f);
+            var matHead = Toon("AsaSkinHead", white, Tex(tHead.albedo), skinShade, true, Tex(tHead.emission), new Color(0.5f, 0.5f, 0.5f, 1f), 0.08f, 0.15f);
+            var matTorso = Toon("AsaTunic", white, Tex(tTorso.albedo), clothShade, true, Tex(tTorso.emission), new Color(1.6f, 1.6f, 1.6f, 1f));
+            var matCowl = Toon("AsaCowl", white, Tex(tCowl.albedo), clothShade, true, null, black);
+            var matCape = Toon("AsaCape", white, Tex(tCape.albedo), clothShade, true, null, black);
+            var matArmL = Toon("AsaArmL", white, Tex(tArmL.albedo), skinShade, true, null, black, 0.07f);
+            var matArmR = Toon("AsaArmR", white, Tex(tArmR.albedo), skinShade, true, null, black, 0.07f);
+            var matLegL = Toon("AsaLegL", white, Tex(tLegL.albedo), leatherShade, true, null, black);
+            var matLegR = Toon("AsaLegR", white, Tex(tLegR.albedo), leatherShade, true, null, black);
+            var matCap = Toon("AsaHairCap", white, Tex(tCap.albedo), hairShade, true, null, black);
+            var matLocks = Toon("AsaHairStrands", white, jLock.tex, hairShade, true, null, black);
+            var matBrow = Toon("AsaBrowsLashes", new Color(0.30f, 0.17f, 0.10f, 1f), null, new Color(0.8f, 0.75f, 0.8f), false, null, black);
+            var matEyes = Toon("AsaEyes", white, jEyes.tex, new Color(0.86f, 0.86f, 0.94f), false, jEyes.tex, new Color(0.18f, 0.18f, 0.18f, 1f), 0.05f, 0f);
+            var matBark = Toon("AsaStaffBark", white, jBark.tex, leatherShade, true, null, black);
+            var matStrand = Toon("AsaStaffStrand", new Color(0.55f, 0.88f, 0.95f, 1f), null, clothShade, false, null, new Color(0.10f, 0.35f, 0.40f, 1f));
+            var matCrystal = Toon("AsaStaffGlow", new Color(0.62f, 0.93f, 1f, 1f), null, new Color(0.7f, 0.8f, 0.95f), true, null, new Color(0.5f, 1.6f, 1.9f, 1f));
+            var matLeaf = Toon("AsaStaffLeaf", new Color(0.56f, 0.76f, 0.30f, 1f), null, new Color(0.62f, 0.72f, 0.7f), false, null, black);
 
-            // ---------------- the scene object
+            Step("save the meshes", 0.93f);
+            foreach (var m in new[] { mTorso, mCowl, mCape, mArmL, mArmR, mLegL, mLegR, mHead, mCap, mLocks, mBrows, mEyes, mStaff }) Save(m);
+
+            // ---------------- the scene object: standing straight on the ground, no plinth
             Step("place the trial in the scene", 0.96f);
             Physics.SyncTransforms();
             float groundY = TrialPosition.y;
@@ -399,32 +367,31 @@ namespace GodsRhythm.EditorTools
 
             var root = new GameObject(RootName);
             SceneManager.MoveGameObjectToScene(root, scene);
-            root.transform.position = new Vector3(TrialPosition.x, groundY, TrialPosition.z);
+            root.transform.position = new Vector3(TrialPosition.x, groundY, TrialPosition.z); // soles are at local y = 0
             root.transform.rotation = Quaternion.Euler(0f, 180f, 0f); // the model is authored facing +Z; turn it to face -Z
             var rt = root.transform;
 
-            Part("Plinth", rt, Vector3.zero, mPlinth, matStone);
-            var goHead = Part("Head", rt, pvHead + up, mHead, matHead);
+            var goHead = Part("Head", rt, pvHead, mHead, matHead);
+            goHead.transform.localScale = Vector3.one * HeadScale;
             Part("Eyes", goHead.transform, Vector3.zero, mEyes, matEyes);
             Part("BrowsLashes", goHead.transform, Vector3.zero, mBrows, matBrow);
-            var goHair = Part("Hair", rt, pvHead + up, mCap, matCap);
-            Part("Strands", goHair.transform, Vector3.zero, mStrands, matStrand);
-            var goTorso = Part("Torso", rt, pvTorso + up, mTorso, matTorso);
-            Part("ArmL", rt, pvArmL + up, mArmL, matArmL);
-            Part("ArmR", rt, pvArmR + up, mArmR, matArmR);
-            Part("LegL", rt, pvLegL + up, mLegL, matLegL);
-            Part("LegR", rt, pvLegR + up, mLegR, matLegR);
-            var goCloak = Part("Cloak", rt, pvCloak + up, mCape, matCape);
+            var goHair = Part("Hair", rt, pvHead, mCap, matCap);
+            goHair.transform.localScale = Vector3.one * HeadScale;
+            Part("Strands", goHair.transform, Vector3.zero, mLocks, matLocks);
+            var goTorso = Part("Torso", rt, pvTorso, mTorso, matTorso);
+            Part("ArmL", rt, pvArmL, mArmL, matArmL);
+            Part("ArmR", rt, pvArmR, mArmR, matArmR);
+            Part("LegL", rt, pvLegL, mLegL, matLegL);
+            Part("LegR", rt, pvLegR, mLegR, matLegR);
+            var goCloak = Part("Cloak", rt, pvCloak, mCape, matCape);
             Part("Cowl", goCloak.transform, Vector3.zero, mCowl, matCowl);
-            var goStaff = Part("Staff", rt, pvStaff + up, mStaff, matBark, matGlow, matLeaf);
+            var goStaff = Part("Staff", rt, pvStaff, mStaff, matBark, matStrand, matCrystal, matLeaf);
 
             var crystal = new GameObject("Crystal Light");
             crystal.transform.SetParent(goStaff.transform, false);
             crystal.transform.localPosition = AsaRig.W(AsaStaff.CrystalPx) - pvStaff + new Vector3(0f, 0f, 0.05f);
             var cl = crystal.AddComponent<Light>();
             cl.type = LightType.Point; cl.color = new Color(0.45f, 0.95f, 1f); cl.intensity = 0.5f; cl.range = 0.9f; cl.shadows = LightShadows.None;
-
-            // No key / rim lights: with the self-lit materials they only added to the blow-out in the game's sun and bloom.
 
             var idle = root.AddComponent<TrialIdle>();
             idle.torso = goTorso.transform;
@@ -437,11 +404,8 @@ namespace GodsRhythm.EditorTools
             Selection.activeGameObject = root;
 
             Debug.Log(string.Format(
-                "[God's Rhythm] Asa realistic trial: {0} triangles, {1} textures, {2:0.0}s; ground y {3:0.00}; {4}; leg outline rows snapped to the silhouette: {5}; hair reach {6:0}-{7:0} px; assets in {8}",
-                _tris, Jobs.Count, clock.Elapsed.TotalSeconds, groundY, measure, snapped, Min(reach), Max(reach), AssetDir));
+                "[God's Rhythm] Asa realistic trial: {0} triangles, {1} textures, {2:0.0}s; toon shader {3}; ground y {4:0.00}; {5}; leg rows snapped {6}; skin target ({7:0.00}, {8:0.00}, {9:0.00}); assets in {10}",
+                _tris, Jobs.Count, clock.Elapsed.TotalSeconds, matHead.shader != null ? matHead.shader.name : "none", groundY, measure, snapped, skin.r, skin.g, skin.b, AssetDir));
         }
-
-        private static float Min(float[] a) { float m = float.MaxValue; foreach (var v in a) if (v < m) m = v; return m; }
-        private static float Max(float[] a) { float m = float.MinValue; foreach (var v in a) if (v > m) m = v; return m; }
     }
 }
