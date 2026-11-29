@@ -26,8 +26,8 @@ namespace GodsRhythm.EditorTools
         private const string MeshDir = AssetDir + "/Meshes";
         private const string MatDir = AssetDir + "/Materials";
         private const float HeadScale = 1.13f;     // stylisation: about 6 heads tall instead of 6.9
-        private const float OutlineWidth = 1.15f;  // the builder's lighting pass caps character outlines at this
-        private static readonly Color OutlineColor = new Color(0.17f, 0.10f, 0.07f, 1f); // dark brown, like the other characters
+        private const float OutlineWidth = 0.75f;  // thin and soft (the builder caps character outlines at 1.15)
+        private static readonly Color OutlineColor = new Color(0.30f, 0.19f, 0.14f, 1f); // a soft brown
         private static readonly Vector3 TrialPosition = new Vector3(2.5f, 0f, -24.5f);
 
         private sealed class TexJob
@@ -134,24 +134,30 @@ namespace GodsRhythm.EditorTools
             return job;
         }
 
+        private const int Cloth = 0, ArmSkin = 1, Face = 2, HairPaint = 3;
+
         /// <summary>
-        /// Bakes one part's photo atlas and repaints it: baked shading flattened, skin lifted to the picture's fair
-        /// tone (where the part has skin), then the painterly pass (grain removed, a few clean tones, crisp design lines).
+        /// Bakes one part's photo atlas and repaints it soft: baked shading flattened, skin lifted to a fair peach
+        /// (where the part has skin), hair brought up to the painted auburn, then the painterly pass (grain removed,
+        /// tones melted into smooth gradients, design lines kept crisp, a brightness lift for the game's grade).
         /// </summary>
         private static PartTex BakePart(string name, int w, int h, Func<float, float, Vector3> p, Func<float, float, Vector3> centre, AsaTexelShader shade,
-            bool hasSkin, Color skinTarget, bool emission, bool hq, bool isHead = false)
+            int kind, Color skinTarget, Color hairMid, bool emission, bool hq)
         {
             var atlas = AsaImg.Bake(w, h, p, centre, true, shade);
-            AsaImg.Delight(atlas.albedo, w, h, 0.55f);
-            if (hasSkin) AsaImg.LiftSkin(atlas.albedo, skinTarget, isHead);
-            // the face keeps a finer brush and softer steps (freckles, scale marks, brows must stay clean)
-            AsaImg.Painterly(atlas.albedo, w, h, isHead ? (w >= 2048 ? 3 : 2) : (w >= 2048 ? 4 : 3), 1, isHead ? 10f : 8f, isHead ? 0.3f : 0.5f, 1.15f, true);
+            AsaImg.Delight(atlas.albedo, w, h, 0.6f);
+            if (kind == ArmSkin || kind == Face) AsaImg.LiftSkin(atlas.albedo, skinTarget, 0.18f, kind == Face);
+            if (kind == HairPaint) AsaImg.MatchMean(atlas.albedo, hairMid, 0.85f);
+            int big = w >= 2048 ? 1 : 0;
+            if (kind == Face) AsaImg.Painterly(atlas.albedo, w, h, 1 + big, 3, 30f, 8f, 0f, 0.95f, 1.1f, true);
+            else if (kind == ArmSkin) AsaImg.Painterly(atlas.albedo, w, h, 2 + big, 3, 26f, 8f, 0f, 1f, 1.15f, true);
+            else if (kind == HairPaint) AsaImg.Painterly(atlas.albedo, w, h, 3, 3, 30f, 8f, 0f, 1.05f, 1f, true);
+            else AsaImg.Painterly(atlas.albedo, w, h, 2 + big, 2, 22f, 8f, 0.1f, 1.08f, 1.25f, true);
             var t = new PartTex();
             t.albedo = Png(name + "_Albedo", atlas.albedo, w, h, TextureWrapMode.Repeat, TextureWrapMode.Clamp, hq);
             if (emission) t.emission = Png(name + "_Emission", AsaImg.EmissionFromAtlas(atlas, 1f, Color.black), w, h, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
             return t;
         }
-
         private static Texture2D Tex(TexJob j) { return j != null ? j.tex : null; }
         private static void SetF(Material m, string prop, float v) { if (m.HasProperty(prop)) m.SetFloat(prop, v); }
         private static void SetC(Material m, string prop, Color v) { if (m.HasProperty(prop)) m.SetColor(prop, v); }
@@ -162,7 +168,7 @@ namespace GodsRhythm.EditorTools
         /// inverted-hull outline), so the trial is lit and outlined exactly like the rest of the world.
         /// </summary>
         private static Material Toon(string name, Color baseColor, Texture2D albedo, Color shade, bool outline,
-            Texture2D emission, Color emissionColor, float bandSoftness = 0.05f, float rim = 0.2f)
+            Texture2D emission, Color emissionColor, float bandSoftness = 0.28f, float rim = 0.12f, float outlineWidth = OutlineWidth)
         {
             var sh = Shader.Find("GodsRhythm/Toon");
             if (sh == null || ShaderUtil.ShaderHasError(sh))
@@ -180,9 +186,10 @@ namespace GodsRhythm.EditorTools
             SetF(m, "_BandSoftness", bandSoftness);
             SetF(m, "_OutlineEnabled", outline ? 1f : 0f);
             SetC(m, "_OutlineColor", OutlineColor);
-            SetF(m, "_OutlineWidth", OutlineWidth);
+            SetF(m, "_OutlineWidth", outlineWidth);
             SetF(m, "_RimStrength", rim);
-            SetF(m, "_SkyRim", 0.3f);
+            SetF(m, "_SkyRim", 0.2f);
+            SetF(m, "_AmbientStrength", 0.5f);
             SetC(m, "_SpecColor", Color.black);
             SetF(m, "_PaintStrength", 0f);
             SetF(m, "_ShadingStyle", 0f);
@@ -269,56 +276,62 @@ namespace GodsRhythm.EditorTools
             Vector3 pvStaff = Wp(AsaStaff.AxisX(AsaStaff.GripY), AsaStaff.GripY, AsaStaff.ZS);
 
             Step("build the meshes", 0.12f);
-            Mesh mTorso = AsaRig.SurfaceMesh("AsaTorso", torso.P, torso.Centre, 88, 120, true, pvTorso);
+            Mesh mTorso = AsaRig.SurfaceMesh("AsaTorso", torso.P, torso.Centre, 104, 128, true, pvTorso);
             Mesh mCowl = AsaRig.SurfaceMesh("AsaCowl", cowl.P, cowl.Centre, 88, 40, true, pvCloak);
             Mesh mCape = AsaRig.SurfaceMesh("AsaCape", cape.P, cape.Centre, 112, 64, true, pvCloak);
             Mesh mArmL = AsaRig.SurfaceMesh("AsaArmL", armL.P, armL.Centre, 44, 84, true, pvArmL);
             Mesh mArmR = AsaRig.SurfaceMesh("AsaArmR", armR.P, armR.Centre, 44, 84, true, pvArmR);
-            Mesh mLegL = AsaRig.SurfaceMesh("AsaLegL", legL.P, legL.Centre, 52, 110, true, pvLegL);
-            Mesh mLegR = AsaRig.SurfaceMesh("AsaLegR", legR.P, legR.Centre, 52, 110, true, pvLegR);
+            Mesh mLegL = AsaRig.SurfaceMesh("AsaLegL", legL.P, legL.Centre, 56, 116, true, pvLegL);
+            Mesh mLegR = AsaRig.SurfaceMesh("AsaLegR", legR.P, legR.Centre, 56, 116, true, pvLegR);
             Mesh mHead = AsaRig.SurfaceMesh("AsaHead", head.P, head.Centre, 140, 140, true, pvHead);
             Mesh mCap = AsaRig.SurfaceMesh("AsaHairCap", cap.P, cap.Centre, 96, 60, true, pvHead);
             Step("shape the hair locks", 0.18f);
-            Mesh mLocks = AsaHairWork.BuildLocks(cap, reach, pvHead, 240, 14, 6);
+            Mesh mLocks = AsaHairWork.BuildLocks(cap, reach, pvHead, 210, 14, 8);
             Mesh mBrows = AsaHairWork.BuildBrows(head, pvHead);
             Mesh mEyes = AsaHairWork.BuildEyes(head, pvHead);
             Step("build the staff", 0.2f);
             Mesh mStaff = AsaStaff.Build(pvStaff);
 
             // ---------------- photo projection, then repainting
-            // Skin target: the picture's own lit skin (chin / upper lip, clear of scale marks), nudged fair and warm.
+            // Skin target: a fair, soft peach, leaning on the picture's own lit skin (chin / upper lip, clear of scale marks).
             Color skinPic = AsaImg.MeanColor(front, 486f, 197f, 530f, 214f, new Color(0.86f, 0.66f, 0.54f));
             Color skin = new Color(
-                Mathf.Clamp01(Mathf.Lerp(skinPic.r * 1.1f, 0.97f, 0.4f)),
-                Mathf.Clamp01(Mathf.Lerp(skinPic.g * 1.1f, 0.79f, 0.4f)),
-                Mathf.Clamp01(Mathf.Lerp(skinPic.b * 1.1f, 0.67f, 0.4f)), 1f);
+                Mathf.Clamp01(Mathf.Lerp(skinPic.r * 1.15f, 0.97f, 0.6f)),
+                Mathf.Clamp01(Mathf.Lerp(skinPic.g * 1.15f, 0.80f, 0.6f)),
+                Mathf.Clamp01(Mathf.Lerp(skinPic.b * 1.15f, 0.70f, 0.6f)), 1f);
+            // Hair palette: warm auburn / chestnut, as in the picture.
+            Color hairMid = new Color(0.55f, 0.30f, 0.16f, 1f), hairLight = new Color(0.78f, 0.50f, 0.28f, 1f), hairShadow = new Color(0.32f, 0.16f, 0.09f, 1f);
             Step("project and repaint: head", 0.24f);
-            var tHead = BakePart("AsaHead", 2048, 2048, head.P, head.Centre, head.Shade, true, skin, true, true, true);
+            var tHead = BakePart("AsaHead", 2048, 2048, head.P, head.Centre, head.Shade, Face, skin, hairMid, true, true);
             Step("project and repaint: torso", 0.34f);
-            var tTorso = BakePart("AsaTorso", 2048, 2048, torso.P, torso.Centre, torso.Shade, false, skin, true, true);
+            var tTorso = BakePart("AsaTorso", 2048, 2048, torso.P, torso.Centre, torso.Shade, Cloth, skin, hairMid, true, true);
             Step("project and repaint: cowl and cape", 0.44f);
-            var tCowl = BakePart("AsaCowl", 1024, 1024, cowl.P, cowl.Centre, cowl.Shade, false, skin, false, false);
-            var tCape = BakePart("AsaCape", 1024, 1024, cape.P, cape.Centre, cape.Shade, false, skin, false, false);
+            var tCowl = BakePart("AsaCowl", 1024, 1024, cowl.P, cowl.Centre, cowl.Shade, Cloth, skin, hairMid, false, false);
+            var tCape = BakePart("AsaCape", 1024, 1024, cape.P, cape.Centre, cape.Shade, Cloth, skin, hairMid, false, false);
             Step("project and repaint: arms", 0.52f);
-            var tArmL = BakePart("AsaArmL", 1024, 1024, armL.P, armL.Centre, armL.Shade, true, skin, false, false);
-            var tArmR = BakePart("AsaArmR", 1024, 1024, armR.P, armR.Centre, armR.Shade, true, skin, false, false);
+            var tArmL = BakePart("AsaArmL", 1024, 1024, armL.P, armL.Centre, armL.Shade, ArmSkin, skin, hairMid, false, false);
+            var tArmR = BakePart("AsaArmR", 1024, 1024, armR.P, armR.Centre, armR.Shade, ArmSkin, skin, hairMid, false, false);
             Step("project and repaint: legs", 0.6f);
-            var tLegL = BakePart("AsaLegL", 1024, 1024, legL.P, legL.Centre, legL.Shade, false, skin, false, false);
-            var tLegR = BakePart("AsaLegR", 1024, 1024, legR.P, legR.Centre, legR.Shade, false, skin, false, false);
+            var tLegL = BakePart("AsaLegL", 1024, 1024, legL.P, legL.Centre, legL.Shade, Cloth, skin, hairMid, false, false);
+            var tLegR = BakePart("AsaLegR", 1024, 1024, legR.P, legR.Centre, legR.Shade, Cloth, skin, hairMid, false, false);
             Step("project and repaint: hair", 0.68f);
-            var tCap = BakePart("AsaHairCap", 1024, 1024, cap.P, cap.Centre, cap.Shade, false, skin, false, false);
+            var tCap = BakePart("AsaHairCap", 1024, 1024, cap.P, cap.Centre, cap.Shade, HairPaint, skin, hairMid, false, false);
 
-            Step("paint the hair, eye and bark textures", 0.72f);
-            Color hairCol = AsaImg.MeanColor(front, 440f, 28f, 580f, 70f, new Color(0.50f, 0.26f, 0.13f));
-            hairCol = new Color(Mathf.Clamp01(hairCol.r * 1.3f), Mathf.Clamp01(hairCol.g * 1.02f), Mathf.Clamp01(hairCol.b * 0.75f), 1f);
-            var jLock = Png("AsaHairLock_Albedo", AsaHairWork.LockTexture(hairCol, 128, 256), 128, 256, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
+            Step("paint the hair, eye, crystal and bark textures", 0.72f);
+            var jLock = Png("AsaHairLock_Albedo", AsaHairWork.LockTexture(hairMid, hairShadow, hairLight, 128, 256), 128, 256, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
             Color irisPic = AsaImg.MeanColor(front, AsaHead.EyeR.x - 5f, 130f, AsaHead.EyeR.x + 5f, 137f, new Color(0.25f, 0.5f, 0.8f));
-            Color iris = Color.Lerp(irisPic, new Color(0.22f, 0.55f, 0.90f, 1f), 0.6f);
+            Color iris = Color.Lerp(irisPic, new Color(0.24f, 0.56f, 0.90f, 1f), 0.65f);
             var jEyes = Png("AsaEyes_Albedo", AsaHairWork.EyeTexture(iris, 512, 128), 512, 128, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
             var bark = AsaStaff.BarkTexture(front, 64, 512);
-            AsaImg.Painterly(bark, 64, 512, 2, 1, 6f, 0.6f, 1.15f, false);
+            AsaImg.Painterly(bark, 64, 512, 2, 2, 26f, 6f, 0f, 1.05f, 1.5f, false);
             var jBark = Png("AsaStaffBark_Albedo", bark, 64, 512, TextureWrapMode.Mirror, TextureWrapMode.Mirror);
-
+            var gem = new Color32[4 * 64];
+            for (int gy = 0; gy < 64; gy++)
+            {
+                Color gc = Color.Lerp(new Color(0.30f, 0.80f, 0.95f, 1f), new Color(0.96f, 1f, 1f, 1f), AsaImg.Smooth(0.1f, 0.95f, gy / 63f));
+                for (int gx = 0; gx < 4; gx++) gem[gy * 4 + gx] = new Color32((byte)(gc.r * 255f), (byte)(gc.g * 255f), (byte)(gc.b * 255f), 255);
+            }
+            var jGem = Png("AsaStaffCrystal_Albedo", gem, 4, 64, TextureWrapMode.Clamp, TextureWrapMode.Clamp);
             Step("import the textures", 0.78f);
             AssetDatabase.Refresh();
             for (int i = 0; i < Jobs.Count; i++)
@@ -332,27 +345,28 @@ namespace GodsRhythm.EditorTools
             // ---------------- toon materials (the game's own cel shader)
             Step("create the materials", 0.9f);
             Color white = Color.white, black = Color.black;
-            Color skinShade = new Color(0.80f, 0.63f, 0.64f);    // slightly rosy
-            Color clothShade = new Color(0.58f, 0.62f, 0.82f);   // cooler blue
-            Color leatherShade = new Color(0.62f, 0.55f, 0.62f);
-            Color hairShade = new Color(0.62f, 0.48f, 0.54f);
-            var matHead = Toon("AsaSkinHead", white, Tex(tHead.albedo), skinShade, true, Tex(tHead.emission), new Color(0.5f, 0.5f, 0.5f, 1f), 0.08f, 0.15f);
+            // Gentle shade colours close to the lit colour and a wide, soft terminator: a painted-film look.
+            Color skinShade = new Color(0.90f, 0.78f, 0.78f);    // gentle rosy
+            Color clothShade = new Color(0.74f, 0.77f, 0.90f);   // soft cool
+            Color leatherShade = new Color(0.78f, 0.72f, 0.76f);
+            Color hairShade = new Color(0.80f, 0.68f, 0.68f);
+            var matHead = Toon("AsaSkinHead", white, Tex(tHead.albedo), skinShade, true, Tex(tHead.emission), new Color(0.35f, 0.35f, 0.35f, 1f), 0.36f, 0.08f, 0.5f);
             var matTorso = Toon("AsaTunic", white, Tex(tTorso.albedo), clothShade, true, Tex(tTorso.emission), new Color(1.6f, 1.6f, 1.6f, 1f));
             var matCowl = Toon("AsaCowl", white, Tex(tCowl.albedo), clothShade, true, null, black);
             var matCape = Toon("AsaCape", white, Tex(tCape.albedo), clothShade, true, null, black);
-            var matArmL = Toon("AsaArmL", white, Tex(tArmL.albedo), skinShade, true, null, black, 0.07f);
-            var matArmR = Toon("AsaArmR", white, Tex(tArmR.albedo), skinShade, true, null, black, 0.07f);
+            var matArmL = Toon("AsaArmL", white, Tex(tArmL.albedo), skinShade, true, null, black, 0.32f);
+            var matArmR = Toon("AsaArmR", white, Tex(tArmR.albedo), skinShade, true, null, black, 0.32f);
             var matLegL = Toon("AsaLegL", white, Tex(tLegL.albedo), leatherShade, true, null, black);
             var matLegR = Toon("AsaLegR", white, Tex(tLegR.albedo), leatherShade, true, null, black);
-            var matCap = Toon("AsaHairCap", white, Tex(tCap.albedo), hairShade, true, null, black);
-            var matLocks = Toon("AsaHairStrands", white, jLock.tex, hairShade, true, null, black);
-            var matBrow = Toon("AsaBrowsLashes", new Color(0.30f, 0.17f, 0.10f, 1f), null, new Color(0.8f, 0.75f, 0.8f), false, null, black);
-            var matEyes = Toon("AsaEyes", white, jEyes.tex, new Color(0.86f, 0.86f, 0.94f), false, jEyes.tex, new Color(0.18f, 0.18f, 0.18f, 1f), 0.05f, 0f);
+            var matCap = Toon("AsaHairCap", white, Tex(tCap.albedo), hairShade, true, null, black, 0.3f, 0.1f, 0.6f);
+            // no outline between the curls: the silhouette line comes from the cap and the head behind them
+            var matLocks = Toon("AsaHairStrands", white, jLock.tex, hairShade, false, null, black, 0.32f, 0.15f);
+            var matBrow = Toon("AsaBrowsLashes", new Color(0.36f, 0.21f, 0.13f, 1f), null, new Color(0.85f, 0.8f, 0.82f), false, null, black);
+            var matEyes = Toon("AsaEyes", white, jEyes.tex, new Color(0.9f, 0.9f, 0.95f), false, jEyes.tex, new Color(0.15f, 0.15f, 0.15f, 1f), 0.3f, 0f);
             var matBark = Toon("AsaStaffBark", white, jBark.tex, leatherShade, true, null, black);
             var matStrand = Toon("AsaStaffStrand", new Color(0.55f, 0.88f, 0.95f, 1f), null, clothShade, false, null, new Color(0.10f, 0.35f, 0.40f, 1f));
-            var matCrystal = Toon("AsaStaffGlow", new Color(0.62f, 0.93f, 1f, 1f), null, new Color(0.7f, 0.8f, 0.95f), true, null, new Color(0.5f, 1.6f, 1.9f, 1f));
-            var matLeaf = Toon("AsaStaffLeaf", new Color(0.56f, 0.76f, 0.30f, 1f), null, new Color(0.62f, 0.72f, 0.7f), false, null, black);
-
+            var matCrystal = Toon("AsaStaffGlow", white, jGem.tex, new Color(0.8f, 0.88f, 0.96f), true, jGem.tex, new Color(0.55f, 0.9f, 1.0f, 1f), 0.3f, 0.3f, 0.6f);
+            var matLeaf = Toon("AsaStaffLeaf", new Color(0.58f, 0.80f, 0.34f, 1f), null, new Color(0.78f, 0.86f, 0.8f), false, null, black);
             Step("save the meshes", 0.93f);
             foreach (var m in new[] { mTorso, mCowl, mCape, mArmL, mArmR, mLegL, mLegR, mHead, mCap, mLocks, mBrows, mEyes, mStaff }) Save(m);
 

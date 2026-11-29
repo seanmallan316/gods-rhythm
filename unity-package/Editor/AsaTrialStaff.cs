@@ -63,7 +63,7 @@ namespace GodsRhythm.EditorTools
                 float y = Mathf.Lerp(YBottom, YShaftTop, i / (float)(coreN - 1));
                 core[i] = new Vector3(AxisX(y) + 1.5f * Mathf.Sin(y * 0.021f), y, ZS + 1.5f * Mathf.Cos(y * 0.017f));
             }
-            PathTube(vs, ns, uv, bark, core, t => 13.5f * Mathf.Min(1f, 0.35f + t * 25f), 10, 2f, vPerPx, pivot);
+            PathTube(vs, ns, uv, bark, core, t => 13.5f * Mathf.Min(1f, 0.35f + t * 25f), 12, 2f, vPerPx, pivot);
 
             // three vines wound round the core
             for (int k = 0; k < 3; k++)
@@ -80,7 +80,7 @@ namespace GodsRhythm.EditorTools
                 }
                 float baseR = k == 0 ? 10f : (k == 1 ? 9f : 7.5f);
                 int kk = k;
-                PathTube(vs, ns, uv, bark, path, t => baseR * (0.82f + 0.36f * AsaImg.Noise(t * 37f, kk * 5.3f)) * Mathf.Min(1f, 0.3f + t * 30f), 9, 2f, vPerPx, pivot);
+                PathTube(vs, ns, uv, bark, path, t => baseR * (0.9f + 0.2f * AsaImg.Noise(t * 17f, kk * 5.3f)) * Mathf.Min(1f, 0.3f + t * 30f), 10, 2f, vPerPx, pivot);
             }
 
             // cage of four prongs round the crystal, twisting up to the tip
@@ -96,7 +96,7 @@ namespace GodsRhythm.EditorTools
                     float ang = k * 1.5708f + 0.6f + t * 2.3f;
                     path[i] = new Vector3(AxisX(y) + Mathf.Cos(ang) * bulge, y, ZS + Mathf.Sin(ang) * bulge);
                 }
-                PathTube(vs, ns, uv, bark, path, t => Mathf.Lerp(11f, 4f, t), 9, 2f, vPerPx, pivot);
+                PathTube(vs, ns, uv, bark, path, t => Mathf.Lerp(11f, 5f, t) * Mathf.Sqrt(Mathf.Max(0.02f, 1f - Mathf.Pow(Mathf.Clamp01((t - 0.9f) / 0.1f), 2f))), 10, 2f, vPerPx, pivot);
             }
 
             // thin glowing strand winding the other way up the shaft
@@ -112,38 +112,50 @@ namespace GodsRhythm.EditorTools
                 PathTube(vs, ns, uv, strand, path, t => 2.4f * Mathf.Min(1f, Mathf.Min(t, 1f - t) * 12f + 0.15f), 6, 1f, vPerPx, pivot);
             }
 
-            // crystal: a six-sided double pyramid, flat faces
+            // crystal: a rounded faceted gem (eight sides, four tiers of flat facets). UV v runs bottom (0) to top (1)
+            // so a small gradient texture can shade it cyan to white.
             {
-                const int sides = 6; const float rad = 22f, halfH = 44f;
+                const int sides = 8; const float rad = 25f, halfH = 46f;
+                float[] tierY = { -1f, -0.55f, -0.05f, 0.42f, 0.86f };  // fraction of halfH (negative = up in the picture)
+                float[] tierR = { 0.02f, 0.66f, 1f, 0.74f, 0.02f };
                 Vector3 c = CrystalPx;
-                for (int s = 0; s < sides; s++)
-                {
-                    float a0 = s / (float)sides * 6.2832f, a1 = (s + 1) / (float)sides * 6.2832f;
-                    Vector3 p0 = c + new Vector3(Mathf.Cos(a0) * rad, 0f, Mathf.Sin(a0) * rad);
-                    Vector3 p1 = c + new Vector3(Mathf.Cos(a1) * rad, 0f, Mathf.Sin(a1) * rad);
-                    for (int half = 0; half < 2; half++)
+                Vector3 centreW = AsaRig.W(c) - pivot;
+                for (int tier = 0; tier < tierY.Length - 1; tier++)
+                    for (int s = 0; s < sides; s++)
                     {
-                        Vector3 apex = c + new Vector3(0f, half == 0 ? -halfH : halfH * 0.8f, 0f);
-                        Vector3 w0 = AsaRig.W(p0) - pivot, w1 = AsaRig.W(p1) - pivot, wa = AsaRig.W(apex) - pivot;
-                        Vector3 centreW = AsaRig.W(c) - pivot;
-                        Vector3 fn = Vector3.Cross(w1 - w0, wa - w0).normalized;
-                        if (Vector3.Dot(fn, (w0 + w1 + wa) / 3f - centreW) < 0f) fn = -fn;
+                        float a0 = s / (float)sides * 6.2832f, a1 = (s + 1f) / sides * 6.2832f;
+                        var q = new Vector3[4];
+                        q[0] = c + new Vector3(Mathf.Cos(a0) * rad * tierR[tier], tierY[tier] * halfH, Mathf.Sin(a0) * rad * tierR[tier]);
+                        q[1] = c + new Vector3(Mathf.Cos(a1) * rad * tierR[tier], tierY[tier] * halfH, Mathf.Sin(a1) * rad * tierR[tier]);
+                        q[2] = c + new Vector3(Mathf.Cos(a1) * rad * tierR[tier + 1], tierY[tier + 1] * halfH, Mathf.Sin(a1) * rad * tierR[tier + 1]);
+                        q[3] = c + new Vector3(Mathf.Cos(a0) * rad * tierR[tier + 1], tierY[tier + 1] * halfH, Mathf.Sin(a0) * rad * tierR[tier + 1]);
+                        var w = new Vector3[4];
+                        for (int k = 0; k < 4; k++) w[k] = AsaRig.W(q[k]) - pivot;
+                        Vector3 fn = Vector3.Cross(w[1] - w[0], w[2] - w[0]);
+                        if (fn.sqrMagnitude < 1e-14f) fn = Vector3.Cross(w[2] - w[0], w[3] - w[0]);
+                        fn = fn.normalized;
+                        Vector3 mid = (w[0] + w[1] + w[2] + w[3]) * 0.25f;
+                        if (Vector3.Dot(fn, mid - centreW) < 0f) fn = -fn;
+                        // soften the facets a little: blend the flat normal with the direction out of the gem
+                        Vector3 nn = (fn * 0.7f + (mid - centreW).normalized * 0.3f).normalized;
                         int b0 = vs.Count;
-                        vs.Add(w0); vs.Add(w1); vs.Add(wa);
-                        ns.Add(fn); ns.Add(fn); ns.Add(fn);
-                        uv.Add(new Vector2(0.2f, 0.2f)); uv.Add(new Vector2(0.8f, 0.2f)); uv.Add(new Vector2(0.5f, 0.9f));
-                        if (Vector3.Dot(Vector3.Cross(w1 - w0, wa - w0), fn) >= 0f) { glow.Add(b0); glow.Add(b0 + 1); glow.Add(b0 + 2); }
-                        else { glow.Add(b0); glow.Add(b0 + 2); glow.Add(b0 + 1); }
+                        for (int k = 0; k < 4; k++)
+                        {
+                            vs.Add(w[k]); ns.Add(nn);
+                            float yf = (q[k].y - c.y) / halfH;
+                            uv.Add(new Vector2(0.5f, Mathf.Clamp01(1f - (yf + 1f) / 1.86f)));
+                        }
+                        AsaRig.Quad(glow, vs, ns, b0, b0 + 1, b0 + 2, b0 + 3);
                     }
-                }
             }
 
-            // leaves (flat diamonds; the material is double-sided)
+            // leaves: soft rounded leaf shapes (a fan round the centre), both faces
             float[] leafData =
             {
                 // x, y, size
                 148, 224, 26,   132, 208, 22,   262, 66, 28,   288, 88, 30,   248, 82, 18,   300, 114, 16,
             };
+            const int leafPts = 12;
             for (int i = 0; i < leafData.Length / 3; i++)
             {
                 Vector3 c = new Vector3(leafData[i * 3], leafData[i * 3 + 1], ZS + 6f - i * 3f);
@@ -151,20 +163,30 @@ namespace GodsRhythm.EditorTools
                 Vector2 d2 = new Vector2(c.x - 213f, c.y - 150f).normalized;
                 Vector3 dir = new Vector3(d2.x, d2.y, 0.15f * (i % 2 == 0 ? 1f : -1f)).normalized;
                 Vector3 perp = new Vector3(-d2.y, d2.x, 0f);
-                Vector3 tip = c + dir * size, baseP = c - dir * size * 0.6f, l = c + perp * size * 0.42f, r = c - perp * size * 0.42f;
-                int b0 = vs.Count;
                 Vector3 nw = AsaRig.WN(Vector3.Cross(dir, perp).normalized);
                 if (nw.z < 0f) nw = -nw;
-                vs.Add(AsaRig.W(baseP) - pivot); vs.Add(AsaRig.W(l) - pivot); vs.Add(AsaRig.W(tip) - pivot); vs.Add(AsaRig.W(r) - pivot);
-                ns.Add(nw); ns.Add(nw); ns.Add(nw); ns.Add(nw);
-                uv.Add(new Vector2(0.5f, 0f)); uv.Add(new Vector2(0f, 0.5f)); uv.Add(new Vector2(0.5f, 1f)); uv.Add(new Vector2(1f, 0.5f));
-                AsaRig.Quad(leaves, vs, ns, b0, b0 + 1, b0 + 2, b0 + 3);
-                // the other face (single-sided toon surface): same corners, opposite normal
-                int b1 = vs.Count;
-                for (int k = 0; k < 4; k++) { vs.Add(vs[b0 + k]); ns.Add(-nw); uv.Add(uv[b0 + k]); }
-                AsaRig.Quad(leaves, vs, ns, b1, b1 + 1, b1 + 2, b1 + 3);
+                for (int face = 0; face < 2; face++)
+                {
+                    Vector3 fnw = face == 0 ? nw : -nw;
+                    int b0 = vs.Count;
+                    vs.Add(AsaRig.W(c) - pivot); ns.Add(fnw); uv.Add(new Vector2(0.5f, 0.5f));
+                    for (int k = 0; k <= leafPts; k++)
+                    {
+                        float th = k / (float)leafPts * 6.2832f;
+                        float cx = Mathf.Cos(th), sx = Mathf.Sin(th);
+                        // an egg outline: full and round at the stem end, a soft point at the tip
+                        Vector3 p = c + dir * (size * (cx * 0.85f + 0.15f)) + perp * (size * 0.46f * sx * (1f - 0.38f * cx));
+                        vs.Add(AsaRig.W(p) - pivot); ns.Add(fnw); uv.Add(new Vector2(0.5f + 0.5f * cx, 0.5f + 0.5f * sx));
+                    }
+                    for (int k = 0; k < leafPts; k++)
+                    {
+                        int a = b0, b = b0 + 1 + k, d = b0 + 2 + k;
+                        Vector3 tn = Vector3.Cross(vs[b] - vs[a], vs[d] - vs[a]);
+                        if (Vector3.Dot(tn, fnw) >= 0f) { leaves.Add(a); leaves.Add(b); leaves.Add(d); }
+                        else { leaves.Add(a); leaves.Add(d); leaves.Add(b); }
+                    }
+                }
             }
-
             return AsaRig.ListMesh("AsaStaff", vs, ns, uv, bark, strand, glow, leaves);
         }
 

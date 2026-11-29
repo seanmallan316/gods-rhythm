@@ -14,13 +14,13 @@ namespace GodsRhythm.EditorTools
     {
         public const float CXH = 508f;   // face centre line in the front picture
         public const float ZH = -20f;    // head axis (just in front of the ear) relative to the body axis
-        public const float Expo = 2.25f;
+        public const float Expo = 2.15f;
         public const float ShearK = 0.14f, ShearPivot = 95f;
         public const float NeckY = 258f;
 
         // level-head height (front-picture pixels at the face plane), half-width, front depth, back depth
         protected float[] KY = { 26, 28, 36, 50, 70, 90, 110, 135, 160, 185, 205, 220, 230, 245, 265, 300 };
-        protected float[] KW = { 0.5f, 22, 40, 54, 64, 69, 71, 70, 64, 55, 45, 36, 40, 44, 45, 47 };
+        protected float[] KW = { 0.5f, 22, 40, 54, 64, 69, 71, 70, 65, 57, 48, 40, 41, 44, 45, 47 }; // rounder jaw and chin
         protected float[] KF = { 0.5f, 30, 55, 78, 96, 102, 104, 100, 101, 103, 101, 92, 66, 52, 50, 50 };
         protected float[] KB = { 0.5f, 30, 58, 78, 90, 94, 94, 90, 80, 66, 56, 52, 52, 48, 48, 50 };
         private float[] ty;
@@ -78,20 +78,19 @@ namespace GodsRhythm.EditorTools
             float ax = Mathf.Abs(xo);
             float r = 0f;
             // nose: a small one; bridge rising gently to the tip, then a soft drop under it
-            float hN, sN = Mathf.Lerp(8f, 11.5f, Mathf.Clamp01((y - 118f) / 40f));
-            if (y < 118f) hN = 4f * Mathf.Exp(-(118f - y) * (118f - y) / 81f);
-            else if (y <= NoseTipY) hN = Mathf.Lerp(4f, 16f, Mathf.Pow((y - 118f) / 40f, 1.3f));
-            else hN = 16f * Mathf.Exp(-(y - NoseTipY) * (y - NoseTipY) / 40f);
+            // everything here is a broad, soft bump: no creases, so the toon terminator stays smooth
+            float hN, sN = Mathf.Lerp(10f, 13.5f, Mathf.Clamp01((y - 118f) / 40f));
+            if (y < 118f) hN = 3f * Mathf.Exp(-(118f - y) * (118f - y) / 140f);
+            else if (y <= NoseTipY) hN = Mathf.Lerp(3f, 14f, AsaImg.Smooth(118f, NoseTipY, y));
+            else hN = 14f * Mathf.Exp(-(y - NoseTipY) * (y - NoseTipY) / 70f);
             r += hN * Mathf.Exp(-0.5f * xo * xo / (sN * sN));
-            r += 3.5f * AsaImg.Gauss(ax - 11f, y - 160f, 7f, 6f);            // nostril wings (soft)
-            r -= 6f * AsaImg.Gauss(ax - 31.5f, y - 133f, 19f, 11f);          // eye sockets
-            r += 2.5f * AsaImg.Gauss(ax - 30f, y - 114f, 24f, 7f);           // brow ridge
-            r += 1.5f * AsaImg.Gauss(ax - 44f, y - 160f, 22f, 20f);          // smooth cheeks
-            r += 3.5f * AsaImg.Gauss(xo, y - 183f, 20f, 4.5f);               // upper lip
-            r += 3.5f * AsaImg.Gauss(xo, y - 192f, 17f, 5f);                 // lower lip
-            r -= 1.8f * AsaImg.Gauss(xo, y - MouthY, 24f, 2.6f);             // mouth line
-            r -= 1.5f * AsaImg.Gauss(xo, y - 201f, 16f, 5f);                 // dip above the chin
-            r += 4.5f * AsaImg.Gauss(xo, y - 212f, 18f, 12f);                // chin
+            r += 2f * AsaImg.Gauss(ax - 10f, y - 160f, 8f, 7f);              // nostril wings (very soft)
+            r -= 5f * AsaImg.Gauss(ax - 31.5f, y - 133f, 21f, 13f);          // eye sockets
+            r += 2f * AsaImg.Gauss(ax - 30f, y - 113f, 26f, 9f);             // brow ridge
+            r += 2f * AsaImg.Gauss(ax - 42f, y - 162f, 24f, 22f);            // round cheeks
+            r += 3.2f * AsaImg.Gauss(xo, y - 187f, 21f, 8f);                 // lips as one soft mound
+            r -= 0.9f * AsaImg.Gauss(xo, y - MouthY, 24f, 3.2f);             // a hint of the mouth line
+            r += 4f * AsaImg.Gauss(xo, y - 212f, 20f, 14f);                  // round chin
             return r * f;
         }
 
@@ -107,9 +106,9 @@ namespace GodsRhythm.EditorTools
             float zr = depth * d + Relief(xo, yl, d);
             if (HasEars)
             {
-                float ear = AsaImg.Gauss(d + 0.12f, yl - 165f, 0.17f, 17f) * AsaImg.Smooth(0.55f, 0.9f, Mathf.Abs(a));
-                xo += Mathf.Sign(a) * 16f * ear;
-                zr -= 7f * ear;
+                float ear = AsaImg.Gauss(d + 0.12f, yl - 165f, 0.22f, 19f) * AsaImg.Smooth(0.45f, 0.9f, Mathf.Abs(a)); // soft rounded ears
+                xo += Mathf.Sign(a) * 14f * ear;
+                zr -= 6f * ear;
             }
             return new Vector3(CXH + xo, yl + ShearAt(yl) * (ShearPivot - zr), ZH + zr);
         }
@@ -152,7 +151,18 @@ namespace GodsRhythm.EditorTools
         protected void ShadeViews(float yl, Vector3 p, Vector3 n, ref AsaTexel o, bool emit)
         {
             float zr = p.z - ZH;
-            if (n.z > 0f) AsaRig.Acc(ref o, AsaRig.Front, p.x, p.y, n.z * n.z * 1.5f, emit ? (Func<float, float, float, float, float, float>)FaceEmit : null);
+            if (n.z > 0f && AsaRig.Front != null && AsaRig.Front.Sample(p.x, p.y, out float fr, out float fg, out float fb))
+            {
+                // The picture has a row of pale scale dots across the forehead; the stylised face keeps marks only on
+                // the cheekbones and throat, so cool / white specks above the brows are dropped (skin fills in).
+                bool foreheadDot = emit && p.y < 124f && p.y > 70f && fr - fb < 40f && fr + fg + fb > 330f;
+                if (!foreheadDot)
+                {
+                    float wf = n.z * n.z * 1.5f;
+                    o.r += fr * wf; o.g += fg * wf; o.b += fb * wf; o.w += wf;
+                    if (emit) o.emit += FaceEmit(p.x, p.y, fr, fg, fb) * wf;
+                }
+            }
             float sx = Mathf.Abs(n.x), ws = sx * sx * sx * sx * sx;
             if (n.x > 0f) AsaRig.Acc(ref o, AsaRig.SideL, 535f - zr, yl - 15f, ws);        // his left side: profile facing picture-left
             else if (n.x < 0f) AsaRig.Acc(ref o, AsaRig.SideR, 470f + zr, yl - 3f, ws);    // his right side: profile facing picture-right
@@ -162,7 +172,7 @@ namespace GodsRhythm.EditorTools
         public virtual void Shade(float u, float v, Vector3 p, Vector3 n, ref AsaTexel o)
         {
             ShadeViews(YLof(u, v), p, n, ref o, true);
-            if (o.w < 0.03f) AsaRig.Acc(ref o, AsaRig.Front, p.x, p.y, 0.03f);
+            // (texels left empty, such as dropped forehead dots, are filled from their neighbours by the baker)
         }
     }
 
@@ -230,9 +240,9 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>
-        /// Chunky curl locks: a few hundred solid, flattened, tapering tubes that leave the scalp cap, curl in a
-        /// helix and droop, sized so together they fill the hair silhouette of the front picture. Solid (not alpha
-        /// cards), so they toon-light and outline like the rest of the world.
+        /// Soft round curls: a couple of hundred smooth fat tubes with a round cross-section and a rounded tip,
+        /// each leaving the scalp cap in a gentle spiral and drooping. They overlap in layers and are sized so
+        /// together they fill the hair silhouette of the front picture, with extra cover on the crown.
         /// </summary>
         public static Mesh BuildLocks(AsaHairCap cap, float[] reach, Vector3 pivot, int locks, int segs, int sides)
         {
@@ -248,33 +258,40 @@ namespace GodsRhythm.EditorTools
             int made = 0;
             for (int attempt = 0; attempt < locks * 12 && made < locks; attempt++)
             {
-                float u = R(0f, 1f), v = R(0.04f, 0.97f);
+                // the first third of the locks is reserved for the crown so the top is never sparse
+                bool crownLock = made < locks / 3;
+                float u = R(0f, 1f), v = crownLock ? R(0.03f, 0.42f) : R(0.3f, 0.97f);
                 float yl = cap.YLof(u, v);
                 AsaTube.Lat(u, AsaHead.Expo, out float la, out float ld);
-                bool fringe = ld > 0.35f && yl > 40f;               // over the forehead: short locks falling forward
+                bool fringe = ld > 0.35f && yl > 40f;               // over the forehead: short curls falling forward
                 if (fringe && yl > 74f) continue;                   // nothing rooted low on the forehead: brows stay clear
                 bool temple = !fringe && ld > -0.2f && yl > 105f;   // beside the face: keep the cheek and ear clear
                 Vector3 nrm = AsaImg.SurfNormal(P, C, u, v, true);
-                Vector3 root = P(u, v) - nrm * 9f;
+                Vector3 root = P(u, v) - nrm * 10f;
                 float rc = reach[Mathf.Clamp((int)root.y, 0, reach.Length - 1)];
-                float len = Mathf.Min(96f, (rc * 1.1f + 14f) / 0.55f * R(0.8f, 1.15f)) * (fringe ? 0.36f : (temple ? 0.5f : 1f));
+                float len = Mathf.Min(92f, (rc * 1.1f + 14f) / 0.55f * R(0.8f, 1.1f));
+                if (crownLock) len = Mathf.Max(len, 52f);
+                len *= fringe ? 0.42f : (temple ? 0.5f : 1f);
                 Vector3 tang = Vector3.Cross(nrm, down);
                 tang = tang.sqrMagnitude > 1e-4f ? tang.normalized : new Vector3(1f, 0f, 0f);
-                Vector3 dir = fringe ? nrm * 0.3f + down * R(0.6f, 1f) + tang * R(-0.6f, 0.6f)
-                                     : nrm * R(0.35f, 0.65f) + down * R(0.2f, 0.8f) + tang * R(-0.7f, 0.7f);
+                Vector3 dir;
+                if (fringe) dir = nrm * 0.3f + down * R(0.6f, 1f) + tang * R(-0.6f, 0.6f);
+                else if (crownLock) dir = nrm * R(0.1f, 0.25f) + down * 0.15f + tang * R(-1f, 1f) + new Vector3(0f, 0f, R(-1f, 0.4f)); // lie across the crown
+                else dir = nrm * R(0.35f, 0.6f) + down * R(0.3f, 0.8f) + tang * R(-0.6f, 0.6f);
                 if (temple) dir += new Vector3(0f, 0f, -0.7f); // sweep back, away from the face
                 dir = dir.normalized;
                 Vector3 e1 = Vector3.Cross(dir, tang);
                 e1 = e1.sqrMagnitude > 1e-4f ? e1.normalized : new Vector3(0f, 0f, 1f);
                 Vector3 e2 = Vector3.Cross(dir, e1).normalized;
-                float rad = R(9f, 16f) * (fringe ? 0.6f : 1f);
-                float turns = R(0.65f, 1.1f) * (rng.Next(2) == 0 ? 1f : -1f);
-                float phase = R(0f, 6.283f), width = R(24f, 34f) * (fringe ? 0.8f : 1f), thick = R(15f, 21f);
+                float rad = R(8f, 14f) * (fringe ? 0.6f : 1f);
+                float turns = R(0.55f, 0.95f) * (rng.Next(2) == 0 ? 1f : -1f); // a gentle spiral, not a corkscrew
+                float phase = R(0f, 6.283f), radius = R(10.5f, 14.5f) * (fringe ? 0.8f : 1f);
                 for (int s = 0; s <= segs; s++)
                 {
                     float t = s / (float)segs;
                     float ang = phase + 6.2832f * turns * t;
-                    pts[s] = root + dir * (len * t) + (e1 * Mathf.Cos(ang) + e2 * Mathf.Sin(ang)) * (rad * Mathf.Min(1f, t * 3f)) + down * (7f * t * t);
+                    float grow = AsaImg.Smooth(0f, 0.4f, t);
+                    pts[s] = root + dir * (len * t) + (e1 * Mathf.Cos(ang) + e2 * Mathf.Sin(ang)) * (rad * grow) + down * (8f * t * t);
                 }
                 int b0 = vs.Count;
                 for (int s = 0; s <= segs; s++)
@@ -287,15 +304,17 @@ namespace GodsRhythm.EditorTools
                     side = side.sqrMagnitude > 1e-5f ? side.normalized : e1;
                     Vector3 fn = Vector3.Cross(side, tan).normalized;
                     if (Vector3.Dot(fn, outw) < 0f) fn = -fn;
-                    // plump in the middle, a blunt point at the tip
-                    float taper = s == segs ? 0.02f : Mathf.Sqrt(Mathf.Max(0f, 1f - t * t * t * 0.8f)) * Mathf.Min(1f, 0.55f + t * 3f);
-                    float w = width * 0.5f * taper, th = thick * 0.5f * taper;
+                    // a full round body that slims a little, then a hemispherical tip over the last fifth
+                    float body = Mathf.Lerp(1f, 0.72f, t) * Mathf.Min(1f, 0.6f + t * 3f);
+                    float tipT = Mathf.Clamp01((t - 0.8f) / 0.2f);
+                    float rr = radius * body * Mathf.Sqrt(Mathf.Max(0.0004f, 1f - tipT * tipT));
                     for (int k = 0; k <= sides; k++)
                     {
                         float a = k / (float)sides * 6.2831853f;
-                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
-                        Vector3 nn = (side * (ca * thick) + fn * (sa * width)).normalized; // ellipse normal
-                        vs.Add(AsaRig.W(pts[s] + side * (w * ca) + fn * (th * sa)) - pivot);
+                        Vector3 ring = side * Mathf.Cos(a) + fn * Mathf.Sin(a);
+                        // on the tip the normal leans along the lock, like a dome
+                        Vector3 nn = (ring * Mathf.Sqrt(Mathf.Max(0f, 1f - tipT * tipT)) + tan * tipT).normalized;
+                        vs.Add(AsaRig.W(pts[s] + ring * rr) - pivot);
                         ns.Add(AsaRig.WN(nn));
                         uv.Add(new Vector2(k / (float)sides, 0.02f + 0.96f * t));
                     }
@@ -312,41 +331,39 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>
-        /// Painted lock texture (u round the lock, v root to tip): a dark-to-light auburn gradient in a few flat
-        /// tones, a soft highlight band on the outward face, and a handful of darker strand lines.
+        /// Painted curl texture (u round the lock, v root to tip): a smooth warm auburn gradient from a soft shadow
+        /// at the root to a lighter tip, two soft highlight bands on the outward face, and very faint strand lines.
         /// </summary>
-        public static Color32[] LockTexture(Color baseCol, int W, int H)
+        public static Color32[] LockTexture(Color mid, Color shadow, Color light, int W, int H)
         {
             var o = new Color32[W * H];
-            float[] lineU = { 0.07f, 0.19f, 0.33f, 0.46f, 0.62f, 0.78f, 0.9f };
+            float[] lineU = { 0.08f, 0.21f, 0.36f, 0.5f, 0.66f, 0.82f };
             for (int y = 0; y < H; y++)
             {
                 float v = y / (float)(H - 1);
                 for (int x = 0; x < W; x++)
                 {
                     float u = x / (float)W;
-                    float shade = Mathf.Lerp(0.62f, 1.12f, AsaImg.Smooth(0f, 0.85f, v));
-                    float face = Mathf.Sin(u * 6.2832f);                       // +1 on the outward face (u = .25)
-                    shade *= 0.9f + 0.1f * face;
-                    shade += 0.2f * Mathf.Exp(-(v - 0.5f) * (v - 0.5f) / 0.012f) * Mathf.Clamp01(face); // highlight band
-                    shade = Mathf.Floor(shade * 6f + 0.5f) / 6f;               // a few painted tones
+                    float face = Mathf.Sin(u * 6.2832f) * 0.5f + 0.5f;         // 1 on the outward face (u = .25)
+                    // tone: -1 = shadow, 0 = mid, +1 = light
+                    float tone = Mathf.Lerp(-0.75f, 0.25f, AsaImg.Smooth(0f, 0.7f, v)) + (face - 0.5f) * 0.5f;
+                    float band = Mathf.Exp(-(v - 0.38f) * (v - 0.38f) / 0.02f) + 0.7f * Mathf.Exp(-(v - 0.78f) * (v - 0.78f) / 0.015f);
+                    tone += band * 0.75f * AsaImg.Smooth(0.35f, 0.9f, face);
                     float line = 0f;
                     for (int k = 0; k < lineU.Length; k++)
                     {
-                        float lu = lineU[k] + 0.012f * Mathf.Sin(v * (9f + k * 2f) + k);
+                        float lu = lineU[k] + 0.012f * Mathf.Sin(v * (7f + k * 2f) + k);
                         float du = Mathf.Abs(u - lu); du = Mathf.Min(du, 1f - du);
-                        line = Mathf.Max(line, 1f - AsaImg.Smooth(0.006f, 0.016f, du));
+                        line = Mathf.Max(line, 1f - AsaImg.Smooth(0.004f, 0.022f, du));
                     }
-                    shade *= 1f - 0.14f * line;
-                    o[y * W + x] = new Color32(
-                        (byte)Mathf.Clamp(baseCol.r * shade * 255f, 0f, 255f),
-                        (byte)Mathf.Clamp(baseCol.g * shade * 255f, 0f, 255f),
-                        (byte)Mathf.Clamp(baseCol.b * shade * 255f, 0f, 255f), 255);
+                    tone -= 0.14f * line;
+                    tone = Mathf.Clamp(tone, -1f, 1f);
+                    Color c = tone < 0f ? Color.Lerp(mid, shadow, -tone) : Color.Lerp(mid, light, tone);
+                    o[y * W + x] = new Color32((byte)Mathf.Clamp(c.r * 255f, 0f, 255f), (byte)Mathf.Clamp(c.g * 255f, 0f, 255f), (byte)Mathf.Clamp(c.b * 255f, 0f, 255f), 255);
                 }
             }
             return o;
         }
-
         /// <summary>Solid, tapered eyebrow strips laid on the face where the front picture has them (clean painted shapes).</summary>
         public static Mesh BuildBrows(AsaHead head, Vector3 pivot)
         {
@@ -382,7 +399,7 @@ namespace GodsRhythm.EditorTools
         }
 
         // Stylised eyes: about a quarter larger than in the picture.
-        public const float EyeHalfW = 20f, EyeHalfH = 9.2f;
+        public const float EyeHalfW = 18.5f, EyeHalfH = 8.6f;
 
         private static float EyeLim(float ex) { return 0.82f * Mathf.Pow(Mathf.Max(0f, 1f - ex * ex), 0.55f); }
 
@@ -400,7 +417,8 @@ namespace GodsRhythm.EditorTools
                     {
                         float ex = i / (float)nx * 2f - 1f, ey = j / (float)ny * 2f - 1f;
                         float lift = 1.1f + 1.3f * (1f - ex * ex) * (1f - ey * ey);
-                        vs.Add(AsaRig.W(head.FrontPoint(c.x + ex * EyeHalfW, c.y + 0.6f + ey * EyeLim(ex) * EyeHalfH, lift)) - pivot);
+                        float lid = ey > 0f ? 0.84f : 1f; // lower lid raised a touch: a soft, friendly eye
+                        vs.Add(AsaRig.W(head.FrontPoint(c.x + ex * EyeHalfW, c.y + 0.4f + ey * lid * EyeLim(ex) * EyeHalfH, lift)) - pivot);
                         ns.Add(new Vector3(-ex * 0.25f, ey * -0.2f, 1f).normalized);
                         uv.Add(new Vector2((eye + (ex * 0.5f + 0.5f)) * 0.5f, 0.5f - ey * 0.5f));
                     }
@@ -429,19 +447,19 @@ namespace GodsRhythm.EditorTools
                     float ex = ((x - eye * half) + 0.5f) / half * 2f - 1f;
                     float ey = 1f - (y + 0.5f) / H * 2f;            // matches BuildEyes: uv.y = 0.5 - ey / 2 (ey > 0 = lower)
                     float lim = EyeLim(ex);
-                    float px = ex * EyeHalfW, py = ey * lim * EyeHalfH; // picture pixels from the eye centre
+                    float px = ex * EyeHalfW, py = ey * (ey > 0f ? 0.84f : 1f) * lim * EyeHalfH; // picture pixels from the eye centre
                     // sclera, shaded a little toward the corners and under the upper lid
                     float sh = 1f - 0.16f * ex * ex - 0.12f * Mathf.Clamp01(-ey);
                     Vector3 col = new Vector3(0.97f, 0.96f, 0.94f) * sh;
                     // iris: slightly tucked under the upper lid
-                    float ir = Mathf.Sqrt(px * px + (py + 1.6f) * (py + 1.6f));
-                    const float R = 8.7f;
+                    float ir = Mathf.Sqrt(px * px + (py + 1.2f) * (py + 1.2f));
+                    const float R = 7.9f;
                     if (ir < R + 0.8f)
                     {
-                        float k = Mathf.Lerp(0.72f, 1.2f, Mathf.Clamp01((py + R) / (2f * R)));      // lighter toward the bottom
+                        float k = Mathf.Lerp(0.7f, 1.25f, AsaImg.Smooth(-R, R, py));                 // soft gradient, lighter toward the bottom
                         Vector3 ic = new Vector3(iris.r, iris.g, iris.b) * k;
-                        ic = Vector3.Lerp(ic, ic * 0.35f, AsaImg.Smooth(R - 1.6f, R, ir));           // dark rim
-                        if (ir < 3.6f) ic = new Vector3(0.05f, 0.05f, 0.08f);                        // pupil
+                        ic = Vector3.Lerp(ic, ic * 0.5f, AsaImg.Smooth(R - 2.6f, R, ir));            // soft darker rim
+                        ic = Vector3.Lerp(new Vector3(0.06f, 0.06f, 0.1f), ic, AsaImg.Smooth(2.9f, 3.9f, ir)); // soft-edged pupil
                         col = Vector3.Lerp(ic, col, AsaImg.Smooth(R, R + 0.8f, ir));
                     }
                     // catchlights
@@ -450,8 +468,8 @@ namespace GodsRhythm.EditorTools
                     col = Vector3.Lerp(col, new Vector3(1f, 1f, 1f), 1f - AsaImg.Smooth(1.5f, 2.1f, c1));
                     col = Vector3.Lerp(col, new Vector3(0.9f, 0.96f, 1f), (1f - AsaImg.Smooth(0.7f, 1.2f, c2)) * 0.8f);
                     // lash line along the upper edge, thin dark line along the lower
-                    col = Vector3.Lerp(col, new Vector3(0.16f, 0.09f, 0.07f), AsaImg.Smooth(-0.62f, -0.82f, ey));
-                    col = Vector3.Lerp(col, new Vector3(0.45f, 0.28f, 0.22f), AsaImg.Smooth(0.86f, 0.97f, ey) * 0.8f);
+                    col = Vector3.Lerp(col, new Vector3(0.30f, 0.18f, 0.14f), AsaImg.Smooth(-0.66f, -0.96f, ey) * 0.9f); // soft lash line
+                    col = Vector3.Lerp(col, new Vector3(0.62f, 0.42f, 0.36f), AsaImg.Smooth(0.86f, 1f, ey) * 0.6f);
                     o[y * W + x] = new Color32((byte)Mathf.Clamp(col.x * 255f, 0f, 255f), (byte)Mathf.Clamp(col.y * 255f, 0f, 255f), (byte)Mathf.Clamp(col.z * 255f, 0f, 255f), 255);
                 }
             return o;

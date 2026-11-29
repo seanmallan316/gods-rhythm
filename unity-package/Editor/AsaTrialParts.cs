@@ -48,6 +48,22 @@ namespace GodsRhythm.EditorTools
             return t[i] + (t[i + 1] - t[i]) * (f - i);
         }
 
+        /// <summary>Smooth (Hermite) lookup through (x, y) pairs sorted by x: no kinks at the keys.</summary>
+        public static float Curve(float[] xs, float[] ys, float x)
+        {
+            int n = xs.Length;
+            if (x <= xs[0]) return ys[0];
+            if (x >= xs[n - 1]) return ys[n - 1];
+            int i = 0;
+            while (i < n - 2 && x > xs[i + 1]) i++;
+            float h = xs[i + 1] - xs[i];
+            float t = (x - xs[i]) / h;
+            float m0 = (ys[i + 1] - ys[Mathf.Max(i - 1, 0)]) / (xs[i + 1] - xs[Mathf.Max(i - 1, 0)]);
+            float m1 = (ys[Mathf.Min(i + 2, n - 1)] - ys[i]) / (xs[Mathf.Min(i + 2, n - 1)] - xs[i]);
+            float t2 = t * t, t3 = t2 * t;
+            return (2f * t3 - 3f * t2 + 1f) * ys[i] + (t3 - 2f * t2 + t) * h * m0 + (-2f * t3 + 3f * t2) * ys[i + 1] + (t3 - t2) * h * m1;
+        }
+
         /// <summary>Piecewise-linear lookup through (x, y) pairs sorted by x.</summary>
         public static float Lin(float[] xs, float[] ys, float x)
         {
@@ -253,7 +269,7 @@ namespace GodsRhythm.EditorTools
         public AsaRibbon front, back, sideL, sideR;
         public bool backMirror;
         public float[] dz, zc;
-        public float expo = 2.4f, capStart, capEnd;
+        public float expo = 2.12f, capStart, capEnd; // close to 2 = round cross-sections
         public Func<float, float, float, float, float, float> frontEmit, backEmit;
         public Func<float, float, float> hemY; // optional: lowest picture row the part reaches at lateral position a, depth side d (the mesh is cut there)
 
@@ -416,7 +432,7 @@ namespace GodsRhythm.EditorTools
                 895, 316, 665,
             });
             t.capStart = 0.06f;
-            t.capEnd = 0.025f; // closed underneath (single-sided toon surface)
+            t.capEnd = 0.05f; // the hem rolls under in a rounded edge and closes the tunic underneath
             // the hem hangs lower on his left (picture-right) and ripples a little
             t.hemY = (a, d) => Mathf.Lerp(947f, 988f, AsaImg.Smooth(-0.3f, 0.9f, a)) + 4f * Mathf.Sin(a * 9f);
             t.backMirror = true; // puts the back picture's plaid on his right, under the cape (the front picture's side)
@@ -457,8 +473,8 @@ namespace GodsRhythm.EditorTools
                 355, 314, 652,
                 372, 312, 654,
             });
-            t.expo = 2.2f;
-            t.capStart = 0.1f; t.capEnd = 0.06f; // a closed solid collar (the neck passes through the top)
+            t.expo = 2.05f;
+            t.capStart = 0.12f; t.capEnd = 0.12f; // a closed solid collar (the neck passes through the top)
             // in front the cowl dips only to the brooch at the centre and hangs lower over the shoulders, as in the picture
             t.hemY = (a, d) => Mathf.Lerp(428f, Mathf.Lerp(352f, 428f, AsaImg.Smooth(0.12f, 0.7f, Mathf.Abs(a))), AsaImg.Smooth(0f, 0.35f, d));
             t.backMirror = true;
@@ -511,7 +527,7 @@ namespace GodsRhythm.EditorTools
                 875, 500, 640,   940, 502, 640,   1000, 506, 634,  1040, 512, 652,  1075, 525, 640,  1105, 533, 640,  1135, 532, 650,
                 1200, 544, 653,  1280, 558, 649,  1350, 558, 660,  1395, 562, 676,  1425, 560, 686,  1450, 558, 690,  1462, 562, 686,
             });
-            t.capStart = 0.03f; t.capEnd = 0.02f; t.expo = 2.6f;
+            t.capStart = 0.03f; t.capEnd = 0.045f; t.expo = 2.2f; // rounded toes and soles
             t.sideL = LegSideL(); t.sideR = LegSideR();
             return t;
         }
@@ -528,7 +544,7 @@ namespace GodsRhythm.EditorTools
                 875, 348, 478,   940, 345, 480,   1000, 340, 472,  1040, 334, 476,  1075, 340, 462,  1105, 330, 447,  1135, 323, 447,
                 1200, 325, 436,  1280, 330, 418,  1350, 315, 414,  1395, 295, 412,  1425, 284, 414,  1450, 280, 414,  1462, 285, 410,
             });
-            t.capStart = 0.03f; t.capEnd = 0.02f; t.expo = 2.6f;
+            t.capStart = 0.03f; t.capEnd = 0.045f; t.expo = 2.2f; // rounded toes and soles
             t.sideL = LegSideL(); t.sideR = LegSideR();
             return t;
         }
@@ -564,7 +580,7 @@ namespace GodsRhythm.EditorTools
                 272, 830, 22,
                 270, 852, 8,
             });
-            t.capStart = 0.04f; t.capEnd = 0.04f;
+            t.capStart = 0.06f; t.capEnd = 0.07f; // rounded shoulder and fingertips
             t.sideL = AsaRibbon.Axis(
                 560, 400, 45, 565, 450, 50, 562, 505, 48, 570, 545, 28, 575, 600, 28, 560, 650, 40,
                 535, 700, 42, 515, 750, 38, 500, 800, 34, 495, 850, 30, 492, 880, 12);
@@ -595,7 +611,7 @@ namespace GodsRhythm.EditorTools
                 788, 540, 36,
                 808, 535, 20,
             });
-            t.capStart = 0.05f; t.capEnd = 0.08f;
+            t.capStart = 0.07f; t.capEnd = 0.1f;
             return t;
         }
     }
@@ -620,17 +636,17 @@ namespace GodsRhythm.EditorTools
             // front face over u in [0, .5] (outer edge to inner edge), back face over [.5, 1]
             float e;
             if (u < 0.5f) { a = 4f * u - 1f; e = 1f; } else { a = 3f - 4f * u; e = -1f; }
-            float a2 = a * a, a8 = a2 * a2 * a2 * a2;
-            d = e * Mathf.Sqrt(Mathf.Max(0f, 1f - a8));
+            float a2 = a * a, a4 = a2 * a2;
+            d = e * Mathf.Sqrt(Mathf.Max(0f, 1f - a4)); // rounded (rolled) side edges
         }
 
         private static float Mid(float s, float y)
         {
             float wing = Mathf.Lerp(-64f, -22f, AsaImg.Smooth(540f, 680f, y));
-            float z = Mathf.Lerp(wing, AsaRig.Lin(SpY, SpZ, y), AsaImg.Smooth(0f, 0.75f, s));
+            float z = Mathf.Lerp(wing, AsaRig.Curve(SpY, SpZ, y), AsaImg.Smooth(0f, 0.75f, s));
             // hanging folds: two wavelengths, deepening toward the hem
             float fold = AsaImg.Smooth(360f, 760f, y);
-            return z + (11f * Mathf.Sin(s * 19f + y * 0.006f) + 5f * Mathf.Sin(s * 43f + 1.7f - y * 0.004f)) * fold;
+            return z + (12f * Mathf.Sin(s * 15f + y * 0.006f) + 3f * Mathf.Sin(s * 31f + 1.7f - y * 0.004f)) * fold; // soft broad folds
         }
 
         /// <summary>The hem: lower toward the inner edge, as in the front picture, with a scalloped ragged edge.</summary>
@@ -639,7 +655,7 @@ namespace GodsRhythm.EditorTools
         /// <summary>Picture row of the sheet at (a, v): straight rows down to the hem, whose last stretch is scalloped (ragged edge).</summary>
         private static float RowY(float a, float v)
         {
-            float scallop = 9f * Mathf.Sin(a * 31f) + 5f * Mathf.Sin(a * 67f + 1f);
+            float scallop = 9f * Mathf.Sin(a * 17f) + 3f * Mathf.Sin(a * 37f + 1f); // broad rounded scallops
             return Mathf.Lerp(Y0, Hem(a), v) + scallop * AsaImg.Smooth(0.9f, 1f, v);
         }
 
@@ -647,16 +663,16 @@ namespace GodsRhythm.EditorTools
         {
             Lat(u, out float a, out float d);
             float y = RowY(a, v);
-            float xo = AsaRig.Lin(OutY, OutX, y);
+            float xo = AsaRig.Curve(OutY, OutX, y);
             float xc = (xo + XIn) * 0.5f, h = (XIn - xo) * 0.5f;
-            return new Vector3(xc + h * a, y, Mid((a + 1f) * 0.5f, y) + 7f * d);
+            return new Vector3(xc + h * a, y, Mid((a + 1f) * 0.5f, y) + 11f * d);
         }
 
         public Vector3 Centre(float u, float v)
         {
             Lat(u, out float a, out float d);
             float y = RowY(a, v);
-            float xo = AsaRig.Lin(OutY, OutX, y);
+            float xo = AsaRig.Curve(OutY, OutX, y);
             float xc = (xo + XIn) * 0.5f, h = (XIn - xo) * 0.5f;
             return new Vector3(xc + h * a * 0.98f, y, Mid((a + 1f) * 0.5f, y));
         }
@@ -671,7 +687,7 @@ namespace GodsRhythm.EditorTools
                 if (yy < 566f) yy = 566f + (566f - yy) * 0.6f;
                 if (yy > 1085f) yy = 1085f - (yy - 1085f) * 0.6f;
                 const float xb = 372f;
-                float xa = Mathf.Max(262f, AsaRig.Lin(OutY, OutX, yy) + 12f); // right of the staff and of the sheet's own edge
+                float xa = Mathf.Max(262f, AsaRig.Curve(OutY, OutX, yy) + 12f); // right of the staff and of the sheet's own edge
                 float t = Mathf.PingPong((p.x - xa) / (xb - xa), 1f);
                 AsaRig.Acc(ref o, AsaRig.Front, xa + t * (xb - xa), yy, n.z);
                 if (o.w <= 0f) AsaRig.Acc(ref o, AsaRig.Front, xa + (1f - t) * (xb - xa), yy, n.z);
