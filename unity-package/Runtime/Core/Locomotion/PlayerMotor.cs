@@ -168,6 +168,29 @@ namespace GodsRhythm.Core.Locomotion
             SetState(MoveState.Air);
         }
 
+        // ---- GR: hooks for learned moves (Game/Player/AbilityMoves.cs: double jump, glide, air dash, swim dash)
+
+        /// <summary>True in the short window after walking off an edge, where a jump press is still a normal jump.</summary>
+        public bool InCoyoteTime => _coyoteTimer > 0f;
+
+        /// <summary>
+        /// Overrides the velocity without changing state. In <see cref="MoveState.Air"/> it sets the horizontal and
+        /// vertical velocity (<paramref name="rising"/> = a fresh jump whose height the held button controls;
+        /// <paramref name="resetFallHeight"/> = fall damage counts only from here). In <see cref="MoveState.Swimming"/>
+        /// it sets the horizontal velocity only. Ignored in every other state.
+        /// </summary>
+        public void SetAirMotion(Float2 horizontal, float vertical, bool rising, bool resetFallHeight)
+        {
+            if (State == MoveState.Swimming) { AirVelocity = horizontal; return; }
+            if (State != MoveState.Air) return;
+            AirVelocity = horizontal;
+            VerticalVelocity = vertical;
+            _jumpRising = rising;
+            _coyoteTimer = 0f;
+            _currentGravity = Tuning.Gravity;
+            if (resetFallHeight) _airPeakHeight = float.NaN;
+        }
+
         public static LedgeAction ClassifyLedge(float heightAboveFeet, LocomotionTuning t)
         {
             if (heightAboveFeet <= 0f) return LedgeAction.None;

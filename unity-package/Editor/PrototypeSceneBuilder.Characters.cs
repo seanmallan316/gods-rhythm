@@ -95,9 +95,64 @@ namespace GodsRhythm.EditorTools
             return mag > 1e-12f && !float.IsNaN(mag) && !float.IsInfinity(mag) ? n / mag : Vector3.up;
         }
 
+        // Density pass (see CharAdaptiveCounts): edges longer than this (metres, in the part's own space) get
+        // more segments, up to CharDensityMax times the requested count. Small parts keep their counts.
+        private const float CharEdgeTarget = 0.016f;
+        private const float CharDensityMax = 1.7f;
+        private const int CharMaxAround = 72, CharMaxAlong = 140;
+        // Limbs, sleeves and other parts big enough to show a silhouette get at least this many sides round.
+        private const int CharMinAroundVisible = 20;
+        private const float CharVisibleRound = 0.18f; // metres round (about a 3 cm radius: arms, legs, necks)
+
+        /// <summary>
+        /// Raises nu / nv for parts whose facets would show on the silhouette: the longest loop round (u) and the
+        /// longest line along (v) are measured, and the counts grow until edges are about CharEdgeTarget long,
+        /// never above CharDensityMax x the request (or CharMaxAround / CharMaxAlong) and never below the request.
+        /// </summary>
+        private static void CharAdaptiveCounts(System.Func<float, float, Vector3> P, ref int nu, ref int nv)
+        {
+            const int S = 24;
+            float round = 0f, along = 0f;
+            for (int j = 0; j <= 4; j++)
+            {
+                float v = Mathf.Lerp(0.1f, 0.9f, j / 4f);
+                Vector3 prev = P(0f, v);
+                float len = 0f;
+                for (int i = 1; i <= S; i++)
+                {
+                    Vector3 p = P(i / (float)S, v);
+                    len += (p - prev).magnitude;
+                    prev = p;
+                }
+                if (!float.IsNaN(len) && !float.IsInfinity(len)) round = Mathf.Max(round, len);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float u = i / 4f;
+                Vector3 prev = P(u, 0f);
+                float len = 0f;
+                for (int j = 1; j <= S; j++)
+                {
+                    Vector3 p = P(u, j / (float)S);
+                    len += (p - prev).magnitude;
+                    prev = p;
+                }
+                if (!float.IsNaN(len) && !float.IsInfinity(len)) along = Mathf.Max(along, len);
+            }
+            int nuCap = Mathf.Min(CharMaxAround, Mathf.CeilToInt(nu * CharDensityMax));
+            int nvCap = Mathf.Min(CharMaxAlong, Mathf.CeilToInt(nv * CharDensityMax));
+            int nuWant = Mathf.CeilToInt(Mathf.Min(round / CharEdgeTarget, 100000f));
+            if (round > CharVisibleRound) nuWant = Mathf.Max(nuWant, CharMinAroundVisible);
+            nuWant = Mathf.Min(nuCap, nuWant);
+            int nvWant = Mathf.Min(nvCap, Mathf.CeilToInt(Mathf.Min(along / CharEdgeTarget, 100000f)));
+            if (nuWant > nu) nu = nuWant;
+            if (nvWant > nv) nv = nvWant;
+        }
+
         private static B CharSurface(System.Func<float, float, Vector3> P, System.Func<float, float, Vector3> inside, int nu, int nv,
             System.Func<float, float, Color> col = null)
         {
+            CharAdaptiveCounts(P, ref nu, ref nv);
             var b = new B();
             // Which way is out? The signed volume of the surface (with the unflipped winding, measured from
             // the "inside" point) is positive when the triangles face outward. This is robust for closed and
@@ -273,10 +328,105 @@ namespace GodsRhythm.EditorTools
             return o;
         }
 
+        private static bool CharKeepsHardEdges(string name) =>
+            name != null && (name.Contains("Crystal") || name.Contains("Blade") || name.Contains("Facet"));
+
+        /// <summary>
+        /// Smooths normals across seams: vertices at the same position (a lathe's u seam, a collapsed pole, two
+        /// parts meeting end to end) whose normals are within <paramref name="maxAngleDeg"/> of each other share
+        /// their averaged normal, so neither the shading nor the inverted-hull outline splits there. Wider angles
+        /// (two-sided sheets, cloth rims, creases) stay hard. Positions are untouched.
+        /// </summary>
+        private static void SmoothNormalsWelded(Mesh mesh, float maxAngleDeg)
+        {
+            if (mesh == null) return;
+            var v = mesh.vertices;
+            var n = mesh.normals;
+            if (v == null || n == null || v.Length == 0 || n.Length != v.Length) return;
+            if (WeldNormals(v, n, maxAngleDeg)) mesh.normals = n;
+        }
+
+        /// <summary>The list form of <see cref="SmoothNormalsWelded(Mesh, float)"/> (arrays or builder lists); true if any normal changed.</summary>
+        private static bool WeldNormals(IList<Vector3> v, IList<Vector3> n, float maxAngleDeg)
+        {
+            int count = v.Count;
+            if (count < 2 || n.Count != count) return false;
+            Vector3 mn = Vector3.one * float.MaxValue, mx = Vector3.one * float.MinValue;
+            bool any = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (!IsFinite(v[i])) continue;
+                mn = Vector3.Min(mn, v[i]);
+                mx = Vector3.Max(mx, v[i]);
+                any = true;
+            }
+            if (!any) return false;
+            // Weld tolerance: a tiny fraction of the part's size (so centimetre charms and the 82 m serpent both work).
+            float eps = Mathf.Max((mx - mn).magnitude * 2e-5f, 1e-7f);
+            float inv = 1f / eps;
+            var orig = new Vector3[count];
+            var cell = new Vector3Int[count];
+            var head = new Dictionary<long, int>(count);
+            var next = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 ni = n[i];
+                float m = ni.magnitude;
+                orig[i] = m > 1e-12f && !float.IsNaN(m) && !float.IsInfinity(m) ? ni / m : Vector3.zero;
+                Vector3 q = IsFinite(v[i]) ? (v[i] - mn) * inv : Vector3.zero;
+                var c = new Vector3Int(Mathf.Clamp(Mathf.FloorToInt(q.x), 0, 2000000), Mathf.Clamp(Mathf.FloorToInt(q.y), 0, 2000000),
+                    Mathf.Clamp(Mathf.FloorToInt(q.z), 0, 2000000));
+                cell[i] = c;
+                long key = WeldKey(c.x + 1, c.y + 1, c.z + 1);
+                next[i] = head.TryGetValue(key, out int h) ? h : -1;
+                head[key] = i;
+            }
+            float cosMax = Mathf.Cos(Mathf.Clamp(maxAngleDeg, 0f, 179f) * Mathf.Deg2Rad);
+            float eps2 = eps * eps;
+            var outN = new Vector3[count];
+            bool changed = false;
+            for (int i = 0; i < count; i++)
+            {
+                outN[i] = orig[i];
+                if (orig[i] == Vector3.zero) continue;
+                Vector3 sum = orig[i];
+                int matches = 0;
+                var c = cell[i];
+                for (int dz = -1; dz <= 1; dz++)
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            if (!head.TryGetValue(WeldKey(c.x + 1 + dx, c.y + 1 + dy, c.z + 1 + dz), out int j)) continue;
+                            for (; j >= 0; j = next[j])
+                            {
+                                if (j == i || orig[j] == Vector3.zero) continue;
+                                if ((v[j] - v[i]).sqrMagnitude > eps2) continue;
+                                if (Vector3.Dot(orig[i], orig[j]) < cosMax) continue;
+                                sum += orig[j];
+                                matches++;
+                            }
+                        }
+                if (matches == 0) continue;
+                float sm = sum.magnitude;
+                if (sm < 1e-6f) continue;
+                outN[i] = sum / sm;
+                changed = true;
+            }
+            if (!changed) return false;
+            for (int i = 0; i < count; i++)
+                if (outN[i] != Vector3.zero) n[i] = outN[i];
+            return true;
+        }
+
+        private static long WeldKey(int x, int y, int z) => ((long)x & 0x1FFFFF) | (((long)y & 0x1FFFFF) << 21) | (((long)z & 0x1FFFFF) << 42);
+
         /// <summary>Saves the mesh and makes a non-static renderer child (local pos / rot).</summary>
         private static Transform CharObj(string name, Transform parent, B b, Material mat, Vector3 pos, Quaternion rot, bool shadows = true)
         {
-            var mesh = SaveMesh(b.ToMesh(name), "Char" + name);
+            var built = b.ToMesh(name);
+            // Smooth across seams and collapsed poles; cut crystals and blades keep their crisp facets.
+            if (!CharKeepsHardEdges(name)) SmoothNormalsWelded(built, 65f);
+            var mesh = SaveMesh(built, "Char" + name);
             var t = MeshObj(name, parent, mesh, mat, pos, rot, Vector3.one, isStatic: false);
             var r = t.GetComponent<MeshRenderer>();
             if (r != null) r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
@@ -549,7 +699,7 @@ namespace GodsRhythm.EditorTools
             return CharSurface(P, (u, v) => hs.C, 56, 24);
         }
 
-        /// <summary>A chunky, flat, pointed lock of hair following the scalp through the given directions
+        /// <summary>A chunky, flat, tapering lock of hair (soft rounded tip) following the scalp through the given directions
         /// (offsets lift it off the surface; the root is buried in the cap).</summary>
         private static B CharLock(CharHead hs, Vector3[] dirs, float[] offs, float w0, float t0, int nv = 16)
         {
@@ -560,8 +710,9 @@ namespace GodsRhythm.EditorTools
                 ups[i] = hs.Normal(dirs[i]);
                 pts[i] = hs.Surface(dirs[i]) + ups[i] * offs[i];
             }
-            return CharTube(pts, ups, v => w0 * Mathf.Pow(1f - v, 0.75f) * CharCapStart(v, 0.12f),
-                v => t0 * Mathf.Pow(1f - v, 0.6f) * CharCapStart(v, 0.12f), nv, 10);
+            // Storybook locks: a chunky taper that ends in a soft rounded tip (not a needle point).
+            return CharTube(pts, ups, v => w0 * (0.3f + 0.7f * Mathf.Pow(1f - v, 0.9f)) * CharCapStart(v, 0.12f) * CharCapEnd(v, 0.16f),
+                v => t0 * (0.4f + 0.6f * Mathf.Pow(1f - v, 0.7f)) * CharCapStart(v, 0.12f) * CharCapEnd(v, 0.16f), nv, 12);
         }
 
         /// <summary>Mitten hand with a thumb, centred at <paramref name="c"/>; <paramref name="inward"/> is +1/-1 toward the thumb side (x).</summary>

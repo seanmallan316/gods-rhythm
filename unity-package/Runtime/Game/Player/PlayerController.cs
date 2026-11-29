@@ -60,6 +60,7 @@ namespace GodsRhythm.Game
         private bool _perfectDodgedThisRoll;
         private SwordController _sword;
         private PlayerVisual _visualFx;
+        private AbilityMoves _abilities;  // learned moves (AbilityMoves.cs): hooked into FixedStep
         private bool _pendingJump, _pendingRoll;
         private Vector3 _prevStepPos, _currStepPos;
 
@@ -82,6 +83,7 @@ namespace GodsRhythm.Game
         private bool _walkedOff;          // left the ground by walking (no jump, no roll): may grab the edge behind
         private Vector3 _walkOffDir;
         private bool _jumpedThisStep;
+        private TreeClimbing _tree;       // tree climbing (TreeClimbing.cs drives it like a ladder)
 
         // ---- Crouch
         private bool _crouched;
@@ -91,7 +93,7 @@ namespace GodsRhythm.Game
 
         /// <summary>True during the short automatic ledge vault, and also while on a ladder or hanging
         /// (other systems use it to mean "busy climbing": no talking, boarding or saving).</summary>
-        public bool IsClimbing => _climbing || _hold != Hold.None;
+        public bool IsClimbing => _climbing || _hold != Hold.None || (_tree != null && _tree.IsActive);
         /// <summary>On a ladder (climbing, or mounting it).</summary>
         public bool IsOnLadder => _hold == Hold.Ladder;
         /// <summary>Hanging from a ledge by the hands.</summary>
@@ -132,9 +134,15 @@ namespace GodsRhythm.Game
             Motor.Rolled += () => { if (_visualFx != null) _visualFx.Roll(Motor.Tuning.RollDuration); ThirdPersonCamera.Instance?.FovKick(4f); GameAudio.Play(GameAudio.Sfx.Roll, transform.position); GameFX.Dust(transform.position, 7, 0.36f, 1.4f); };
             Motor.Rolled += () => { _dodgeTimer = dodgeInvincibility; _perfectDodgedThisRoll = false; };
             _sword = GetComponent<SwordController>();
+            // Learned moves (double jump, glide, air dash...): added here so scenes built before it existed get it too.
+            _abilities = GetComponent<AbilityMoves>();
+            if (_abilities == null) _abilities = gameObject.AddComponent<AbilityMoves>();
             Motor.Bonked += () => { ThirdPersonCamera.Instance?.Shake(0.15f); GameAudio.Play(GameAudio.Sfx.Bonk, transform.position); };
             Motor.Drowned += () => { TakeDamage(2, Vector3.zero); Respawn(); };
             Health.Died += () => StartCoroutine(RespawnAfterDeath());
+            // Tree climbing: added here too, so scenes built before it existed get it.
+            _tree = GetComponent<TreeClimbing>();
+            if (_tree == null) _tree = gameObject.AddComponent<TreeClimbing>();
             _prevStepPos = _currStepPos = transform.position;
         }
 
@@ -187,6 +195,20 @@ namespace GodsRhythm.Game
                 return;
             }
 
+            // Tree climbing: TreeClimbing drives Asa (and poses the visual) frame by frame, like a ladder.
+            if (_tree != null && _tree.IsActive)
+            {
+                HorizontalSpeed = 0f;
+                Velocity = Vector3.zero;
+                _pendingJump = _pendingRoll = false;
+                _accumulator = 0f;
+                LadderInReach = null;
+                _tree.Tick(raw, dt);
+                _prevStepPos = _currStepPos = transform.position;
+                UpdateVisualScale(dt);
+                return;
+            }
+
             // Lock-on target selection.
             UpdateLockOn(raw.LockOnHeld);
 
@@ -199,6 +221,8 @@ namespace GodsRhythm.Game
 
             // Ladders: walk into the foot (or toward it from the landing on top), or press Interact.
             if (TryStartLadder(raw, worldMove)) return;
+            // Trees: press Interact at a trunk, or push into one in the air (TreeClimbing.cs).
+            if (_tree != null && _hurtTimer <= 0f && _tree.WantsToStart(raw, worldMove)) { EnterHoldCommon(); _tree.Begin(); return; }
 
             var input = new LocomotionInput
             {
@@ -265,8 +289,12 @@ namespace GodsRhythm.Game
             var before = Motor.State;
             _jumpedThisStep = false;
             var probe = Probe();
+            // Learned moves (AbilityMoves.cs): may spend a jump / roll press on an air move before the motor sees it.
+            if (_abilities != null) _abilities.BeforeMotorStep(ref input, probe);
             var o = Motor.Step(StepDt, input, probe);
             var v = new Vector3(o.VelocityX, o.VelocityY, o.VelocityZ);
+            // Learned moves: glide / dash / swim-dash velocity for this step.
+            if (_abilities != null) v = _abilities.AfterMotorStep(before, v);
 
             if (Motor.State == MoveState.Swimming && OceanSystem.Instance != null)
             {
@@ -921,6 +949,15 @@ namespace GodsRhythm.Game
         /// <summary>Damage in quarter hearts with knockback away from <paramref name="from"/> (zero = none).</summary>
         /// <summary>Dev/testing only: Asa takes no damage (set by editor tooling, never saved).</summary>
         public static bool DebugInvincible;
+
+        /// <summary>Dodge invincibility for a learned move (the Tempo Dash): like a roll's, an enemy attack landing
+        /// inside it is a perfect dodge.</summary>
+        public void GrantDodgeInvincibility(float seconds)
+        {
+            if (seconds <= _dodgeTimer) return;
+            _dodgeTimer = seconds;
+            _perfectDodgedThisRoll = false;
+        }
 
         public bool TakeDamage(int quarters, Vector3 from)
         {

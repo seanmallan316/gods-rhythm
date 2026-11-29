@@ -120,35 +120,48 @@ namespace GodsRhythm.Game
                 TryLeave(player);
             }
 
-            float steer = 0f;
+            float steer = 0f, row = 0f;
             if (Occupied && !(player != null && player.InputLocked)) // no steering during cinematics (e.g. a treasure haul)
             {
                 steer = input.Move.x;
+                float push = input.Move.y;
                 if (input.SailTogglePressed)
                 {
                     if (Model.SailUp) Model.LowerSail();
-                    else { Model.RaiseSail(); GameAudio.Play(GameAudio.Sfx.SailUp, transform.position); ThirdPersonCamera.Instance?.FovKick(6f); }
+                    else RaiseSailNow();
                 }
+                // Stick / W forward sets sail; stick / S back furls it, then the oars brake and back the boat up.
+                if (push > 0.55f && _pushArmed && !Model.SailUp && Model.Speed > -0.5f) RaiseSailNow();
+                if (push < -0.55f && _pushArmed && Model.SailUp) { Model.LowerSail(); GameAudio.Play(GameAudio.Sfx.SailUp, transform.position, 0.6f, 0.8f); }
+                _pushArmed = Mathf.Abs(push) < 0.3f || _pushArmed && Mathf.Abs(push) <= 0.55f;
+                if (!Model.SailUp) row = Mathf.Clamp(push, -1f, 1f);
                 if (input.BoatHopPressed) Model.TryHop();
+                if (!_sailHinted)
+                {
+                    _sailHinted = true;
+                    HUD.ShowMessage($"Push forward (or {GameInput.SailKey}) to set sail and steer left / right. Pull back to furl the sail and row backwards.", 4.5f);
+                }
             }
 
             if (WindSystem.Instance != null)
                 Model.SetWind(WindSystem.Instance.HeadingRadians, WindSystem.Instance.strength);
 
-            Model.Step(Time.deltaTime, steer);
+            Model.Step(Time.deltaTime, steer, row);
 
             // Move across the water.
             var v = Model.Velocity;
             Vector3 pos = transform.position + new Vector3(v.X, 0f, v.Y) * Time.deltaTime;
 
             // Don't sail onto land: stop if the bow would hit something solid.
+            // (Checks the way the boat is actually moving, so backing away from a dock or beach always works.)
             Vector3 fwd = new Vector3(Mathf.Sin(Model.Heading), 0f, Mathf.Cos(Model.Heading));
+            Vector3 moveDir = Model.Speed >= 0f ? fwd : -fwd;
             Beached = false;
-            if (Model.Speed > 0.1f && Physics.Raycast(transform.position + Vector3.up * 0.4f, fwd, out RaycastHit hit,
-                    halfLength + Model.Speed * Time.deltaTime + 0.2f, landMask, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(transform))
+            if (Mathf.Abs(Model.Speed) > 0.1f && Physics.Raycast(transform.position + Vector3.up * 0.4f, moveDir, out RaycastHit hit,
+                    halfLength + Mathf.Abs(Model.Speed) * Time.deltaTime + 0.2f, landMask, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(transform))
             {
                 pos = transform.position;
-                Model.LowerSail();
+                if (Model.Speed > 0f) Model.LowerSail();
                 Beached = true;
             }
 
@@ -176,6 +189,17 @@ namespace GodsRhythm.Game
         private void LateUpdate()
         {
             PoseRider(Time.deltaTime);
+        }
+
+        private bool _pushArmed = true;
+        private static bool _sailHinted;
+
+        private void RaiseSailNow()
+        {
+            if (Model.SailUp) return;
+            Model.RaiseSail();
+            GameAudio.Play(GameAudio.Sfx.SailUp, transform.position);
+            ThirdPersonCamera.Instance?.FovKick(6f);
         }
 
         // ------------------------------------------------------------ buoyancy

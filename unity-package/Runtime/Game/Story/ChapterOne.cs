@@ -525,6 +525,7 @@ namespace GodsRhythm.Game
         {
             GameAudio.Play(GameAudio.Sfx.Restore, Vector3.zero, 0.4f, 1.4f);
             HUD.ShowMessage("Teodor: \"" + text + "\"", 2f);
+            VoiceLines.Speak(_teodor != null ? _teodor.DisplayName : "Old Teodor", text);
             RefreshLines();
         }
 
@@ -730,6 +731,8 @@ namespace GodsRhythm.Game
             _silenceRate = 0.25f;
             EndCutscene();
             _stage = Stage.RescuePip;
+            // The Hush brings the night with it: Grey Wardens only walk after dark.
+            DayNightCycle.Instance?.FastForwardTo(20.5f, 6f, 7.5f);
             if (_warden != null) _warden.enabled = true;
             if (_marigold != null) _marigold.GoHome();
             if (_teodor != null) _teodor.GoHome();
@@ -765,10 +768,15 @@ namespace GodsRhythm.Game
         private void UpdateRescue()
         {
             if (_warden != null && !_warden.enabled) _warden.enabled = true;
+            // Loaded into this stage in daylight: bring the night back (the Warden only rises after dark).
+            var cycle = DayNightCycle.Instance;
+            if (cycle != null && !GreyWarden.DarkEnough && !cycle.FastForwarding && _warden != null && _warden.Current != GreyWarden.State.Freed)
+                cycle.FastForwardTo(20.5f, 6f, 7.5f);
             if (cage != null && cage.IsShown && _cageHintAt < 0f && !PlayerFar(cage.transform.position, 16f))
             {
                 _cageHintAt = Time.unscaledTime;
                 HUD.Caption("[Pip's voice, muffled: \"Asa...? Is that you?\"]", 3.5f);
+                VoiceLines.Speak(_pip != null ? _pip.DisplayName : "Pip", "Asa...? Is that you?");
                 HUD.ShowMessage("Pip is trapped in a cage of silence. Restore the Grey Warden's song to break it!", 4f);
             }
 
@@ -1031,6 +1039,7 @@ namespace GodsRhythm.Game
                 Shot(_anchorA, new Vector3(-16f, 6f, -10f), new Vector3(-22f, 9f, 6f), 2f, 9f);
             }
             HUD.ShowMessage("The Merry Refrain sets sail for the Hush Fortress...", 5f);
+            VoiceLines.Narrate("The Merry Refrain sets sail for the Hush Fortress...");
             Vector3 from = ship != null ? ship.position : Vector3.zero;
             Vector3 to = ship != null ? from + ship.forward * 50f + Vector3.right * 70f : Vector3.zero;
             float t = 0f;
@@ -1049,6 +1058,7 @@ namespace GodsRhythm.Game
             }
             EndCutscene();
             HUD.ShowMessage("To be continued: the Hush Fortress.", 5f);
+            VoiceLines.Narrate("To be continued: the Hush Fortress.");
         }
 
         // ============================================================ talking

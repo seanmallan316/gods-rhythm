@@ -32,7 +32,40 @@ namespace GodsRhythm.Game
         public LayerMask collisionMask = ~0;
         public float collisionRadius = 0.3f;
 
+        [Header("Indoors (house interiors)")]
+        [Tooltip("Distance behind Asa inside a house. The camera may sit outside the room's walls: the walls are\n" +
+                 "one-sided, so it looks in like a doll's house (colliders marked CameraPassThrough are ignored).")]
+        public float indoorDistance = 5.2f;
+        public float indoorHeight = 1.0f;
+        public float indoorPitch = 36f;
+        public float indoorMinPitch = 12f;
+        public float indoorMaxPitch = 68f;
+
         public bool OnBoat { get; set; }
+
+        /// <summary>Inside a house interior (set by <see cref="InteriorDirector"/>).</summary>
+        public bool Indoors { get; private set; }
+
+        private float _indoorBlend;
+        private static readonly RaycastHit[] IndoorHits = new RaycastHit[16];
+
+        /// <summary>Switches the indoor framing on or off (blends over a moment).</summary>
+        public void SetIndoors(bool on) => Indoors = on;
+
+        /// <summary>
+        /// Jumps straight to the resting framing behind the target (after a teleport, e.g. through a door),
+        /// facing yawDegrees, with no glide across the gap.
+        /// </summary>
+        public void SnapBehind(float yawDegrees)
+        {
+            _yaw = yawDegrees;
+            _indoorBlend = Indoors ? 1f : 0f;
+            _pitch = Indoors ? indoorPitch : defaultPitch;
+            _lastLookTime = -10f;
+            _extraDist = 0f;
+            if (target != null) _smoothedFocus = target.position + Vector3.up * Mathf.Lerp(height, indoorHeight, _indoorBlend);
+            _currentDistance = Indoors ? indoorDistance : (OnBoat ? boatDistance : distance);
+        }
 
         private float _yaw;
         private float _pitch;
@@ -109,15 +142,23 @@ namespace GodsRhythm.Game
 
             if (!GameInput.CursorLocked && GameInput.ClickedThisFrame() && !HUD.IsMenuOpen) GameInput.LockCursor(true);
 
+            // Indoor framing blends in and out (higher, looking down into the room).
+            _indoorBlend = Mathf.MoveTowards(_indoorBlend, Indoors ? 1f : 0f, dt * 2.5f);
+            float ib = Mathf.SmoothStep(0f, 1f, _indoorBlend);
+            float pitchMin = Mathf.Lerp(minPitch, indoorMinPitch, ib);
+            float pitchMax = Mathf.Lerp(maxPitch, indoorMaxPitch, ib);
+            float restPitch = Mathf.Lerp(defaultPitch, indoorPitch, ib);
+            if (_indoorBlend > 0f) _pitch = Mathf.Clamp(_pitch, pitchMin, pitchMax);
+
             // Manual look.
             if (input.Look.sqrMagnitude > 0.0001f)
             {
                 _yaw += input.Look.x;
-                _pitch = Mathf.Clamp(_pitch + input.Look.y, minPitch, maxPitch);
+                _pitch = Mathf.Clamp(_pitch + input.Look.y, pitchMin, pitchMax);
                 _lastLookTime = Time.unscaledTime;
             }
 
-            Vector3 focus = target.position + Vector3.up * height;
+            Vector3 focus = target.position + Vector3.up * Mathf.Lerp(height, indoorHeight, ib);
             float extraDist = 0f;
 
             if (lockTarget != null)
@@ -150,20 +191,34 @@ namespace GodsRhythm.Game
                 {
                     float want = Quaternion.LookRotation(new Vector3(vel.x, 0f, vel.z).sqrMagnitude > 0.001f ? new Vector3(vel.x, 0f, vel.z) : Vector3.forward).eulerAngles.y;
                     _yaw = Mathf.MoveTowardsAngle(_yaw, want, recenterSpeed * dt * Mathf.Clamp01(speed / 5f));
-                    _pitch = Mathf.MoveTowards(_pitch, defaultPitch, 20f * dt);
+                    _pitch = Mathf.MoveTowards(_pitch, restPitch, 20f * dt);
                 }
             }
 
             _smoothedFocus = Vector3.Lerp(_smoothedFocus, focus, 1f - Mathf.Exp(-followSharpness * dt));
 
             _extraDist = Mathf.Lerp(_extraDist, extraDist, 1f - Mathf.Exp(-3f * dt));
-            float wantDist = (OnBoat ? boatDistance : distance) + _extraDist;
+            float wantDist = Mathf.Lerp(OnBoat ? boatDistance : distance, indoorDistance, ib) + _extraDist;
             var rot = Quaternion.Euler(_pitch, _yaw, 0f);
             Vector3 dir = rot * Vector3.back;
 
             // Pull in when something is between the focus and the camera.
             float hitDist = wantDist;
-            if (Physics.SphereCast(_smoothedFocus, collisionRadius, dir, out RaycastHit hit, wantDist, collisionMask, QueryTriggerInteraction.Ignore))
+            if (Indoors)
+            {
+                // Indoors the room's walls let the camera through (they are one-sided, so it sees in from
+                // outside like a doll's house); furniture still pulls it in.
+                int n = Physics.SphereCastNonAlloc(_smoothedFocus, collisionRadius, dir, IndoorHits, wantDist, collisionMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    var h = IndoorHits[i];
+                    if (h.collider == null || h.transform.IsChildOf(target)) continue;
+                    if (h.collider.GetComponent<CameraPassThrough>() != null) continue;
+                    if (h.distance <= 0f) continue; // started inside it
+                    hitDist = Mathf.Min(hitDist, Mathf.Max(0.8f, h.distance - 0.1f));
+                }
+            }
+            else if (Physics.SphereCast(_smoothedFocus, collisionRadius, dir, out RaycastHit hit, wantDist, collisionMask, QueryTriggerInteraction.Ignore))
             {
                 if (!hit.transform.IsChildOf(target)) hitDist = Mathf.Max(0.8f, hit.distance - 0.1f);
             }

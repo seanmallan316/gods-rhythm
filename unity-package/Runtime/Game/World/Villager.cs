@@ -313,7 +313,7 @@ namespace GodsRhythm.Game
                 float hop = Mathf.Abs(Mathf.Sin(_walkPhase)) * stepBounce * _walkBlend;
                 float waddle = Mathf.Sin(_walkPhase) * 6f * _walkBlend;
                 // While their words type out they bounce a little, as if chattering.
-                float chatter = talking && DialogueBox.IsTyping ? Mathf.Abs(Mathf.Sin(Time.unscaledTime * 14f)) * 0.035f : 0f;
+                float chatter = talking && DialogueBox.IsSpeaking ? Mathf.Abs(Mathf.Sin(Time.unscaledTime * 14f)) * 0.035f * (DialogueBox.IsVoiced ? 0.4f + 0.6f * DialogueBox.VoiceLevel : 1f) : 0f;
                 float sway = Mathf.Sin(t * 0.6f) * 1.5f * (1f - _walkBlend);
 
                 body.localPosition = _bodyPos + new Vector3(0f, hop + chatter, 0f);
@@ -362,9 +362,11 @@ namespace GodsRhythm.Game
         /// and the brows bob along, then everything settles back when the text has finished.</summary>
         private void AnimateTalk(float dt, bool talking)
         {
-            bool typing = talking && DialogueBox.IsTyping;
+            bool typing = talking && DialogueBox.IsSpeaking;
             float now = Time.unscaledTime;
-            if (typing && now >= _nextSyllable)
+            // A recorded voice drives the mouth by its loudness; otherwise syllables flap while the text types.
+            if (typing && DialogueBox.IsVoiced) _syllable = DialogueBox.VoiceLevel;
+            else if (typing && now >= _nextSyllable)
             {
                 // A new syllable: mostly open, now and then a small one or a closed beat.
                 float r = Random.value;

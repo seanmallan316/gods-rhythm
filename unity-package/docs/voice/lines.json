@@ -1,0 +1,1422 @@
+[
+    {
+        "speaker":  "Narrator",
+        "text":  "Listen... Long ago, every heart on this island held a song.",
+        "key":  "narrator_7adaed3b",
+        "direction":  "Hushed, intimate opening of a fairy tale; slow, warm, a held breath after \"Listen\".",
+        "tagged":  "[softly] Listen... [pause] Long ago, every heart on this island held a song.",
+        "tier":  1,
+        "context":  "intro 1/6",
+        "chars":  76
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "The wind, the waves and the people kept one rhythm, and the island shone with colour.",
+        "key":  "narrator_947beb20",
+        "direction":  "Warm, lilting, a little wonder; let \"shone with colour\" glow.",
+        "tagged":  "[warmly] The wind, the waves and the people kept one rhythm, and the island shone with colour.",
+        "tier":  1,
+        "context":  "intro 2/6",
+        "chars":  94
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "Then a silence came in from the sea.",
+        "key":  "narrator_2a5b01b9",
+        "direction":  "Darker turn; lower, slower, ominous.",
+        "tagged":  "[ominous] [slowly] Then a silence came in from the sea.",
+        "tier":  1,
+        "context":  "intro 3/6",
+        "chars":  55
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "It swallowed every song. The colour drained away, and the people stood still and grey.",
+        "key":  "narrator_fa55b252",
+        "direction":  "Sorrowful, heavy, measured; trail off on \"grey\".",
+        "tagged":  "[sadly] It swallowed every song. The colour drained away... and the people stood still and grey.",
+        "tier":  1,
+        "context":  "intro 4/6",
+        "chars":  96
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "But one song is left. Wake up, Asa. The Helix still hums in your hands.",
+        "key":  "narrator_0a7da3a2",
+        "direction":  "Hope rising; \"Wake up, Asa\" tender but urgent.",
+        "tagged":  "[hopeful] But one song is left. [softly] Wake up, Asa. The Helix still hums in your hands.",
+        "tier":  1,
+        "context":  "intro 5/6",
+        "chars":  90
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "Come and find me, the Singing Stone. Answer my song, and bring the music home.",
+        "key":  "narrator_6558d395",
+        "direction":  "The Stone itself calling; resolute, inviting, a gentle swell to the end.",
+        "tagged":  "[warmly] Come and find me, the Singing Stone. [determined] Answer my song, and bring the music home.",
+        "tier":  1,
+        "context":  "intro 6/6",
+        "chars":  100
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "And so the silence broke... not with a battle cry, but with a song.",
+        "key":  "narrator_c27ab44c",
+        "direction":  "Epilogue; quiet triumph, smile in the voice, pause before \"not\".",
+        "tagged":  "[softly] And so the silence broke... [pause] not with a battle cry, but with a song.",
+        "tier":  1,
+        "context":  "ending 1/3",
+        "chars":  84
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "The wind remembered its rhythm. The waves remembered their voices. And every heart on the island began to sing again.",
+        "key":  "narrator_674fec34",
+        "direction":  "Building, joyful, cinematic swell to \"sing again\".",
+        "tagged":  "[warmly] The wind remembered its rhythm. The waves remembered their voices. [joyful] And every heart on the island began to sing again.",
+        "tier":  1,
+        "context":  "ending 2/3",
+        "chars":  135
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "But the sea is wide. And somewhere beyond the horizon, other songs are still waiting to be found.",
+        "key":  "narrator_5deeb181",
+        "direction":  "Sequel hook; hushed mystery, slow, leave it hanging.",
+        "tagged":  "[mysteriously] But the sea is wide. [pause] And somewhere beyond the horizon, other songs are still waiting to be found.",
+        "tier":  1,
+        "context":  "ending 3/3",
+        "chars":  120
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "The Merry Refrain sets sail for the Hush Fortress...",
+        "key":  "narrator_6bb186e8",
+        "direction":  "Adventure begins; bold, a little foreboding.",
+        "tagged":  "[dramatically] The Merry Refrain sets sail for the Hush Fortress...",
+        "tier":  1,
+        "context":  "sail-off fallback",
+        "chars":  67
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "To be continued: the Hush Fortress.",
+        "key":  "narrator_89edc889",
+        "direction":  "Trailer-style sign-off; confident, a beat before the name.",
+        "tagged":  "To be continued... [pause] the Hush Fortress.",
+        "tier":  1,
+        "context":  "to be continued",
+        "chars":  45
+    },
+    {
+        "speaker":  "Narrator",
+        "text":  "The Silent Organ... the Maestro's lair. Its pipes breathe out the stolen songs as grey silence.",
+        "key":  "narrator_4a18f884",
+        "direction":  "Dread; low, slow, almost whispered at \"lair\".",
+        "tagged":  "[ominous] The Silent Organ... [whispers] the Maestro's lair. [slowly] Its pipes breathe out the stolen songs as grey silence.",
+        "tier":  1,
+        "context":  "Silent Organ approach",
+        "chars":  125
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Asa! There you are, sleepyhead. Did you hear it last night? Not a whisper. Even the gulls held their tongues.",
+        "key":  "marigold_7714a18e",
+        "direction":  "Warm, fussing, chatty; a worried edge under the cheer.",
+        "tagged":  "[warmly] Asa! There you are, sleepyhead. [worried] Did you hear it last night? Not a whisper. Even the gulls held their tongues.",
+        "tier":  1,
+        "context":  "morning, first talk",
+        "chars":  128
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "And now my dough won't rise. It needs a pinch of sea-salt and a song, and I'm out of both.",
+        "key":  "marigold_7797e920",
+        "direction":  "Rueful, comic exasperation.",
+        "tagged":  "[sighs] And now my dough won't rise. It needs a pinch of sea-salt and a song, and I'm out of both.",
+        "tier":  1,
+        "context":  "morning, first talk",
+        "chars":  98
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Be a dear and fetch me three pots of sea-salt from the crates by the east dock? Three, mind. I'll have something warm for you.",
+        "key":  "marigold_45461266",
+        "direction":  "Coaxing, motherly; mock-stern on \"Three, mind\".",
+        "tagged":  "Be a dear and fetch me three pots of sea-salt from the crates by the east dock? Three, mind. [warmly] I'll have something warm for you.",
+        "tier":  1,
+        "context":  "morning, first talk",
+        "chars":  135
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Oh, you angel! Three pots, and not a grain spilled.",
+        "key":  "marigold_a17b6a2e",
+        "direction":  "Delighted, bubbly.",
+        "tagged":  "[delighted] Oh, you angel! Three pots, and not a grain spilled.",
+        "tier":  1,
+        "context":  "salt delivered",
+        "chars":  63
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Here - a warm roll for the road. Heroes run on bread, you know.",
+        "key":  "marigold_70b7f545",
+        "direction":  "Fond, matter-of-fact wisdom.",
+        "tagged":  "[warmly] Here - a warm roll for the road. Heroes run on bread, you know.",
+        "tier":  1,
+        "context":  "salt delivered",
+        "chars":  72
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Off you go, dear. And see if old Teodor's found that net of his - he's been grumbling all morning.",
+        "key":  "marigold_2f16c803",
+        "direction":  "Gossipy, amused.",
+        "tagged":  "Off you go, dear. [chuckles] And see if old Teodor's found that net of his - he's been grumbling all morning.",
+        "tier":  1,
+        "context":  "after errand",
+        "chars":  109
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Teodor's out at his training ground. Mind he doesn't make you do push-ups.",
+        "key":  "marigold_172d09c8",
+        "direction":  "Teasing.",
+        "tagged":  "Teodor's out at his training ground. [teasing] Mind he doesn't make you do push-ups.",
+        "tier":  1,
+        "context":  "training stage",
+        "chars":  84
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Pip's been up that tower since sunrise. Tell him to come down for a roll, would you?",
+        "key":  "marigold_642ec5e0",
+        "direction":  "Affectionate, mildly exasperated.",
+        "tagged":  "Pip's been up that tower since sunrise. Tell him to come down for a roll, would you?",
+        "tier":  1,
+        "context":  "lookout stage",
+        "chars":  84
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Please, Asa... bring our Pip home. I'll keep the oven warm.",
+        "key":  "marigold_f9024909",
+        "direction":  "Tearful, brave, quiet.",
+        "tagged":  "[trembling voice] Please, Asa... bring our Pip home. [softly] I'll keep the oven warm.",
+        "tier":  1,
+        "context":  "rescue stage",
+        "chars":  86
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Sailors! Singing ones! I've not heard a shanty since I was a girl.",
+        "key":  "marigold_3635cfe1",
+        "direction":  "Giddy, nostalgic joy.",
+        "tagged":  "[excited] Sailors! Singing ones! [laughs softly] I've not heard a shanty since I was a girl.",
+        "tier":  1,
+        "context":  "sailors stage",
+        "chars":  92
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Bring them up for bread before you go, dear. Singers are always hungry.",
+        "key":  "marigold_89c3c258",
+        "direction":  "Warm, knowing.",
+        "tagged":  "Bring them up for bread before you go, dear. Singers are always hungry.",
+        "tier":  1,
+        "context":  "sailors stage",
+        "chars":  71
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Pip! Oh, mercy, mercy - they've carried him off north!",
+        "key":  "marigold_629bd27e",
+        "direction":  "Panic, near tears, shouted.",
+        "tagged":  "[shouting] Pip! [crying] Oh, mercy, mercy - they've carried him off north!",
+        "tier":  1,
+        "context":  "abduction cutscene",
+        "chars":  74
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Morning, Asa. You've a look on you like you slept on a pinecone.",
+        "key":  "old_teodor_f1155278",
+        "direction":  "Gruff, dry humour, kind underneath.",
+        "tagged":  "[gruffly] Morning, Asa. [chuckles] You've a look on you like you slept on a pinecone.",
+        "tier":  1,
+        "context":  "morning, first talk",
+        "chars":  85
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "My net! Not a knot out of place. You've sharp eyes, Asa.",
+        "key":  "old_teodor_842ef2b3",
+        "direction":  "Gruff delight, proud.",
+        "tagged":  "[pleased] My net! Not a knot out of place. You've sharp eyes, Asa.",
+        "tier":  1,
+        "context":  "net returned",
+        "chars":  66
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Tell you what. When you've helped the others, come and find me. Time you learned to swing that staff properly.",
+        "key":  "old_teodor_94ba3756",
+        "direction":  "Conspiratorial mentor; a promise.",
+        "tagged":  "Tell you what. When you've helped the others, come and find me. Time you learned to swing that staff properly.",
+        "tier":  1,
+        "context":  "net returned",
+        "chars":  110
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "See to the others first, then come and find me. We've training to do.",
+        "key":  "old_teodor_04a72ba2",
+        "direction":  "Patient, firm.",
+        "tagged":  "See to the others first, then come and find me. We've training to do.",
+        "tier":  1,
+        "context":  "after errand",
+        "chars":  69
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "There you are! Come into the ring, Asa.",
+        "key":  "old_teodor_46f3e393",
+        "direction":  "Hearty call across a field.",
+        "tagged":  "[calling out] There you are! Come into the ring, Asa.",
+        "tier":  1,
+        "context":  "training, before intro",
+        "chars":  53
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "There you are. Welcome to my old training ground. Built it with my own two hands, back when they were younger hands.",
+        "key":  "old_teodor_0af00049",
+        "direction":  "Proud, nostalgic, a wry chuckle at the end.",
+        "tagged":  "There you are. Welcome to my old training ground. Built it with my own two hands... [chuckles] back when they were younger hands.",
+        "tier":  1,
+        "context":  "training intro",
+        "chars":  129
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "That staff you've carried since you were knee-high? It was mine, once. Carved from driftwood the year the Singing Stone first hummed.",
+        "key":  "old_teodor_332391d4",
+        "direction":  "Softer, reverent memory.",
+        "tagged":  "[softly] That staff you've carried since you were knee-high? It was mine, once. Carved from driftwood the year the Singing Stone first hummed.",
+        "tier":  1,
+        "context":  "training intro",
+        "chars":  142
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "A staff's not for hurting, Asa. It's for keeping time. Let's see if you can keep it.",
+        "key":  "old_teodor_e26ecdea",
+        "direction":  "Wise mentor line; slow, weighty, then a challenge.",
+        "tagged":  "[slowly] A staff's not for hurting, Asa. It's for keeping time. [encouraging] Let's see if you can keep it.",
+        "tier":  1,
+        "context":  "training intro",
+        "chars":  107
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Swing on the beat and the staff bites deeper. Listen for the drum in your chest.",
+        "key":  "old_teodor_197b3d93",
+        "direction":  "Coaching, rhythmic delivery.",
+        "tagged":  "Swing on the beat and the staff bites deeper. Listen for the drum in your chest.",
+        "tier":  1,
+        "context":  "training step 1",
+        "chars":  80
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Stand in its path, by the frame. Don't flinch. A parry's just a swing with good timing.",
+        "key":  "old_teodor_ab59f0a3",
+        "direction":  "Steady, reassuring drill instructor.",
+        "tagged":  "Stand in its path, by the frame. [firmly] Don't flinch. A parry's just a swing with good timing.",
+        "tier":  1,
+        "context":  "training step 2",
+        "chars":  96
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Let it go on the beat and it'll sing. Give that totem a proper whirl.",
+        "key":  "old_teodor_8a336431",
+        "direction":  "Encouraging, playful.",
+        "tagged":  "Let it go on the beat and it'll sing. Give that totem a proper whirl.",
+        "tier":  1,
+        "context":  "training step 3",
+        "chars":  69
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Ha! That's the rhythm.",
+        "key":  "old_teodor_cf3a366d",
+        "direction":  "Short delighted bark.",
+        "tagged":  "[laughs] Ha! That's the rhythm.",
+        "tier":  1,
+        "context":  "training praise (HUD)",
+        "chars":  31
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Now THAT'S a parry.",
+        "key":  "old_teodor_956b3703",
+        "direction":  "Impressed, emphatic.",
+        "tagged":  "[impressed] Now THAT'S a parry.",
+        "tier":  1,
+        "context":  "training praise (HUD)",
+        "chars":  31
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Ha! Now that's how my old staff used to sound.",
+        "key":  "old_teodor_f2ddc694",
+        "direction":  "Joyful, moved.",
+        "tagged":  "[laughs] Ha! Now that's how my old staff used to sound.",
+        "tier":  1,
+        "context":  "staff ceremony",
+        "chars":  55
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "It's yours, Asa. Properly yours, from today. Teodor's staff, keeper of the island's time.",
+        "key":  "old_teodor_d12ebf12",
+        "direction":  "Ceremonial, emotional, slow.",
+        "tagged":  "[emotional] It's yours, Asa. Properly yours, from today. [slowly] Teodor's staff, keeper of the island's time.",
+        "tier":  1,
+        "context":  "staff ceremony",
+        "chars":  110
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Now go and tell Pip, before he bursts. He's been up that tower all morning, watching the sea.",
+        "key":  "old_teodor_464d9cd5",
+        "direction":  "Back to gruff warmth, amused.",
+        "tagged":  "[chuckles] Now go and tell Pip, before he bursts. He's been up that tower all morning, watching the sea.",
+        "tier":  1,
+        "context":  "staff ceremony",
+        "chars":  104
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Go on, Pip's waiting for you up the tower. That boy's got more bounce than a herring in a bucket.",
+        "key":  "old_teodor_277fa5ae",
+        "direction":  "Fond grumble.",
+        "tagged":  "Go on, Pip's waiting for you up the tower. That boy's got more bounce than a herring in a bucket.",
+        "tier":  1,
+        "context":  "lookout stage",
+        "chars":  97
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Bring him home, Asa. The north woods, past the meadow.",
+        "key":  "old_teodor_99caa9ff",
+        "direction":  "Grave, quiet plea.",
+        "tagged":  "[quietly] Bring him home, Asa. The north woods, past the meadow.",
+        "tier":  1,
+        "context":  "rescue stage",
+        "chars":  64
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Sailors at my dock, singing like the old days. A singing ship's a lucky ship, Asa.",
+        "key":  "old_teodor_6aedb2d9",
+        "direction":  "Wistful, cheered.",
+        "tagged":  "Sailors at my dock, singing like the old days. [warmly] A singing ship's a lucky ship, Asa.",
+        "tier":  1,
+        "context":  "sailors stage",
+        "chars":  91
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "If they're heading where I think they're heading... you take that staff with you.",
+        "key":  "old_teodor_36c0531e",
+        "direction":  "Serious, protective.",
+        "tagged":  "[seriously] If they're heading where I think they're heading... you take that staff with you.",
+        "tier":  1,
+        "context":  "sailors stage",
+        "chars":  93
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "The north woods... where the grey thing kneels.",
+        "key":  "old_teodor_f2619f18",
+        "direction":  "Shaken, low, dread.",
+        "tagged":  "[shaken] The north woods... where the grey thing kneels.",
+        "tier":  1,
+        "context":  "abduction cutscene",
+        "chars":  56
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "My old legs won't get me there in time. Asa - you've the staff. Bring my grandson home.",
+        "key":  "old_teodor_90cdcedb",
+        "direction":  "Desperate, breaking, then resolute.",
+        "tagged":  "[desperate] My old legs won't get me there in time. [pause] Asa - you've the staff. [firmly] Bring my grandson home.",
+        "tier":  1,
+        "context":  "abduction cutscene",
+        "chars":  116
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Asa! Asa! You're awake! I've been awake for HOURS.",
+        "key":  "pip_e596483e",
+        "direction":  "Bouncing-off-the-walls excited kid.",
+        "tagged":  "[excited] Asa! Asa! You're awake! I've been awake for HOURS.",
+        "tier":  1,
+        "context":  "morning, first talk",
+        "chars":  60
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Come up the lookout tower with me! You can see the whole sea from the top, and I found a gull feather up there. It's mine now.",
+        "key":  "pip_454dff7e",
+        "direction":  "Breathless enthusiasm, possessive on the last bit.",
+        "tagged":  "Come up the lookout tower with me! You can see the whole sea from the top, and I found a gull feather up there. [proudly] It's mine now.",
+        "tier":  1,
+        "context":  "morning, first talk",
+        "chars":  136
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Race you! Climb the ladder - I'll be at the top!",
+        "key":  "pip_b5ffaf3a",
+        "direction":  "Cheeky challenge, running off.",
+        "tagged":  "[mischievously] Race you! Climb the ladder - I'll be at the top!",
+        "tier":  1,
+        "context":  "morning, first talk",
+        "chars":  64
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Come on, slowpoke! Climb the ladder!",
+        "key":  "pip_0a6b79d0",
+        "direction":  "Teasing, shouting down.",
+        "tagged":  "[shouting] Come on, slowpoke! Climb the ladder!",
+        "tier":  1,
+        "context":  "tower errand",
+        "chars":  47
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "I'm keeping watch. Nothing gets past Lookout Pip!",
+        "key":  "pip_0674c623",
+        "direction":  "Puffed-up importance.",
+        "tagged":  "[proudly] I'm keeping watch. Nothing gets past Lookout Pip!",
+        "tier":  1,
+        "context":  "after tower",
+        "chars":  59
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "You made it! Took you long enough. Look - you can see the WHOLE island from up here!",
+        "key":  "pip_92d50c8e",
+        "direction":  "Triumphant, awed.",
+        "tagged":  "[excited] You made it! Took you long enough. Look - you can see the WHOLE island from up here!",
+        "tier":  1,
+        "context":  "tower top",
+        "chars":  94
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "That's Grandpa's training ground, where he smacks straw men with a stick. And way up north, the dark woods. Mum says never go there.",
+        "key":  "pip_3fc9e6e2",
+        "direction":  "Tour guide, then a spooky whisper.",
+        "tagged":  "That's Grandpa's training ground, where he smacks straw men with a stick. [whispers] And way up north, the dark woods. Mum says never go there.",
+        "tier":  1,
+        "context":  "tower top",
+        "chars":  143
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "The sea looks funny today, though. All flat and quiet. Like it's holding its breath.",
+        "key":  "pip_78cbdd89",
+        "direction":  "Uneasy, curious, quieter.",
+        "tagged":  "[curious] The sea looks funny today, though. All flat and quiet. [softly] Like it's holding its breath.",
+        "tier":  1,
+        "context":  "tower top",
+        "chars":  103
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Here. This gull feather's for you. ...No, wait, I'm keeping it. You can look at it.",
+        "key":  "pip_c20d2271",
+        "direction":  "Generous, then changes his mind; comic timing.",
+        "tagged":  "Here. This gull feather's for you. [pause] ...No, wait, I'm keeping it. [giggles] You can look at it.",
+        "tier":  1,
+        "context":  "tower top",
+        "chars":  101
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Grandpa's waiting at the training ground! Whack a dummy for me!",
+        "key":  "pip_5c509810",
+        "direction":  "Cheering.",
+        "tagged":  "[excited] Grandpa's waiting at the training ground! Whack a dummy for me!",
+        "tier":  1,
+        "context":  "training stage",
+        "chars":  73
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Asa! Come up here, quick! Something's wrong with the sea!",
+        "key":  "pip_e282b8c6",
+        "direction":  "Alarmed, calling down.",
+        "tagged":  "[shouting] Asa! Come up here, quick! [nervous] Something's wrong with the sea!",
+        "tier":  1,
+        "context":  "lookout stage",
+        "chars":  78
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Asa! Up here, quick! Look at the sea - it's gone all flat and grey...",
+        "key":  "pip_4cc1fa4f",
+        "direction":  "Scared, urgent.",
+        "tagged":  "[nervous] Asa! Up here, quick! Look at the sea - it's gone all flat and grey...",
+        "tier":  1,
+        "context":  "abduction cutscene",
+        "chars":  79
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "And it's getting quieter. Can you hear it? It's like everything's holding its breath.",
+        "key":  "pip_faa69783",
+        "direction":  "Frightened whisper.",
+        "tagged":  "[whispers] And it's getting quieter. Can you hear it? It's like everything's holding its breath.",
+        "tier":  1,
+        "context":  "abduction cutscene",
+        "chars":  96
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "ASAAA! HELP! Let go of me! LET GO!",
+        "key":  "pip_22c8e870",
+        "direction":  "Terrified screaming, struggling.",
+        "tagged":  "[screaming] ASAAA! HELP! Let go of me! LET GO!",
+        "tier":  1,
+        "context":  "abduction cutscene",
+        "chars":  46
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Asa...? Is that you?",
+        "key":  "pip_287e51d6",
+        "direction":  "Muffled, faint, from inside the cage; hopeful.",
+        "tagged":  "[muffled] [weakly] Asa...? Is that you?",
+        "tier":  1,
+        "context":  "caged, muffled (caption)",
+        "chars":  39
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Asa! You came! I knew you'd come. I mean, I hoped. I mostly knew.",
+        "key":  "pip_3b73ffe2",
+        "direction":  "Relief, joy, babbling.",
+        "tagged":  "[relieved] Asa! You came! I knew you'd come. [pause] I mean, I hoped. I mostly knew.",
+        "tier":  1,
+        "context":  "reunion",
+        "chars":  84
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "It was so quiet in there. Like being inside a held breath, forever.",
+        "key":  "pip_b92f22a3",
+        "direction":  "Haunted, small voice.",
+        "tagged":  "[softly] It was so quiet in there. Like being inside a held breath, forever.",
+        "tier":  1,
+        "context":  "reunion",
+        "chars":  76
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "The wisps kept whispering about a fortress... a Hush Fortress, out past the sea stacks. They said they were taking the songs there.",
+        "key":  "pip_ff1df073",
+        "direction":  "Conspiratorial, important news.",
+        "tagged":  "[whispers] The wisps kept whispering about a fortress... a Hush Fortress, out past the sea stacks. They said they were taking the songs there.",
+        "tier":  1,
+        "context":  "reunion",
+        "chars":  142
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "And they took mine, Asa. I tried to hum just now and... nothing. Not one note.",
+        "key":  "pip_3257651c",
+        "direction":  "Heartbroken, trying not to cry.",
+        "tagged":  "[sad] And they took mine, Asa. I tried to hum just now and... [trembling voice] nothing. Not one note.",
+        "tier":  1,
+        "context":  "reunion",
+        "chars":  102
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "...Wait. Do you hear that? Singing! Real singing! It's coming from the east dock!",
+        "key":  "pip_7ef8363e",
+        "direction":  "Sudden hope, rising to excitement.",
+        "tagged":  "...Wait. [curious] Do you hear that? [excited] Singing! Real singing! It's coming from the east dock!",
+        "tier":  1,
+        "context":  "reunion",
+        "chars":  101
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "I can't hum anymore, Asa. I try, and nothing comes out. Like my song fell out of my pocket.",
+        "key":  "pip_528357a0",
+        "direction":  "Quiet sadness.",
+        "tagged":  "[sad] I can't hum anymore, Asa. I try, and nothing comes out. Like my song fell out of my pocket.",
+        "tier":  1,
+        "context":  "sailors stage",
+        "chars":  97
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "The sailors know where songs go. Go and talk to them! I'll keep watch. From the ground. Mostly.",
+        "key":  "pip_c83647b4",
+        "direction":  "Brave face, comic hedge at the end.",
+        "tagged":  "The sailors know where songs go. Go and talk to them! I'll keep watch. [pause] From the ground. Mostly.",
+        "tier":  1,
+        "context":  "sailors stage",
+        "chars":  103
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "Ahoy! Give us a moment, friend - it's rude to stop a shanty halfway.",
+        "key":  "captain_isolde_brine_dcc0c116",
+        "direction":  "Bold, cheerful, mid-song.",
+        "tagged":  "[cheerfully] Ahoy! Give us a moment, friend - it's rude to stop a shanty halfway.",
+        "tier":  1,
+        "context":  "before meeting",
+        "chars":  81
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "Ahoy, the island! Well now. A youngster with a staff, and an island that's lost its voice. We heard your Warden sing clear across the water.",
+        "key":  "captain_isolde_brine_c35482f4",
+        "direction":  "Commanding, salty, appraising; big entrance.",
+        "tagged":  "[booming] Ahoy, the island! [amused] Well now. A youngster with a staff, and an island that's lost its voice. We heard your Warden sing clear across the water.",
+        "tier":  1,
+        "context":  "meet the crew",
+        "chars":  159
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "Captain Isolde Brine, of the good ship Merry Refrain. We're the Tidecallers. We sail where the songs have gone quiet, and we sing them back, one shanty at a time.",
+        "key":  "captain_isolde_brine_767a237a",
+        "direction":  "Proud introduction, a flourish.",
+        "tagged":  "[proudly] Captain Isolde Brine, of the good ship Merry Refrain. We're the Tidecallers. We sail where the songs have gone quiet, and we sing them back, one shanty at a time.",
+        "tier":  1,
+        "context":  "meet the crew",
+        "chars":  172
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "This silence of yours isn't weather, friend. It rolls out of the Hush Fortress - a grey keep far out at sea, where no gull dares fly.",
+        "key":  "captain_isolde_brine_0bda025e",
+        "direction":  "Grave, storyteller at the rail.",
+        "tagged":  "[seriously] This silence of yours isn't weather, friend. It rolls out of the Hush Fortress - a grey keep far out at sea, where no gull dares fly.",
+        "tier":  1,
+        "context":  "meet the crew",
+        "chars":  145
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "Those wisps were carrying songs there. Your Pip's song was torn clean out of him and taken to that keep. He'll not hum a note till it's brought home.",
+        "key":  "captain_isolde_brine_ccb83ccc",
+        "direction":  "Hard truth, controlled anger.",
+        "tagged":  "Those wisps were carrying songs there. [angry] Your Pip's song was torn clean out of him and taken to that keep. He'll not hum a note till it's brought home.",
+        "tier":  1,
+        "context":  "meet the crew",
+        "chars":  157
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "The Refrain sails on the evening tide. Come with us, Asa, and bring that staff. Talk to me when you're ready to cast off.",
+        "key":  "captain_isolde_brine_8ac6e68c",
+        "direction":  "Rallying invitation, warm command.",
+        "tagged":  "[determined] The Refrain sails on the evening tide. Come with us, Asa, and bring that staff. Talk to me when you're ready to cast off.",
+        "tier":  1,
+        "context":  "meet the crew",
+        "chars":  134
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "The Merry Refrain is ready when you are. Say the word and we cast off for the Hush Fortress.",
+        "key":  "captain_isolde_brine_7686ba99",
+        "direction":  "Steady, ready.",
+        "tagged":  "The Merry Refrain is ready when you are. Say the word and we cast off for the Hush Fortress.",
+        "tier":  1,
+        "context":  "set sail",
+        "chars":  92
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "All aboard, then! Hold fast to that staff, Asa - and sing if you're scared. Works for us.",
+        "key":  "captain_isolde_brine_8279b6bd",
+        "direction":  "Rousing shout, then a wink.",
+        "tagged":  "[shouting] All aboard, then! Hold fast to that staff, Asa - [warmly] and sing if you're scared. Works for us.",
+        "tier":  1,
+        "context":  "set sail",
+        "chars":  109
+    },
+    {
+        "speaker":  "Captain Isolde Brine",
+        "text":  "Steady as she goes, Asa.",
+        "key":  "captain_isolde_brine_843ea410",
+        "direction":  "Calm captain at the helm.",
+        "tagged":  "[calmly] Steady as she goes, Asa.",
+        "tier":  1,
+        "context":  "after departure",
+        "chars":  33
+    },
+    {
+        "speaker":  "Bosun Tamsin",
+        "text":  "Heave and ho, and a song to go! ...Sorry. Habit. We sing everything aboard the Refrain. Breakfast. Bedtime. Arguments.",
+        "key":  "bosun_tamsin_8e637de8",
+        "direction":  "Belts the first bit (sung), then sheepish, deadpan list.",
+        "tagged":  "[singing] Heave and ho, and a song to go! [clears throat] ...Sorry. Habit. We sing everything aboard the Refrain. Breakfast. Bedtime. Arguments.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  144
+    },
+    {
+        "speaker":  "Bosun Tamsin",
+        "text":  "I'm Tamsin, bosun. I keep the beat for the crew on this old drum. Lose the beat at sea and you lose your way - that's what the Captain says.",
+        "key":  "bosun_tamsin_66ed2e2d",
+        "direction":  "Hearty, rhythmic, sincere.",
+        "tagged":  "I'm Tamsin, bosun. I keep the beat for the crew on this old drum. Lose the beat at sea and you lose your way - that's what the Captain says.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  140
+    },
+    {
+        "speaker":  "Wick",
+        "text":  "Wick. Lookout. I've had my glass on that fortress three nights running.",
+        "key":  "wick_438590dc",
+        "direction":  "Laconic, clipped, tired eyes.",
+        "tagged":  "[flatly] Wick. Lookout. I've had my glass on that fortress three nights running.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  80
+    },
+    {
+        "speaker":  "Wick",
+        "text":  "Grey walls, no windows, and not a single sound coming out. Even the waves go quiet round it. Gives me the shivers.",
+        "key":  "wick_56bce9a3",
+        "direction":  "Low, spooked.",
+        "tagged":  "[quietly] Grey walls, no windows, and not a single sound coming out. Even the waves go quiet round it. [nervous] Gives me the shivers.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  134
+    },
+    {
+        "speaker":  "Oyo",
+        "text":  "Ooh, is that a Helix? The twisty singing one? Can you play it? Play something!",
+        "key":  "oyo_e0fc2db9",
+        "direction":  "Hyper, delighted, fast.",
+        "tagged":  "[excited] Ooh, is that a Helix? The twisty singing one? Can you play it? Play something!",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  88
+    },
+    {
+        "speaker":  "Oyo",
+        "text":  "When this is all over you're joining our band. I've decided. I'm Oyo, by the way. Squeezebox. Best on the seven seas. Only one on the seven seas, but still.",
+        "key":  "oyo_aa76ada8",
+        "direction":  "Bossy-cute, proud, comic self-correction.",
+        "tagged":  "When this is all over you're joining our band. I've decided. I'm Oyo, by the way. Squeezebox. Best on the seven seas. [laughs] Only one on the seven seas, but still.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  165
+    },
+    {
+        "speaker":  "The Sea Elder",
+        "text":  "Hrrmm... a small one, carrying a Helix. Sit, sit. The tide is in no hurry, and neither am I.",
+        "key":  "the_sea_elder_e85f1ff1",
+        "direction":  "Ancient, gentle, very slow; amused rumble.",
+        "tagged":  "[slowly] Hrrmm... a small one, carrying a Helix. [warmly] Sit, sit. The tide is in no hurry, and neither am I.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  110
+    },
+    {
+        "speaker":  "The Sea Elder",
+        "text":  "Every wave is a note, child. The sea has sung since before the first island rose, and it has never sung the same song twice.",
+        "key":  "the_sea_elder_7c64e602",
+        "direction":  "Wise, lulling, like the tide.",
+        "tagged":  "[softly] Every wave is a note, child. The sea has sung since before the first island rose, and it has never sung the same song twice.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  133
+    },
+    {
+        "speaker":  "The Sea Elder",
+        "text":  "The hush has stolen the songs of the land, but listen beneath it. Down in the deep currents the old music still hums, where the silence cannot reach.",
+        "key":  "the_sea_elder_acca90c6",
+        "direction":  "Hushed secret, conspiratorial.",
+        "tagged":  "The hush has stolen the songs of the land, but listen beneath it. [whispers] Down in the deep currents the old music still hums, where the silence cannot reach.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  160
+    },
+    {
+        "speaker":  "The Sea Elder",
+        "text":  "When your own song falters, sing with the tide. The sea always answers one who truly listens.",
+        "key":  "the_sea_elder_ef0fb9a8",
+        "direction":  "Benediction; warm, final.",
+        "tagged":  "[warmly] When your own song falters, sing with the tide. The sea always answers one who truly listens.",
+        "tier":  1,
+        "context":  "talk",
+        "chars":  102
+    },
+    {
+        "speaker":  "The Song Spirit",
+        "text":  "You heard me... After so long in the silence, someone answered.",
+        "key":  "the_song_spirit_c93b76d0",
+        "direction":  "Ethereal, astonished, tearful joy, whisper-soft.",
+        "tagged":  "[whispers] You heard me... [emotional] After so long in the silence, someone answered.",
+        "tier":  1,
+        "context":  "appears at the stone",
+        "chars":  86
+    },
+    {
+        "speaker":  "The Song Spirit",
+        "text":  "I am the voice that sleeps in this stone. Every song on this island once passed through me, and the hush has stolen all but a whisper.",
+        "key":  "the_song_spirit_6adebbd4",
+        "direction":  "Dreamy, melancholy, floating.",
+        "tagged":  "[softly] I am the voice that sleeps in this stone. Every song on this island once passed through me, and the hush has stolen all but a whisper.",
+        "tier":  1,
+        "context":  "appears at the stone",
+        "chars":  143
+    },
+    {
+        "speaker":  "The Song Spirit",
+        "text":  "Carry the Helix to the singing places, Asa. Wake each one, and the island will remember its music. I will be listening.",
+        "key":  "the_song_spirit_da29d250",
+        "direction":  "Quest-giving, hopeful, luminous.",
+        "tagged":  "[hopeful] Carry the Helix to the singing places, Asa. Wake each one, and the island will remember its music. [softly] I will be listening.",
+        "tier":  1,
+        "context":  "appears at the stone",
+        "chars":  138
+    },
+    {
+        "speaker":  "The Maestro",
+        "text":  "Enjoy your little song, Helix-bearer. Every song must end... and when it does, I will conduct the silence that follows. We shall meet again.",
+        "key":  "the_maestro_86e82730",
+        "direction":  "Theatrical, silky menace, condescending; savour \"silence\".",
+        "tagged":  "[mockingly] Enjoy your little song, Helix-bearer. [menacing] Every song must end... and when it does, I will conduct the silence that follows. [whispers] We shall meet again.",
+        "tier":  1,
+        "context":  "farewell at the jar",
+        "chars":  174
+    },
+    {
+        "speaker":  "The Maestro",
+        "text":  "So the little Helix-bearer climbs my stair. Listen... do you hear it? Nothing. I gave the world that.",
+        "key":  "the_maestro_88229439",
+        "direction":  "Grand villain monologue; amused, then reverent pride in the silence.",
+        "tagged":  "[amused] So the little Helix-bearer climbs my stair. [whispers] Listen... do you hear it? [pause] Nothing. [proudly] I gave the world that.",
+        "tier":  1,
+        "context":  "boss intro",
+        "chars":  139
+    },
+    {
+        "speaker":  "The Maestro",
+        "text":  "Every song fades. Every voice cracks, every melody ends. Only silence lasts forever, so I gave the world forever.",
+        "key":  "the_maestro_7774a034",
+        "direction":  "Philosophical, building intensity, theatrical.",
+        "tagged":  "[dramatically] Every song fades. Every voice cracks, every melody ends. Only silence lasts forever... so I gave the world forever.",
+        "tier":  1,
+        "context":  "boss intro",
+        "chars":  130
+    },
+    {
+        "speaker":  "The Maestro",
+        "text":  "Your song is the last one left out there. Very well: I will conduct it to its end and make it my final note.",
+        "key":  "the_maestro_c2eb10f7",
+        "direction":  "Cold threat, crescendo to the fight.",
+        "tagged":  "[coldly] Your song is the last one left out there. Very well: [menacing] I will conduct it to its end and make it my final note.",
+        "tier":  1,
+        "context":  "boss intro",
+        "chars":  128
+    },
+    {
+        "speaker":  "The Maestro",
+        "text":  "...so that is what it sounded like.",
+        "key":  "the_maestro_ed349afa",
+        "direction":  "Broken, wondering, almost tender; barely above a whisper.",
+        "tagged":  "[whispers] [awed] ...so that is what it sounded like.",
+        "tier":  1,
+        "context":  "defeat",
+        "chars":  53
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "Be still, small singer. Do not fear the deep. I am the Moralith, and I have kept these waters since the first tide learned its song.",
+        "key":  "the_moralith_0e2314d2",
+        "direction":  "Vast, deep, slow sea dragon; calm and kind.",
+        "tagged":  "[deep voice] [slowly] Be still, small singer. Do not fear the deep. I am the Moralith, and I have kept these waters since the first tide learned its song.",
+        "tier":  1,
+        "context":  "first meeting",
+        "chars":  154
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "Beneath your boat the sea is never silent. Whales hum the low notes, the currents carry the high ones, and the coral keeps the time. These are the songs of the deep, and they remember everything.",
+        "key":  "the_moralith_98890e24",
+        "direction":  "Wonder, slow rolling cadence.",
+        "tagged":  "[slowly] Beneath your boat the sea is never silent. Whales hum the low notes, the currents carry the high ones, and the coral keeps the time. [reverently] These are the songs of the deep, and they remember everything.",
+        "tier":  1,
+        "context":  "first meeting",
+        "chars":  217
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "But the Maestro has hushed the world above. His silence spreads like ink in water, and even down here I feel the old harmonies thinning.",
+        "key":  "the_moralith_7eb8d202",
+        "direction":  "Grave, troubled.",
+        "tagged":  "[gravely] But the Maestro has hushed the world above. His silence spreads like ink in water, and even down here I feel the old harmonies thinning.",
+        "tier":  1,
+        "context":  "first meeting",
+        "chars":  146
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "So hear the oldest truth I guard: silence can cover a song, but it can never unmake one. Every heart holds a song. Even his.",
+        "key":  "the_moralith_a90d8cba",
+        "direction":  "Key theme line; weighty, a pause before \"Even his.\"",
+        "tagged":  "So hear the oldest truth I guard: silence can cover a song, but it can never unmake one. Every heart holds a song. [pause] Even his.",
+        "tier":  1,
+        "context":  "first meeting",
+        "chars":  132
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "Carry the Helix and listen before you strike. Free what the silence has taken, one heart at a time.",
+        "key":  "the_moralith_66a8fd5b",
+        "direction":  "Charge given; firm, gentle.",
+        "tagged":  "Carry the Helix and listen before you strike. Free what the silence has taken, one heart at a time.",
+        "tier":  1,
+        "context":  "first meeting",
+        "chars":  99
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "And when your courage runs low, sail out to the deep water and remember: the sea is still singing for you.",
+        "key":  "the_moralith_47c1a12c",
+        "direction":  "Tender farewell.",
+        "tagged":  "[softly] And when your courage runs low, sail out to the deep water and remember: the sea is still singing for you.",
+        "tier":  1,
+        "context":  "first meeting",
+        "chars":  115
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "You return, little singer. The deep has been humming of you.",
+        "key":  "the_moralith_4bda33f0",
+        "direction":  "Warm recognition.",
+        "tagged":  "[warmly] You return, little singer. The deep has been humming of you.",
+        "tier":  1,
+        "context":  "again A",
+        "chars":  69
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "Remember: every heart holds a song. The silence only teaches us to listen harder.",
+        "key":  "the_moralith_36bf5892",
+        "direction":  "Gentle reminder.",
+        "tagged":  "Remember: every heart holds a song. The silence only teaches us to listen harder.",
+        "tier":  1,
+        "context":  "again A",
+        "chars":  81
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "The Maestro conducts a silence, not a song. But no orchestra can play with every instrument shut away.",
+        "key":  "the_moralith_65518cd0",
+        "direction":  "Thoughtful, a hint of contempt.",
+        "tagged":  "The Maestro conducts a silence, not a song. But no orchestra can play with every instrument shut away.",
+        "tier":  1,
+        "context":  "again B",
+        "chars":  102
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "Find the hearts he has hushed and give them back their voices. That is how the silence ends.",
+        "key":  "the_moralith_2c6a5afb",
+        "direction":  "Resolute.",
+        "tagged":  "Find the hearts he has hushed and give them back their voices. [firmly] That is how the silence ends.",
+        "tier":  1,
+        "context":  "again B",
+        "chars":  101
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "Listen... can you hear it under the waves? The songs of the deep are older than the Maestro, and they will outlast him.",
+        "key":  "the_moralith_4d420943",
+        "direction":  "Hushed, then proud and certain.",
+        "tagged":  "[whispers] Listen... can you hear it under the waves? [deep voice] The songs of the deep are older than the Maestro, and they will outlast him.",
+        "tier":  1,
+        "context":  "again C",
+        "chars":  143
+    },
+    {
+        "speaker":  "The Moralith",
+        "text":  "Go on, singer. The tide is with you.",
+        "key":  "the_moralith_32c752ee",
+        "direction":  "Blessing, soft.",
+        "tagged":  "[softly] Go on, singer. The tide is with you.",
+        "tier":  1,
+        "context":  "again C",
+        "chars":  45
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Hey, Asa! Wanna know my secret? I figured it out up the tower, listening to the wind go round and round.",
+        "key":  "pip_2723ba5d",
+        "direction":  "Conspiratorial excited kid.",
+        "tagged":  "[whispers] Hey, Asa! Wanna know my secret? [excited] I figured it out up the tower, listening to the wind go round and round.",
+        "tier":  2,
+        "context":  "lesson: Echo Leap",
+        "chars":  125
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "When you jump, the air hums. Mmmmmm. Hear it? If you jump again right on the hum, you bounce off it! Like a step made of music!",
+        "key":  "pip_1dd8efcc",
+        "direction":  "Demonstrates the hum, wide-eyed wonder.",
+        "tagged":  "When you jump, the air hums. [humming] Mmmmmm. Hear it? [excited] If you jump again right on the hum, you bounce off it! Like a step made of music!",
+        "tier":  2,
+        "context":  "lesson: Echo Leap",
+        "chars":  147
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Oh, and Asa - before you dash off. You're forever tumbling about like a dropped loaf, aren't you?",
+        "key":  "marigold_bcebe9d4",
+        "direction":  "Teasing, fond.",
+        "tagged":  "Oh, and Asa - before you dash off. [teasing] You're forever tumbling about like a dropped loaf, aren't you?",
+        "tier":  2,
+        "context":  "lesson: Rolling Leap",
+        "chars":  107
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "When I was a girl I won the harbour-gap race three summers running. The trick is to roll, then spring up out of the roll before it's done.",
+        "key":  "marigold_ff2d91de",
+        "direction":  "Proud reminiscence.",
+        "tagged":  "[proudly] When I was a girl I won the harbour-gap race three summers running. The trick is to roll, then spring up out of the roll before it's done.",
+        "tier":  2,
+        "context":  "lesson: Rolling Leap",
+        "chars":  148
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Hold on, Asa. There's one thing I didn't show you in the ring.",
+        "key":  "old_teodor_781427df",
+        "direction":  "Calls her back, mentor.",
+        "tagged":  "Hold on, Asa. There's one thing I didn't show you in the ring.",
+        "tier":  2,
+        "context":  "lesson: Wall Kick",
+        "chars":  62
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "When I was your age the cliffs of this island were my training ground. A wall's only a floor that's standing up. Use it.",
+        "key":  "old_teodor_e35f66fb",
+        "direction":  "Nostalgic, folksy wisdom.",
+        "tagged":  "When I was your age the cliffs of this island were my training ground. [chuckles] A wall's only a floor that's standing up. Use it.",
+        "tier":  2,
+        "context":  "lesson: Wall Kick",
+        "chars":  131
+    },
+    {
+        "speaker":  "Bosun Tamsin",
+        "text":  "Hold up, little drummer. You've got rhythm in those feet - I saw you hop off the jetty. Want a sailor's trick?",
+        "key":  "bosun_tamsin_b524f5bc",
+        "direction":  "Jovial, conspiratorial.",
+        "tagged":  "Hold up, little drummer. You've got rhythm in those feet - I saw you hop off the jetty. Want a sailor's trick?",
+        "tier":  2,
+        "context":  "lesson: Tempo Dash",
+        "chars":  110
+    },
+    {
+        "speaker":  "Bosun Tamsin",
+        "text":  "When the deck lurches under you, you don't fall. You hit the beat and move. Ba-DUM! Quick as that.",
+        "key":  "bosun_tamsin_f2f4eec0",
+        "direction":  "Rhythmic, punchy \"Ba-DUM\".",
+        "tagged":  "When the deck lurches under you, you don't fall. You hit the beat and move. [excited] Ba-DUM! Quick as that.",
+        "tier":  2,
+        "context":  "lesson: Tempo Dash",
+        "chars":  108
+    },
+    {
+        "speaker":  "Wick",
+        "text":  "Psst. That cloak of yours. Saw it flap in the wind when you came down the dock. Good cloth, that.",
+        "key":  "wick_06686b55",
+        "direction":  "Sidelong whisper, dry.",
+        "tagged":  "[whispers] Psst. That cloak of yours. Saw it flap in the wind when you came down the dock. Good cloth, that.",
+        "tier":  2,
+        "context":  "lesson: Cloak Glide",
+        "chars":  108
+    },
+    {
+        "speaker":  "Wick",
+        "text":  "I fall out of the crow's nest twice a week. Never hurt myself once. Know why? I spread my coat and the wind catches me, soft as a gull.",
+        "key":  "wick_4a0409c6",
+        "direction":  "Deadpan confession, a touch proud.",
+        "tagged":  "[flatly] I fall out of the crow's nest twice a week. Never hurt myself once. Know why? I spread my coat and the wind catches me, soft as a gull.",
+        "tier":  2,
+        "context":  "lesson: Cloak Glide",
+        "chars":  144
+    },
+    {
+        "speaker":  "The Sea Elder",
+        "text":  "Hrrmm. And you, little one... you swim like a pebble. All splash, no current.",
+        "key":  "the_sea_elder_67ec965c",
+        "direction":  "Amused, ancient chuckle.",
+        "tagged":  "[chuckles] Hrrmm. And you, little one... you swim like a pebble. All splash, no current.",
+        "tier":  2,
+        "context":  "lesson: Tide Rush",
+        "chars":  88
+    },
+    {
+        "speaker":  "The Sea Elder",
+        "text":  "The tide does not push. It gathers... and then it rushes. Let the old sea teach your limbs its breath.",
+        "key":  "the_sea_elder_12f14679",
+        "direction":  "Slow, swelling like a wave.",
+        "tagged":  "[slowly] The tide does not push. It gathers... and then it rushes. Let the old sea teach your limbs its breath.",
+        "tier":  2,
+        "context":  "lesson: Tide Rush",
+        "chars":  111
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Ahoy, young Asa. Forty years I've fished these waters, and I've never once heard 'em go this quiet.",
+        "key":  "old_teodor_262805ec",
+        "direction":  "Gruff, uneasy.",
+        "tagged":  "Ahoy, young Asa. Forty years I've fished these waters, and I've never once heard 'em go this quiet.",
+        "tier":  3,
+        "context":  "default lines",
+        "chars":  99
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Mind, a sail's no use if the wind's against you. Play the Song of Breath on that Helix of yours - G A C, C A G - and the wind will swing round to fill her.",
+        "key":  "old_teodor_0f89a9fa",
+        "direction":  "Mentor tip; spell the notes slowly.",
+        "tagged":  "Mind, a sail's no use if the wind's against you. Play the Song of Breath on that Helix of yours - [slowly] G A C, C A G - and the wind will swing round to fill her.",
+        "tier":  3,
+        "context":  "default lines",
+        "chars":  164
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "Did you hear that? The old stone up the hill is humming again. Gave me goosebumps right through my shawl.",
+        "key":  "old_teodor_b234f04f",
+        "direction":  "Moved, amazed.",
+        "tagged":  "[amazed] Did you hear that? The old stone up the hill is humming again. Gave me goosebumps right through my shawl.",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  114
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "If a stone can remember its song, maybe the sea can too. Take the boat out, Asa. Bring an old man back a tune.",
+        "key":  "old_teodor_4c0bae6d",
+        "direction":  "Hopeful, tender.",
+        "tagged":  "If a stone can remember its song, maybe the sea can too. Take the boat out, Asa. [warmly] Bring an old man back a tune.",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  119
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "And don't forget: G A C, C A G. Wind at your back, or you're rowing with your hands.",
+        "key":  "old_teodor_a65c60b7",
+        "direction":  "Wry reminder.",
+        "tagged":  "And don't forget: G A C, C A G. [chuckles] Wind at your back, or you're rowing with your hands.",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  95
+    },
+    {
+        "speaker":  "Old Teodor",
+        "text":  "They say the Grey Warden's kneeling in the north clearing, singing like a ship's bell. Never thought I'd live to hear it.",
+        "key":  "old_teodor_8f2d79c3",
+        "direction":  "Emotional wonder.",
+        "tagged":  "They say the Grey Warden's kneeling in the north clearing, singing like a ship's bell. [emotional] Never thought I'd live to hear it.",
+        "tier":  3,
+        "context":  "after warden",
+        "chars":  133
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Asa! Asa! Did you see the wisps? Floaty grey things that spit little balls of quiet at you!",
+        "key":  "pip_b13abbac",
+        "direction":  "Excited storytelling.",
+        "tagged":  "[excited] Asa! Asa! Did you see the wisps? Floaty grey things that spit little balls of quiet at you!",
+        "tier":  3,
+        "context":  "default lines",
+        "chars":  101
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "Grandpa Teodor says the Singing Stone up the hill hums half a tune, and you have to sing the other half back. A goes with T, C goes with G. I think.",
+        "key":  "pip_95729079",
+        "direction":  "Earnest, unsure ending.",
+        "tagged":  "Grandpa Teodor says the Singing Stone up the hill hums half a tune, and you have to sing the other half back. A goes with T, C goes with G. [unsure] I think.",
+        "tier":  3,
+        "context":  "default lines",
+        "chars":  157
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "The stone sang back! I heard it all the way down here! Teach me, teach me, teach me!",
+        "key":  "pip_474b9af2",
+        "direction":  "Jumping with joy.",
+        "tagged":  "[excited] The stone sang back! I heard it all the way down here! Teach me, teach me, teach me!",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  94
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "I'm practising the wind one: G A C, C A G. My hair stands up even more when the wind sings. Teodor says it's listening.",
+        "key":  "pip_31fb471c",
+        "direction":  "Proud practice.",
+        "tagged":  "I'm practising the wind one: G A C, C A G. My hair stands up even more when the wind sings. Teodor says it's listening.",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  119
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "The wisps are still grumpy, though. Remember, hit their quiet-balls back on the beat. WHOOSH!",
+        "key":  "pip_97d69b3c",
+        "direction":  "Coaching, big WHOOSH.",
+        "tagged":  "The wisps are still grumpy, though. Remember, hit their quiet-balls back on the beat. [excited] WHOOSH!",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  103
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "You beat the big grey stone guy?! No way. NO WAY. You're the bravest person on the whole island. Except me. I'm second.",
+        "key":  "pip_637b082e",
+        "direction":  "Disbelief to hero worship, comic.",
+        "tagged":  "[gasps] You beat the big grey stone guy?! No way. NO WAY. You're the bravest person on the whole island. [pause] Except me. I'm second.",
+        "tier":  3,
+        "context":  "after warden",
+        "chars":  135
+    },
+    {
+        "speaker":  "Pip",
+        "text":  "When I grow up I'm gonna carry a Helix too. I've been practising my sword face. Grrrr! ...Was that scary?",
+        "key":  "pip_b1a0daf4",
+        "direction":  "Cute growl, then unsure.",
+        "tagged":  "When I grow up I'm gonna carry a Helix too. I've been practising my sword face. [growls] Grrrr! [pause] ...Was that scary?",
+        "tier":  3,
+        "context":  "after warden",
+        "chars":  122
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Oh, Asa, dear! Come here, let me look at you. Too thin. Always too thin.",
+        "key":  "marigold_0e1f9fa9",
+        "direction":  "Fussing.",
+        "tagged":  "[warmly] Oh, Asa, dear! Come here, let me look at you. [tutting] Too thin. Always too thin.",
+        "tier":  3,
+        "context":  "default lines",
+        "chars":  91
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "My bread won't rise since the silence came. Dough needs a song, you know. Everything does.",
+        "key":  "marigold_f0181de5",
+        "direction":  "Wistful.",
+        "tagged":  "[sighs] My bread won't rise since the silence came. Dough needs a song, you know. Everything does.",
+        "tier":  3,
+        "context":  "default lines",
+        "chars":  98
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "If you're going north past the meadow, there's something big kneeling in the clearing up there. Grey as old flour, and twice as stubborn.",
+        "key":  "marigold_8707811f",
+        "direction":  "Warning, homely simile.",
+        "tagged":  "If you're going north past the meadow, there's something big kneeling in the clearing up there. Grey as old flour, and twice as stubborn.",
+        "tier":  3,
+        "context":  "default lines",
+        "chars":  137
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "The stone's singing! And would you believe it, my loaves came up golden this morning. Golden!",
+        "key":  "marigold_e794d259",
+        "direction":  "Overjoyed.",
+        "tagged":  "[excited] The stone's singing! And would you believe it, my loaves came up golden this morning. Golden!",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  103
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Here, take a crust. No arguing. Heroes need crusts.",
+        "key":  "marigold_862e8d98",
+        "direction":  "Bossy love.",
+        "tagged":  "Here, take a crust. No arguing. Heroes need crusts.",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  51
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Now, that grey brute in the north clearing. Remember: when it sweeps, you swing. On the beat. Like kneading.",
+        "key":  "marigold_6e4d0ec3",
+        "direction":  "Firm advice.",
+        "tagged":  "Now, that grey brute in the north clearing. Remember: when it sweeps, you swing. On the beat. Like kneading.",
+        "tier":  3,
+        "context":  "after stone",
+        "chars":  108
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "The Warden's free! Oh, I could cry into my dough. I won't, mind. Salt's expensive.",
+        "key":  "marigold_06768729",
+        "direction":  "Happy tears, comic.",
+        "tagged":  "[emotional] The Warden's free! Oh, I could cry into my dough. [laughs] I won't, mind. Salt's expensive.",
+        "tier":  3,
+        "context":  "after warden",
+        "chars":  103
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Come by later, I'm baking a loaf shaped like your Helix. It's mostly a twisty roll, but don't tell anyone.",
+        "key":  "marigold_13b0bc00",
+        "direction":  "Playful secret.",
+        "tagged":  "Come by later, I'm baking a loaf shaped like your Helix. [whispers] It's mostly a twisty roll, but don't tell anyone.",
+        "tier":  3,
+        "context":  "after warden",
+        "chars":  117
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Three pots of sea-salt, dear - you've 1. They're stacked on the crates by the east dock.",
+        "key":  "marigold_a8bc493a",
+        "direction":  "Gentle reminder.",
+        "tagged":  "Three pots of sea-salt, dear - you've 1. They're stacked on the crates by the east dock.",
+        "tier":  3,
+        "context":  "salt errand, runtime count 1",
+        "chars":  88
+    },
+    {
+        "speaker":  "Marigold",
+        "text":  "Three pots of sea-salt, dear - you've 2. They're stacked on the crates by the east dock.",
+        "key":  "marigold_d37fdeb9",
+        "direction":  "Gentle reminder.",
+        "tagged":  "Three pots of sea-salt, dear - you've 2. They're stacked on the crates by the east dock.",
+        "tier":  3,
+        "context":  "salt errand, runtime count 2",
+        "chars":  88
+    }
+]

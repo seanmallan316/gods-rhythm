@@ -233,6 +233,8 @@ namespace GodsRhythm.EditorTools
             BuildSilentOrgan(gen, island.transform, m, systems);
             BuildLandmarks(gen, island.transform, m, systems);
             BuildMaestroBoss(gen, island.transform, m, systems);
+            BuildSnowWorld(gen, island.transform, m, systems);
+            BuildInteriors(gen, island.transform, m, systems); // walk-in village houses with hidden finds
             // (Debug-only invincibility lives on PlayerController.DebugInvincible; it is static, never saved.)
 
             // ---------------- Player
@@ -271,6 +273,7 @@ namespace GodsRhythm.EditorTools
             // everything exists.
             BuildOptimize(gen, island.transform, m, systems); // merge static character parts, drop tiny shadows
             BuildLighting(gen, island.transform, m, systems);
+            BuildSnowWorldLate(m); // snow / ice shading touch-ups that BuildLighting would otherwise overwrite
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings(ScenePath);
@@ -813,6 +816,7 @@ namespace GodsRhythm.EditorTools
         private static void BuildTrees(IslandGenerator gen, Transform island, Mats m, Transform parent)
         {
             var placed = new List<Vector3>();
+            TreeClimbData.Clear();
             int attempts = 0, broad = 0, pines = 0, palms = 0;
             while (attempts++ < 2600 && broad + pines + palms < 70)
             {
@@ -852,7 +856,8 @@ namespace GodsRhythm.EditorTools
             float seed = RRange(0f, 100f);
             float height = RRange(2.2f, 2.9f);
             var barkLo = new Color(0.36f, 0.24f, 0.17f); var barkHi = new Color(0.52f, 0.36f, 0.24f);
-            tree.Append(PM.Trunk(height + 0.4f, 0.3f, 0.15f, RRange(0.1f, 0.45f), seed, barkLo, barkHi), Matrix4x4.identity, Color.white);
+            float trunkBend = RRange(0.1f, 0.45f);
+            tree.Append(PM.Trunk(height + 0.4f, 0.3f, 0.15f, trunkBend, seed, barkLo, barkHi), Matrix4x4.identity, Color.white);
             var top = Jitter(new Color(0.44f, 0.72f, 0.24f), 0.35f);
             var bottom = Jitter(new Color(0.09f, 0.30f, 0.22f), 0.3f);
             int clumps = 3 + _rng.Next(3);
@@ -864,7 +869,21 @@ namespace GodsRhythm.EditorTools
                 float s = i == 0 ? RRange(1.25f, 1.5f) : RRange(0.85f, 1.15f);
                 tree.Append(PM.Blob(seed + i * 7.1f, top, bottom), Matrix4x4.TRS(c, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s), Sway(0.6f));
             }
-            PlaceTree(parent, "Tree", p, scale, tree, m.Foliage, 0.28f, height);
+            var placedTree = PlaceTree(parent, "Tree", p, scale, tree, m.Foliage, 0.28f, height);
+
+            // Climbing data (FoliageTrees copies it onto the tree's FoliageInteraction). PM.Trunk's centre line is
+            // the quadratic curve pivot -> (0, H/2, 0) -> H up + bend sideways; Asa perches on top of the
+            // central leaf clump (the highest leaves near the axis).
+            float trunkH = height + 0.4f;
+            var bendDir = new Vector3(Mathf.Cos(seed * 3.1f), 0f, Mathf.Sin(seed * 3.1f));
+            float perchY = trunkH;
+            foreach (var v in tree.V) if (v.x * v.x + v.z * v.z < 0.25f) perchY = Mathf.Max(perchY, v.y);
+            TreeClimbData[placedTree] = new TreeClimbInfo
+            {
+                Bend = Vector3.up * (trunkH * 0.5f),
+                Top = Vector3.up * trunkH + bendDir * trunkBend,
+                Perch = new Vector3(0f, perchY - 0.12f, 0f),
+            };
         }
 
         private static void BuildPine(Transform parent, Vector3 p, Mats m, float scale)
@@ -907,10 +926,27 @@ namespace GodsRhythm.EditorTools
             for (int i = 0; i < 3; i++)
                 tree.Append(PM.Blob(seed + i, new Color(0.5f, 0.34f, 0.2f), new Color(0.3f, 0.2f, 0.12f), 0.1f, 1),
                     Matrix4x4.TRS(crown + new Vector3(Mathf.Cos(i * 2.1f) * 0.2f, -0.2f, Mathf.Sin(i * 2.1f) * 0.2f), Quaternion.identity, Vector3.one * 0.16f), Sway(0.35f));
-            PlaceTree(parent, "Palm", p, scale, tree, m.FoliageThin, 0.2f, height);
+            var placedPalm = PlaceTree(parent, "Palm", p, scale, tree, m.FoliageThin, 0.2f, height);
+            // Climbing data: the trunk curves from the pivot through (0, H/2, 0) to the crown; Asa perches on
+            // the boss of frond bases.
+            TreeClimbData[placedPalm] = new TreeClimbInfo
+            {
+                Bend = Vector3.up * (height * 0.5f),
+                Top = crown,
+                Perch = crown + Vector3.up * 0.1f,
+            };
         }
 
-        private static void PlaceTree(Transform parent, string name, Vector3 p, float scale, B mesh, Material mat, float trunkRadius, float trunkHeight)
+        /// <summary>Mesh-space trunk curve and perch of a climbable tree (see FoliageInteraction.climbable).</summary>
+        private struct TreeClimbInfo
+        {
+            public Vector3 Bend, Top, Perch;
+        }
+
+        // Filled by BuildBroadleaf / BuildPalm, read by the Foliage module when it adds FoliageInteraction.
+        private static readonly Dictionary<Transform, TreeClimbInfo> TreeClimbData = new Dictionary<Transform, TreeClimbInfo>();
+
+        private static Transform PlaceTree(Transform parent, string name, Vector3 p, float scale, B mesh, Material mat, float trunkRadius, float trunkHeight)
         {
             var saved = SaveMesh(mesh.ToMesh(name), name);
             var t = MeshObj(name, parent, saved, mat, p - Vector3.up * 0.15f, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * scale);
@@ -918,6 +954,7 @@ namespace GodsRhythm.EditorTools
             col.radius = trunkRadius;
             col.height = trunkHeight;
             col.center = new Vector3(0f, trunkHeight * 0.5f, 0f);
+            return t;
         }
 
         private static void BuildRocks(IslandGenerator gen, Transform island, Mats m, Transform parent)

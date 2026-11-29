@@ -88,8 +88,9 @@ namespace GodsRhythm.Game
             _mesh.uv = uv;
             _mesh.colors = _c;
             _mesh.triangles = tris;
-            // The prints can be anywhere on the island: a big fixed bound saves recalculating it.
-            _mesh.bounds = new Bounds(Vector3.zero, new Vector3(2000f, 400f, 2000f));
+            // The prints can be anywhere in the world (the Frostcrown Isles lie over 1 km north): a big fixed
+            // bound saves recalculating it.
+            _mesh.bounds = new Bounds(Vector3.zero, new Vector3(6000f, 800f, 6000f));
             mf.sharedMesh = _mesh;
         }
 

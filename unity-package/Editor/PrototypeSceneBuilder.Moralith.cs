@@ -218,7 +218,7 @@ namespace GodsRhythm.EditorTools
             k.Hide = Mats.Toon("MoralithHide", Color.white, vertexColor: true);
             Mats.SetColor(k.Hide, "_ShadeColor", new Color(0.5f, 0.58f, 0.74f));
             Mats.SetColor(k.Hide, "_OutlineColor", new Color(0.02f, 0.07f, 0.08f));
-            Mats.SetFloat(k.Hide, "_OutlineWidth", 1.1f);
+            Mats.SetFloat(k.Hide, "_OutlineWidth", 1.0f);
             Mats.SetFloat(k.Hide, "_RimStrength", 0.3f);
             Mats.SetColor(k.Hide, "_RimColor", new Color(0.75f, 1f, 0.95f));
             Mats.SetFloat(k.Hide, "_AmbientStrength", 0.32f);
@@ -237,7 +237,7 @@ namespace GodsRhythm.EditorTools
             k.Horn = Mats.Toon("MoralithHorn", Color.white, vertexColor: true);
             Mats.SetColor(k.Horn, "_ShadeColor", new Color(0.56f, 0.5f, 0.62f));
             Mats.SetColor(k.Horn, "_OutlineColor", new Color(0.12f, 0.08f, 0.03f));
-            Mats.SetFloat(k.Horn, "_OutlineWidth", 0.9f);
+            Mats.SetFloat(k.Horn, "_OutlineWidth", 0.8f);
             Mats.SetFloat(k.Horn, "_ShadingStyle", 0.55f);
             Mats.SetFloat(k.Horn, "_Smoothness", 0.5f);
             Mats.SetColor(k.Horn, "_SpecColor", new Color(1f, 0.9f, 0.6f));
@@ -342,7 +342,7 @@ namespace GodsRhythm.EditorTools
 
             // ---- Hide: the tube with its ridged cream belly band, and rows of gold-edged armour scales
             // overlapping towards the tail over the back and flanks.
-            MoralithGrid(hide.Geo, F, inside, 360, 48, (s, th, p) => MoralithHideColour(s, th, p, plate, L, seed), hide.Track);
+            MoralithGrid(hide.Geo, F, inside, 480, 64, (s, th, p) => MoralithHideColour(s, th, p, plate, L, seed), hide.Track); // was 360 x 48 (faceted)
             MoralithScatterScales(hide.Geo, hide.Track, path, rad, F, inside, 0.5f, 0.52f, 1f, 0.02f, 0.975f, ctx.Rng, 0.12f);
             hide.Pin(0.5f);
 
@@ -350,7 +350,8 @@ namespace GodsRhythm.EditorTools
             // the tail, with a gold spike between each pair.
             Color spikeRoot = new Color(0.4f, 0.28f, 0.12f), spikeTip = new Color(0.95f, 0.85f, 0.55f);
             int k2 = 0;
-            for (float sm = 2.6f; sm < L - 5f; sm += 3.1f, k2++)
+            // Fewer, chunkier sails and spikes (4.2 m apart): a friendlier, less jagged ridge.
+            for (float sm = 2.6f; sm < L - 5f; sm += 4.2f, k2++)
             {
                 float s = sm / L;
                 float r = MoralithBodyRadius(sm);
@@ -361,7 +362,7 @@ namespace GodsRhythm.EditorTools
                 MoralithFin(fin.Geo, p - n * 0.2f, d * 0.8f + t * 0.6f, t, len, 78f, 5, ctx.Rng, 0.06f, 0.05f + 0.02f * r);
                 fin.Pin(s);
 
-                float sm2 = sm + 1.55f;
+                float sm2 = sm + 2.1f;
                 float s2 = sm2 / L;
                 float r2 = MoralithBodyRadius(sm2);
                 Vector3 p2 = F(s2, top);
@@ -369,7 +370,7 @@ namespace GodsRhythm.EditorTools
                 path.Eval(s2, out _, out var t2, out _, out var d2);
                 float sl = (0.45f + 0.38f * r2) * ((k2 & 1) == 0 ? 1f : 0.75f) * ctx.R(0.9f, 1.1f);
                 MoralithPolyTube(horn.Geo, MoralithCurve(p2 - n2 * 0.12f, (d2 * 0.75f + t2 * 0.66f).normalized, t2 * 0.22f, sl, 6),
-                    0.08f + 0.06f * r2, 0.006f, 6, spikeRoot, spikeTip, 0f, 0f, 3f, 0.05f);
+                    0.13f + 0.09f * r2, 0.045f + 0.03f * r2, 7, spikeRoot, spikeTip, 0f, 0f, 3f, 0.05f);
                 horn.Pin(s2);
             }
 
@@ -505,6 +506,7 @@ namespace GodsRhythm.EditorTools
             for (int k = 0; k < parts.Length; k++) mesh.SetTriangles(tris[k], k);
             mesh.boneWeights = w.ToArray();
             mesh.RecalculateBounds();
+            SmoothNormalsWelded(mesh, 65f); // smooth across the body's closed ends and any coincident seams
             return mesh;
         }
 
@@ -664,18 +666,18 @@ namespace GodsRhythm.EditorTools
 
             // ---- Skull, with a dark throat behind the teeth.
             var sb = new B();
-            MoralithGrid(sb, skull, skullIn, 110, 72, (t, ph, p) => MoralithSkullColour(t, ph, p, seed), null);
+            MoralithGrid(sb, skull, skullIn, 140, 90, (t, ph, p) => MoralithSkullColour(t, ph, p, seed), null); // was 110 x 72
             MoralithEllipsoid(sb, new Vector3(0f, -0.2f, -0.7f), new Vector3(0.9f, 0f, 0f), new Vector3(0f, 0.55f, 0f), new Vector3(0f, 0f, 1.0f),
-                new Color(0.2f, 0.06f, 0.07f, 0f), 14, 8);
+                new Color(0.2f, 0.06f, 0.07f, 0f), 20, 10);
             MoralithPart(ctx, "Skull", head, sb, kit.Hide, false);
 
             // ---- Lower jaw with its tongue.
             var jb = new B();
             if (jaw != null)
             {
-                MoralithGrid(jb, jawF, jawIn, 90, 56, (t, ph, p) => MoralithJawColour(t, ph, p + pivot, seed + 5f), null);
+                MoralithGrid(jb, jawF, jawIn, 110, 72, (t, ph, p) => MoralithJawColour(t, ph, p + pivot, seed + 5f), null); // was 90 x 56
                 MoralithEllipsoid(jb, new Vector3(0f, 0.02f, 1.9f) - pivot, new Vector3(0.5f, 0f, 0f), new Vector3(0f, 0.14f, 0f), new Vector3(0f, 0f, 1.7f),
-                    new Color(0.56f, 0.24f, 0.27f, 0f), 14, 8);
+                    new Color(0.56f, 0.24f, 0.27f, 0f), 20, 10);
                 MoralithPart(ctx, "Jaw", jaw, jb, kit.Hide, false);
             }
 
@@ -746,7 +748,7 @@ namespace GodsRhythm.EditorTools
                 }
                 // Nostrils.
                 Vector3 ns = skull(0.935f, Mathf.PI * 0.5f - side * 0.45f);
-                MoralithEllipsoid(teeth, ns, new Vector3(0.09f, 0f, 0f), new Vector3(0f, 0.05f, 0f), new Vector3(0f, 0f, 0.14f), new Color(0.04f, 0.05f, 0.05f), 8, 5);
+                MoralithEllipsoid(teeth, ns, new Vector3(0.09f, 0f, 0f), new Vector3(0f, 0.05f, 0f), new Vector3(0f, 0f, 0.14f), new Color(0.04f, 0.05f, 0.05f), 12, 7);
             }
             // The crest down the middle of the skull, leading into the neck spikes.
             float[] crT = { 0.02f, 0.09f, 0.16f, 0.24f };
@@ -794,19 +796,19 @@ namespace GodsRhythm.EditorTools
                 string nm = sx < 0 ? "L" : "R";
 
                 var eb = new B();
-                MoralithEllipsoid(eb, Vector3.zero, f * 0.3f, u * 0.19f, n * 0.14f, Color.white, 16, 10);
+                MoralithEllipsoid(eb, Vector3.zero, f * 0.3f, u * 0.19f, n * 0.14f, Color.white, 24, 14);
                 var eye = MeshObj("Eye " + nm, head, MoralithSave(ctx, eb, "MoralithEye"), kit.Eye, p - n * 0.06f, Quaternion.identity, Vector3.one, isStatic: false);
                 CreatureNoShadow(eye);
                 eyes.Add(eye.GetComponent<Renderer>());
 
                 var hb = new B();
                 // Kept just a little larger than the eye: a big halo plus bloom read as one huge glowing eye.
-                MoralithEllipsoid(hb, Vector3.zero, f * 0.34f, u * 0.22f, n * 0.16f, Color.white, 14, 8);
+                MoralithEllipsoid(hb, Vector3.zero, f * 0.34f, u * 0.22f, n * 0.16f, Color.white, 22, 12);
                 var halo = MeshObj("Eye Halo " + nm, head, MoralithSave(ctx, hb, "MoralithEyeHalo"), kit.Halo, p + n * 0.02f, Quaternion.identity, Vector3.one, isStatic: false);
                 CreatureNoShadow(halo);
                 halos.Add(halo);
 
-                MoralithEllipsoid(pupils, p + n * 0.1f, f * 0.045f, u * 0.17f, n * 0.03f, Color.white, 10, 8);
+                MoralithEllipsoid(pupils, p + n * 0.1f, f * 0.045f, u * 0.17f, n * 0.03f, Color.white, 16, 10);
             }
             var pupilT = MoralithPart(ctx, "Pupils", head, pupils, kit.Pupil, false, false);
 
@@ -1086,16 +1088,23 @@ namespace GodsRhythm.EditorTools
             return pts;
         }
 
-        /// <summary>A tapered tube along a polyline (horns, spikes, teeth, fin spines), closed to a point at the end.</summary>
+        /// <summary>
+        /// A tapered tube along a polyline (horns, spikes, teeth, fin spines). Storybook-soft: the base stays thick
+        /// for longer (a gentle, bulging taper), the end is never thinner than ~30% of the base, and it closes with
+        /// a rounded dome instead of a needle point.
+        /// </summary>
         private static void MoralithPolyTube(B b, Vector3[] pts, float r0, float r1, int sides, Color c0, Color c1, float alpha0, float alpha1,
             float ridges, float ridgeAmt)
         {
             int n = pts.Length;
             if (n < 2) return;
+            sides = Mathf.Max(6, Mathf.RoundToInt(sides * 1.4f)); // rounder cross-sections
+            r1 = Mathf.Max(r1, r0 * 0.3f);                         // chunky, blunt ends
             int start = b.V.Count;
             Vector3 t0 = (pts[1] - pts[0]).normalized;
             Vector3 refV = Mathf.Abs(Vector3.Dot(t0, Vector3.up)) < 0.85f ? Vector3.up : Vector3.right;
-            Vector3 lastT = t0;
+            Vector3 lastT = t0, lastS = Vector3.right, lastD = Vector3.up;
+            float lastR = r1;
             for (int k = 0; k < n; k++)
             {
                 Vector3 t = pts[Mathf.Min(k + 1, n - 1)] - pts[Mathf.Max(k - 1, 0)];
@@ -1106,7 +1115,8 @@ namespace GodsRhythm.EditorTools
                 s.Normalize();
                 Vector3 d = Vector3.Cross(s, t).normalized;
                 float u = k / (n - 1f);
-                float r = Mathf.Lerp(r0, r1, Mathf.Pow(u, 0.8f)) * (1f + ridgeAmt * Mathf.Sin(u * Mathf.PI * ridges));
+                float r = (r1 + (r0 - r1) * (1f - Mathf.Pow(u, 1.35f))) * (1f + ridgeAmt * Mathf.Sin(u * Mathf.PI * ridges));
+                lastS = s; lastD = d; lastR = r;
                 Color c = Color.Lerp(c0, c1, u);
                 c.a = Mathf.Lerp(alpha0, alpha1, u);
                 for (int i = 0; i < sides; i++)
@@ -1116,7 +1126,23 @@ namespace GodsRhythm.EditorTools
                     b.Add(pts[k] + nn * r, nn, c);
                 }
             }
-            for (int k = 0; k < n - 1; k++)
+            // A rounded dome over the end: two shrinking rings, then the tip.
+            Color tc = c1; tc.a = alpha1;
+            const int capRings = 2;
+            Vector3 endP = pts[n - 1];
+            for (int q = 1; q <= capRings; q++)
+            {
+                float phi = q / (capRings + 1f) * Mathf.PI * 0.5f;
+                float cr = Mathf.Cos(phi), sr = Mathf.Sin(phi);
+                for (int i = 0; i < sides; i++)
+                {
+                    float a = i / (float)sides * Mathf.PI * 2f;
+                    Vector3 nn = lastS * Mathf.Cos(a) + lastD * Mathf.Sin(a);
+                    b.Add(endP + lastT * (lastR * sr) + nn * (lastR * cr), (nn * cr + lastT * sr).normalized, tc);
+                }
+            }
+            int rings = n + capRings;
+            for (int k = 0; k < rings - 1; k++)
                 for (int i = 0; i < sides; i++)
                 {
                     int i0 = start + k * sides + i, i1 = start + k * sides + (i + 1) % sides, i2 = i1 + sides, i3 = i0 + sides;
@@ -1124,10 +1150,8 @@ namespace GodsRhythm.EditorTools
                     MoralithTri(b, i0, i1, i2, hint);
                     MoralithTri(b, i0, i2, i3, hint);
                 }
-            // Tip.
-            Color tc = c1; tc.a = alpha1;
-            int tip = b.Add(pts[n - 1] + lastT * Mathf.Max(r1 * 2f, 0.01f), lastT, tc);
-            int lastRing = start + (n - 1) * sides;
+            int tip = b.Add(endP + lastT * lastR, lastT, tc);
+            int lastRing = start + (rings - 1) * sides;
             for (int i = 0; i < sides; i++)
                 MoralithTri(b, lastRing + i, lastRing + (i + 1) % sides, tip, b.N[lastRing + i] + lastT);
         }
@@ -1246,8 +1270,8 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>
-        /// A torn, webbed fin-wing: bony spines fanning out from the root with a teal membrane between them,
-        /// scalloped and notched at the edge and holed here and there. Double-sided; vertex alpha = flutter.
+        /// A webbed fin-wing: bony, round-tipped spines fanning out from the root with a teal membrane between
+        /// them, softly scalloped at the edge and worn through here and there. Double-sided; vertex alpha = flutter.
         /// </summary>
         private static void MoralithFin(B b, Vector3 root, Vector3 outDir, Vector3 spreadDir, float length, float spanDeg, int spines,
             System.Random rng, float holes, float spineR)
@@ -1259,7 +1283,15 @@ namespace GodsRhythm.EditorTools
             spreadDir.Normalize();
             Vector3 nrm = Vector3.Cross(outDir, spreadDir).normalized;
             const int K = 7;
-            int rays = Mathf.Max(3, spines * 2 - 1);
+            // Soft scalloped edge: each gap between two spines is SUB rays wide and its edge dips in a smooth
+            // sin^2 wave (rounded peaks at the spines, rounded hollows between) instead of a jagged sawtooth.
+            const int SUB = 4;
+            int gaps = Mathf.Max(1, spines - 1);
+            int rays = gaps * SUB + 1;
+            var spineK = new float[gaps + 1];
+            for (int g = 0; g <= gaps; g++) spineK[g] = 0.94f + 0.12f * (float)rng.NextDouble();
+            var dip = new float[gaps];
+            for (int g = 0; g < gaps; g++) dip[g] = 0.14f + 0.1f * (float)rng.NextDouble();
             var pts = new Vector3[rays, K + 1];
             float half = spanDeg * 0.5f * Mathf.Deg2Rad;
             float cup = (float)rng.NextDouble() < 0.5 ? 1f : -1f;
@@ -1268,10 +1300,11 @@ namespace GodsRhythm.EditorTools
                 float f = r / (rays - 1f);
                 float al = Mathf.Lerp(-half, half, f);
                 Vector3 dir = outDir * Mathf.Cos(al) + spreadDir * Mathf.Sin(al);
-                bool spine = (r & 1) == 0;
+                int gi = Mathf.Min(r / SUB, gaps - 1);
+                float lt = (r - gi * SUB) / (float)SUB; // 0 at this gap's first spine, 1 at its second
+                float wave = Mathf.Sin(lt * Mathf.PI);
                 float L = length * Mathf.Lerp(1f, 0.62f, Mathf.Abs(f * 2f - 1f));
-                L *= spine ? 0.92f + 0.16f * (float)rng.NextDouble() : 0.66f + 0.14f * (float)rng.NextDouble();
-                if (!spine && rng.NextDouble() < holes * 1.5) L *= 0.45f + 0.2f * (float)rng.NextDouble(); // a torn notch
+                L *= Mathf.Lerp(spineK[gi], spineK[gi + 1], lt) * (1f - dip[gi] * wave * wave);
                 for (int k = 0; k <= K; k++)
                 {
                     float u = k / (float)K;
@@ -1288,7 +1321,7 @@ namespace GodsRhythm.EditorTools
                 {
                     float u = k / (float)K;
                     Color c = u < 0.6f ? Color.Lerp(rootC, midC, u / 0.6f) : Color.Lerp(midC, edgeC, (u - 0.6f) / 0.4f);
-                    if ((r & 1) == 0) c *= 1.12f; // lighter along the spines, like veins
+                    if (r % SUB == 0) c *= 1.12f; // lighter along the spines, like veins
                     c.a = u * 0.9f;
                     front[r, k] = b.Add(pts[r, k], nrm, c);
                     back[r, k] = b.Add(pts[r, k], -nrm, c);
@@ -1296,17 +1329,17 @@ namespace GodsRhythm.EditorTools
             for (int r = 0; r < rays - 1; r++)
                 for (int k = 0; k < K; k++)
                 {
-                    if (k >= 2 && k <= K - 2 && rng.NextDouble() < holes) continue; // a hole worn through
+                    if (k >= 2 && k <= K - 2 && rng.NextDouble() < holes * 0.35) continue; // an occasional small hole worn through
                     MoralithTri(b, front[r, k], front[r, k + 1], front[r + 1, k + 1], nrm);
                     MoralithTri(b, front[r, k], front[r + 1, k + 1], front[r + 1, k], nrm);
                     MoralithTri(b, back[r, k], back[r, k + 1], back[r + 1, k + 1], -nrm);
                     MoralithTri(b, back[r, k], back[r + 1, k + 1], back[r + 1, k], -nrm);
                 }
             var row = new Vector3[K + 1];
-            for (int r = 0; r < rays; r += 2)
+            for (int r = 0; r < rays; r += SUB)
             {
                 for (int k = 0; k <= K; k++) row[k] = pts[r, k];
-                MoralithPolyTube(b, row, spineR, spineR * 0.25f, 5, new Color(0.62f, 0.52f, 0.32f), new Color(0.88f, 0.78f, 0.52f), 0f, 0.45f, 0f, 0f);
+                MoralithPolyTube(b, row, spineR, spineR * 0.4f, 5, new Color(0.62f, 0.52f, 0.32f), new Color(0.88f, 0.78f, 0.52f), 0f, 0.45f, 0f, 0f);
             }
         }
 
@@ -1381,7 +1414,9 @@ namespace GodsRhythm.EditorTools
         private static Mesh MoralithSave(MoralithCtx ctx, B b, string name)
         {
             ctx.Tris += b.T.Count / 3;
-            return SaveMesh(b.ToMesh(name), name);
+            var mesh = b.ToMesh(name);
+            SmoothNormalsWelded(mesh, 65f); // no split normals at poles / seams (double-sided fins stay two-sided)
+            return SaveMesh(mesh, name);
         }
 
         /// <summary>A mesh child at identity under parent. Detail parts are switched off beyond the LOD distance.</summary>

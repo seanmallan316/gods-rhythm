@@ -121,22 +121,63 @@ namespace GodsRhythm.Game
             _waves.Clear();
         }
 
+        /// <summary>Grey Wardens only walk after dark: by day they lie sunk in the earth, unseen and asleep.</summary>
+        public static bool DarkEnough => DayNightCycle.Instance == null || DayNightCycle.Instance.NightAmount > 0.35f;
+
+        private Renderer[] _dayRenderers;
+        private Collider[] _dayColliders;
+        private bool _dayHidden;
+
+        /// <summary>Sinks the sleeping Warden out of sight at dawn and raises it again at dusk (a burst of dust and a
+        /// low rumble either way, if Asa is near enough to see it).</summary>
+        private void SetDayHidden(bool hide)
+        {
+            if (_dayHidden == hide) return;
+            if (_dayRenderers == null)
+            {
+                _dayRenderers = GetComponentsInChildren<Renderer>(true);
+                _dayColliders = GetComponentsInChildren<Collider>(true);
+            }
+            _dayHidden = hide;
+            foreach (var r in _dayRenderers) if (r != null && !(r is TrailRenderer) && !(r is LineRenderer)) r.enabled = !hide;
+            foreach (var c in _dayColliders) if (c != null) c.enabled = !hide;
+            if (_lock != null && hide) _lock.enabled = false;
+            var p = PlayerController.Instance;
+            if (p != null && (p.transform.position - transform.position).sqrMagnitude < 60f * 60f)
+            {
+                GameFX.Dust(transform.position + Vector3.up * 0.3f, 26, 1.4f, 3.2f);
+                GameAudio.Play(GameAudio.Sfx.WardenRoar, transform.position + Vector3.up, hide ? 0.25f : 0.45f, hide ? 0.45f : 0.55f);
+            }
+        }
+
         private void Update()
         {
             _stateTime += Time.deltaTime;
             _react.Tick(Time.deltaTime);
             UpdateWaves();
             var player = PlayerController.Instance;
+            if (Current == State.Freed) SetDayHidden(false); // a freed Warden is a friend, day or night
             if (Current == State.Freed || player == null) { Animate(); return; }
 
             Vector3 to = player.transform.position - transform.position;
             to.y = 0f;
             float dist = to.magnitude;
 
+            // Dawn: an awake Warden breaks off between attacks and goes back to its rest; asleep, it sinks away.
+            bool dark = DarkEnough;
+            if (!dark && (Current == State.Stalk || Current == State.Recover || Current == State.Rising))
+            {
+                MoveToward(_home, moveSpeed * 1.2f);
+                if ((transform.position - _home).magnitude < 0.6f || Current == State.Rising) ReturnToDormant();
+                Animate();
+                return;
+            }
+            SetDayHidden(Current == State.Dormant && !dark);
+
             switch (Current)
             {
                 case State.Dormant:
-                    if (dist < wakeRange && !player.IsOnBoat) Enter(State.Rising);
+                    if (dark && dist < wakeRange && !player.IsOnBoat) Enter(State.Rising);
                     break;
                 case State.Rising:
                     Face(to, 2f);

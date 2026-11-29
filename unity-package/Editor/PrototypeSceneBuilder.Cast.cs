@@ -825,7 +825,9 @@ namespace GodsRhythm.EditorTools
                 float len = (i & 1) == 0 ? 0.26f : 0.13f;
                 Vector3 d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 var pts = new[] { d * 0.3f, d * (0.34f + len * 0.3f), d * (0.34f + len) };
-                ring.Append(CharTube(pts, CharFill(Vector3.forward, 3), v => 0.022f * Mathf.Pow(1f - v, 1.3f) * CharCapStart(v, 0.2f), v => 0.006f * (1f - v * 0.8f), 16, 6), Matrix4x4.identity, Color.white);
+                // Star points with soft rounded tips (storybook, not needles).
+                ring.Append(CharTube(pts, CharFill(Vector3.forward, 3), v => 0.022f * (0.25f + 0.75f * Mathf.Pow(1f - v, 1.3f)) * CharCapStart(v, 0.2f) * CharCapEnd(v, 0.12f),
+                    v => 0.006f * (1f - v * 0.6f) * CharCapEnd(v, 0.12f), 16, 8), Matrix4x4.identity, Color.white);
             }
             CastWhite(ring);
             var haloR = CharObj("SongSpiritHaloRing", halo, ring, goldGlow, Vector3.zero, id, false).GetComponent<Renderer>();
@@ -1373,13 +1375,13 @@ namespace GodsRhythm.EditorTools
                 if (wave != 0f) p += side * (Mathf.Sin(t * Mathf.PI * 2.2f + seed) * wave * t);
                 pts[i] = p;
                 float width = pointed
-                    ? (t < 0.72f ? Mathf.Lerp(w0, w1, t / 0.72f) : Mathf.Lerp(w1, w1 * 0.1f, (t - 0.72f) / 0.28f))
+                    ? (t < 0.72f ? Mathf.Lerp(w0, w1, t / 0.72f) : w1 * Mathf.Lerp(1f, 0.35f, Mathf.Sin((t - 0.72f) / 0.28f * Mathf.PI * 0.5f))) // soft, rounded point
                     : Mathf.Lerp(w0, w1, t);
                 w[i] = Mathf.Max(0.0015f, width);
                 th[i] = Mathf.Max(0.0012f, thick * Mathf.Lerp(1f, 0.6f, t));
                 cols[i] = Color.Lerp(c0, c1, t);
             }
-            CreatureTube(b, pts, w, th, cols, side, 6, a0, a1, true, true);
+            CreatureTube(b, pts, w, th, cols, side, 8, a0, a1, true, true);
         }
 
         /// <summary>A pointed cloth strip (tatter, kelp leaf) hanging from a root along a direction, curling out along face.</summary>

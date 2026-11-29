@@ -341,7 +341,11 @@ namespace GodsRhythm.Game
                     opened = DialogueBox.Open(displayName, farewellLines, nameColor, this, voicePitch, () => closed = true);
                     if (!opened) yield return null;
                 }
-                if (!opened) HUD.Caption("[" + displayName + ": " + farewellLines[0] + "]", 4f);
+                if (!opened)
+                {
+                    HUD.Caption("[" + displayName + ": " + farewellLines[0] + "]", 4f);
+                    VoiceLines.Speak(displayName, farewellLines[0]);
+                }
             }
             if (opened)
                 for (float w = 0f; w < 40f && !closed; w += Time.unscaledDeltaTime) yield return null;
@@ -476,9 +480,11 @@ namespace GodsRhythm.Game
 
         private void AnimateTalk(float dt, bool talking)
         {
-            bool typing = talking && DialogueBox.IsTyping;
+            bool typing = talking && DialogueBox.IsSpeaking;
             float now = Time.unscaledTime;
-            if (typing && now >= _nextSyllable)
+            // A recorded voice drives the mouth by its loudness; otherwise syllables flap while the text types.
+            if (typing && DialogueBox.IsVoiced) _syllable = DialogueBox.VoiceLevel;
+            else if (typing && now >= _nextSyllable)
             {
                 float r = Random.value;
                 _syllable = r < 0.2f ? 0f : r < 0.5f ? Random.Range(0.35f, 0.6f) : Random.Range(0.7f, 1f);

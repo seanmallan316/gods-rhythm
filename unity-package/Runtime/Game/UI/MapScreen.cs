@@ -121,6 +121,13 @@ namespace GodsRhythm.Game
         public static bool IsOpen => Instance != null && Instance._open;
 
         private const string DiscoveredKey = "GodsRhythm.Map.Discovered";
+        private const string RevealedKey = "GodsRhythm.Map.Revealed";
+
+        // Places marked by map fragments (point-of-interest ids; a trailing * matches an id prefix). Kept even
+        // before the place exists or is met, so a marker shows up as soon as it does.
+        private static HashSet<string> _revealed;
+        private Transform _snowIsle;
+        private Vector3 _snowCentre;
 
         [Tooltip("Pixels per side of the painted map.")]
         public int resolution = 768;
@@ -229,16 +236,134 @@ namespace GodsRhythm.Game
                 var poi = _pois[i];
                 if (_discovered.Contains(poi.Id)) continue;
                 Vector3 at = poi.Follow != null ? poi.Follow.position : poi.Pos;
-                float reach = (poi.Id == "far-island" || poi.Id == "moralith") ? r2 * 9f : r2; // a whole island is seen from further off
+                float reach = (poi.Id == "far-island" || poi.Id == "moralith" || poi.Id == "snow-island") ? r2 * 9f : r2; // a whole island is seen from further off
                 Vector3 d = at - p; d.y = 0f;
                 if (d.sqrMagnitude < reach)
                 {
                     _discovered.Add(poi.Id);
                     added = true;
                     HUD.ShowMessage("Map: " + poi.Name, 1.8f);
+                    if (poi.Id != "snow-island" && OffSheet(at)) RequestRepaint();
                 }
             }
             if (added) SaveDiscovered();
+        }
+
+        // ------------------------------------------------------------ map fragments
+
+        private static HashSet<string> Revealed
+        {
+            get
+            {
+                if (_revealed != null) return _revealed;
+                _revealed = new HashSet<string>();
+                string s = PlayerPrefs.GetString(RevealedKey, "");
+                if (!string.IsNullOrEmpty(s))
+                    foreach (var id in s.Split('|')) if (!string.IsNullOrEmpty(id)) _revealed.Add(id);
+                return _revealed;
+            }
+        }
+
+        private static bool Matches(string pattern, string poiId)
+        {
+            if (string.IsNullOrEmpty(pattern) || string.IsNullOrEmpty(poiId)) return false;
+            if (pattern.EndsWith("*")) return poiId.StartsWith(pattern.Substring(0, pattern.Length - 1));
+            return pattern == poiId;
+        }
+
+        /// <summary>True if a map fragment has marked this point-of-interest id.</summary>
+        public static bool IsRevealed(string poiId)
+        {
+            foreach (var r in Revealed) if (Matches(r, poiId)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Marks places on the map (a found map fragment). ids are point-of-interest ids ("moralith",
+        /// "drowned-choir", "silent-organ", "far-island", "snow-island", "sea-stack-cove", "sunken-*" for every
+        /// sunken treasure...). Places that don't exist yet are remembered and appear when they do. Adds the
+        /// names of the markers that newly appeared to namesOut (if given). Silent = restoring from a save.
+        /// </summary>
+        public static int Reveal(IList<string> ids, bool silent, List<string> namesOut = null)
+        {
+            if (ids == null) return 0;
+            bool changed = false;
+            foreach (var id in ids)
+                if (!string.IsNullOrEmpty(id) && Revealed.Add(id)) changed = true;
+            if (changed)
+            {
+                PlayerPrefs.SetString(RevealedKey, string.Join("|", Revealed));
+                PlayerPrefs.Save();
+            }
+            var m = Instance;
+            if (m == null) return 0;
+            m.ScanPois(true); // applies the reveal to the discovered set
+            int n = 0;
+            bool off = false;
+            foreach (var poi in m._pois)
+            {
+                bool hit = false;
+                foreach (var id in ids) if (Matches(id, poi.Id)) { hit = true; break; }
+                if (!hit) continue;
+                n++;
+                if (namesOut != null && !namesOut.Contains(poi.Name)) namesOut.Add(poi.Name);
+                if (poi.Id != "snow-island" && m.OffSheet(poi.Follow != null ? poi.Follow.position : poi.Pos)) off = true;
+            }
+            if (off && !silent) m.RequestRepaint();
+            return n;
+        }
+
+        // Adds every point of interest a fragment has marked to the discovered set (no messages).
+        private void ApplyRevealed()
+        {
+            if (Revealed.Count == 0) return;
+            bool added = false;
+            foreach (var poi in _pois)
+                if (!_discovered.Contains(poi.Id) && IsRevealed(poi.Id)) { _discovered.Add(poi.Id); added = true; }
+            if (added) SaveDiscovered();
+        }
+
+        private bool OffSheet(Vector3 world)
+        {
+            if (_map == null || _worldRect.width <= 0f) return false;
+            var r = new Rect(_worldRect.x + 8f, _worldRect.y + 8f, _worldRect.width - 16f, _worldRect.height - 16f);
+            return !r.Contains(new Vector2(world.x, world.z));
+        }
+
+        private void RequestRepaint()
+        {
+            if (_painting || !isActiveAndEnabled) return;
+            StartCoroutine(Paint());
+        }
+
+        // A snow island to the north (built by its own module): found by name, cached.
+        private void FindSnowIsle()
+        {
+            if (_snowIsle != null) return;
+            var roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+            foreach (var r in roots)
+            {
+                if (IsSnowIsle(r.transform)) { _snowIsle = r.transform; break; }
+                for (int i = 0; i < r.transform.childCount && _snowIsle == null; i++)
+                {
+                    var c = r.transform.GetChild(i);
+                    if (IsSnowIsle(c)) _snowIsle = c;
+                }
+                if (_snowIsle != null) break;
+            }
+            if (_snowIsle != null)
+                _snowCentre = MapLandmarks.BoundsOf(_snowIsle, out var b) ? b.center : _snowIsle.position;
+        }
+
+        // "Snow Island", "Frost Isle"... (or any snowy-named object carrying an IslandGenerator).
+        private static bool IsSnowIsle(Transform t)
+        {
+            if (t == null || string.IsNullOrEmpty(t.name)) return false;
+            string s = t.name.ToLowerInvariant();
+            if (s.StartsWith("label")) return false;
+            bool snowy = s.Contains("snow") || s.Contains("frost") || s.Contains("winter") || s.Contains("glacier") || s.StartsWith("ice ");
+            if (!snowy) return false;
+            return s.Contains("isl") || t.GetComponent<IslandGenerator>() != null;
         }
 
         private void ScanPois(bool force)
@@ -272,12 +397,20 @@ namespace GodsRhythm.Game
             var cove = GameObject.Find("Sea Stack Cove");
             var coveLadder = cove != null ? cove.GetComponentInChildren<Ladder>() : null;
             if (coveLadder != null) AddPoi("sea-stack-cove", "Hidden Cove", coveLadder.transform.position, new Color(0.55f, 0.75f, 0.85f), null);
+            // (A map fragment can mark these before Asa has met the Moralith or seen the organ.)
             var dragon = Moralith.Instance;
-            if (dragon != null && dragon.Met) AddPoi("moralith", "The Moralith", dragon.transform.position, new Color(0.35f, 0.85f, 0.95f), null);
+            if (dragon != null && (dragon.Met || IsRevealed("moralith"))) AddPoi("moralith", "The Moralith", dragon.transform.position, new Color(0.35f, 0.85f, 0.95f), null);
             var choir = UnderwaterZone.Instance;
-            if (choir != null && dragon != null && dragon.Met) AddPoi("drowned-choir", "The Drowned Choir", choir.transform.position, new Color(0.45f, 0.95f, 0.85f), null);
+            if (choir != null && ((dragon != null && dragon.Met) || IsRevealed("drowned-choir"))) AddPoi("drowned-choir", "The Drowned Choir", choir.transform.position, new Color(0.45f, 0.95f, 0.85f), null);
             var organ = SilentOrgan.Instance;
-            if (organ != null && organ.HasBeenApproached) AddPoi("silent-organ", "The Silent Organ", organ.transform.position, new Color(0.62f, 0.55f, 0.85f), null);
+            if (organ != null && (organ.HasBeenApproached || IsRevealed("silent-organ"))) AddPoi("silent-organ", "The Silent Organ", organ.transform.position, new Color(0.62f, 0.55f, 0.85f), null);
+            FindSnowIsle();
+            if (_snowIsle != null)
+            {
+                string snowName = _snowIsle.name.StartsWith("The ") ? _snowIsle.name : "The " + _snowIsle.name;
+                AddPoi("snow-island", snowName, _snowCentre, new Color(0.85f, 0.93f, 1f), null);
+            }
+            ApplyRevealed();
         }
 
         private void AddPoi(string id, string name, Vector3 pos, Color col, Transform follow)
@@ -303,12 +436,14 @@ namespace GodsRhythm.Game
         public static void ClearDiscoveries()
         {
             PlayerPrefs.DeleteKey(DiscoveredKey);
+            PlayerPrefs.DeleteKey(RevealedKey);
+            if (_revealed != null) _revealed.Clear();
             if (Instance != null) Instance._discovered.Clear();
         }
 
         // ------------------------------------------------------------ painting
 
-        private void ComputeWorldRect()
+        private Rect ComputeWorldRect()
         {
             Bounds b = new Bounds(Vector3.zero, new Vector3(120f, 10f, 120f)); // the home island, ~55 m radius
             var home = MapLandmarks.HomeIsland;
@@ -322,17 +457,26 @@ namespace GodsRhythm.Game
             if (MapLandmarks.TryFarBounds(out var fb)) b.Encapsulate(fb);
             var boat = MapLandmarks.Boat;
             if (boat != null) b.Encapsulate(boat.position);
+            // Discovered (or fragment-marked) places out at sea widen the chart so their markers fit.
+            ScanPois(true);
+            // (Not the snow isle: it is pinned to the sheet's edge instead.)
+            foreach (var poi in _pois)
+            {
+                if (!_discovered.Contains(poi.Id) || poi.Id == "snow-island") continue;
+                Vector3 at = poi.Follow != null ? poi.Follow.position : poi.Pos;
+                if (new Vector2(at.x - b.center.x, at.z - b.center.z).magnitude < 2500f) b.Encapsulate(new Vector3(at.x, b.center.y, at.z));
+            }
 
             float size = Mathf.Max(b.size.x, b.size.z) + margin * 2f;
             size = Mathf.Clamp(size, 60f, 2000f);
-            _worldRect = new Rect(b.center.x - size * 0.5f, b.center.z - size * 0.5f, size, size);
+            return new Rect(b.center.x - size * 0.5f, b.center.z - size * 0.5f, size, size);
         }
 
         private IEnumerator Paint()
         {
             if (_painting) yield break;
             _painting = true;
-            ComputeWorldRect();
+            Rect rect = ComputeWorldRect();
             int res = Mathf.Clamp(resolution, 128, 2048);
 
             // 1) The top-down render.
@@ -342,10 +486,10 @@ namespace GodsRhythm.Game
             var cam = camGo.AddComponent<Camera>();
             cam.enabled = false;
             cam.orthographic = true;
-            cam.orthographicSize = _worldRect.height * 0.5f;
+            cam.orthographicSize = rect.height * 0.5f;
             cam.aspect = 1f;
             float top = 160f;
-            cam.transform.SetPositionAndRotation(new Vector3(_worldRect.center.x, top, _worldRect.center.y), Quaternion.Euler(90f, 0f, 0f));
+            cam.transform.SetPositionAndRotation(new Vector3(rect.center.x, top, rect.center.y), Quaternion.Euler(90f, 0f, 0f));
             cam.nearClipPlane = 1f;
             cam.farClipPlane = top + 60f;
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -408,8 +552,8 @@ namespace GodsRhythm.Game
             {
                 for (int x = 0; x < G; x++)
                 {
-                    float wx = _worldRect.x + (x + 0.5f) / G * _worldRect.width;
-                    float wz = _worldRect.y + (z + 0.5f) / G * _worldRect.height;
+                    float wx = rect.x + (x + 0.5f) / G * rect.width;
+                    float wz = rect.y + (z + 0.5f) / G * rect.height;
                     int n = Physics.RaycastNonAlloc(new Vector3(wx, 400f, wz), Vector3.down, hits, 460f, ~0, QueryTriggerInteraction.Ignore);
                     float best = float.NegativeInfinity;
                     for (int k = 0; k < n; k++)
@@ -431,7 +575,10 @@ namespace GodsRhythm.Game
 
             // 3) Paint the parchment.
             yield return null;
+            var old = _map;
             _map = BuildParchment(res, shot, land, height, dist, G);
+            _worldRect = rect; // markers switch to the new chart together with its picture
+            if (old != null && old != _map) Destroy(old);
             if (shot != null) Destroy(shot);
             _painting = false;
         }
@@ -694,7 +841,13 @@ namespace GodsRhythm.Game
                 if (!_discovered.Contains(poi.Id)) continue;
                 Vector3 at = poi.Follow != null ? poi.Follow.position : poi.Pos;
                 Vector2 m = ToMap(sheet, at);
-                if (!sheet.Contains(m)) continue;
+                if (!sheet.Contains(m))
+                {
+                    // The snow isle lies far north, usually off the charted sheet: pin its marker to the edge.
+                    if (poi.Id != "snow-island") continue;
+                    m.x = Mathf.Clamp(m.x, sheet.x + 16f * s, sheet.xMax - 16f * s);
+                    m.y = Mathf.Clamp(m.y, sheet.y + 16f * s, sheet.yMax - 16f * s);
+                }
                 bool done = IsPoiDone(poi);
                 float d = 18f * s;
                 PromptDraw.Round(new Rect(m.x - d * 0.5f - 2f * s, m.y - d * 0.5f - 2f * s, d + 4f * s, d + 4f * s), new Color(ink.r, ink.g, ink.b, 0.85f * ease), d);

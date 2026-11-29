@@ -549,6 +549,7 @@ namespace GodsRhythm.Game
             else
             {
                 HUD.ShowMessage(lines[0], 4f);
+                VoiceLines.Speak("The Moralith", lines[0]);
                 for (float t = 0f; t < 4f; t += Time.deltaTime) yield return null;
             }
             if (first) Met = true;
@@ -1105,8 +1106,12 @@ namespace GodsRhythm.Game
             if (jaw != null)
             {
                 float talk = 0f;
-                if (DialogueBox.IsOpen && ReferenceEquals(DialogueBox.Owner, this) && DialogueBox.IsTyping)
-                    talk = (Mathf.Sin(t * 8.5f) * 0.5f + 0.5f) * 12f;
+                if (DialogueBox.IsOpen && ReferenceEquals(DialogueBox.Owner, this))
+                {
+                    // The recorded voice works the jaw by its loudness; unvoiced lines chew along while typing.
+                    if (DialogueBox.IsVoiced) talk = DialogueBox.VoiceLevel * 16f;
+                    else if (DialogueBox.IsTyping) talk = (Mathf.Sin(t * 8.5f) * 0.5f + 0.5f) * 12f;
+                }
                 float want = Mathf.Lerp(jawRest, jawRoar, _roar) * Mathf.Lerp(0.25f, 1f, _rise) + talk;
                 _jaw = Mathf.Lerp(_jaw, want, 1f - Mathf.Exp(-10f * dt));
                 jaw.localRotation = Quaternion.Euler(_jaw, 0f, 0f);

@@ -35,6 +35,19 @@ namespace GodsRhythm.Game
         public string title = "Thank you for playing";
         public string subtitle = "the God's Rhythm demo";
 
+        [Header("Narration")]
+        [Tooltip("Spoken by the narrator (VoiceLines speaker \"Narrator\") while the camera pulls back; the card waits for it.")]
+        [TextArea(2, 3)]
+        public string[] narration =
+        {
+            "And so the silence broke... not with a battle cry, but with a song.",
+            "The wind remembered its rhythm. The waves remembered their voices. And every heart on the island began to sing again.",
+            "But the sea is wide. And somewhere beyond the horizon, other songs are still waiting to be found.",
+        };
+        [Tooltip("Seconds each narration line stays up when it has no recording.")]
+        public float narrationLineSeconds = 4.5f;
+        public Color narrationColor = new Color(1f, 0.86f, 0.52f);
+
         private float _playSeconds;
         private int _perfect;
         private float _lastNoteTime = -1f;
@@ -51,6 +64,7 @@ namespace GodsRhythm.Game
         private Quaternion _startRot;
         private float _orbit;
         private bool _burst, _closing;
+        private bool _narrationStarted, _narrating;
         private float _cardT = -1f, _closeT;
         private Vector3 _fromPos;
         private Quaternion _fromRot;
@@ -217,6 +231,7 @@ namespace GodsRhythm.Game
             _t = 0f;
             _burst = false;
             _closing = false;
+            _narrationStarted = _narrating = false;
             _cardT = -1f;
             _statLines = BuildStats();
             _lastPos = _startPos; _lastRot = _startRot;
@@ -242,7 +257,23 @@ namespace GodsRhythm.Game
                 GameAudio.Play(GameAudio.Sfx.Restore, Vector3.zero, 0.6f);
             }
 
-            if (_cardT < 0f && _t >= pullBackSeconds) { _cardT = 0f; GameAudio.Play(GameAudio.Sfx.SongLearned, Vector3.zero, 0.6f); }
+            // The narrator tells the epilogue over the pull-back (subtitled in the dialogue box, no name tag).
+            if (!_narrationStarted && _t > 1.6f)
+            {
+                _narrationStarted = true;
+                if (narration != null && narration.Length > 0 && !DialogueBox.IsOpen)
+                    _narrating = DialogueBox.OpenTimed("", narration, narrationColor, narrationLineSeconds, this, 1.15f,
+                        () => _narrating = false, VoiceLines.NarratorSpeaker);
+            }
+
+            // The card follows the narration (with a safety cap if the box is held up).
+            bool narrationDone = !_narrating || _t > pullBackSeconds + 40f;
+            if (_cardT < 0f && _t >= pullBackSeconds && _narrationStarted && narrationDone)
+            {
+                if (_narrating) { _narrating = false; DialogueBox.CloseNow(); }
+                _cardT = 0f;
+                GameAudio.Play(GameAudio.Sfx.SongLearned, Vector3.zero, 0.6f);
+            }
             if (_cardT >= 0f) _cardT += dt;
 
             if (!_closing && _cardT > 2.5f && ContinuePressed()) BeginClose();

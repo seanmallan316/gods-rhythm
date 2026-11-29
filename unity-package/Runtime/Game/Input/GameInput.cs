@@ -71,6 +71,10 @@ namespace GodsRhythm.Game
         {
             get
             {
+                // The player can pick the lettering in Settings (for pads that connect in Xbox mode, say).
+                if (GameSettings.PadLayout == 1) return PadStyle.Nintendo;
+                if (GameSettings.PadLayout == 2) return PadStyle.Xbox;
+                if (GameSettings.PadLayout == 3) return PadStyle.PlayStation;
 #if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
                 var pad = Gamepad.current;
                 if (pad is UnityEngine.InputSystem.Switch.SwitchProControllerHID) return PadStyle.Nintendo;
@@ -97,9 +101,18 @@ namespace GodsRhythm.Game
         public static string PadRightBumper => Style == PadStyle.Nintendo ? "R" : Style == PadStyle.PlayStation ? "R1" : "RB";
         public static string PadView => Style == PadStyle.Nintendo ? "-" : Style == PadStyle.PlayStation ? "Share" : "View";
 
+#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+        /// <summary>The attack / talk buttons. Xbox and PlayStation: left = attack, top = talk. Nintendo-lettered
+        /// pads (Switch Pro and lookalikes): Y (left) = talk, X (top) = attack, as printed on those pads.</summary>
+        public static UnityEngine.InputSystem.Controls.ButtonControl AttackButton(Gamepad pad) =>
+            Style == PadStyle.Nintendo ? pad.buttonNorth : pad.buttonWest;
+        public static UnityEngine.InputSystem.Controls.ButtonControl TalkButton(Gamepad pad) =>
+            Style == PadStyle.Nintendo ? pad.buttonWest : pad.buttonNorth;
+#endif
+
         // Button names for on-screen prompts, following the device last used.
-        public static string InteractKey => LastUsedGamepad ? PadNorth : "E";
-        public static string AttackKey => LastUsedGamepad ? PadWest : "Click";
+        public static string InteractKey => LastUsedGamepad ? (Style == PadStyle.Nintendo ? PadWest : PadNorth) : "E";
+        public static string AttackKey => LastUsedGamepad ? (Style == PadStyle.Nintendo ? PadNorth : PadWest) : "Click";
         public static string JumpKey => LastUsedGamepad ? PadSouth : "Space";
         public static string SailKey => LastUsedGamepad ? PadSouth : "Space";
         public static string HopKey => LastUsedGamepad ? PadEast : "Shift";
@@ -191,8 +204,8 @@ namespace GodsRhythm.Game
                     f.JumpPressed |= pad.buttonSouth.wasPressedThisFrame;
                     f.JumpHeld |= pad.buttonSouth.isPressed;
                     f.RollPressed |= pad.buttonEast.wasPressedThisFrame;
-                    f.AttackPressed |= pad.buttonWest.wasPressedThisFrame;
-                    f.InteractPressed |= pad.buttonNorth.wasPressedThisFrame;
+                    f.AttackPressed |= AttackButton(pad).wasPressedThisFrame;
+                    f.InteractPressed |= TalkButton(pad).wasPressedThisFrame;
                     f.SailTogglePressed |= pad.buttonSouth.wasPressedThisFrame;
                     f.BoatHopPressed |= pad.buttonEast.wasPressedThisFrame;
                 }

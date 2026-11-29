@@ -488,6 +488,91 @@ namespace GodsRhythm.Game
 
         public void Roll(float duration) { _rollTimer = duration; _rollDuration = duration; }
         public void Climb(float duration) { _scale = new Vector3(0.9f, 1.15f, 0.9f); _scaleVel = Vector3.zero; }
+
+        // ---- Tree-climbing pose (driven by TreeClimbing.cs; blended over the normal limb pose) ----
+        private float _treeClimb, _treeClimbPhase;
+        private int _treeClimbFrame = -10;
+
+        /// <summary>Hold the tree-climbing pose this frame (call before SetMotion). strokes counts arm-over-arm
+        /// cycles: each whole number is one full cycle (left hand up, then right hand up). The pose fades out
+        /// by itself a frame after the calls stop.</summary>
+        public void SetTreeClimb(float strokes)
+        {
+            _treeClimbPhase = strokes;
+            _treeClimbFrame = Time.frameCount;
+        }
+
+        /// <summary>
+        /// One limb group's tree-climbing pose (0 arm L, 1 arm R, 2 leg L, 3 leg R). Arm over arm: one hand
+        /// reaches high up the trunk while the other pulls down to the chest; the opposite knee draws up to grip
+        /// as each hand reaches (left hand up with the right knee up, like a real climber), and the limbs flare
+        /// out a little to wrap round the bark.
+        /// </summary>
+        private Quaternion TreeClimbLimb(int g)
+        {
+            bool left = g == 0 || g == 2;
+            float ph = _treeClimbPhase * Mathf.PI * 2f + (left ? 0f : Mathf.PI);
+            float reach = 0.5f + 0.5f * Mathf.Sin(ph); // this side: 1 = hand high, 0 = pulled in
+            if (g < 2) return LimbQ(Mathf.Lerp(-72f, -168f, reach), Mathf.Lerp(30f, 14f, reach), left);
+            // This leg grips high while this side's hand is pulled in (the other hand is reaching).
+            return LimbQ(Mathf.Lerp(-64f, -16f, reach), 24f, left);
+        }
+
+        // ---- Learned-move poses (driven by AbilityMoves.cs; blended over the normal body and limb poses) ----
+        public enum MovePose { None, Glide, Dash, WallKick, LongJump, SwimDash }
+        private MovePose _movePose;
+        private float _movePoseUntil, _movePoseW;
+
+        /// <summary>Holds a learned-move pose for <paramref name="seconds"/> (call every frame to keep a held pose,
+        /// like the glide). It blends in and out over a few frames.</summary>
+        public void ShowMovePose(MovePose pose, float seconds)
+        {
+            if (pose == MovePose.None) { _movePoseUntil = 0f; return; }
+            if (pose != _movePose) _movePoseW = Mathf.Min(_movePoseW, 0.35f);
+            _movePose = pose;
+            _movePoseUntil = Mathf.Max(_movePoseUntil, Time.time + seconds);
+        }
+
+        private void UpdateMovePose(float dt)
+        {
+            bool on = _movePose != MovePose.None && Time.time < _movePoseUntil;
+            _movePoseW = Mathf.MoveTowards(_movePoseW, on ? 1f : 0f, dt * (on ? 14f : 6f));
+            if (_movePoseW <= 0f && !on) _movePose = MovePose.None;
+        }
+
+        /// <summary>Whole-body tilt of the current move pose (lean into a dash, arch off a wall).</summary>
+        private Quaternion MovePoseBody(Quaternion rot)
+        {
+            switch (_movePose)
+            {
+                case MovePose.Glide: return Quaternion.Euler(24f, 0f, Mathf.Sin(Time.time * 2.3f) * 5f + _bank * 0.5f);
+                case MovePose.Dash: return Quaternion.Euler(40f, 0f, 0f);
+                case MovePose.WallKick: return Quaternion.Euler(-24f, 0f, 0f);
+                case MovePose.LongJump: return Quaternion.Euler(28f, 0f, 0f);
+                default: return rot; // SwimDash keeps the swim lean
+            }
+        }
+
+        /// <summary>Limb pose of one group (0 arm L, 1 arm R, 2 leg L, 3 leg R) for the current move pose.</summary>
+        private Quaternion MovePoseLimb(int g)
+        {
+            bool left = g == 0 || g == 2;
+            bool arm = g < 2;
+            switch (_movePose)
+            {
+                case MovePose.Glide: // arms spread wide holding the cloak out like a sail, legs trailing
+                    return arm ? LimbQ(8f + Mathf.Sin(Time.time * 3.1f + (left ? 0f : 1.2f)) * 4f, 84f, left) : LimbQ(left ? 14f : 22f, 6f, left);
+                case MovePose.Dash: // arms swept back, legs streaming behind
+                    return arm ? LimbQ(72f, 18f, left) : LimbQ(left ? 28f : 44f, 4f, left);
+                case MovePose.WallKick: // arms thrown up, one leg pushing off
+                    return arm ? LimbQ(-150f, 40f, left) : LimbQ(left ? -55f : 30f, 8f, left);
+                case MovePose.LongJump: // reaching forward, front knee up, back leg stretched
+                    return arm ? LimbQ(-105f, 26f, left) : LimbQ(left ? -62f : 38f, 5f, left);
+                case MovePose.SwimDash: // streamlined: arms straight ahead, legs together
+                    return arm ? LimbQ(-180f, 4f, left) : LimbQ(6f, 2f, left);
+                default: return Quaternion.identity;
+            }
+        }
         /// <summary>Hurt: blink the renderers for <paramref name="duration"/>; the face winces and blinks.</summary>
         public void Flash(float duration)
         {
@@ -603,6 +688,10 @@ namespace GodsRhythm.Game
             if (state == MoveState.Skid) rot = Quaternion.Euler(-18f, 0f, 0f);
             if (state == MoveState.Backflip) rot = Quaternion.Euler(-360f * Mathf.Clamp01(Time.time % 0.4f / 0.4f), 0f, 0f);
             if (state == MoveState.Stunned) rot = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 18f) * 8f);
+            // Learned-move pose (AbilityMoves): glide / dash lean, wall-kick arch. A flip (Roll) wins.
+            UpdateMovePose(dt);
+            if (_movePoseW > 0.001f && _movePose != MovePose.None && _rollTimer <= 0f)
+                rot = Quaternion.Slerp(rot, MovePoseBody(rot), _movePoseW);
 
             _body.localRotation = Quaternion.Slerp(_body.localRotation, rot, _rollTimer > 0f ? 1f : 1f - Mathf.Exp(-14f * dt));
             // Swimming turns him about the waist (not the feet), so he lies in the water instead of swinging out.
@@ -678,6 +767,18 @@ namespace GodsRhythm.Game
             if (_swim > 0.001f)
                 for (int g = 0; g < 4; g++)
                     _groupRot[g] = Quaternion.Slerp(_groupRot[g], SwimLimb(g), _swim);
+
+            // Tree climbing (TreeClimbing calls SetTreeClimb every frame it holds a trunk): arm over arm.
+            bool treeOn = Time.frameCount - _treeClimbFrame <= 1;
+            _treeClimb = Mathf.Lerp(_treeClimb, treeOn ? 1f : 0f, Smooth(14f, dt));
+            if (_treeClimb > 0.001f)
+                for (int g = 0; g < 4; g++)
+                    _groupRot[g] = Quaternion.Slerp(_groupRot[g], TreeClimbLimb(g), _treeClimb);
+
+            // Learned-move limb pose (AbilityMoves), blended over everything above (not during a flip / roll tuck).
+            if (_movePoseW > 0.001f && _movePose != MovePose.None && _tuck < 0.5f)
+                for (int g = 0; g < 4; g++)
+                    _groupRot[g] = Quaternion.Slerp(_groupRot[g], MovePoseLimb(g), _movePoseW);
 
             for (int i = 0; i < _limbs.Length; i++)
             {
@@ -903,7 +1004,7 @@ namespace GodsRhythm.Game
             bool swinging = combo != null && combo.Swinging;
             bool finisher = swinging && combo.Current.Kind == SwingKind.Finisher;
             bool falling = state == MoveState.Air && vy < -6.5f && _airTime > 0.35f;
-            bool effort = _pc != null && (_pc.IsHanging || _pc.IsOnLadder);
+            bool effort = (_pc != null && (_pc.IsHanging || _pc.IsOnLadder)) || _treeClimb > 0.5f;
             bool locked = _pc != null && _pc.CurrentLockTarget != null;
             bool playing = HelixController.Instance != null && HelixController.Instance.IsOut;
 

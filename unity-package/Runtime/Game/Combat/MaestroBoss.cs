@@ -759,8 +759,9 @@ namespace GodsRhythm.Game
             {
                 foreach (var line in introLines)
                 {
-                    HUD.Caption("[The Maestro: " + line + "]", 3.5f);
-                    yield return new WaitForSeconds(3.5f);
+                    float spoken = VoiceLines.Speak(DisplayName, line);
+                    HUD.Caption("[The Maestro: " + line + "]", Mathf.Max(3.5f, spoken + 0.3f));
+                    yield return new WaitForSeconds(Mathf.Max(3.5f, spoken + 0.3f));
                 }
             }
             if (pc != null) pc.InputLocked = true; // the box may have released it
@@ -964,7 +965,12 @@ namespace GodsRhythm.Game
                 if (!opened) yield return null;
             }
             if (opened) for (float w = 0f; w < 60f && !closed; w += Time.unscaledDeltaTime) yield return null;
-            else { HUD.Caption("[The Maestro: " + defeatLine + "]", 4f); yield return new WaitForSeconds(3.5f); }
+            else
+            {
+                float spoken = VoiceLines.Speak(DisplayName, defeatLine);
+                HUD.Caption("[The Maestro: " + defeatLine + "]", Mathf.Max(4f, spoken + 0.5f));
+                yield return new WaitForSeconds(Mathf.Max(3.5f, spoken + 0.3f));
+            }
             var pc = PlayerController.Instance;
             if (pc != null) pc.InputLocked = true;
 

@@ -55,5 +55,11 @@ namespace GodsRhythm.EditorTools
         static partial void BuildFortress(IslandGenerator gen, Transform island, Mats m, GameObject systems);
         /// <summary>Village architecture dressing (detailed huts, docks); runs after the village exists.</summary>
         static partial void BuildArchitecture(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+
+        // ---- Snow world
+        /// <summary>The Frostcrown Isles: a snowy island group far to the north (PrototypeSceneBuilder.SnowWorld.cs).</summary>
+        static partial void BuildSnowWorld(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+        /// <summary>Snow and ice material touch-ups; runs after BuildLighting.</summary>
+        static partial void BuildSnowWorldLate(Mats m);
     }
 }

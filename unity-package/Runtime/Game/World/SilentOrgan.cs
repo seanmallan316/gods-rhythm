@@ -497,7 +497,11 @@ namespace GodsRhythm.Game
             if (!HasBeenApproached && PlayerDistance < approachRadius && !TitleScreen.Active)
             {
                 HasBeenApproached = true;
-                if (!string.IsNullOrEmpty(approachMessage)) HUD.ShowMessage(approachMessage, 6f);
+                if (!string.IsNullOrEmpty(approachMessage))
+                {
+                    HUD.ShowMessage(approachMessage, 6f);
+                    if (!DialogueBox.IsOpen) VoiceLines.Narrate(approachMessage);
+                }
                 GameAudio.Play(GameAudio.Sfx.ThunderFar, p + Vector3.up * 3f, 0.7f, 0.7f);
                 Approached?.Invoke();
             }

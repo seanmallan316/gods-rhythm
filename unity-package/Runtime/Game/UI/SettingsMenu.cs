@@ -46,7 +46,7 @@ namespace GodsRhythm.Game
 
             float w = Mathf.Min(760f * s, Screen.width - 40f * s);
             float rowH = 56f * s, gap = 8f * s;
-            int rows = 11;
+            int rows = 12;
             float h = 120f * s + rows * (rowH + gap) + 20f * s;
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Mathf.Max(10f * s, Screen.height * 0.5f - h * 0.5f), w, h);
             MenuWidgets.Panel(panel, s);
@@ -62,6 +62,12 @@ namespace GodsRhythm.Game
             changed |= MenuWidgets.Slider(new Rect(x, y, rw, rowH), "Sound effects", ref GameSettings.SfxVolume, 0f, 1f, Pct(GameSettings.SfxVolume), s); y += rowH + gap;
             changed |= MenuWidgets.Slider(new Rect(x, y, rw, rowH), "Look sensitivity", ref GameSettings.LookSensitivity, GameSettings.MinSensitivity, GameSettings.MaxSensitivity, GameSettings.LookSensitivity.ToString("0.00") + "x", s); y += rowH + gap;
             changed |= MenuWidgets.Toggle(new Rect(x, y, rw, rowH), "Invert camera Y", ref GameSettings.InvertY, s); y += rowH + gap;
+            int padStep = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Controller buttons", GameSettings.PadLayoutName, s); y += rowH + gap;
+            if (padStep != 0)
+            {
+                GameSettings.PadLayout = ((GameSettings.PadLayout + padStep) % 4 + 4) % 4;
+                changed = true;
+            }
 
             int q = GameSettings.DisplayedQuality;
             int qn = Mathf.Max(1, QualitySettings.names.Length);
@@ -165,19 +171,33 @@ namespace GodsRhythm.Game
     /// </summary>
     public static class ControlsPage
     {
-        public const string Text =
-            "Move   WASD / left stick          Walk   hold Alt\n" +
-            "Camera   mouse / right stick\n" +
-            "Jump   Space / A          Roll   Left Shift / B\n" +
-            "Sword   left mouse / X          Lock on   hold right mouse / LT\n" +
-            "   While locked on: Jump + left/right = side hop, Jump + back = backflip\n" +
-            "Helix   hold Q / LB, then play notes 1 2 3 4  (A T C G)\n" +
-            "   Gamepad: hold LB and press A B X Y\n" +
-            "Boat   E / Y to board or go ashore, Space / A sail, A/D steer, Shift / B hop\n" +
-            "Talk   E / Y near villagers\n" +
-            "Map   M / View button          Pause   Esc / Menu button\n" +
-            "Photo mode   P / click both sticks (L3 + R3)\n" +
-            "Help overlay   F1";
+        /// <summary>The controls, with the gamepad buttons named the way the connected pad prints them.</summary>
+        public static string Text
+        {
+            get
+            {
+                string s = GameInput.PadSouth, e = GameInput.PadEast;
+                bool nin = GameInput.Style == GameInput.PadStyle.Nintendo;
+                string atk = nin ? GameInput.PadNorth : GameInput.PadWest;
+                string talk = nin ? GameInput.PadWest : GameInput.PadNorth;
+                string lb = GameInput.PadLeftBumper, lt = GameInput.PadLeftTrigger;
+                return
+                    "Move   WASD / left stick          Walk   hold Alt\n" +
+                    "Camera   mouse / right stick\n" +
+                    $"Jump   Space / {s}          Roll   Left Shift / {e}\n" +
+                    $"Staff   left mouse / {atk}          Lock on   hold right mouse / {lt}\n" +
+                    "   While locked on: Jump + left/right = side hop, Jump + back = backflip\n" +
+                    "Put staff away / take it out   R / D-pad down\n" +
+                    $"Helix   hold Q / {lb}, then play notes 1 2 3 4  (A T C G)\n" +
+                    $"   Gamepad: hold {lb} and press {s} {e} {GameInput.PadWest} {GameInput.PadNorth}\n" +
+                    $"Boat   E / {talk} to board or go ashore, W / stick forward to sail, S / back to furl and row,\n" +
+                    $"   A/D / stick to steer, Space / {s} sail up or down, Shift / {e} hop\n" +
+                    $"Talk   E / {talk} near people\n" +
+                    $"Map   M / {GameInput.PadView} button          Pause   Esc / Menu button\n" +
+                    "Photo mode   P / click both sticks (L3 + R3)\n" +
+                    "Help overlay   F1";
+            }
+        }
 
         private static GUIStyle _style;
 

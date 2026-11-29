@@ -55,7 +55,7 @@ namespace GodsRhythm.Game
             {
                 _nextSingTime = Time.time + 7f;
                 StartCoroutine(Sing());
-                HUD.ShowMessage("The stone is singing... hold Q and answer it with the matching notes.\n(A answers T, C answers G)", 4f);
+                HUD.ShowMessage($"The stone is singing... hold {GameInput.HelixKey} and answer it with the matching notes.\n(A answers T, C answers G)", 4f);
             }
         }
 

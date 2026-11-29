@@ -4,8 +4,8 @@ using UnityEngine;
 namespace GodsRhythm.Game
 {
     /// <summary>
-    /// IMGUI dialogue box: a name tag, typewriter text with soft voice blips, and a bobbing "next"
-    /// arrow. Interact, Attack or Jump skips the typing, then advances to the next line; the last
+    /// IMGUI dialogue box: a name tag, typewriter text, and a bobbing "next" arrow. Lines with a recorded
+    /// voice (<see cref="VoiceLines"/>) play it and type in step with it; the rest type with soft voice blips. Interact, Attack or Jump skips the typing, then advances to the next line; the last
     /// press closes it. Asa's input is locked while it is open.
     /// Lines may contain button tokens that follow the device in use: {interact} {attack} {jump}
     /// {sail} {hop} {helix} {lockon}.
@@ -24,6 +24,12 @@ namespace GodsRhythm.Game
         public static object Owner => IsOpen ? Instance._owner : null;
         /// <summary>Time.frameCount of the last close (so the closing press doesn't immediately reopen a talk).</summary>
         public static int LastClosedFrame { get; private set; } = -1;
+        /// <summary>True while the current line's recorded voice (<see cref="VoiceLines"/>) is playing.</summary>
+        public static bool IsVoiced => IsOpen && Instance._clip != null && VoiceLines.IsPlaying && VoiceLines.Current == Instance._clip;
+        /// <summary>True while the current speaker is talking: the voice clip plays or the text still types.</summary>
+        public static bool IsSpeaking => IsVoiced || IsTyping;
+        /// <summary>Loudness of the voiced line (0..1) for mouths; 0 when unvoiced.</summary>
+        public static float VoiceLevel => IsVoiced ? VoiceLines.Level : 0f;
 
         [Tooltip("Characters per second.")]
         public float charsPerSecond = 40f;
@@ -51,6 +57,9 @@ namespace GodsRhythm.Game
         private bool _auto;            // narration: lines advance on a timer, presses are ignored
         private float _autoSeconds = 4f;
         private float _lineT;
+        private string _voiceSpeaker = "";   // whose recordings to look up (usually the name on the tag)
+        private AudioClip _clip;             // the current line's recording, or null (then it blips)
+        private float _voicedCps;            // typing speed that finishes around 85% into the clip
 
         private GUIStyle _textStyle, _nameStyle, _arrowStyle;
 
@@ -69,9 +78,10 @@ namespace GodsRhythm.Game
 
         /// <summary>
         /// Opens a conversation. Returns false if there is nothing to say or one is already open.
-        /// Creates the box if the scene doesn't have one.
+        /// Creates the box if the scene doesn't have one. Each line plays its recorded voice if there is one
+        /// (looked up under <paramref name="voiceSpeaker"/>, default the shown <paramref name="speaker"/>).
         /// </summary>
-        public static bool Open(string speaker, IList<string> lines, Color nameColor, object owner = null, float voicePitch = 1.8f, System.Action onClosed = null)
+        public static bool Open(string speaker, IList<string> lines, Color nameColor, object owner = null, float voicePitch = 1.8f, System.Action onClosed = null, string voiceSpeaker = null)
         {
             if (lines == null) return false;
             if (Instance == null) new GameObject("Dialogue Box").AddComponent<DialogueBox>();
@@ -82,6 +92,7 @@ namespace GodsRhythm.Game
             if (box._lines.Count == 0) return false;
 
             box._speaker = speaker ?? "";
+            box._voiceSpeaker = string.IsNullOrEmpty(voiceSpeaker) ? box._speaker : voiceSpeaker;
             box._nameColor = nameColor;
             box._owner = owner;
             box._pitch = voicePitch;
@@ -100,12 +111,13 @@ namespace GodsRhythm.Game
 
         /// <summary>
         /// Opens narration for a cutscene: each line stays up for <paramref name="secondsPerLine"/> (from when it
-        /// starts typing) and then the next one follows; the last closes the box. Presses are ignored, so the
-        /// cutscene controls skipping (via <see cref="CloseNow"/>). Returns false if a conversation is already open.
+        /// starts typing) and then the next one follows; the last closes the box. A voiced line stays up until its
+        /// recording has finished, if that is longer. Presses are ignored, so the cutscene controls skipping (via
+        /// <see cref="CloseNow"/>). Returns false if a conversation is already open.
         /// </summary>
-        public static bool OpenTimed(string speaker, IList<string> lines, Color nameColor, float secondsPerLine, object owner = null, float voicePitch = 1.8f, System.Action onClosed = null)
+        public static bool OpenTimed(string speaker, IList<string> lines, Color nameColor, float secondsPerLine, object owner = null, float voicePitch = 1.8f, System.Action onClosed = null, string voiceSpeaker = null)
         {
-            if (!Open(speaker, lines, nameColor, owner, voicePitch, onClosed)) return false;
+            if (!Open(speaker, lines, nameColor, owner, voicePitch, onClosed, voiceSpeaker)) return false;
             Instance._auto = true;
             Instance._autoSeconds = Mathf.Max(1f, secondsPerLine);
             Instance._lineT = 0f;
@@ -126,10 +138,29 @@ namespace GodsRhythm.Game
             _lastBlipChar = 0;
             _pause = 0f;
             _lineT = 0f;
+            StartVoice();
+        }
+
+        /// <summary>Plays the line's recording (if any) and paces the typing to it: done ~85% of the way in.</summary>
+        private void StartVoice()
+        {
+            StopVoice();
+            _clip = VoiceLines.Find(_voiceSpeaker, _lines[_index]);
+            if (_clip == null) return;
+            VoiceLines.Play(_clip);
+            float typeSeconds = Mathf.Max(0.3f, _clip.length * 0.85f);
+            _voicedCps = Mathf.Max(6f, _text.Length / typeSeconds);
+        }
+
+        private void StopVoice()
+        {
+            if (_clip != null && VoiceLines.Current == _clip) VoiceLines.Stop();
+            _clip = null;
         }
 
         private void Close()
         {
+            StopVoice();
             _open = false;
             _auto = false;
             LastClosedFrame = Time.frameCount;
@@ -169,7 +200,9 @@ namespace GodsRhythm.Game
             if (_auto)
             {
                 _lineT += dt;
-                if (_lineT < _autoSeconds) return;
+                // A voiced line holds until its recording has finished (plus a breath).
+                float hold = _clip != null ? Mathf.Max(_autoSeconds, _clip.length + 0.45f) : _autoSeconds;
+                if (_lineT < hold) return;
                 if (_index + 1 < _lines.Count) ShowLine(_index + 1);
                 else Close();
                 return;
@@ -181,13 +214,14 @@ namespace GodsRhythm.Game
 
             if (_shown < _text.Length)
             {
-                _shown = _text.Length; // skip the typing
+                _shown = _text.Length; // skip the typing (the voice, if any, carries on)
                 return;
             }
             if (_index + 1 < _lines.Count)
             {
                 ShowLine(_index + 1);
-                GameAudio.Play(GameAudio.Sfx.DialogueBlip, Vector3.zero, blipVolume * 1.4f, Mathf.Lerp(1f, _pitch, 0.3f) * 0.9f);
+                if (_clip == null)
+                    GameAudio.Play(GameAudio.Sfx.DialogueBlip, Vector3.zero, blipVolume * 1.4f, Mathf.Lerp(1f, _pitch, 0.3f) * 0.9f);
             }
             else Close();
         }
@@ -195,9 +229,12 @@ namespace GodsRhythm.Game
         private void Type(float dt)
         {
             if (_shown >= _text.Length) return;
-            if (_pause > 0f) { _pause -= dt; return; }
+            bool voiced = _clip != null;
+            // Voiced lines type at an even pace matched to the recording (its own pauses are in the audio).
+            if (!voiced && _pause > 0f) { _pause -= dt; return; }
             float before = _shown;
-            _shown = Mathf.Min(_text.Length, _shown + charsPerSecond * dt);
+            _shown = Mathf.Min(_text.Length, _shown + (voiced ? _voicedCps : charsPerSecond) * dt);
+            if (voiced) return;
             int from = Mathf.FloorToInt(before), to = Mathf.FloorToInt(_shown);
             for (int i = from; i < to && i < _text.Length; i++)
             {

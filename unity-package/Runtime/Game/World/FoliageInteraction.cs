@@ -43,6 +43,25 @@ namespace GodsRhythm.Game
         [Tooltip("Lean (degrees) when pushed through or struck.")]
         public float maxTilt = 10f;
 
+        [Header("Climbing (trees)")]
+        [Tooltip("Asa can climb this trunk (TreeClimbing). Set by the scene builder for broadleaf trees and palms.")]
+        public bool climbable;
+        [Tooltip("Mesh-space control point of the trunk curve. The trunk is a quadratic curve from the pivot, bending " +
+                 "through this point, to trunkTop (the same curve PM.Trunk builds).")]
+        public Vector3 trunkBend = new Vector3(0f, 1.5f, 0f);
+        [Tooltip("Mesh-space top of the trunk, where it meets the crown.")]
+        public Vector3 trunkTop = new Vector3(0f, 3f, 0f);
+        [Tooltip("Mesh-space spot Asa stands on after pulling himself up into the crown.")]
+        public Vector3 perchPoint = new Vector3(0f, 3.2f, 0f);
+
+        /// <summary>Every enabled tree (palms, pines and broadleaf trees; not bushes), for bumps and climbing.</summary>
+        public static readonly List<FoliageInteraction> Trees = new List<FoliageInteraction>();
+
+        // World-space trunk curve, worked out once from the rest pose (the rustle only tilts a few degrees).
+        private bool _geomReady;
+        private Vector3 _wBase, _wBend, _wTop, _wPerch;
+        private float _trunkLength;
+
         private Quaternion _restRot;
         private Vector3 _restScale;
         private Vector3 _tilt, _tiltVel, _push;
@@ -77,8 +96,14 @@ namespace GodsRhythm.Game
             _lastSwingSeen = -1;
         }
 
+        private void OnEnable()
+        {
+            if (kind != Kind.Bush && !Trees.Contains(this)) Trees.Add(this);
+        }
+
         private void OnDisable()
         {
+            Trees.Remove(this);
             if (_animating) ResetPose();
         }
 
@@ -141,12 +166,13 @@ namespace GodsRhythm.Game
             }
             else
             {
-                // Running into the trunk shakes the canopy.
+                // Running (or rolling) into the trunk shakes the canopy: a burst of leaves tumbles down.
+                // (Climbing doesn't count: the controller reports zero velocity while Asa holds the trunk.)
                 bool touching = dist < trunkRadius + 0.7f;
                 if (touching && !_inside && speed > 3.2f && _bumpCooldown <= 0f)
                 {
                     _bumpCooldown = 1.2f;
-                    Rustle(0.45f, away, Random.Range(2, 5), 0f, true);
+                    Rustle(0.5f, away, Random.Range(4, 8), 0f, true);
                 }
                 _inside = touching;
             }
@@ -167,7 +193,7 @@ namespace GodsRhythm.Game
                         _lastSwingSeen = _swingId;
                         Vector3 dir = toF.sqrMagnitude > 1e-4f ? toF.normalized : _swingFwd;
                         if (bush) Rustle(1f, dir, Random.Range(5, 9), 0.6f, false);
-                        else Rustle(0.6f, dir, Random.Range(3, 6), 0f, true);
+                        else Rustle(0.65f, dir, Random.Range(5, 9), 0f, true);
                     }
                 }
             }
@@ -226,7 +252,7 @@ namespace GodsRhythm.Game
             _shiverAxis = axis.sqrMagnitude > 1e-4f ? axis.normalized : Vector3.right;
             _animating = true;
 
-            Vector3 centre = transform.position + Vector3.up * (kind == Kind.Bush ? height * 0.55f : canopyHeight);
+            Vector3 centre = kind == Kind.Bush ? transform.position + Vector3.up * (height * 0.55f) : CanopyCentre;
             if (_soundCooldown <= 0f && Time.time - _lastGlobalSound > 0.06f)
             {
                 _soundCooldown = 0.3f;
@@ -282,6 +308,145 @@ namespace GodsRhythm.Game
             transform.localScale = _restScale;
         }
 
+        // ------------------------------------------------------------------ trunk (climbing, bumps)
+
+        /// <summary>Where a tree's leaves fall from: above the trunk top when the trunk is known (a leaning palm
+        /// carries its crown well off its pivot), otherwise straight above the pivot.</summary>
+        public Vector3 CanopyCentre
+        {
+            get
+            {
+                Vector3 pos = transform.position;
+                if (!climbable) return pos + Vector3.up * canopyHeight;
+                EnsureGeometry();
+                return new Vector3(_wTop.x, pos.y + canopyHeight, _wTop.z);
+            }
+        }
+
+        /// <summary>Length of the trunk's centre line (m).</summary>
+        public float TrunkLength { get { EnsureGeometry(); return _trunkLength; } }
+
+        /// <summary>World position Asa stands on when perched in the crown.</summary>
+        public Vector3 PerchPosition { get { EnsureGeometry(); return _wPerch; } }
+
+        /// <summary>A point on the trunk's centre line: t = 0 at the foot, 1 where it meets the crown.</summary>
+        public Vector3 TrunkPoint(float t)
+        {
+            EnsureGeometry();
+            t = Mathf.Clamp01(t);
+            float u = 1f - t;
+            return _wBase * (u * u) + _wBend * (2f * u * t) + _wTop * (t * t);
+        }
+
+        /// <summary>Unit direction up the trunk at t.</summary>
+        public Vector3 TrunkTangent(float t)
+        {
+            EnsureGeometry();
+            t = Mathf.Clamp01(t);
+            Vector3 d = (_wBend - _wBase) * (2f * (1f - t)) + (_wTop - _wBend) * (2f * t);
+            return d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.up;
+        }
+
+        /// <summary>Bark radius at t (the trunk tapers toward the crown).</summary>
+        public float TrunkRadiusAt(float t) => trunkRadius * Mathf.Lerp(1f, 0.6f, Mathf.Clamp01(t));
+
+        /// <summary>The trunk parameter whose centre-line point is at world height y (clamped to the trunk).</summary>
+        public float TrunkParamAtHeight(float y)
+        {
+            EnsureGeometry();
+            if (y <= _wBase.y) return 0f;
+            if (y >= _wTop.y) return 1f;
+            float lo = 0f, hi = 1f;
+            // Trunks only ever rise, so height grows steadily with t: a short bisection finds it.
+            for (int i = 0; i < 14; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (TrunkPoint(mid).y < y) lo = mid; else hi = mid;
+            }
+            return (lo + hi) * 0.5f;
+        }
+
+        /// <summary>Horizontal gap (m) from p to the bark, measured at p's chest height (negative = inside).
+        /// t is where on the trunk it was measured.</summary>
+        public float TrunkGap(Vector3 p, out float t)
+        {
+            t = TrunkParamAtHeight(p.y + 0.9f);
+            Vector3 a = TrunkPoint(t);
+            float dx = p.x - a.x, dz = p.z - a.z;
+            return Mathf.Sqrt(dx * dx + dz * dz) - TrunkRadiusAt(t);
+        }
+
+        /// <summary>The tree whose bark is nearest p, within reach (m), or null. climbableOnly skips trees
+        /// without climbing data (pines, and scenes built before tree climbing existed).</summary>
+        public static FoliageInteraction NearestTree(Vector3 p, float reach, bool climbableOnly)
+        {
+            FoliageInteraction best = null;
+            float bestGap = reach;
+            for (int i = Trees.Count - 1; i >= 0; i--)
+            {
+                var f = Trees[i];
+                if (f == null) { Trees.RemoveAt(i); continue; }
+                if (climbableOnly && !f.climbable) continue;
+                Vector3 b = f.transform.position;
+                float dx = p.x - b.x, dz = p.z - b.z;
+                float far = reach + f.trunkRadius + 4f; // a leaning palm's upper trunk is up to ~3 m off its pivot
+                if (dx * dx + dz * dz > far * far) continue;
+                if (p.y < b.y - 1.5f || p.y > b.y + f.height + 1f) continue;
+                // Measured at chest height and down by the feet: a leaning palm's trunk at chest height can be well
+                // away from where Asa stands touching its foot.
+                float gap = Mathf.Min(f.TrunkGap(p, out _), f.TrunkGap(p - Vector3.up * 0.7f, out _));
+                if (gap < bestGap) { bestGap = gap; best = f; }
+            }
+            return best;
+        }
+
+        /// <summary>A knock against the trunk (a roll, a hard landing, a leap): shakes the canopy and drops a
+        /// burst of leaves. Ignored right after another knock, so one impact seen by two checks counts once.</summary>
+        public void Bump(float strength, Vector3 dir, int leaves)
+        {
+            if (_bumpCooldown > 0.9f) return;
+            _bumpCooldown = 1.2f;
+            Rustle(strength, dir, leaves, 0f, true);
+        }
+
+        /// <summary>A quiet shake while Asa climbs: a small shiver and a few leaves, no rustle sound (his own
+        /// grabs make the noise). dir is the horizontal push (toward the trunk).</summary>
+        public void ShedLeaves(int count, float shake, Vector3 dir)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 1e-4f) dir.Normalize();
+            if (shake > 0f)
+            {
+                _tiltVel += dir * (40f * shake);
+                _shiver = Mathf.Max(_shiver, shake);
+                Vector3 axis = Vector3.Cross(Vector3.up, dir);
+                if (axis.sqrMagnitude > 1e-4f) _shiverAxis = axis.normalized;
+                _animating = true;
+            }
+            if (count > 0) EmitLeaves(count, CanopyCentre, Mathf.Max(radius * 0.6f, 0.8f), dir * 0.3f, 0f, true);
+        }
+
+        private void EnsureGeometry()
+        {
+            if (_geomReady) return;
+            _geomReady = true;
+            // From the rest pose (Awake stored it), not the rustling one; trees don't move after load.
+            Vector3 pos = transform.position;
+            Vector3 s = transform.lossyScale;
+            _wBase = pos;
+            _wBend = pos + _restRot * Vector3.Scale(trunkBend, s);
+            _wTop = pos + _restRot * Vector3.Scale(trunkTop, s);
+            _wPerch = pos + _restRot * Vector3.Scale(perchPoint, s);
+            _trunkLength = 0f;
+            Vector3 prev = _wBase;
+            for (int i = 1; i <= 8; i++)
+            {
+                Vector3 q = TrunkPoint(i / 8f);
+                _trunkLength += Vector3.Distance(prev, q);
+                prev = q;
+            }
+        }
+
         // ------------------------------------------------------------------ wind gusts
 
         private void GustLeaves(float dt)
@@ -299,8 +464,7 @@ namespace GodsRhythm.Game
             Vector3 dir = wind.Direction;
             float gust = 0.55f + 0.45f * Mathf.Sin(Time.time * 0.6f - (pos.x * dir.x + pos.z * dir.z) * 0.05f);
             if (gust < 0.9f || Random.value > gustLeafChance * wind.strength) return;
-            Vector3 centre = pos + Vector3.up * canopyHeight;
-            EmitLeaves(Random.Range(1, 3), centre, Mathf.Max(radius * 0.6f, 0.8f), Vector3.zero, 0f, true);
+            EmitLeaves(Random.Range(1, 3), CanopyCentre, Mathf.Max(radius * 0.6f, 0.8f), Vector3.zero, 0f, true);
         }
 
         // ------------------------------------------------------------------ leaves

@@ -223,6 +223,7 @@ namespace GodsRhythm.Game
 
             float master = GameAudio.MusicVolume * (GameAudio.Instance != null ? GameAudio.Instance.masterVolume : 1f) * _duck;
             if (HUD.IsMenuOpen) master *= pauseDuck;
+            master *= VoiceLines.MusicDuck; // dip under spoken dialogue
 
             foreach (var t in AllTracks()) TickTrack(t, dsp, dt, master);
             if (_sting != null) _sting.volume = GameAudio.MusicVolume * (GameAudio.Instance != null ? GameAudio.Instance.masterVolume : 1f) * clipGain;

@@ -172,7 +172,9 @@ namespace GodsRhythm.EditorTools
             switch (kind)
             {
                 case LightingKind.Character:
-                    // Stylised and readable: half toon bands, half soft light; outlines untouched.
+                    // Stylised and readable: half toon bands, half soft light. Outlines are kept (on or off as authored)
+                    // but slimmed a touch: a thick inverted hull exaggerates every facet of small rounded parts.
+                    if (mat.HasProperty("_OutlineWidth")) Mats.SetFloat(mat, "_OutlineWidth", Mathf.Min(outlineWidth, 1.15f));
                     Mats.SetFloat(mat, "_ShadingStyle", LightingCharacterStyle);
                     Mats.SetFloat(mat, "_Wrap", 0.6f);
                     Mats.SetFloat(mat, "_TerminatorStrength", 0.3f);

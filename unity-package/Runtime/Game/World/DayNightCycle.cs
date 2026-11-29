@@ -27,7 +27,7 @@ namespace GodsRhythm.Game
 
         [Header("Clock")]
         [Tooltip("Real minutes for a full 24-hour day.")]
-        [Min(0.1f)] public float dayLengthMinutes = 24f;
+        [Min(0.1f)] public float dayLengthMinutes = 60f;
         [Tooltip("Hour of day when the scene starts (0-24).")]
         [Range(0f, 24f)] public float startHour = 9.5f;
         [Tooltip("Stop the clock (the look still updates, e.g. for weather).")]
@@ -299,8 +299,31 @@ namespace GodsRhythm.Game
                 Hour = _hour + 2f;
                 HUD.ShowMessage("Time " + ClockText + " (dev)", 1.5f);
             }
-            if (!paused && !TitleScreen.Active)
+            if (_ffLeft > 0f)
+            {
+                // A story fast-forward: sweep the clock to the target hour over a few seconds.
+                float step = Mathf.Min(_ffLeft, Time.deltaTime);
+                float hoursLeft = Mathf.Repeat(_ffTarget - _hour, 24f);
+                _hour = Mathf.Repeat(_hour + hoursLeft * (step / _ffLeft), 24f);
+                _ffLeft -= step;
+                if (_ffLeft <= 0f) _hour = _ffTarget;
+            }
+            else if (!paused && !TitleScreen.Active)
                 _hour = Mathf.Repeat(_hour + Time.deltaTime * 24f / Mathf.Max(6f, dayLengthMinutes * 60f), 24f);
+        }
+
+        private float _ffTarget, _ffLeft;
+        /// <summary>True while a <see cref="FastForwardTo"/> sweep is running.</summary>
+        public bool FastForwarding => _ffLeft > 0f;
+
+        /// <summary>Sweeps the clock forward to <paramref name="hour"/> over <paramref name="seconds"/> (the sky
+        /// visibly turns), unless it is already within <paramref name="skipIfWithinHours"/> after that hour.</summary>
+        public void FastForwardTo(float hour, float seconds, float skipIfWithinHours = 0f)
+        {
+            hour = Mathf.Repeat(hour, 24f);
+            if (skipIfWithinHours > 0f && Mathf.Repeat(_hour - hour, 24f) < skipIfWithinHours) return;
+            _ffTarget = hour;
+            _ffLeft = Mathf.Max(0.01f, seconds);
         }
 
         private void LateUpdate() => Apply(Time.deltaTime);

@@ -44,6 +44,7 @@ namespace GodsRhythm.EditorTools
             }
             var isleNature = GameObject.Find("Shrine Isle Nature");
             if (isleNature != null) trees += FoliageTrees(isleNature.transform, leafMesh, leafMat);
+            TreeClimbData.Clear();
             Debug.Log($"[God's Rhythm] Foliage: {bushes} interactive bushes, {trees} interactive trees.");
         }
 
@@ -472,6 +473,14 @@ namespace GodsRhythm.EditorTools
                 fi.leafMaterial = leafMat;
                 fi.maxTilt = 3f;
                 fi.gustLeafChance = kind == FoliageInteraction.Kind.Tree ? 0.3f : 0.12f;
+                // Broadleaf trees and palms from BuildTrees carry their trunk curve: Asa can climb them.
+                if (kind != FoliageInteraction.Kind.Pine && TreeClimbData.TryGetValue(ch, out var climb))
+                {
+                    fi.climbable = true;
+                    fi.trunkBend = climb.Bend;
+                    fi.trunkTop = climb.Top;
+                    fi.perchPoint = climb.Perch;
+                }
                 made++;
             }
             return made;

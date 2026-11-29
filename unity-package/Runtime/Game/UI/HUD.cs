@@ -663,20 +663,11 @@ namespace GodsRhythm.Game
         {
             string text =
                 "GOD'S RHYTHM - controls   (F1 to hide/show)\n\n" +
-                "Move: WASD / left stick     Walk: hold Alt\n" +
-                "Camera: mouse / right stick\n" +
-                "Jump: Space / A     Roll: Left Shift / B\n" +
-                "Sword: left mouse / X     Lock on: hold right mouse / LT\n" +
-                "  While locked on: Jump + left/right = side hop, Jump + back = backflip\n" +
-                "Helix: hold Q / LB, then play notes 1 2 3 4 (A T C G)\n" +
-                "  Gamepad: hold LB and press A B X Y\n" +
-                "Boat: E to board / go ashore, Space sail, A/D steer, Shift hop\n" +
-                "Talk: E / Y near villagers     Map: M / View     Pause: Esc / Start\n" +
-                "Photo mode: P / click both sticks\n\n" +
+                ControlsPage.Text + "\n\n" +
                 "Try: answer the singing stone, play the Song of Breath (G A C  C A G)\n" +
                 "to turn the wind, then sail. Free the grey husks.\n" +
                 "Wisps: swing at their silence orbs to bat them back (on the beat = faster).";
-            var r = new Rect(Screen.width - 660f * s, Screen.height - 500f * s, 630f * s, 450f * s);
+            var r = new Rect(Screen.width - 700f * s, Screen.height - 610f * s, 670f * s, 580f * s);
             Panel(r, s, 0.9f);
             GUI.Label(new Rect(r.x + 20f * s, r.y + 16f * s, r.width - 40f * s, r.height - 28f * s), text, _box);
         }

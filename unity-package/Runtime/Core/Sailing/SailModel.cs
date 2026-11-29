@@ -39,6 +39,13 @@ namespace GodsRhythm.Core.Sailing
         public float LandingAgilityTime = 0.5f;
         /// <summary>Wind direction/strength smoothing time constant. Ref: about 10 frames (0.33 s).</summary>
         public float WindSmoothing = 0.33f;
+        /// <summary>With the sail up the boat always makes at least this much headway, even close to the wind
+        /// (an arcade sailing feel: the player can always go where they point).</summary>
+        public float MinSailSpeed = 6f;
+        /// <summary>Rowing with the sail down: forward and backward speed, and how fast the oars bite.</summary>
+        public float PaddleSpeed = 3.5f;
+        public float ReverseSpeed = 2.2f;
+        public float PaddleAcceleration = 2.5f;
     }
 
     /// <summary>
@@ -102,7 +109,7 @@ namespace GodsRhythm.Core.Sailing
             {
                 var t = Tuning;
                 float power = Math.Min(1f, WindStrength / Math.Max(t.FullWindStrength, 1e-3f));
-                return t.TopSpeed * power * AngleFactor(Heading - WindHeading);
+                return Math.Max(t.MinSailSpeed, t.TopSpeed * power * AngleFactor(Heading - WindHeading));
             }
         }
 
@@ -149,7 +156,8 @@ namespace GodsRhythm.Core.Sailing
         }
 
         /// <param name="steer">-1 (left) .. 1 (right).</param>
-        public void Step(float dt, float steer)
+        /// <param name="row">With the sail down: 1 rows forward, -1 backs the boat up, 0 coasts.</param>
+        public void Step(float dt, float steer, float row = 0f)
         {
             var t = Tuning;
             // Wind smoothing.
@@ -178,6 +186,13 @@ namespace GodsRhythm.Core.Sailing
                 }
                 else if (target > Speed) Speed = GMath.MoveTowards(Speed, target, t.Acceleration * dt);
                 else Speed = GMath.MoveTowards(Speed, target, t.SailDeceleration * dt);
+            }
+            else if (Math.Abs(row) > 0.1f && !Airborne)
+            {
+                float want = row > 0f ? t.PaddleSpeed * row : t.ReverseSpeed * row;
+                // Rowing never slows a boat that is already coasting faster than the oars could push it.
+                if (row > 0f && Speed > want) Speed = GMath.MoveTowards(Speed, want, t.CoastDeceleration * dt);
+                else Speed = GMath.MoveTowards(Speed, want, t.PaddleAcceleration * dt);
             }
             else
             {

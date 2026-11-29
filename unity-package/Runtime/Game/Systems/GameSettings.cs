@@ -27,6 +27,9 @@ namespace GodsRhythm.Game
         /// <summary>Look sensitivity multiplier (1 = the default feel).</summary>
         public static float LookSensitivity = 1f;
         public static bool InvertY;
+        /// <summary>Gamepad button lettering: 0 = detect automatically, 1 = Nintendo, 2 = Xbox, 3 = PlayStation.</summary>
+        public static int PadLayout;
+        public static string PadLayoutName => PadLayout == 1 ? "Nintendo (A B X Y as on a Pro Controller)" : PadLayout == 2 ? "Xbox" : PadLayout == 3 ? "PlayStation" : "Auto (" + GameInput.Style + ")";
         /// <summary>Index into QualitySettings.names, or -1 to leave the project's level alone.</summary>
         public static int QualityLevel = -1;
         public static bool VSync = true;
@@ -99,6 +102,7 @@ namespace GodsRhythm.Game
             SfxVolume = PlayerPrefs.GetFloat(Prefix + "Sfx", 1f);
             LookSensitivity = PlayerPrefs.GetFloat(Prefix + "Look", 1f);
             InvertY = PlayerPrefs.GetInt(Prefix + "InvertY", 0) != 0;
+            PadLayout = PlayerPrefs.GetInt(Prefix + "PadLayout", 0);
             QualityLevel = PlayerPrefs.GetInt(Prefix + "Quality", -1);
             VSync = PlayerPrefs.GetInt(Prefix + "VSync", 1) != 0;
             ShowFps = PlayerPrefs.GetInt(Prefix + "ShowFps", 0) != 0;
@@ -118,6 +122,7 @@ namespace GodsRhythm.Game
             PlayerPrefs.SetFloat(Prefix + "Sfx", SfxVolume);
             PlayerPrefs.SetFloat(Prefix + "Look", LookSensitivity);
             PlayerPrefs.SetInt(Prefix + "InvertY", InvertY ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "PadLayout", PadLayout);
             PlayerPrefs.SetInt(Prefix + "Quality", QualityLevel);
             PlayerPrefs.SetInt(Prefix + "VSync", VSync ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "ShowFps", ShowFps ? 1 : 0);
@@ -132,7 +137,7 @@ namespace GodsRhythm.Game
         public static void ResetToDefaults()
         {
             MasterVolume = 1f; MusicVolume = 0.8f; SfxVolume = 1f;
-            LookSensitivity = 1f; InvertY = false;
+            LookSensitivity = 1f; InvertY = false; PadLayout = 0;
             QualityLevel = -1; VSync = true; ShowFps = false;
         }
 
@@ -150,6 +155,7 @@ namespace GodsRhythm.Game
             LookSensitivity = Mathf.Clamp(LookSensitivity, MinSensitivity, MaxSensitivity);
             TextScale = Mathf.Clamp(TextScale, MinTextScale, MaxTextScale);
             ShakeMode = Mathf.Clamp(ShakeMode, 0, 2);
+            PadLayout = Mathf.Clamp(PadLayout, 0, 3);
             int n = QualitySettings.names != null ? QualitySettings.names.Length : 0;
             if (QualityLevel >= n) QualityLevel = n - 1;
             if (QualityLevel < -1) QualityLevel = -1;

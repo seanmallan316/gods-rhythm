@@ -472,7 +472,7 @@ namespace GodsRhythm.Game
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (mouse != null) held = mouse.leftButton.isPressed;
             var pad = UnityEngine.InputSystem.Gamepad.current;
-            if (pad != null && !pad.leftShoulder.isPressed) held |= pad.buttonWest.isPressed;
+            if (pad != null && !pad.leftShoulder.isPressed) held |= GameInput.AttackButton(pad).isPressed;
             return held;
 #elif ENABLE_LEGACY_INPUT_MANAGER
             return Input.GetMouseButton(0);

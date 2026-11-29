@@ -482,7 +482,7 @@ namespace GodsRhythm.EditorTools
             s.Ellipsoid(CV(0f, 1.72f, 0.12f), CV(0.2f, 0.24f, 0.14f), id, robe, 0.05f);                    // hood brim
             s.Capsule(CV(0f, 1.9f, -0.05f), CV(0f, 2.17f, -0.15f), 0.15f, 0.035f, robe, 0.08f);            // the tall point
             s.Capsule(CV(0f, 2.17f, -0.15f), CV(0.1f, 2.22f, -0.12f), 0.035f, 0.02f, vio, 0.03f);          // ...bent over to one side
-            s.Capsule(CV(0.1f, 2.22f, -0.12f), CV(0.2f, 2.16f, -0.02f), 0.02f, 0.008f, vio, 0.02f);
+            s.Capsule(CV(0.1f, 2.22f, -0.12f), CV(0.2f, 2.16f, -0.02f), 0.02f, 0.014f, vio, 0.02f); // soft rounded tip
             var sleeveEnd = new Vector3[2];
             var sleeveDir = new Vector3[2];
             for (int k = 0; k < 2; k++)
@@ -514,7 +514,7 @@ namespace GodsRhythm.EditorTools
             }
 
             var b = new B();
-            s.Mesh(b, 0.02f, 0.05f, 0.35f);
+            s.Mesh(b, 0.016f, 0.05f, 0.35f);
 
             // ---------------------------------------------------------- long grey clawed hands (fine sculpts)
             for (int k = 0; k < 2; k++)
@@ -786,13 +786,13 @@ namespace GodsRhythm.EditorTools
                 Vector3 k3 = k2 + (dir - n * 0.9f).normalized * (0.036f * len);
                 h.Capsule(k0, k1, 0.0088f, 0.0076f, skin, 0.004f);
                 h.Capsule(k1, k2, 0.0076f, 0.0064f, skin, 0.003f);
-                h.Capsule(k2, k3, 0.0062f, 0.0018f, claw, 0.002f);
+                h.Capsule(k2, k3, 0.0062f, 0.003f, claw, 0.002f); // claws end in a rounded tip
             }
             Vector3 t0 = wrist + a * 0.03f + f * 0.03f;
             Vector3 t1 = t0 + (a * 0.5f + f * 0.8f - n * 0.25f).normalized * 0.042f;
             Vector3 t2 = t1 + (a - n * 0.6f).normalized * 0.036f;
             h.Capsule(t0, t1, 0.01f, 0.0085f, skin, 0.004f);
-            h.Capsule(t1, t2, 0.0075f, 0.002f, claw, 0.002f);
+            h.Capsule(t1, t2, 0.0075f, 0.0034f, claw, 0.002f);
             // Cloth wraps round the wrist.
             // Bandages wound up the whole forearm (with thin gaps between the turns).
             for (int i = 0; i < 6; i++)

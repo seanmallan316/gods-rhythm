@@ -1331,6 +1331,7 @@ namespace GodsRhythm.EditorTools
             public Mesh Mesh;
             public float Radius, Height, CrownY;
             public Color Leaf;
+            public Vector3 TrunkBend, Crown; // mesh-space trunk curve for climbing (FoliageInteraction.climbable)
         }
 
         private static List<LandPalmVariant> LandBuildPalmVariants()
@@ -1339,14 +1340,18 @@ namespace GodsRhythm.EditorTools
             for (int i = 0; i < 7; i++)
             {
                 float h = Mathf.Lerp(5.2f, 8f, i / 6f) * LandRange(0.95f, 1.05f);
-                var b = LandPalmMesh(h, LandRange(0.18f, 0.42f), out Vector3 crown, out Color leaf);
+                float lean = LandRange(0.18f, 0.42f);
+                var b = LandPalmMesh(h, lean, out Vector3 crown, out Color leaf);
+                // The trunk is a cubic curve (LandPalmMesh's P0..P3); climbing uses the closest quadratic, whose
+                // control point is (3(P1 + P2) - P0 - P3) / 4 = (0, 0.485 h, 0.9325 h lean).
+                var bendPoint = new Vector3(0f, 0.485f * h, 0.9325f * h * lean);
                 float rad = 0.5f, top = h;
                 foreach (var v in b.V)
                 {
                     rad = Mathf.Max(rad, new Vector2(v.x, v.z).magnitude);
                     top = Mathf.Max(top, v.y);
                 }
-                list.Add(new LandPalmVariant { Mesh = SaveMesh(b.ToMesh("CoconutPalm"), "CoconutPalm"), Radius = rad, Height = top, CrownY = crown.y, Leaf = leaf });
+                list.Add(new LandPalmVariant { Mesh = SaveMesh(b.ToMesh("CoconutPalm"), "CoconutPalm"), Radius = rad, Height = top, CrownY = crown.y, Leaf = leaf, TrunkBend = bendPoint, Crown = crown });
             }
             return list;
         }
@@ -1562,6 +1567,11 @@ namespace GodsRhythm.EditorTools
                 fi.leafMaterial = fxLeafMat;
                 fi.maxTilt = 3f;
                 fi.gustLeafChance = 0.12f;
+                // Climbable: Asa shins up the leaning trunk and perches on the crown.
+                fi.climbable = true;
+                fi.trunkBend = v.TrunkBend;
+                fi.trunkTop = v.Crown;
+                fi.perchPoint = v.Crown + Vector3.up * 0.1f;
                 mine.Add(p);
                 if (wantBeach) beach++; else near++;
             }

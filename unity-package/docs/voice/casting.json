@@ -1,0 +1,115 @@
+{
+  "_model": {
+    "model_id": "eleven_v3",
+    "why": "Most expressive ElevenLabs model and it performs the [audio tags] in lines.json (emotion, whispers, laughs, pauses). eleven_v4 is the newer sibling with the same tag support; either works with these scripts. Do not use eleven_multilingual_v2 / flash / turbo: they would read the [tags] aloud.",
+    "default_settings": { "stability": 0.5, "similarity_boost": 0.75 },
+    "notes": "v3/v4 stability is a 3-step dial: 0.0 Creative (most emotional, can drift), 0.5 Natural, 1.0 Robust (steady, less responsive to tags). There is no speed or style control on v3/v4: pace comes from [slowly], [pause] and punctuation in the tagged text. Output mp3_44100_128. Billing is per character of the tagged text.",
+    "library_voice_slots": "Voices marked library=true have to be added to the account's voices (the starter plan allows 10; this cast needs 9). Voices marked library=false are already usable."
+  },
+  "Narrator": {
+    "voice_id": "9TYDukkUVpJPDSIuv3ir",
+    "voice_name": "Darren - Calm Masculine Irish Storyteller",
+    "library": true,
+    "why": "Cinematic warmth with a folklore storyteller's cadence: reads like a fantasy-film narrator rather than a documentary voice, which suits a sunny island fairy tale. Also voices the Singing Stone in the intro (the intro's speaker tag says 'The Singing Stone').",
+    "alternative": { "voice_id": "PXMcl9zGUnc9w7DofLWk", "voice_name": "Mark Vale - Deep Storyteller (deeper, more trailer-like)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.8 }
+  },
+  "Pip": {
+    "voice_id": "loY1uopAz31XyhAEhNSa",
+    "voice_name": "VALF - Child, Young, Playful & Sarcastic",
+    "library": false,
+    "why": "A genuinely young, energetic, cheeky boy voice made for games and animation; handles shouting, giggles and the scared abduction scream.",
+    "alternative": { "voice_id": "XjGYkUkzth8BPs29fmcV", "voice_name": "Teddy Twinkle - Cute Cartoon Boy (younger, sweeter)" },
+    "settings": { "stability": 0.0, "similarity_boost": 0.75 }
+  },
+  "Marigold": {
+    "voice_id": "VGEVi3E0hARQ99wIXvJG",
+    "voice_name": "Jenny - Warm & Friendly (West of Scotland)",
+    "library": false,
+    "why": "Warm, chatty, motherly baker with a lilting regional accent; 'Oh, mercy, mercy' and 'Be a dear' land naturally. Pairs with Teodor's Scottish voice so the village sounds like one place.",
+    "alternative": { "voice_id": "uNrshbzdyxF1WMdteTyB", "voice_name": "Anna - Scottish, warm and expressive (softer, Edinburgh)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.75 }
+  },
+  "Old Teodor": {
+    "voice_id": "U5UjeJMsOvyhYhXfZdvZ",
+    "voice_name": "Adam - Classic Scottish Storyteller",
+    "library": false,
+    "why": "Deep, gravelly, seasoned old islander with gravitas: gruff on the surface, kind underneath. Carries the staff ceremony and the 'bring my grandson home' plea.",
+    "alternative": { "voice_id": "W6LGAzr52MjJazvXqoXq", "voice_name": "Grandpa Dave (gentler, slightly raspy)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.8 }
+  },
+  "Captain Isolde Brine": {
+    "voice_id": "YGWwh1G8pUwWmJyCCpma",
+    "voice_name": "Blue - Commander with Grit",
+    "library": true,
+    "why": "Low, calm, authoritative older woman: a white-haired sea captain who commands a deck without shouting, with room for warmth.",
+    "alternative": { "voice_id": "OB0Jj6v9DGLLgz8dD57i", "voice_name": "Mariana - Intimacy with Authority (contralto)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.8 }
+  },
+  "Bosun Tamsin": {
+    "voice_id": "PkXdd1CtcEwYvEaKpJSR",
+    "voice_name": "David - Space Adventurer Pirate",
+    "library": true,
+    "why": "Gruff, weathered, theatrical and humorous: a big bearded drummer who bursts into song.",
+    "alternative": { "voice_id": "TLS15X9bCEDl1vGoUK57", "voice_name": "Fjalar - Gruff Scottish Dwarf Warrior (broad Scots, booming)" },
+    "settings": { "stability": 0.0, "similarity_boost": 0.75 }
+  },
+  "Wick": {
+    "voice_id": "m1JdxoylOYG8QBo8giNn",
+    "voice_name": "Phil - Friendly Yorkshire Lad",
+    "library": true,
+    "why": "Down-to-earth, dry humour: the laconic lookout's deadpan ('I fall out of the crow's nest twice a week') needs understatement.",
+    "alternative": { "voice_id": "N2lVS1w4EtoT3dr4eOWO", "voice_name": "Callum - Husky Trickster (premade, no slot needed)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.75 }
+  },
+  "Oyo": {
+    "voice_id": "yDJNUgk9tZXFACeZjI8W",
+    "voice_name": "Kubie - Kid-Friendly Imaginary Character",
+    "library": true,
+    "why": "Oyo is the fish-folk accordionist: a quirky, maybe-not-human, excitable voice fits better than a plain human sailor.",
+    "alternative": { "voice_id": "Pc8v3DjQV7T6YEsmz5IE", "voice_name": "Quibble - Silly & Wacky (zanier)" },
+    "settings": { "stability": 0.0, "similarity_boost": 0.75 }
+  },
+  "The Sea Elder": {
+    "voice_id": "gRPwZFYxBbXTrxXJzU6u",
+    "voice_name": "Father Ambrose",
+    "library": true,
+    "why": "Deep, warm, unhurried and reverent: an ancient, gentle being who speaks like the tide.",
+    "alternative": { "voice_id": "OLapzOL4GdEnp4VnFKYr", "voice_name": "Aragorn - Deep, Cinematic (stoic, gravelly)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.8 }
+  },
+  "The Song Spirit": {
+    "voice_id": "mqyRCI8OeJTogXjYUGZ5",
+    "voice_name": "Serena - melodic and poetic",
+    "library": true,
+    "why": "Dreamy, ethereal, flowing female voice; light enough to feel like a voice sleeping in stone. Add light reverb in Unity for extra air.",
+    "alternative": { "voice_id": "lx89UDneDIMTZMGHnvS1", "voice_name": "Bloom - Soft, Sweet & Feminine (airier)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.75 }
+  },
+  "The Maestro": {
+    "voice_id": "dG7SBJDxDoZkQUrwvqrD",
+    "voice_name": "Medraut - Theatrical Villain & Sardonic Sovereign",
+    "library": true,
+    "why": "Purring-to-powerful deep baritone with aristocratic disdain: built for grand villain monologues, and can drop to the broken whisper of his defeat line.",
+    "alternative": { "voice_id": "Qnp3tqhQHIbPOCt45v0T", "voice_name": "Giles - Aristocratic British Narrator (drier, posher)" },
+    "settings": { "stability": 0.0, "similarity_boost": 0.8 }
+  },
+  "The Moralith": {
+    "voice_id": "ysswSXp8U9dFpzPJqFje",
+    "voice_name": "Malvoryx The Monster - Villain. Demon. Dragon.",
+    "library": true,
+    "why": "The deepest, most resonant creature voice available (made for dragons) yet described as emotional; the [slowly] / [softly] tags keep the ancient guardian kind rather than menacing. Pitch it down ~5-8% in Unity (AudioSource pitch or an import-time effect) for extra size if wanted.",
+    "alternative": { "voice_id": "RsWhJadjwfxA0DsrtYJe", "voice_name": "Joe - Deep Voice (rich bass, less monstrous)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.8 }
+  },
+  "Villagers": {
+    "voice_id": null,
+    "voice_name": null,
+    "why": "There are no generic villagers with dialogue in the current scene (only Marigold, Teodor and Pip). When some are added, reuse premade voices that need no slot: Bill (pqHfZKP75CvOlQylNhV4), Lily (pFZP5JQG7iQjIQuC4Bku), Bella (hpp4J3VqNfWAUOO0d1Us), Callum (N2lVS1w4EtoT3dr4eOWO).",
+    "settings": { "stability": 0.5, "similarity_boost": 0.75 }
+  },
+  "Asa": {
+    "voice_id": null,
+    "why": "Asa is the silent hero: the code gives him no dialogue lines (only the existing jump/attack/hurt grunts in Resources/GRAudio)."
+  }
+}

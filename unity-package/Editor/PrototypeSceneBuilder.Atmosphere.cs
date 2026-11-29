@@ -14,7 +14,7 @@ namespace GodsRhythm.EditorTools
             var day = systems.AddComponent<DayNightCycle>();
             day.sun = RenderSettings.sun;
             day.skyMaterial = RenderSettings.skybox != null ? RenderSettings.skybox : m.Sky;
-            day.dayLengthMinutes = 24f;
+            day.dayLengthMinutes = 60f; // a full day is an hour of play: long mornings, long nights
             day.startHour = 9.5f;   // mid-morning: close to the builder's original sun angle
             day.noonElevation = 62f;
             day.orbitYaw = 0f;      // rises east, high in the south (over the village) at noon, sets west

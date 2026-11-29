@@ -28,6 +28,8 @@ namespace GodsRhythm.Game
         [Header("Narration")]
         public string speaker = "The Singing Stone";
         public Color speakerColor = new Color(0.52f, 0.86f, 0.92f);
+        [Tooltip("Whose recordings narrate the lines (VoiceLines key speaker; the tag still shows the speaker above).")]
+        public string voiceSpeaker = VoiceLines.NarratorSpeaker;
         [Tooltip("Seconds each narration line stays up; the shots are timed to the lines.")]
         public float lineSeconds = 4.8f;
         [TextArea(2, 3)]
@@ -114,7 +116,15 @@ namespace GodsRhythm.Game
             _pc.InputLocked = true;
             Time.timeScale = 1f;
 
+            // Recorded narration sets the pace: each shot lasts at least as long as the longest voiced line.
             float L = Mathf.Max(2.5f, lineSeconds);
+            if (lines != null)
+                foreach (var line in lines)
+                {
+                    var clip = VoiceLines.Find(voiceSpeaker, line);
+                    if (clip != null) L = Mathf.Max(L, clip.length + 0.45f);
+                }
+            _lineLength = L;
             _tB = LineStart + L;
             _tC1 = LineStart + 2f * L;
             _tC2 = LineStart + 3f * L;
@@ -136,6 +146,7 @@ namespace GodsRhythm.Game
         }
 
         private bool _narrationStarted;
+        private float _lineLength = 4.8f;
 
         private void Update()
         {
@@ -161,7 +172,7 @@ namespace GodsRhythm.Game
             if (!_narrationStarted && _t >= LineStart)
             {
                 _narrationStarted = true;
-                if (!DialogueBox.IsOpen) DialogueBox.OpenTimed(speaker, lines, speakerColor, lineSeconds, this, 1.15f);
+                if (!DialogueBox.IsOpen) DialogueBox.OpenTimed(speaker, lines, speakerColor, _lineLength, this, 1.15f, null, voiceSpeaker);
             }
 
             Music();

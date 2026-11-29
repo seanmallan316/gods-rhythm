@@ -338,6 +338,17 @@ namespace GodsRhythm.Game
             _shake = Mathf.Max(_shake, 0.12f);
         }
 
+        /// <summary>A burst of speed Asa makes himself (the Tide Rush move, AbilityMoves.cs): like
+        /// <see cref="Push"/> but without the sting's camera jolt; level only while at the surface.
+        /// Returns false unless the zone is driving Asa.</summary>
+        public bool Surge(Vector3 velocity)
+        {
+            if (_mode == Mode.Off) return false;
+            if (_mode == Mode.Surface) velocity.y = 0f;
+            _push += velocity;
+            return true;
+        }
+
         public void RestoreFlag()
         {
             if (RewardTaken) return;
