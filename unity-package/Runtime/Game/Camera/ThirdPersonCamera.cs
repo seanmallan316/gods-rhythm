@@ -43,6 +43,14 @@ namespace GodsRhythm.Game
 
         public bool OnBoat { get; set; }
 
+        [Tooltip("Distance behind Asa while he rides Darach (blends in and out).")]
+        public float rideDistance = 8.2f;
+        /// <summary>Asa is riding Darach (set by DarachHorse): the camera pulls back.</summary>
+        public bool Riding { get; set; }
+        /// <summary>Darach's speed while ridden (drives the recentring).</summary>
+        public float RideSpeed { get; set; }
+        private float _rideBlend;
+
         /// <summary>Inside a house interior (set by <see cref="InteriorDirector"/>).</summary>
         public bool Indoors { get; private set; }
 
@@ -187,6 +195,7 @@ namespace GodsRhythm.Game
                 Vector3 vel = (!OnBoat && mover != null && mover.visual != null) ? mover.visual.forward : target.forward;
                 float speed = mover != null ? mover.HorizontalSpeed : 0f;
                 if (OnBoat) speed = 5f;
+                if (Riding) speed = RideSpeed;
                 if (speed > 1.5f)
                 {
                     float want = Quaternion.LookRotation(new Vector3(vel.x, 0f, vel.z).sqrMagnitude > 0.001f ? new Vector3(vel.x, 0f, vel.z) : Vector3.forward).eulerAngles.y;
@@ -198,7 +207,9 @@ namespace GodsRhythm.Game
             _smoothedFocus = Vector3.Lerp(_smoothedFocus, focus, 1f - Mathf.Exp(-followSharpness * dt));
 
             _extraDist = Mathf.Lerp(_extraDist, extraDist, 1f - Mathf.Exp(-3f * dt));
-            float wantDist = Mathf.Lerp(OnBoat ? boatDistance : distance, indoorDistance, ib) + _extraDist;
+            _rideBlend = Mathf.MoveTowards(_rideBlend, Riding ? 1f : 0f, dt * 1.2f);
+            float baseDist = Mathf.Lerp(OnBoat ? boatDistance : distance, rideDistance, Mathf.SmoothStep(0f, 1f, _rideBlend));
+            float wantDist = Mathf.Lerp(baseDist, indoorDistance, ib) + _extraDist;
             var rot = Quaternion.Euler(_pitch, _yaw, 0f);
             Vector3 dir = rot * Vector3.back;
 

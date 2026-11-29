@@ -402,6 +402,8 @@ namespace GodsRhythm.Game
             if (dragon != null && (dragon.Met || IsRevealed("moralith"))) AddPoi("moralith", "The Moralith", dragon.transform.position, new Color(0.35f, 0.85f, 0.95f), null);
             var rime = Rimewing.Instance;
             if (rime != null && (rime.Met || IsRevealed("rimewing"))) AddPoi("rimewing", "The Rimewing", rime.PerchPosition, new Color(0.75f, 0.88f, 1f), null);
+            var neve = Neve.Instance;
+            if (neve != null && (neve.Met || IsRevealed("neve"))) AddPoi("neve", "Neve's Ice Hole", neve.HolePosition, new Color(0.6f, 0.92f, 1f), null);
             var choir = UnderwaterZone.Instance;
             if (choir != null && ((dragon != null && dragon.Met) || IsRevealed("drowned-choir"))) AddPoi("drowned-choir", "The Drowned Choir", choir.transform.position, new Color(0.45f, 0.95f, 0.85f), null);
             var organ = SilentOrgan.Instance;

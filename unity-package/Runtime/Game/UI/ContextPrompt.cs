@@ -81,6 +81,15 @@ namespace GodsRhythm.Game
                     }
                 }
             }
+            else if (player.IsRiding)
+            {
+                if (!player.InputLocked)
+                {
+                    _entries.Add(new Entry(GameInput.InteractKey, "Get down"));
+                    _entries.Add(new Entry(GameInput.HopKey, "Gallop"));
+                    _entries.Add(new Entry(GameInput.JumpKey, "Leap"));
+                }
+            }
             else if (player.IsOnLadder || player.IsHanging)
             {
                 if (!player.InputLocked && player.CanLetGo)
@@ -107,6 +116,10 @@ namespace GodsRhythm.Game
                         _entries.Add(new Entry(GameInput.InteractKey, chest.IsLocked ? "Check" : "Open"));
                     else if (Rimewing.FindTalkable(player) != null)
                         _entries.Add(new Entry(GameInput.InteractKey, "Talk"));
+                    else if (Neve.FindTalkable(player) != null)
+                        _entries.Add(new Entry(GameInput.InteractKey, "Talk"));
+                    else if (DarachHorse.FindInteractable(player) is DarachHorse darach)
+                        _entries.Add(new Entry(GameInput.InteractKey, darach.InteractLabel));
                     else if (player.LadderInReach != null)
                         _entries.Add(new Entry(GameInput.InteractKey, "Climb"));
 

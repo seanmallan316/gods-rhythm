@@ -32,6 +32,8 @@ namespace GodsRhythm.Game
 
         public static StarlightPurr Instance { get; private set; }
         public static bool IsAdopted => Instance != null && Instance._adopted;
+        /// <summary>Set by DarachHorse while Asa rides: Purr sits here on the horse's back (like the boat's bow).</summary>
+        public static Transform RideAnchor;
 
         [Header("Rig (assigned by the builder; found by name if empty)")]
         public Transform model;
@@ -550,7 +552,7 @@ namespace GodsRhythm.Game
             bool swim = (pc.Motor != null && pc.Motor.State == MoveState.Swimming) || UnderwaterZone.DiverActive;
             BoatController boat = pc.IsOnBoat ? WorldQuery.OccupiedBoat() : null;
             bool shoulder = swim || (pc.IsOnBoat && boat == null);
-            bool bow = !shoulder && boat != null;
+            bool bow = !shoulder && (boat != null || RideAnchor != null);
 
             if (shoulder || bow)
             {
@@ -576,8 +578,8 @@ namespace GodsRhythm.Game
                 if (shoulder) { _tLie = 1f; _tHang = 1f; _eyeTarget = 0.9f; }
                 else { _tSit = 1f; }
                 _hasLook = true;
-                _lookAt = shoulder ? at + _asaFwd * 3f + Vector3.up * 0.2f : at + boat.transform.forward * 6f;
-                if (bow && TreasureCheck(dt, false, true)) { }
+                _lookAt = shoulder ? at + _asaFwd * 3f + Vector3.up * 0.2f : at + (boat != null ? boat.transform.forward : rot * Vector3.forward) * 6f;
+                if (bow && boat != null && TreasureCheck(dt, false, true)) { }
                 if (shoulder && UnderwaterZone.DiverActive && TreasureCheck(dt, true, false)) { }
                 return true;
             }
@@ -609,6 +611,11 @@ namespace GodsRhythm.Game
 
         private Vector3 AnchorPos(LeapGoal goal, out Quaternion rot)
         {
+            if (goal == LeapGoal.Bow && RideAnchor != null)
+            {
+                rot = RideAnchor.rotation; // on Darach's back, behind Asa
+                return RideAnchor.position;
+            }
             if (goal == LeapGoal.Bow)
             {
                 var boat = WorldQuery.OccupiedBoat();

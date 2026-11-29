@@ -44,6 +44,8 @@ namespace GodsRhythm.Game
         public float HorizontalSpeed { get; private set; }
         public bool InputLocked { get; set; }
         public bool IsOnBoat { get; private set; }
+        /// <summary>Riding Darach (DarachHorse moves and poses Asa; his controller is off). See EnterRide.</summary>
+        public bool IsRiding { get; private set; }
         public LockOnTarget CurrentLockTarget { get; private set; }
         public Vector3 Velocity { get; private set; }
 
@@ -92,8 +94,9 @@ namespace GodsRhythm.Game
         private Vector3 _standCenter;
 
         /// <summary>True during the short automatic ledge vault, and also while on a ladder or hanging
-        /// (other systems use it to mean "busy climbing": no talking, boarding or saving).</summary>
-        public bool IsClimbing => _climbing || _hold != Hold.None || (_tree != null && _tree.IsActive);
+        /// (other systems use it to mean "busy climbing": no talking, boarding or saving). Riding counts too
+        /// (the staff stays slung, no saving, no Helix).</summary>
+        public bool IsClimbing => _climbing || _hold != Hold.None || (_tree != null && _tree.IsActive) || IsRiding;
         /// <summary>On a ladder (climbing, or mounting it).</summary>
         public bool IsOnLadder => _hold == Hold.Ladder;
         /// <summary>Hanging from a ledge by the hands.</summary>
@@ -158,7 +161,7 @@ namespace GodsRhythm.Game
             if (_hurtTimer > 0f) _hurtTimer -= dt;
             if (_dodgeTimer > 0f) _dodgeTimer -= dt;
             if (_regrabTimer > 0f) _regrabTimer -= dt;
-            if (IsOnBoat || _climbing)
+            if (IsOnBoat || IsRiding || _climbing)
             {
                 HorizontalSpeed = 0f;
                 _pendingJump = _pendingRoll = false;
@@ -993,6 +996,7 @@ namespace GodsRhythm.Game
 
         public void Respawn()
         {
+            if (IsRiding) ExitRide(transform.position, transform.eulerAngles.y);
             CancelHold();
             Controller.enabled = false;
             transform.position = _lastSafePosition + Vector3.up * 0.1f;
@@ -1039,6 +1043,37 @@ namespace GodsRhythm.Game
             _prevStepPos = _currStepPos = transform.position;
             IsOnBoat = false;
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.OnBoat = false;
+        }
+
+        // ---- Riding hooks (DarachHorse) ----
+
+        /// <summary>Asa gets on Darach: parented to the saddle (keeping his world position, so the horse can
+        /// animate him up onto it), controller off. DarachHorse poses him from then on.</summary>
+        public void EnterRide(Transform seat)
+        {
+            StopAllCoroutines();
+            _holdRoutine = null;
+            CancelHold();
+            _climbing = false;
+            IsRiding = true;
+            SetLockTarget(null);
+            HorizontalSpeed = 0f;
+            Velocity = Vector3.zero;
+            Controller.enabled = false;
+            transform.SetParent(seat, worldPositionStays: true);
+            transform.localRotation = Quaternion.identity;
+            if (visual != null) { visual.localRotation = Quaternion.identity; visual.localPosition = Vector3.zero; }
+        }
+
+        public void ExitRide(Vector3 landingPosition, float yawDegrees)
+        {
+            transform.SetParent(null, worldPositionStays: true);
+            transform.position = landingPosition;
+            transform.rotation = Quaternion.identity;
+            Controller.enabled = true;
+            Motor.Teleport(yawDegrees * Mathf.Deg2Rad);
+            _prevStepPos = _currStepPos = transform.position;
+            IsRiding = false;
         }
     }
 }

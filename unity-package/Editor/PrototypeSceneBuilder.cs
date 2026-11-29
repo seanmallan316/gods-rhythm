@@ -237,6 +237,8 @@ namespace GodsRhythm.EditorTools
             BuildRimewing(gen, island.transform, m, systems); // the snow-leopard griffin of the Frostcrown peak
             BuildInteriors(gen, island.transform, m, systems); // walk-in village houses with hidden finds
             BuildPet(gen, island.transform, m, systems); // Starlight Purr, Asa's cosmic kitten, and her starfall crater
+            BuildNeve(gen, island.transform, m, systems); // Neve the Arctic Axolotl, under the Frostcrown lake's ice
+            BuildDarach(gen, island.transform, m, systems); // Darach the Oakheart, the rideable forest horse, in his north-woods glade
             // (Debug-only invincibility lives on PlayerController.DebugInvincible; it is static, never saved.)
 
             // ---------------- Player

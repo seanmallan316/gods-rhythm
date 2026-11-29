@@ -61,5 +61,9 @@ namespace GodsRhythm.EditorTools
         static partial void BuildSnowWorld(IslandGenerator gen, Transform island, Mats m, GameObject systems);
         /// <summary>Snow and ice material touch-ups; runs after BuildLighting.</summary>
         static partial void BuildSnowWorldLate(Mats m);
+
+        // ---- Creatures
+        /// <summary>Darach, the rideable forest-spirit Clydesdale, his hidden glade and the sweetroots (PrototypeSceneBuilder.Darach.cs).</summary>
+        static partial void BuildDarach(IslandGenerator gen, Transform island, Mats m, GameObject systems);
     }
 }
