@@ -299,6 +299,11 @@ namespace GodsRhythm.Game
             if (pos.y < ground) pos.y = ground;
             if (OceanSystem.Instance != null) pos.y = Mathf.Max(pos.y, OceanSystem.Instance.HeightAt(pos) + 1f);
             Vector3 look = Vector3.Lerp(_focus + Vector3.up * 1.2f, Vector3.Lerp(_focus, Vector3.zero, 0.35f), e);
+            // Keep the view clear: if scenery (the Silent Organ's pipes, cliffs) sits between the camera and
+            // what it looks at, pull the camera in front of it.
+            Vector3 toCam = pos - look;
+            if (toCam.sqrMagnitude > 1f && Physics.SphereCast(look, 0.6f, toCam.normalized, out RaycastHit block, toCam.magnitude, ~0, QueryTriggerInteraction.Ignore))
+                pos = Vector3.Lerp(_lastPos == Vector3.zero ? pos : _lastPos, block.point - toCam.normalized * 1.2f, 0.35f);
             Quaternion rot = Quaternion.LookRotation(look - pos);
             if (_t < 1.2f)
             {
@@ -342,6 +347,7 @@ namespace GodsRhythm.Game
             { wardenTotal++; if (g.Current == GreyWarden.State.Freed) wardens++; }
             int freed = husks + wisps + wardens;
             int total = huskTotal + wispTotal + wardenTotal;
+            if (MaestroBoss.Instance != null) { total++; if (MaestroBoss.Instance.Defeated) freed++; } // the Maestro counts too
 
             int songs = GameSession.Instance != null ? GameSession.Instance.Songs.Known.Count : 0;
             int hearts = 0;

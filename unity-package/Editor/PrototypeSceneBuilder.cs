@@ -231,6 +231,7 @@ namespace GodsRhythm.EditorTools
             BuildSilentOrgan(gen, island.transform, m, systems);
             BuildLandmarks(gen, island.transform, m, systems);
             BuildMaestroBoss(gen, island.transform, m, systems);
+            // (Debug-only invincibility lives on PlayerController.DebugInvincible; it is static, never saved.)
 
             // ---------------- Player
             var player = BuildPlayerV2(m, spawn + Vector3.up * 0.05f);

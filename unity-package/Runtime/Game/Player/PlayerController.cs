@@ -912,8 +912,12 @@ namespace GodsRhythm.Game
         }
 
         /// <summary>Damage in quarter hearts with knockback away from <paramref name="from"/> (zero = none).</summary>
+        /// <summary>Dev/testing only: Asa takes no damage (set by editor tooling, never saved).</summary>
+        public static bool DebugInvincible;
+
         public bool TakeDamage(int quarters, Vector3 from)
         {
+            if (DebugInvincible) return false;
             // Rolling through an enemy attack: invincible, and the first one per roll is a perfect dodge.
             // (Falls and drowning pass Vector3.zero and are never dodged.)
             if (_dodgeTimer > 0f && from != Vector3.zero && !IsOnBoat)

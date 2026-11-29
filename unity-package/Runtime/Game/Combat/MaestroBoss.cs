@@ -82,13 +82,13 @@ namespace GodsRhythm.Game
         [Range(0.1f, 0.95f)] public float phase2At = 0.6f;
         [Range(0.05f, 0.9f)] public float phase3At = 0.25f;
         public int noteDamage = 2;      // quarter hearts
-        public int shockDamage = 3;
-        public int columnDamage = 3;
+        public int shockDamage = 2;
+        public int columnDamage = 2;
         public int repelDamage = 2;
         public int greyFloorDamage = 1;
         public float levitateHeight = 4.2f;
         public float chestHeight = 2.1f;
-        public float noteStagger = 2f;
+        public float noteStagger = 2.6f;
         public float songStun = 3.5f;
 
         [Header("Words")]
@@ -606,6 +606,9 @@ namespace GodsRhythm.Game
             _hintOffBeat = Time.time + 8f;
             HUD.ShowMessage("Swing right ON the beat to send it back to him!", 1.8f);
         }
+
+        /// <summary>Dev/test hook: deal damage as if a hit landed (used by editor tooling to reach later phases).</summary>
+        public void DebugDamage(int amount) { if (_state == State.Fight || _state == State.Stagger) Damage(amount); }
 
         private bool Damage(int amount)
         {
