@@ -194,14 +194,15 @@ namespace GodsRhythm.Game
             GUI.depth = -20;
             if (_titleStyle == null)
             {
-                _titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-                _subStyle = new GUIStyle(_titleStyle) { fontStyle = FontStyle.Italic };
-                _promptStyle = new GUIStyle(_titleStyle) { fontStyle = FontStyle.Normal };
+                _titleStyle = CelticStyle.NewStyle(CelticFont.Title, TextAnchor.MiddleCenter);
+                _subStyle = CelticStyle.NewStyle(CelticFont.Italic, TextAnchor.MiddleCenter);
+                _promptStyle = CelticStyle.NewStyle(CelticFont.BodySemi, TextAnchor.MiddleCenter);
             }
             float s = Screen.height / 1080f;
-            _titleStyle.fontSize = Mathf.RoundToInt(118 * s);
-            _subStyle.fontSize = Mathf.RoundToInt(34 * s);
-            _promptStyle.fontSize = Mathf.RoundToInt(22 * s);
+            _titleStyle.fontSize = CelticStyle.FontPx(CelticFont.Title, 118f * s, 20);
+            CelticStyle.FitWidth(_titleStyle, title, Screen.width - 160f * s, 20);
+            _subStyle.fontSize = CelticStyle.FontPx(CelticFont.Italic, 36f * s * CelticStyle.SoftScale(0.4f), 12);
+            _promptStyle.fontSize = CelticStyle.FontPx(CelticFont.BodySemi, 22f * s * CelticStyle.SoftScale(0.6f), 10);
 
             var old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, _fade * 0.85f);
@@ -215,13 +216,18 @@ namespace GodsRhythm.Game
                 return;
             }
 
-            // Title with a soft drop shadow and a slow breath of scale.
-            GUI.color = new Color(1f, 1f, 1f, _fade);
+            // The logo: engraved gold Uncial lettering, letter-spaced, with a soft glow and a slow breath;
+            // a knot-line divider unfurls under it, then the motto in italic.
             float breathe = 1f + Mathf.Sin(_t * 0.8f) * 0.01f;
             var titleRect = new Rect(0, Screen.height * 0.2f, Screen.width, 160 * s * breathe);
-            Shadowed(titleRect, title, _titleStyle, new Color(1f, 0.97f, 0.88f, _fade), 5f * s);
-            var subRect = new Rect(0, titleRect.yMax + 4 * s, Screen.width, 50 * s);
-            Shadowed(subRect, subtitle, _subStyle, new Color(0.85f, 0.93f, 1f, _fade * Mathf.Clamp01((_t - 1f) / 1.5f)), 3f * s);
+            float shine = 0.5f + 0.5f * Mathf.Sin(_t * 0.6f);
+            Color top = Color.Lerp(CelticStyle.GoldLight, new Color(1f, 0.97f, 0.86f), shine * 0.35f);
+            CelticStyle.TitleText(titleRect, title, _titleStyle, s * 1.8f, _fade, 10f * s, true, top, CelticStyle.Gold);
+            float subA = _fade * Mathf.Clamp01((_t - 1f) / 1.5f);
+            float divW = Mathf.Lerp(120f * s, Mathf.Min(760f * s, Screen.width * 0.6f), Mathf.Clamp01((_t - 0.6f) / 1.2f));
+            CelticStyle.Divider(Screen.width * 0.5f, titleRect.yMax + 6f * s, divW, s * 1.2f, _fade * Mathf.Clamp01((_t - 0.5f) / 0.8f));
+            var subRect = new Rect(0, titleRect.yMax + 26f * s, Screen.width, 50 * s);
+            Shadowed(subRect, subtitle, _subStyle, new Color(0.86f, 0.93f, 1f, subA), 3f * s);
             GUI.color = old;
 
             if (!inMenu) return;
@@ -243,13 +249,13 @@ namespace GodsRhythm.Game
         {
             bool hasSave = SaveSystem.HasSave;
             int rows = hasSave ? 4 : 3;
-            float w = 420f * s, rowH = 58f * s, gap = 12f * s;
-            float h = rows * (rowH + gap) + 36f * s;
+            float w = 440f * s, rowH = 58f * s, gap = 12f * s;
+            float h = rows * (rowH + gap) + 56f * s;
             float rise = (1f - a) * 24f * s;
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.52f + rise, w, h);
-            MenuWidgets.Panel(panel, s, 0.85f * a);
+            MenuWidgets.Panel(panel, s, 0.9f * a);
 
-            float x = panel.x + 30f * s, bw = panel.width - 60f * s, y = panel.y + 24f * s;
+            float x = panel.x + 40f * s, bw = panel.width - 80f * s, y = panel.y + 34f * s;
             MenuWidgets.Begin();
             bool cont = false;
             if (hasSave) { cont = MenuWidgets.Button(new Rect(x, y, bw, rowH), "Continue", s, accent: true); y += rowH + gap; }
@@ -275,8 +281,8 @@ namespace GodsRhythm.Game
             float h = 150f * s + 2f * (rowH + gap) + 16f * s;
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f, w, h);
             MenuWidgets.Panel(panel, s, 0.92f * a);
-            MenuWidgets.Title(new Rect(panel.x, panel.y + 16f * s, panel.width, 50f * s), "Start a new journey?", s);
-            Shadowed(new Rect(panel.x + 20f * s, panel.y + 80f * s, panel.width - 40f * s, 40f * s), "Your saved progress will be erased.", _promptStyle, new Color(1f, 0.86f, 0.7f, a), 2f * s);
+            MenuWidgets.Title(new Rect(panel.x, panel.y + 22f * s, panel.width, 50f * s), "Start a new journey?", s);
+            Shadowed(new Rect(panel.x + 20f * s, panel.y + 92f * s, panel.width - 40f * s, 40f * s), "Your saved progress will be erased.", _promptStyle, new Color(1f, 0.86f, 0.7f, a), 2f * s);
 
             float x = panel.x + 60f * s, bw = panel.width - 120f * s, y = panel.y + 140f * s;
             MenuWidgets.Begin();

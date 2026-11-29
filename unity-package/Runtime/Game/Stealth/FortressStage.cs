@@ -434,9 +434,9 @@ namespace GodsRhythm.Game
             {
                 if (_fadeStyle == null)
                 {
-                    _fadeStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
+                    _fadeStyle = CelticStyle.NewStyle(CelticFont.Italic, TextAnchor.MiddleCenter, wrap: true);
                 }
-                _fadeStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.034f);
+                _fadeStyle.fontSize = CelticStyle.FontPx(CelticFont.Italic, Screen.height * 0.034f * GameSettings.TextScale, 12);
                 GUI.color = new Color(0.85f, 0.86f, 0.92f, _fade);
                 GUI.Label(new Rect(0f, Screen.height * 0.42f, Screen.width, Screen.height * 0.16f), _fadeText, _fadeStyle);
             }

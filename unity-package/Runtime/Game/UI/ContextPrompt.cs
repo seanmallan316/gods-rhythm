@@ -30,7 +30,6 @@ namespace GodsRhythm.Game
         private string _sig = "", _shownSig = "";
         private float _alpha;      // fades the whole stack in/out
         private float _change = 1f; // 0 right after the content changes (for a little pop)
-        private GUIStyle _keyStyle, _labelStyle;
 
         private void Awake() { Instance = this; }
         private void OnDestroy() { if (Instance == this) Instance = null; }
@@ -106,6 +105,8 @@ namespace GodsRhythm.Game
                         _entries.Add(new Entry(GameInput.InteractKey, "Talk"));
                     else if (TreasureChest.FindOpenable(player) is TreasureChest chest)
                         _entries.Add(new Entry(GameInput.InteractKey, chest.IsLocked ? "Check" : "Open"));
+                    else if (Rimewing.FindTalkable(player) != null)
+                        _entries.Add(new Entry(GameInput.InteractKey, "Talk"));
                     else if (player.LadderInReach != null)
                         _entries.Add(new Entry(GameInput.InteractKey, "Climb"));
 
@@ -132,22 +133,12 @@ namespace GodsRhythm.Game
             return false;
         }
 
-        private void EnsureStyles()
-        {
-            if (_keyStyle != null) return;
-            _keyStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            _labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-        }
-
         private void OnGUI()
         {
             if (_alpha <= 0.001f || _shown.Count == 0 || TitleScreen.Active || DialogueBox.IsOpen || HUD.Hidden) return;
-            EnsureStyles();
             float s = Screen.height / 1080f;
-            _keyStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(21f * s));
-            _labelStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(25f * s));
 
-            float h = 50f * s, gap = 12f * s, pad = 9f * s;
+            float h = CelticStyle.PromptRowHeight(s), gap = 12f * s;
             float right = Screen.width - 30f * s;
             float y = Screen.height - 74f * s - h;
             float slide = (1f - _alpha) * 40f * s;
@@ -160,33 +151,8 @@ namespace GodsRhythm.Game
                 float pop = 1f + Mathf.Sin(stagger * Mathf.PI) * 0.08f;
                 float a = _alpha * Mathf.Lerp(0.4f, 1f, stagger);
 
-                Vector2 ks = _keyStyle.CalcSize(new GUIContent(e.Key));
-                Vector2 ls = _labelStyle.CalcSize(new GUIContent(e.Label));
-                float keyW = Mathf.Max(h - 2f * pad, ks.x + 18f * s);
-                float w = pad + keyW + 14f * s + ls.x + 20f * s;
-                float hh = h * pop, ww = w * pop;
-                var r = new Rect(right - ww + slide, y - (hh - h) * 0.5f, ww, hh);
-
-                // Badge: dark outline, translucent body, soft top sheen.
-                float rad = hh * 0.5f;
-                PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), new Color(0.02f, 0.03f, 0.07f, 0.45f * a), rad + 2.5f * s);
-                Color body = e.Urgent ? new Color(0.48f, 0.16f, 0.36f, 0.88f * a) : new Color(0.08f, 0.10f, 0.20f, 0.80f * a);
-                PromptDraw.Round(r, body, rad);
-                PromptDraw.Round(new Rect(r.x + 5f * s, r.y + 3f * s, r.width - 10f * s, r.height * 0.4f), new Color(1f, 1f, 1f, 0.07f * a), rad * 0.7f);
-
-                // Key cap: a cream rounded button with a darker lip.
-                float kh = hh - 2f * pad * pop;
-                var key = new Rect(r.x + pad * pop, r.y + pad * pop, keyW * pop, kh);
-                PromptDraw.Round(new Rect(key.x, key.y + 3f * s, key.width, key.height), new Color(0.55f, 0.47f, 0.33f, a), kh * 0.32f);
-                PromptDraw.Round(key, e.Urgent ? new Color(1f, 0.84f, 0.45f, a) : new Color(1f, 0.95f, 0.82f, a), kh * 0.32f);
-                _keyStyle.normal.textColor = new Color(0.16f, 0.12f, 0.12f, a);
-                GUI.Label(key, e.Key, _keyStyle);
-
-                var lr = new Rect(key.xMax + 14f * s, r.y, ls.x + 10f * s, r.height);
-                _labelStyle.normal.textColor = new Color(0f, 0f, 0f, 0.5f * a);
-                GUI.Label(new Rect(lr.x + 2f * s, lr.y + 2f * s, lr.width, lr.height), e.Label, _labelStyle);
-                _labelStyle.normal.textColor = e.Urgent ? new Color(1f, 0.9f, 0.6f, a) : new Color(1f, 0.98f, 0.92f, a);
-                GUI.Label(lr, e.Label, _labelStyle);
+                // An enamel plaque with a gold rule, the key as an engraved bronze coin (see CelticStyle).
+                CelticStyle.PromptBadge(right + slide, y, e.Key, e.Label, e.Urgent, a, pop, s);
 
                 y -= h + gap;
             }

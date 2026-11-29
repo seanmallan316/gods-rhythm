@@ -434,8 +434,8 @@ namespace GodsRhythm.Game
 
             if (Playing && _skipFade < 0f)
             {
-                if (_skipStyle == null) _skipStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, wordWrap = false, clipping = TextClipping.Overflow };
-                _skipStyle.fontSize = Mathf.Max(9, Mathf.RoundToInt(17f * s * GameSettings.TextScale));
+                if (_skipStyle == null) _skipStyle = CelticStyle.NewStyle(CelticFont.Italic, TextAnchor.MiddleRight);
+                _skipStyle.fontSize = CelticStyle.FontPx(CelticFont.Italic, 18f * s * GameSettings.TextScale, 9);
                 string key = GameInput.InteractKey;
                 string text = $"Hold {key} to skip";
                 float a = _skipHeld > 0f ? 1f : 0.55f;

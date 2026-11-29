@@ -123,7 +123,6 @@ namespace GodsRhythm.Game
 
         private string _promptText;
         private Vector3 _promptAt;
-        private GUIStyle _promptStyle;
 
         private static readonly int[] Shanty = { 3, 2, 0, 2, 3, -1, 3, 1, 2, 0, -1, 2, 3, 2, 0, -1 };
 
@@ -1398,22 +1397,11 @@ namespace GodsRhythm.Game
             if (cam == null) return;
             Vector3 sp = cam.WorldToScreenPoint(_promptAt);
             if (sp.z <= 0.1f) return;
-            if (_promptStyle == null)
-                _promptStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            _promptStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(22f * s * GameSettings.TextScale));
+            // The shared Celtic prompt plaque, centred over the spot.
             string key = GameInput.InteractKey;
-            Vector2 ts = _promptStyle.CalcSize(new GUIContent(_promptText));
-            float h = 40f * s, kw = 34f * s;
-            var r = new Rect(sp.x - (ts.x + kw + 30f * s) * 0.5f, Screen.height - sp.y - h, ts.x + kw + 30f * s, h);
-            PromptDraw.Round(r, new Color(0.08f, 0.1f, 0.2f, 0.82f), h * 0.5f);
-            var kr = new Rect(r.x + 6f * s, r.y + 5f * s, kw, h - 10f * s);
-            PromptDraw.Round(kr, new Color(1f, 0.86f, 0.45f, 1f), (h - 10f * s) * 0.5f);
-            _promptStyle.alignment = TextAnchor.MiddleCenter;
-            _promptStyle.normal.textColor = new Color(0.2f, 0.12f, 0.05f);
-            GUI.Label(kr, key, _promptStyle);
-            _promptStyle.alignment = TextAnchor.MiddleLeft;
-            _promptStyle.normal.textColor = new Color(1f, 0.98f, 0.92f);
-            GUI.Label(new Rect(kr.xMax + 10f * s, r.y, ts.x + 8f * s, h), _promptText, _promptStyle);
+            float pw = CelticStyle.MeasurePrompt(key, _promptText, s);
+            float ph = CelticStyle.PromptRowHeight(s);
+            CelticStyle.PromptBadge(sp.x + pw * 0.5f, Screen.height - sp.y - ph, key, _promptText, false, 1f, 1f, s);
         }
 
         // ============================================================ small helpers

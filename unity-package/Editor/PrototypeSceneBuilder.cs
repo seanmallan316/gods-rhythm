@@ -234,7 +234,9 @@ namespace GodsRhythm.EditorTools
             BuildLandmarks(gen, island.transform, m, systems);
             BuildMaestroBoss(gen, island.transform, m, systems);
             BuildSnowWorld(gen, island.transform, m, systems);
+            BuildRimewing(gen, island.transform, m, systems); // the snow-leopard griffin of the Frostcrown peak
             BuildInteriors(gen, island.transform, m, systems); // walk-in village houses with hidden finds
+            BuildPet(gen, island.transform, m, systems); // Starlight Purr, Asa's cosmic kitten, and her starfall crater
             // (Debug-only invincibility lives on PlayerController.DebugInvincible; it is static, never saved.)
 
             // ---------------- Player

@@ -506,14 +506,14 @@ namespace GodsRhythm.Game
         {
             if (_style == null)
             {
-                _style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, wordWrap = false, clipping = TextClipping.Overflow, richText = true };
-                _head = new GUIStyle(_style) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-                _toastStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+                _style = CelticStyle.NewStyle(CelticFont.Body, TextAnchor.UpperLeft, rich: true);
+                _head = CelticStyle.NewStyle(CelticFont.Title, TextAnchor.MiddleLeft);
+                _toastStyle = CelticStyle.NewStyle(CelticFont.BodySemi, TextAnchor.MiddleCenter, wrap: true);
             }
             float ts = GameSettings.TextScale;
-            _style.fontSize = Mathf.Max(9, Mathf.RoundToInt(16f * s * ts));
-            _head.fontSize = Mathf.Max(11, Mathf.RoundToInt(26f * s * ts));
-            _toastStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(18f * s * ts));
+            _style.fontSize = CelticStyle.FontPx(CelticFont.Body, 16f * s * ts, 9);
+            _head.fontSize = CelticStyle.FontPx(CelticFont.Title, 28f * s * ts, 11);
+            _toastStyle.fontSize = CelticStyle.FontPx(CelticFont.BodySemi, 19f * s * ts, 10);
         }
 
         private void DrawPanel(float s)
@@ -536,19 +536,17 @@ namespace GodsRhythm.Game
             float ts = GameSettings.TextScale;
             float w = 430f * s * ts;
             float lineH = _style.fontSize * 1.32f;
-            float h = 60f * s + lineH * 6f + 14f * s + lineH * (pad ? 4f : 5f) + 24f * s;
+            float h = 76f * s + lineH * 6f + 14f * s + lineH * (pad ? 4f : 5f) + 40f * s;
             var r = new Rect(Screen.width - w - 28f * s, 28f * s, w, h);
-            PromptDraw.Round(new Rect(r.x - 3f * s, r.y - 3f * s, r.width + 6f * s, r.height + 6f * s), new Color(0.03f, 0.03f, 0.08f, 0.5f), 22f * s);
-            PromptDraw.Round(r, new Color(0.10f, 0.11f, 0.22f, 0.82f), 20f * s);
+            CelticStyle.Panel(r, s, 0.9f, 1f, 12f * s);
 
-            _head.normal.textColor = MenuWidgets.Cream;
-            GUI.Label(new Rect(r.x + 22f * s, r.y + 12f * s, r.width - 44f * s, 40f * s), "Photo mode", _head);
-            PromptDraw.Round(new Rect(r.x + 22f * s, r.y + 52f * s, 110f * s, 3f * s), new Color(MenuWidgets.Gold.r, MenuWidgets.Gold.g, MenuWidgets.Gold.b, 0.8f), 1.5f * s);
+            CelticStyle.ShadowText(new Rect(r.x + 30f * s, r.y + 18f * s, r.width - 60f * s, 40f * s), "Photo mode", _head, CelticStyle.GoldLight, 2f * s);
+            CelticStyle.Divider(r.center.x, r.y + 64f * s, r.width - 70f * s, s * 0.75f, 0.9f);
 
-            var vr = new Rect(r.x + 22f * s, r.y + 62f * s, r.width - 44f * s, lineH * 6f);
+            var vr = new Rect(r.x + 30f * s, r.y + 78f * s, r.width - 60f * s, lineH * 6f);
             _style.normal.textColor = new Color(1f, 0.97f, 0.88f);
             GUI.Label(vr, values, _style);
-            var hr = new Rect(r.x + 22f * s, vr.yMax + 14f * s, r.width - 44f * s, lineH * 5f);
+            var hr = new Rect(r.x + 30f * s, vr.yMax + 14f * s, r.width - 60f * s, lineH * 5f);
             _style.normal.textColor = new Color(0.78f, 0.84f, 1f, 0.9f);
             GUI.Label(hr, help, _style);
         }
@@ -558,38 +556,30 @@ namespace GodsRhythm.Game
             if (string.IsNullOrEmpty(_toast) || Time.unscaledTime > _toastUntil || _capturing) return;
             float a = Mathf.Clamp01((_toastUntil - Time.unscaledTime) * 2f);
             float w = Mathf.Min(Screen.width - 60f * s, 900f * s);
-            float h = _toastStyle.CalcHeight(new GUIContent(_toast), w - 40f * s) + 24f * s;
+            float h = _toastStyle.CalcHeight(CelticStyle.Temp(_toast), w - 48f * s) + 28f * s;
             var r = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height - h - 40f * s, w, h);
-            PromptDraw.Round(r, new Color(0.08f, 0.10f, 0.20f, 0.88f * a), 16f * s);
+            CelticStyle.Plate(r, CelticPlate.Normal, s, 0.94f * a);
             _toastStyle.normal.textColor = new Color(1f, 0.97f, 0.88f, a);
-            GUI.Label(new Rect(r.x + 20f * s, r.y + 12f * s, r.width - 40f * s, r.height - 24f * s), _toast, _toastStyle);
+            GUI.Label(new Rect(r.x + 24f * s, r.y + 14f * s, r.width - 48f * s, r.height - 28f * s), _toast, _toastStyle);
         }
 
-        /// <summary>A storybook frame: a soft vignette and a cream border with a thin ink line inside it.</summary>
+        /// <summary>A storybook frame: a soft vignette and a gold knotwork border, each corner knot set with a note-coloured jewel.</summary>
         private void DrawFrame(float s)
         {
             if (_vignette == null) _vignette = MakeVignette(128);
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _vignette, ScaleMode.StretchToFill);
-            float b = Mathf.Max(6f, 22f * s);
-            var cream = new Color(0.98f, 0.94f, 0.84f, 1f);
-            Fill(new Rect(0, 0, Screen.width, b), cream);
-            Fill(new Rect(0, Screen.height - b, Screen.width, b), cream);
-            Fill(new Rect(0, 0, b, Screen.height), cream);
-            Fill(new Rect(Screen.width - b, 0, b, Screen.height), cream);
-            float l = Mathf.Max(1f, 3f * s), i = b + 6f * s;
-            var ink = new Color(0.25f, 0.18f, 0.14f, 0.85f);
-            Fill(new Rect(i, i, Screen.width - 2f * i, l), ink);
-            Fill(new Rect(i, Screen.height - i - l, Screen.width - 2f * i, l), ink);
-            Fill(new Rect(i, i, l, Screen.height - 2f * i), ink);
-            Fill(new Rect(Screen.width - i - l, i, l, Screen.height - 2f * i), ink);
-            // Little corner notes.
-            float d = 12f * s;
-            Color[] cols = { GameSettings.HelixColor(GodsRhythm.Core.Music.Base.A), GameSettings.HelixColor(GodsRhythm.Core.Music.Base.T),
-                             GameSettings.HelixColor(GodsRhythm.Core.Music.Base.C), GameSettings.HelixColor(GodsRhythm.Core.Music.Base.G) };
-            PromptDraw.Round(new Rect(b * 0.5f - d * 0.5f, b * 0.5f - d * 0.5f, d, d), cols[0], d * 0.5f);
-            PromptDraw.Round(new Rect(Screen.width - b * 0.5f - d * 0.5f, b * 0.5f - d * 0.5f, d, d), cols[1], d * 0.5f);
-            PromptDraw.Round(new Rect(b * 0.5f - d * 0.5f, Screen.height - b * 0.5f - d * 0.5f, d, d), cols[2], d * 0.5f);
-            PromptDraw.Round(new Rect(Screen.width - b * 0.5f - d * 0.5f, Screen.height - b * 0.5f - d * 0.5f, d, d), cols[3], d * 0.5f);
+            float b = Mathf.Max(10f, 24f * s), inset = 8f * s;
+            var fr = new Rect(inset, inset, Screen.width - 2f * inset, Screen.height - 2f * inset);
+            CelticStyle.KnotFrame(fr, b, 1f);
+            float d = b * 0.55f;
+            for (int k = 0; k < 4; k++)
+            {
+                var col = GameSettings.HelixColor(GodsRhythm.Core.Music.Bases.All[k]);
+                float cx = (k == 0 || k == 2) ? fr.x + b * 0.5f : fr.xMax - b * 0.5f;
+                float cy = k < 2 ? fr.y + b * 0.5f : fr.yMax - b * 0.5f;
+                PromptDraw.Round(new Rect(cx - d * 0.5f, cy - d * 0.5f, d, d), col, d * 0.5f);
+                PromptDraw.Round(new Rect(cx - d * 0.3f, cy - d * 0.32f, d * 0.3f, d * 0.3f), new Color(1f, 1f, 1f, 0.6f), d * 0.15f);
+            }
         }
 
         private static void Fill(Rect r, Color c)

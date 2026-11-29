@@ -31,7 +31,6 @@ namespace GodsRhythm.Game
         private readonly HashSet<HouseInterior> _hintedDoors = new HashSet<HouseInterior>();
         private readonly List<Renderer> _hiddenWeather = new List<Renderer>();
         private readonly List<Behaviour> _pausedFx = new List<Behaviour>();
-        private GUIStyle _keyStyle, _labelStyle;
         private float _promptAlpha;
         private string _promptText = "";
 
@@ -248,39 +247,13 @@ namespace GodsRhythm.Game
         // Same badge as ContextPrompt, one row above its stack so the two never overlap.
         private void DrawPrompt(string keyText, string label, float a)
         {
-            if (_keyStyle == null)
-            {
-                _keyStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-                _labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            }
             float s = Screen.height / 1080f;
-            _keyStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(21f * s));
-            _labelStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(25f * s));
-            float h = 50f * s, gap = 12f * s, pad = 9f * s;
+            float h = CelticStyle.PromptRowHeight(s), gap = 12f * s;
             float right = Screen.width - 30f * s;
             float y = Screen.height - 74f * s - h - (h + gap);
             float slide = (1f - a) * 40f * s;
-
-            Vector2 ks = _keyStyle.CalcSize(new GUIContent(keyText));
-            Vector2 ls = _labelStyle.CalcSize(new GUIContent(label));
-            float keyW = Mathf.Max(h - 2f * pad, ks.x + 18f * s);
-            float w = pad + keyW + 14f * s + ls.x + 20f * s;
-            var r = new Rect(right - w + slide, y, w, h);
-            float rad = h * 0.5f;
-            PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), new Color(0.02f, 0.03f, 0.07f, 0.45f * a), rad + 2.5f * s);
-            PromptDraw.Round(r, new Color(0.08f, 0.10f, 0.20f, 0.80f * a), rad);
-            PromptDraw.Round(new Rect(r.x + 5f * s, r.y + 3f * s, r.width - 10f * s, r.height * 0.4f), new Color(1f, 1f, 1f, 0.07f * a), rad * 0.7f);
-            float kh = h - 2f * pad;
-            var key = new Rect(r.x + pad, r.y + pad, keyW, kh);
-            PromptDraw.Round(new Rect(key.x, key.y + 3f * s, key.width, key.height), new Color(0.55f, 0.47f, 0.33f, a), kh * 0.32f);
-            PromptDraw.Round(key, new Color(1f, 0.95f, 0.82f, a), kh * 0.32f);
-            _keyStyle.normal.textColor = new Color(0.16f, 0.12f, 0.12f, a);
-            GUI.Label(key, keyText, _keyStyle);
-            var lr = new Rect(key.xMax + 14f * s, r.y, ls.x + 10f * s, r.height);
-            _labelStyle.normal.textColor = new Color(0f, 0f, 0f, 0.5f * a);
-            GUI.Label(new Rect(lr.x + 2f * s, lr.y + 2f * s, lr.width, lr.height), label, _labelStyle);
-            _labelStyle.normal.textColor = new Color(1f, 0.98f, 0.92f, a);
-            GUI.Label(lr, label, _labelStyle);
+            // A door badge in the shared Celtic prompt style: enamel plaque, bronze key coin.
+            CelticStyle.PromptBadge(right + slide, y, keyText, label, false, a, 1f, s);
         }
     }
 }

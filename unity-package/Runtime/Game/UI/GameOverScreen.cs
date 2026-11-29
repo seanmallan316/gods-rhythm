@@ -154,12 +154,13 @@ namespace GodsRhythm.Game
             if (_white == null) _white = Texture2D.whiteTexture;
             if (_titleStyle == null)
             {
-                _titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Italic, wordWrap = true };
-                _hintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+                _titleStyle = CelticStyle.NewStyle(CelticFont.Title, TextAnchor.MiddleCenter);
+                _hintStyle = CelticStyle.NewStyle(CelticFont.Italic, TextAnchor.MiddleCenter, wrap: true);
             }
             float s = Screen.height / 1080f;
-            _titleStyle.fontSize = Mathf.RoundToInt(64 * s);
-            _hintStyle.fontSize = Mathf.RoundToInt(24 * s);
+            _titleStyle.fontSize = CelticStyle.FontPx(CelticFont.Title, 66f * s * CelticStyle.SoftScale(0.4f), 16);
+            CelticStyle.FitWidth(_titleStyle, title, Screen.width - 120f * s, 14);
+            _hintStyle.fontSize = CelticStyle.FontPx(CelticFont.Italic, 26f * s * GameSettings.TextScale, 11);
 
             var old = GUI.color;
             GUI.color = new Color(0.02f, 0.02f, 0.05f, _black);
@@ -170,10 +171,12 @@ namespace GodsRhythm.Game
             {
                 // The words drift up slightly as they appear.
                 float rise = (1f - _textAlpha) * 18f * s;
+                // Pale, tarnished silver-gold lettering (the song is fading), a knot line, then the hint.
                 var titleRect = new Rect(0, Screen.height * 0.40f + rise, Screen.width, 100f * s);
-                Label(titleRect, title, _titleStyle, new Color(0.95f, 0.9f, 1f, _textAlpha));
-                var hintRect = new Rect(Screen.width * 0.2f, Screen.height * 0.55f + rise, Screen.width * 0.6f, 80f * s);
-                Label(hintRect, _hint, _hintStyle, new Color(0.75f, 0.8f, 0.95f, _textAlpha * 0.9f));
+                CelticStyle.TitleText(titleRect, title, _titleStyle, s, _textAlpha, 4f * s, true, new Color(0.96f, 0.93f, 0.86f), new Color(0.78f, 0.72f, 0.62f));
+                CelticStyle.Divider(Screen.width * 0.5f, titleRect.yMax + 8f * s, Mathf.Min(560f * s, Screen.width * 0.5f), s, _textAlpha * 0.8f);
+                var hintRect = new Rect(Screen.width * 0.2f, Screen.height * 0.55f + rise, Screen.width * 0.6f, 80f * s * GameSettings.TextScale);
+                Label(hintRect, _hint, _hintStyle, new Color(0.80f, 0.86f, 0.97f, _textAlpha * 0.92f));
             }
         }
 

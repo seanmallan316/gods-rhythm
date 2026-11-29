@@ -751,10 +751,10 @@ namespace GodsRhythm.Game
         private void EnsureStyles()
         {
             if (_cardTitle != null) return;
-            _cardTitle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            _cardName = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            _cardBody = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = true };
-            _cardSmall = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Italic, wordWrap = false, clipping = TextClipping.Overflow };
+            _cardTitle = CelticStyle.NewStyle(CelticFont.HeadingBold, TextAnchor.MiddleCenter);
+            _cardName = CelticStyle.NewStyle(CelticFont.Title, TextAnchor.MiddleCenter);
+            _cardBody = CelticStyle.NewStyle(CelticFont.Body, TextAnchor.UpperCenter, wrap: true);
+            _cardSmall = CelticStyle.NewStyle(CelticFont.Italic, TextAnchor.MiddleCenter);
             _badge = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, clipping = TextClipping.Overflow };
         }
 
@@ -771,10 +771,10 @@ namespace GodsRhythm.Game
             float s = Screen.height / 1080f;
             float ts = GameSettings.TextScale;
             float tsSoft = Mathf.Lerp(1f, ts, 0.6f);
-            _cardTitle.fontSize = Mathf.Max(10, Mathf.RoundToInt(22f * s * tsSoft));
-            _cardName.fontSize = Mathf.Max(14, Mathf.RoundToInt(44f * s * tsSoft));
-            _cardBody.fontSize = Mathf.Max(11, Mathf.RoundToInt(26f * s * ts));
-            _cardSmall.fontSize = Mathf.Max(10, Mathf.RoundToInt(21f * s * tsSoft));
+            _cardTitle.fontSize = CelticStyle.FontPx(CelticFont.HeadingBold, 21f * s * tsSoft, 10);
+            _cardName.fontSize = CelticStyle.FontPx(CelticFont.Title, 44f * s * tsSoft, 14);
+            _cardBody.fontSize = CelticStyle.FontPx(CelticFont.Body, 26f * s * ts, 11);
+            _cardSmall.fontSize = CelticStyle.FontPx(CelticFont.Italic, 22f * s * tsSoft, 10);
 
             // Pop in from above, fade out at the end.
             float inU = Mathf.Clamp01(_cardT / 0.35f);
@@ -783,50 +783,52 @@ namespace GodsRhythm.Game
 
             float w = Mathf.Min(760f * s * Mathf.Lerp(1f, ts, 0.5f), Screen.width - 48f * s);
             string body = Abilities.HowTo(_cardAbility);
-            float bodyH = _cardBody.CalcHeight(new GUIContent(body), w - 70f * s);
-            float h = 64f * s + 56f * s * tsSoft + 30f * s * tsSoft + bodyH + 34f * s;
+            float bodyH = _cardBody.CalcHeight(CelticStyle.Temp(body), w - 80f * s);
+            float h = 76f * s + 56f * s * tsSoft + 30f * s * tsSoft + bodyH + 44f * s;
             float x = (Screen.width - w) * 0.5f;
             float y = Mathf.Lerp(-h - 20f * s, 96f * s, pop);
             var box = new Rect(x, y, w, h);
-            float rad = 22f * s;
 
-            PromptDraw.Round(new Rect(box.x - 3f * s, box.y - 3f * s, box.width + 6f * s, box.height + 6f * s), new Color(0.03f, 0.03f, 0.08f, 0.55f * alpha), rad + 3f * s);
-            PromptDraw.Round(box, new Color(0.10f, 0.11f, 0.22f, 0.92f * alpha), rad);
-            PromptDraw.Round(new Rect(box.x + 6f * s, box.y + 6f * s, box.width - 12f * s, box.height - 12f * s), new Color(1f, 1f, 1f, 0.05f * alpha), rad - 6f * s);
-            // The four Helix colours as a thin stripe along the top.
+            // A knotwork panel with the four Helix colours set as jewels in its top border.
+            float band = 16f * s;
+            CelticStyle.Panel(box, s, 0.96f * alpha, 1f, band);
             var pal = GameFX.HelixPalette();
-            float stripeW = (box.width - 2f * rad) / pal.Length;
+            float stripeW = (box.width - 200f * s) / pal.Length;
+            float jd = band * 1.1f;
             for (int i = 0; i < pal.Length; i++)
             {
-                var c = pal[i]; c.a = 0.9f * alpha;
-                PromptDraw.Round(new Rect(box.x + rad + i * stripeW, box.y + 10f * s, stripeW - 4f * s, 5f * s), c, 2.5f * s);
+                var c = pal[i];
+                var jr = new Rect(box.x + 100f * s + (i + 0.5f) * stripeW - jd * 0.5f, box.y + band * 0.5f - jd * 0.5f, jd, jd);
+                PromptDraw.Round(CelticStyle.Expand(jr, 2.5f * s), new Color(0.06f, 0.04f, 0.03f, 0.9f * alpha), jd * 0.5f + 2.5f * s);
+                PromptDraw.Round(CelticStyle.Expand(jr, 1.2f * s), new Color(Gold.r, Gold.g, Gold.b, alpha), jd * 0.5f + 1.2f * s);
+                PromptDraw.Round(jr, new Color(c.r, c.g, c.b, alpha), jd * 0.5f);
+                PromptDraw.Round(new Rect(jr.x + jd * 0.2f, jr.y + jd * 0.15f, jd * 0.32f, jd * 0.32f), new Color(1f, 1f, 1f, 0.65f * alpha), jd * 0.16f);
             }
 
-            // "NEW MOVE LEARNED!" tag.
+            // "NEW MOVE LEARNED!" on a gold ribbon.
             string title = "NEW MOVE LEARNED!";
-            Vector2 ts2 = _cardTitle.CalcSize(new GUIContent(title));
-            var tag = new Rect(box.center.x - (ts2.x + 40f * s) * 0.5f, box.y + 24f * s, ts2.x + 40f * s, 38f * s * tsSoft);
-            PromptDraw.Round(tag, new Color(Gold.r, Gold.g, Gold.b, 0.95f * alpha), 14f * s);
-            _cardTitle.normal.textColor = new Color(0.25f, 0.13f, 0.05f, alpha);
-            GUI.Label(tag, title, _cardTitle);
+            Vector2 ts2 = _cardTitle.CalcSize(CelticStyle.Temp(title));
+            float th = 42f * s * tsSoft, tail = CelticStyle.RibbonTail(th);
+            var tag = new Rect(box.center.x - (ts2.x + 2f * tail + 24f * s) * 0.5f, box.y + 30f * s, ts2.x + 2f * tail + 24f * s, th);
+            CelticStyle.Ribbon(tag, alpha);
+            CelticStyle.InkText(new Rect(tag.x, tag.y - 1f * s, tag.width, tag.height), title, _cardTitle, new Color(0.22f, 0.12f, 0.05f, alpha), Mathf.Max(1f, 1.2f * s));
 
             float cy = tag.yMax + 8f * s;
             var nameR = new Rect(box.x, cy, box.width, 56f * s * tsSoft);
-            _cardName.normal.textColor = new Color(0f, 0f, 0.05f, 0.5f * alpha);
-            GUI.Label(new Rect(nameR.x + 2f * s, nameR.y + 2f * s, nameR.width, nameR.height), Abilities.DisplayName(_cardAbility), _cardName);
-            _cardName.normal.textColor = new Color(1f, 0.95f, 0.8f, alpha);
-            GUI.Label(nameR, Abilities.DisplayName(_cardAbility), _cardName);
+            string moveName = Abilities.DisplayName(_cardAbility);
+            CelticStyle.FitWidth(_cardName, moveName, box.width - 60f * s, 12);
+            CelticStyle.TitleText(nameR, moveName, _cardName, s, alpha, 2f * s);
             cy = nameR.yMax;
 
             if (!string.IsNullOrEmpty(_cardTeacher))
             {
-                _cardSmall.normal.textColor = new Color(0.75f, 0.85f, 1f, 0.9f * alpha);
+                _cardSmall.normal.textColor = new Color(0.78f, 0.88f, 1f, 0.92f * alpha);
                 GUI.Label(new Rect(box.x, cy, box.width, 30f * s * tsSoft), "Taught by " + _cardTeacher, _cardSmall);
             }
             cy += 30f * s * tsSoft + 6f * s;
 
-            _cardBody.normal.textColor = new Color(1f, 0.98f, 0.92f, alpha);
-            GUI.Label(new Rect(box.x + 35f * s, cy, box.width - 70f * s, bodyH + 4f * s), body, _cardBody);
+            _cardBody.normal.textColor = new Color(1f, 0.97f, 0.90f, alpha);
+            GUI.Label(new Rect(box.x + 40f * s, cy, box.width - 80f * s, bodyH + 4f * s), body, _cardBody);
         }
 
         // ---- a note badge over teachers who have a lesson waiting
@@ -864,10 +866,14 @@ namespace GodsRhythm.Game
                 float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 4f * s;
                 float size = Mathf.Lerp(40f, 24f, Mathf.InverseLerp(4f, 30f, dist)) * s;
                 var r = new Rect(sp.x - size * 0.5f, Screen.height - sp.y - size + bob, size, size);
-                PromptDraw.Round(new Rect(r.x - 2f * s, r.y - 2f * s, r.width + 4f * s, r.height + 4f * s), new Color(0.05f, 0.04f, 0.1f, 0.6f), size * 0.5f);
-                PromptDraw.Round(r, new Color(0.45f, 0.9f, 0.95f, 0.95f), size * 0.5f);
+                // A sea-glass medallion in a gold rim, with a soft glow.
+                CelticStyle.Tex(CelticStyle.Expand(r, size * 0.35f), CelticStyle.GlowTexture, new Color(0.45f, 0.9f, 0.95f, 0.35f));
+                PromptDraw.Round(new Rect(r.x - 4f * s, r.y - 4f * s, r.width + 8f * s, r.height + 8f * s), new Color(0.06f, 0.04f, 0.03f, 0.85f), size * 0.5f + 4f * s);
+                PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), CelticStyle.Gold, size * 0.5f + 2.5f * s);
+                PromptDraw.Round(r, new Color(0.30f, 0.78f, 0.86f, 0.97f), size * 0.5f);
+                PromptDraw.Round(new Rect(r.x + size * 0.18f, r.y + size * 0.12f, size * 0.3f, size * 0.3f), new Color(1f, 1f, 1f, 0.5f), size * 0.15f);
                 _badge.fontSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.66f));
-                _badge.normal.textColor = new Color(0.06f, 0.16f, 0.22f);
+                _badge.normal.textColor = new Color(0.04f, 0.12f, 0.17f);
                 GUI.Label(r, "♪", _badge);
             }
         }

@@ -67,12 +67,12 @@ namespace GodsRhythm.Game
 
             float size = 46f * s;
             var c = new Vector2(30f * s + size * 0.5f, Screen.height - 30f * s - size * 0.5f);
-            if (_style == null) _style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            _style.fontSize = Mathf.Max(10, Mathf.RoundToInt(18f * s * GameSettings.TextScale));
-            Vector2 ts = _style.CalcSize(new GUIContent("Saving"));
+            if (_style == null) _style = CelticStyle.NewStyle(CelticFont.Heading, TextAnchor.MiddleLeft);
+            _style.fontSize = CelticStyle.FontPx(CelticFont.Heading, 18f * s * GameSettings.TextScale, 10);
+            Vector2 ts = _style.CalcSize(CelticStyle.Temp("Saving"));
 
-            var plate = new Rect(c.x - size * 0.5f - 8f * s, c.y - size * 0.5f - 6f * s, size + ts.x + 30f * s, size + 12f * s);
-            PromptDraw.Round(plate, new Color(0.03f, 0.04f, 0.1f, 0.55f * a), plate.height * 0.5f);
+            var plate = new Rect(c.x - size * 0.5f - 10f * s, c.y - size * 0.5f - 7f * s, size + ts.x + 36f * s, size + 14f * s);
+            CelticStyle.Plate(plate, CelticPlate.Normal, s, 0.85f * a);
 
             // Two strands of dots twisting around a vertical axis: the front dots are bigger and brighter.
             float t = Time.unscaledTime * 4f;

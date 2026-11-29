@@ -61,7 +61,7 @@ namespace GodsRhythm.Game
         private AudioClip _clip;             // the current line's recording, or null (then it blips)
         private float _voicedCps;            // typing speed that finishes around 85% into the clip
 
-        private GUIStyle _textStyle, _nameStyle, _arrowStyle;
+        private GUIStyle _textStyle, _nameStyle;
 
         private void Awake()
         {
@@ -265,9 +265,64 @@ namespace GodsRhythm.Game
         {
             if (_textStyle != null) return;
             _textStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true, alignment = TextAnchor.UpperLeft };
-            _textStyle.normal.textColor = new Color(1f, 0.98f, 0.92f);
-            _nameStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
-            _arrowStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            CelticStyle.ApplyFont(_textStyle, CelticFont.Body);
+            _textStyle.normal.textColor = CelticStyle.ParchInk;
+            _nameStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow };
+            CelticStyle.ApplyFont(_nameStyle, CelticFont.Title);
+        }
+
+        // The typed text with its last few letters fading in, rebuilt only when it changes.
+        private readonly System.Text.StringBuilder _sb = new System.Text.StringBuilder(256);
+        private string _builtText;
+        private int _builtShown = -1, _builtFade = -1;
+        private string _built = "";
+
+        private static readonly string[] FadeHex = { "22", "44", "66", "88", "AA", "CC", "EE" };
+
+        private string BuildTyped(int n)
+        {
+            const int Tail = 4;
+            float frac = _shown - Mathf.Floor(_shown);
+            int fadeKey = n >= _text.Length ? 0 : 1 + Mathf.Clamp(Mathf.FloorToInt(frac * 4f), 0, 3);
+            if (ReferenceEquals(_builtText, _text) && _builtShown == n && _builtFade == fadeKey) return _built;
+            _builtText = _text;
+            _builtShown = n;
+            _builtFade = fadeKey;
+            _sb.Length = 0;
+            int solid = n >= _text.Length ? n : Mathf.Max(0, n - Tail);
+            AppendEscaped(_sb, _text, 0, solid);
+            if (solid < n)
+            {
+                // The newest letters are fainter: each one a step lighter than the one before it.
+                for (int i = solid; i < n; i++)
+                {
+                    int step = Mathf.Clamp(Mathf.RoundToInt((n - i - frac) * (FadeHex.Length / (float)Tail)), 0, FadeHex.Length - 1);
+                    _sb.Append("<color=#").Append(InkHex).Append(FadeHex[step]).Append('>');
+                    AppendEscaped(_sb, _text, i, i + 1);
+                    _sb.Append("</color>");
+                }
+            }
+            if (n < _text.Length)
+            {
+                _sb.Append("<color=#00000000>");
+                AppendEscaped(_sb, _text, n, _text.Length);
+                _sb.Append("</color>");
+            }
+            _built = _sb.ToString();
+            return _built;
+        }
+
+        private const string InkHex = "301F12"; // CelticStyle.ParchInk
+
+        // Rich text is on for the fades and the invisible tail, so stray angle brackets must not open a tag.
+        private static void AppendEscaped(System.Text.StringBuilder sb, string s, int from, int to)
+        {
+            for (int i = from; i < to; i++)
+            {
+                char c = s[i];
+                sb.Append(c);
+                if (c == '<') sb.Append('​');
+            }
         }
 
         private void OnGUI()
@@ -276,9 +331,8 @@ namespace GodsRhythm.Game
             EnsureStyles();
             float s = Screen.height / 1080f;
             float ts = GameSettings.TextScale; // accessibility text size
-            _textStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(30f * s * ts));
-            _nameStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(25f * s * Mathf.Lerp(1f, ts, 0.6f)));
-            _arrowStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(24f * s));
+            _textStyle.fontSize = CelticStyle.FontPx(CelticFont.Body, 30f * s * ts, 12);
+            _nameStyle.fontSize = CelticStyle.FontPx(CelticFont.Title, 27f * s * Mathf.Lerp(1f, ts, 0.6f), 11);
 
             // Pop in: a quick ease-out scale from the bottom.
             float u = Mathf.Clamp01(_openT / 0.18f);
@@ -290,47 +344,47 @@ namespace GodsRhythm.Game
             var box = new Rect(cx - w * 0.5f * (0.9f + 0.1f * pop), bottom - h * pop, w * (0.9f + 0.1f * pop), h * pop);
             float alpha = pop;
 
-            // Panel: a dark outline, deep blue-violet body, faint lighter inner rim.
-            float rad = 22f * s;
-            PromptDraw.Round(new Rect(box.x - 3f * s, box.y - 3f * s, box.width + 6f * s, box.height + 6f * s), new Color(0.03f, 0.03f, 0.08f, 0.55f * alpha), rad + 3f * s);
-            PromptDraw.Round(box, new Color(0.10f, 0.11f, 0.22f, 0.90f * alpha), rad);
-            PromptDraw.Round(new Rect(box.x + 6f * s, box.y + 6f * s, box.width - 12f * s, box.height - 12f * s), new Color(1f, 1f, 1f, 0.05f * alpha), rad - 6f * s);
+            // Panel: warm parchment with fibres and darker edges, double gold rules and knot corners.
+            CelticStyle.ParchmentPanel(box, s, 0.97f * alpha);
             if (u < 1f) return;
 
-            // Name tag on the top-left edge.
+            // Name tag: the speaker's name in Uncial on a gold swallowtail ribbon, with a jewel in their colour.
             if (!string.IsNullOrEmpty(_speaker))
             {
-                Vector2 ns = _nameStyle.CalcSize(new GUIContent(_speaker));
-                var tag = new Rect(box.x + 34f * s, box.y - 24f * s, ns.x + 40f * s, 46f * s);
-                PromptDraw.Round(new Rect(tag.x - 2f * s, tag.y - 2f * s, tag.width + 4f * s, tag.height + 4f * s), new Color(0.03f, 0.03f, 0.08f, 0.6f), 16f * s);
-                PromptDraw.Round(tag, _nameColor, 14f * s);
-                PromptDraw.Round(new Rect(tag.x + 4f * s, tag.y + 3f * s, tag.width - 8f * s, tag.height * 0.42f), new Color(1f, 1f, 1f, 0.18f), 10f * s);
-                _nameStyle.normal.textColor = Luminance(_nameColor) > 0.55f ? new Color(0.14f, 0.1f, 0.12f) : Color.white;
-                GUI.Label(tag, _speaker, _nameStyle);
+                Vector2 ns = _nameStyle.CalcSize(CelticStyle.Temp(_speaker));
+                float th = 50f * s * Mathf.Lerp(1f, ts, 0.4f);
+                float tail = CelticStyle.RibbonTail(th);
+                float jewel = th * 0.42f;
+                var tag = new Rect(box.x + 30f * s, box.y - th * 0.52f, ns.x + tail * 2f + jewel + 22f * s, th);
+                float tagA = Mathf.Clamp01(_openT / 0.35f);
+                CelticStyle.Ribbon(tag, tagA);
+                var jr = new Rect(tag.x + tail + 2f * s, tag.center.y - jewel * 0.5f, jewel, jewel);
+                PromptDraw.Round(CelticStyle.Expand(jr, 2.5f * s), new Color(0.06f, 0.04f, 0.03f, 0.9f * tagA), jewel * 0.5f + 2.5f * s);
+                PromptDraw.Round(CelticStyle.Expand(jr, 1.2f * s), new Color(CelticStyle.GoldDeep.r, CelticStyle.GoldDeep.g, CelticStyle.GoldDeep.b, tagA), jewel * 0.5f + 1.2f * s);
+                PromptDraw.Round(jr, new Color(_nameColor.r, _nameColor.g, _nameColor.b, tagA), jewel * 0.5f);
+                PromptDraw.Round(new Rect(jr.x + jewel * 0.2f, jr.y + jewel * 0.15f, jewel * 0.32f, jewel * 0.32f), new Color(1f, 1f, 1f, 0.7f * tagA), jewel * 0.16f);
+                var nr = new Rect(jr.xMax + 6f * s, tag.y - th * 0.03f, ns.x + 8f * s, th);
+                CelticStyle.InkText(nr, _speaker, _nameStyle, new Color(CelticStyle.ParchInk.r, CelticStyle.ParchInk.g, CelticStyle.ParchInk.b, tagA), Mathf.Max(1f, 1.2f * s));
             }
 
-            // Typewriter text. The untyped rest is drawn invisible so words never jump between lines.
+            // Typewriter text in dark ink; the newest letters fade in. The untyped rest is drawn invisible so
+            // words never jump between lines.
             int n = Mathf.Clamp(Mathf.FloorToInt(_shown), 0, _text.Length);
-            string visible = Escape(_text.Substring(0, n));
-            string rest = n < _text.Length ? "<color=#00000000>" + Escape(_text.Substring(n)) + "</color>" : "";
             var textRect = new Rect(box.x + 46f * s, box.y + 38f * s, box.width - 110f * s, box.height - 56f * s);
-            var shadow = new Rect(textRect.x + 2f * s, textRect.y + 2f * s, textRect.width, textRect.height);
-            var c = _textStyle.normal.textColor;
-            _textStyle.normal.textColor = new Color(0f, 0f, 0.05f, 0.55f);
-            GUI.Label(shadow, "<color=#00000088>" + visible + "</color>" + rest, _textStyle);
-            _textStyle.normal.textColor = c;
-            GUI.Label(textRect, visible + rest, _textStyle);
+            _textStyle.normal.textColor = CelticStyle.ParchInk;
+            GUI.Label(textRect, BuildTyped(n), _textStyle);
 
-            // A little bobbing arrow once the line has finished (narration advances by itself).
+            // Once the line has finished (narration advances by itself): a small spinning gold triskele,
+            // or a still one in a soft glow on the last line.
             if (n >= _text.Length && !_auto)
             {
-                float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 6f * s;
-                var ar = new Rect(box.xMax - 64f * s, box.yMax - 50f * s + bob, 36f * s, 30f * s);
                 bool last = _index + 1 >= _lines.Count;
-                _arrowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.5f);
-                GUI.Label(new Rect(ar.x + 2f * s, ar.y + 2f * s, ar.width, ar.height), last ? "■" : "▼", _arrowStyle);
-                _arrowStyle.normal.textColor = new Color(1f, 0.86f, 0.45f);
-                GUI.Label(ar, last ? "■" : "▼", _arrowStyle);
+                float bob = last ? 0f : Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)) * 4f * s;
+                float d = 34f * s;
+                var ar = new Rect(box.xMax - 66f * s, box.yMax - 54f * s + bob, d, d);
+                float glow = 0.35f + 0.25f * Mathf.Sin(Time.unscaledTime * 3f);
+                CelticStyle.Tex(CelticStyle.Expand(ar, d * 0.45f), CelticStyle.GlowTexture, new Color(1f, 0.86f, 0.45f, glow));
+                CelticStyle.Triskele(ar, last ? 0f : Time.unscaledTime * 140f, Color.white);
             }
         }
 

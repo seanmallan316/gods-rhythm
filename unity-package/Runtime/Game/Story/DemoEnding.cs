@@ -407,16 +407,17 @@ namespace GodsRhythm.Game
             float ts = GameSettings.TextScale;
             if (_titleStyle == null)
             {
-                _titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
-                _subStyle = new GUIStyle(_titleStyle) { fontStyle = FontStyle.Italic };
-                _statStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
-                _valueStyle = new GUIStyle(_statStyle) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold };
-                _hintStyle = new GUIStyle(_titleStyle) { fontStyle = FontStyle.Normal };
+                _titleStyle = CelticStyle.NewStyle(CelticFont.Title, TextAnchor.MiddleCenter);
+                _subStyle = CelticStyle.NewStyle(CelticFont.Italic, TextAnchor.MiddleCenter, wrap: true);
+                _statStyle = CelticStyle.NewStyle(CelticFont.BodySemi, TextAnchor.MiddleLeft);
+                _valueStyle = CelticStyle.NewStyle(CelticFont.HeadingBold, TextAnchor.MiddleRight);
+                _hintStyle = CelticStyle.NewStyle(CelticFont.Italic, TextAnchor.MiddleCenter, wrap: true);
             }
-            _titleStyle.fontSize = Mathf.RoundToInt(58f * s * Mathf.Lerp(1f, ts, 0.5f));
-            _subStyle.fontSize = Mathf.RoundToInt(32f * s * Mathf.Lerp(1f, ts, 0.5f));
-            _statStyle.fontSize = _valueStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(26f * s * ts));
-            _hintStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(21f * s * ts));
+            _titleStyle.fontSize = CelticStyle.FontPx(CelticFont.Title, 58f * s * Mathf.Lerp(1f, ts, 0.5f), 14);
+            _subStyle.fontSize = CelticStyle.FontPx(CelticFont.Italic, 32f * s * Mathf.Lerp(1f, ts, 0.5f), 11);
+            _statStyle.fontSize = CelticStyle.FontPx(CelticFont.BodySemi, 26f * s * ts, 11);
+            _valueStyle.fontSize = CelticStyle.FontPx(CelticFont.HeadingBold, 25f * s * ts, 11);
+            _hintStyle.fontSize = CelticStyle.FontPx(CelticFont.Italic, 22f * s * ts, 10);
 
             float closeA = _closing ? 1f - Mathf.Clamp01(_closeT / 0.6f) : 1f;
             float a = Mathf.Clamp01(_cardT / 1.2f) * closeA;
@@ -435,17 +436,25 @@ namespace GodsRhythm.Game
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f + rise, w, h);
             MenuWidgets.Panel(panel, s, 0.95f * a);
 
-            // A strip of the four note colours along the top.
-            float sw = (panel.width - 120f * s) / 4f;
+            // Four jewels in the note colours, set into the top of the knotwork frame.
+            float band = CelticStyle.BandWidth(panel, s);
+            float sw = (panel.width - 200f * s) / 4f;
+            float jd = band * 1.15f;
             for (int k = 0; k < 4; k++)
             {
                 Color c = GameSettings.HelixColor(Bases.All[k]);
-                c.a = a;
-                PromptDraw.Round(new Rect(panel.x + 60f * s + k * sw + 4f * s, panel.y + 22f * s, sw - 8f * s, 6f * s), c, 3f * s);
+                float jx = panel.x + 100f * s + (k + 0.5f) * sw, jy = panel.y + band * 0.5f;
+                var jr = new Rect(jx - jd * 0.5f, jy - jd * 0.5f, jd, jd);
+                PromptDraw.Round(CelticStyle.Expand(jr, 3f * s), new Color(0.06f, 0.04f, 0.03f, 0.9f * a), jd * 0.5f + 3f * s);
+                PromptDraw.Round(CelticStyle.Expand(jr, 1.5f * s), new Color(CelticStyle.Gold.r, CelticStyle.Gold.g, CelticStyle.Gold.b, a), jd * 0.5f + 1.5f * s);
+                PromptDraw.Round(jr, new Color(c.r, c.g, c.b, a), jd * 0.5f);
+                PromptDraw.Round(new Rect(jr.x + jd * 0.2f, jr.y + jd * 0.15f, jd * 0.32f, jd * 0.32f), new Color(1f, 1f, 1f, 0.65f * a), jd * 0.16f);
             }
 
-            MenuWidgets.Shadow(new Rect(panel.x + 20f * s, panel.y + 40f * s, panel.width - 40f * s, 80f * s), title, _titleStyle, new Color(1f, 0.96f, 0.84f, a), 3f * s);
-            MenuWidgets.Shadow(new Rect(panel.x + 20f * s, panel.y + 112f * s, panel.width - 40f * s, 46f * s), subtitle, _subStyle, new Color(0.85f, 0.93f, 1f, a), 2f * s);
+            CelticStyle.FitWidth(_titleStyle, title, panel.width - 80f * s, 12);
+            CelticStyle.TitleText(new Rect(panel.x + 20f * s, panel.y + 34f * s, panel.width - 40f * s, 80f * s), title, _titleStyle, s, a, 3f * s);
+            CelticStyle.Divider(panel.center.x, panel.y + 118f * s, Mathf.Min(panel.width - 120f * s, 520f * s), s, a);
+            MenuWidgets.Shadow(new Rect(panel.x + 20f * s, panel.y + 128f * s, panel.width - 40f * s, 46f * s), subtitle, _subStyle, new Color(0.85f, 0.93f, 1f, a), 2f * s);
 
             float y = panel.y + 184f * s;
             float x = panel.x + 70f * s, rw = panel.width - 140f * s;

@@ -400,6 +400,8 @@ namespace GodsRhythm.Game
             // (A map fragment can mark these before Asa has met the Moralith or seen the organ.)
             var dragon = Moralith.Instance;
             if (dragon != null && (dragon.Met || IsRevealed("moralith"))) AddPoi("moralith", "The Moralith", dragon.transform.position, new Color(0.35f, 0.85f, 0.95f), null);
+            var rime = Rimewing.Instance;
+            if (rime != null && (rime.Met || IsRevealed("rimewing"))) AddPoi("rimewing", "The Rimewing", rime.PerchPosition, new Color(0.75f, 0.88f, 1f), null);
             var choir = UnderwaterZone.Instance;
             if (choir != null && ((dragon != null && dragon.Met) || IsRevealed("drowned-choir"))) AddPoi("drowned-choir", "The Drowned Choir", choir.transform.position, new Color(0.45f, 0.95f, 0.85f), null);
             var organ = SilentOrgan.Instance;
@@ -798,15 +800,16 @@ namespace GodsRhythm.Game
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = bg;
 
-            float size = Mathf.Min(Screen.height - 150f * s, Screen.width - 120f * s);
+            float size = Mathf.Min(Screen.height - 190f * s, Screen.width - 140f * s);
             size *= 0.94f + 0.06f * ease;
             var sheet = new Rect(Screen.width * 0.5f - size * 0.5f, Screen.height * 0.5f - size * 0.5f + 20f * s + (1f - ease) * 30f * s, size, size);
 
-            // Frame: dark outline, parchment border, inner map.
+            // Frame: a gold knotwork border with triquetra corners around a parchment mat, then the map.
             float rad = 22f * s;
-            PromptDraw.Round(new Rect(sheet.x - 16f * s, sheet.y - 16f * s, sheet.width + 32f * s, sheet.height + 32f * s), new Color(0.03f, 0.03f, 0.08f, 0.6f * ease), rad + 14f * s);
-            PromptDraw.Round(new Rect(sheet.x - 12f * s, sheet.y - 12f * s, sheet.width + 24f * s, sheet.height + 24f * s), new Color(parchment.r * 0.78f, parchment.g * 0.68f, parchment.b * 0.5f, ease), rad + 10f * s);
-            PromptDraw.Round(new Rect(sheet.x - 6f * s, sheet.y - 6f * s, sheet.width + 12f * s, sheet.height + 12f * s), new Color(parchment.r, parchment.g, parchment.b, ease), rad + 4f * s);
+            var frame = CelticStyle.Expand(sheet, 22f * s);
+            CelticStyle.SoftShadow(frame, s, ease);
+            CelticStyle.Round(frame, new Color(0.03f, 0.05f, 0.11f, 0.95f * ease), 6f * s);
+            CelticStyle.Tex(CelticStyle.Expand(sheet, 8f * s), CelticStyle.ParchmentTexture, new Color(1f, 1f, 1f, ease), 3f * s);
 
             var col = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, ease);
@@ -819,15 +822,17 @@ namespace GodsRhythm.Game
                 GUI.Label(sheet, "Charting the island...", _legend);
             }
             GUI.color = col;
+            CelticStyle.KnotFrame(frame, 16f * s, ease);
 
-            // Title cartouche.
-            _title.fontSize = Mathf.Max(14, Mathf.RoundToInt(38f * s));
+            // Title cartouche: the island's name in Uncial on a gold ribbon.
+            if (_title.font == null) CelticStyle.ApplyFont(_title, CelticFont.Title);
+            _title.fontSize = CelticStyle.FontPx(CelticFont.Title, 38f * s, 14);
             string title = MapLandmarks.FarIsland != null ? "The Sung Isles" : "The Home Island";
-            var ts = _title.CalcSize(new GUIContent(title));
-            var tr = new Rect(sheet.center.x - ts.x * 0.5f - 34f * s, sheet.y - 42f * s, ts.x + 68f * s, 62f * s);
-            PromptDraw.Round(new Rect(tr.x - 3f * s, tr.y - 3f * s, tr.width + 6f * s, tr.height + 6f * s), new Color(0.03f, 0.03f, 0.08f, 0.6f * ease), tr.height * 0.5f + 3f * s);
-            PromptDraw.Round(tr, new Color(0.10f, 0.11f, 0.22f, 0.95f * ease), tr.height * 0.5f);
-            MenuWidgets.Shadow(tr, title, _title, new Color(1f, 0.95f, 0.82f, ease), 2f * s);
+            var ts = _title.CalcSize(CelticStyle.Temp(title));
+            float rh = 62f * s, tail = CelticStyle.RibbonTail(rh);
+            var tr = new Rect(sheet.center.x - ts.x * 0.5f - tail - 22f * s, frame.y - rh * 0.62f, ts.x + 2f * tail + 44f * s, rh);
+            CelticStyle.Ribbon(tr, ease);
+            CelticStyle.InkText(new Rect(tr.x, tr.y - 2f * s, tr.width, tr.height), title, _title, new Color(CelticStyle.ParchInk.r, CelticStyle.ParchInk.g, CelticStyle.ParchInk.b, ease), Mathf.Max(1f, 1.4f * s));
 
             if (_map == null) return;
 
@@ -901,10 +906,14 @@ namespace GodsRhythm.Game
             }
 
             // Footer.
-            _legend.fontSize = Mathf.Max(10, Mathf.RoundToInt(22f * s));
-            _legend.normal.textColor = new Color(1f, 0.96f, 0.86f, 0.9f * ease);
+            var legendFont = _legend.font;
+            var legendStyle = _legend.fontStyle;
+            CelticStyle.ApplyFont(_legend, CelticFont.Italic);
+            _legend.fontSize = CelticStyle.FontPx(CelticFont.Italic, 22f * s * CelticStyle.SoftScale(0.5f), 10);
             string close = GameInput.LastUsedGamepad ? $"{GameInput.PadView} / {GameInput.MenuBackKey}  close" : "M / Esc  close";
-            GUI.Label(new Rect(0, sheet.yMax + 18f * s, Screen.width, 30f * s), close + "        Undiscovered places appear as you explore", _legend);
+            CelticStyle.ShadowText(new Rect(0, frame.yMax + 6f * s, Screen.width, 30f * s), close + "        Undiscovered places appear as you explore", _legend, new Color(1f, 0.94f, 0.80f, 0.92f * ease), 2f * s);
+            _legend.font = legendFont;
+            _legend.fontStyle = legendStyle;
         }
 
         private static bool IsPoiDone(Poi poi)

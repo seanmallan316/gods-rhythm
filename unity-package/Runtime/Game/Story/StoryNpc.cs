@@ -244,11 +244,9 @@ namespace GodsRhythm.Game
             var r = new Rect(sp.x - size * 0.5f, Screen.height - sp.y - size + bob, size, size);
             if (_markStyle == null)
                 _markStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, clipping = TextClipping.Overflow };
-            _markStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.7f));
-            PromptDraw.Round(new Rect(r.x - 2f * s, r.y - 2f * s, r.width + 4f * s, r.height + 4f * s), new Color(0.05f, 0.04f, 0.1f, 0.6f), size * 0.5f);
-            PromptDraw.Round(r, new Color(1f, 0.82f, 0.36f, 0.95f), size * 0.5f);
-            _markStyle.normal.textColor = new Color(0.25f, 0.12f, 0.05f);
-            GUI.Label(r, "!", _markStyle);
+            // News: a gold coin with the "!" struck into it, in a soft glow.
+            CelticStyle.Tex(CelticStyle.Expand(r, size * 0.35f), CelticStyle.GlowTexture, new Color(1f, 0.86f, 0.45f, 0.4f));
+            CelticStyle.KeyCoin(r, "!", 1f, Mathf.Max(10, Mathf.RoundToInt(size * 0.66f)));
         }
     }
 }

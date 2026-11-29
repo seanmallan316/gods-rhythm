@@ -171,11 +171,12 @@ namespace GodsRhythm.Game
             if (string.IsNullOrEmpty(_shownText) && _doneT > 1.6f) return;
             if (_style == null)
             {
-                _style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-                _head = new GUIStyle(_style) { fontStyle = FontStyle.Normal };
+                _style = CelticStyle.NewStyle(CelticFont.BodySemi, TextAnchor.MiddleLeft);
+                _head = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow }; // built-in font: it has the tick
             }
             float s = Screen.height / 1080f;
-            _style.fontSize = Mathf.Max(11, Mathf.RoundToInt(23f * s));
+            float k = CelticStyle.SoftScale(0.6f);
+            _style.fontSize = CelticStyle.FontPx(CelticFont.BodySemi, 23f * s * k, 11);
             _head.fontSize = Mathf.Max(9, Mathf.RoundToInt(15f * s));
             float menuDim = HUD.IsMenuOpen ? 0.35f : 1f;
 
@@ -186,20 +187,19 @@ namespace GodsRhythm.Game
             float a = (showDone ? Mathf.Clamp01((1.6f - _doneT) * 3f) : ease) * menuDim;
             if (a <= 0.01f) return;
 
-            Vector2 ts = _style.CalcSize(new GUIContent(text));
-            float iconW = 30f * s;
-            float h = 44f * s;
-            float w = ts.x + iconW + 40f * s;
+            Vector2 ts = _style.CalcSize(CelticStyle.Temp(text));
+            float iconW = 32f * s;
+            float h = 44f * s * k;
+            float w = ts.x + iconW + 46f * s;
             float x = offset.x * s - (1f - ease) * 30f * s;
             float y = offset.y * s;
             var r = new Rect(x, y, w, h);
 
-            PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), new Color(0.02f, 0.03f, 0.07f, 0.45f * a), h * 0.5f + 2.5f * s);
-            PromptDraw.Round(r, new Color(0.08f, 0.10f, 0.20f, 0.78f * a), h * 0.5f);
-            PromptDraw.Round(new Rect(r.x + 5f * s, r.y + 3f * s, r.width - 10f * s, r.height * 0.4f), new Color(1f, 1f, 1f, 0.06f * a), h * 0.35f);
+            // An enamel plaque with a gold rule.
+            CelticStyle.Plate(r, CelticPlate.Normal, s, 0.9f * a);
 
-            // Icon: a gold diamond-ish dot, or a green tick circle when a step was just finished.
-            float d = 20f * s;
+            // Icon: a slowly turning gold triskele, or a green tick circle when a step was just finished.
+            float d = 22f * s;
             var ic = new Rect(r.x + 14f * s, r.center.y - d * 0.5f, d, d);
             if (showDone)
             {
@@ -216,12 +216,12 @@ namespace GodsRhythm.Game
             else
             {
                 float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 3f);
-                PromptDraw.Round(ic, new Color(1f, 0.84f, 0.45f, a * pulse), d * 0.3f);
-                PromptDraw.Round(new Rect(ic.x + d * 0.3f, ic.y + d * 0.3f, d * 0.4f, d * 0.4f), new Color(1f, 0.97f, 0.88f, a), d * 0.2f);
+                CelticStyle.Tex(CelticStyle.Expand(ic, d * 0.4f), CelticStyle.GlowTexture, new Color(1f, 0.86f, 0.45f, 0.35f * a * pulse));
+                CelticStyle.Triskele(ic, Time.unscaledTime * 25f, new Color(1f, 1f, 1f, a));
             }
 
             var lr = new Rect(ic.xMax + 12f * s, r.y, ts.x + 8f * s, h);
-            Color tc = showDone ? new Color(0.75f, 0.95f, 0.78f, a) : new Color(1f, 0.98f, 0.92f, a);
+            Color tc = showDone ? new Color(0.75f, 0.95f, 0.78f, a) : new Color(1f, 0.96f, 0.86f, a);
             _style.normal.textColor = new Color(0f, 0f, 0f, 0.5f * a);
             GUI.Label(new Rect(lr.x + 2f * s, lr.y + 2f * s, lr.width, lr.height), text, _style);
             _style.normal.textColor = tc;

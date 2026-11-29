@@ -1149,8 +1149,8 @@ namespace GodsRhythm.Game
             }
             if (_mode == Mode.Under && _pc != null)
             {
-                if (_depthStyle == null) _depthStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
-                _depthStyle.fontSize = Mathf.RoundToInt(20f * s);
+                if (_depthStyle == null) _depthStyle = CelticStyle.NewStyle(CelticFont.HeadingBold, TextAnchor.UpperCenter);
+                _depthStyle.fontSize = CelticStyle.FontPx(CelticFont.HeadingBold, 20f * s * CelticStyle.SoftScale(0.6f), 10);
                 float depth = Mathf.Max(0f, SeaAt(_pc.transform.position) - _pc.transform.position.y);
                 GUI.color = new Color(0.8f, 0.95f, 1f, 0.85f);
                 GUI.Label(new Rect(0f, y0 + size + 6f * s, Screen.width, 30f * s), $"Depth {depth:0} m", _depthStyle);

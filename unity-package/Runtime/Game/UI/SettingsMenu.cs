@@ -135,7 +135,8 @@ namespace GodsRhythm.Game
 
             // Live preview of the Helix keys and the text size.
             var pr = new Rect(x, y + 2f * s, rw, previewH - 8f * s);
-            PromptDraw.Round(pr, new Color(0f, 0f, 0.04f, 0.3f), 14f * s);
+            CelticStyle.Round(pr, new Color(0.01f, 0.02f, 0.05f, 0.35f), 10f * s);
+            CelticStyle.Outline(pr, new Color(CelticStyle.Gold.r, CelticStyle.Gold.g, CelticStyle.Gold.b, 0.3f), Mathf.Max(1f, 1.2f * s), 10f * s);
             float kw = Mathf.Min(120f * s, rw / 4f - 12f * s), kh = pr.height - 16f * s;
             float kx = pr.center.x - 2f * (kw + 10f * s) + 5f * s;
             for (int k = 0; k < 4; k++)
@@ -208,14 +209,19 @@ namespace GodsRhythm.Game
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
             MenuWidgets.Panel(panel, s);
             MenuWidgets.Title(new Rect(panel.x, panel.y + 18f * s, panel.width, 56f * s), "Controls", s);
-            if (_style == null) _style = new GUIStyle(GUI.skin.label) { wordWrap = true, alignment = TextAnchor.UpperLeft, richText = false };
-            _style.fontSize = Mathf.Max(11, Mathf.RoundToInt(24f * s));
+            if (_style == null) _style = CelticStyle.NewStyle(CelticFont.Body, TextAnchor.UpperLeft, wrap: true);
             var tr = new Rect(panel.x + 48f * s, panel.y + 100f * s, panel.width - 96f * s, panel.height - 200f * s);
-            PromptDraw.Round(new Rect(tr.x - 18f * s, tr.y - 12f * s, tr.width + 36f * s, tr.height + 24f * s), new Color(0f, 0f, 0.04f, 0.25f), 16f * s);
+            string text = Text;
+            _style.fontSize = CelticStyle.FontPx(CelticFont.Body, 24f * s * GameSettings.TextScale, 11);
+            CelticStyle.FitHeight(_style, text, tr.width, tr.height, 10);
+            // A darker inset well with a fine gold rule.
+            var well = new Rect(tr.x - 18f * s, tr.y - 12f * s, tr.width + 36f * s, tr.height + 24f * s);
+            CelticStyle.Round(well, new Color(0.01f, 0.02f, 0.05f, 0.38f), 10f * s);
+            CelticStyle.Outline(well, new Color(CelticStyle.Gold.r, CelticStyle.Gold.g, CelticStyle.Gold.b, 0.35f), Mathf.Max(1f, 1.2f * s), 10f * s);
             _style.normal.textColor = new Color(0f, 0f, 0.05f, 0.55f);
-            GUI.Label(new Rect(tr.x + 2f * s, tr.y + 2f * s, tr.width, tr.height), Text, _style);
-            _style.normal.textColor = new Color(1f, 0.98f, 0.92f);
-            GUI.Label(tr, Text, _style);
+            GUI.Label(new Rect(tr.x + 2f * s, tr.y + 2f * s, tr.width, tr.height), text, _style);
+            _style.normal.textColor = new Color(1f, 0.97f, 0.90f);
+            GUI.Label(tr, text, _style);
 
             MenuWidgets.Begin();
             bool back = MenuWidgets.Button(new Rect(panel.x + panel.width * 0.5f - 160f * s, panel.yMax - 82f * s, 320f * s, 56f * s), "Back", s, accent: true);
@@ -309,8 +315,10 @@ namespace GodsRhythm.Game
     }
 
     /// <summary>
-    /// Rounded IMGUI widgets in the dialogue box's style (deep blue-violet panels, cream highlights) with
-    /// mouse and keyboard/gamepad focus. Wrap each page's widgets in <see cref="Begin"/>/<see cref="End"/>.
+    /// IMGUI menu widgets in the <see cref="CelticStyle"/> look (vellum panels with gold knotwork, enamel
+    /// plaques, cut-gem focus jewels, a shimmer on the focused row) with mouse and keyboard/gamepad focus.
+    /// Wrap each page's widgets in <see cref="Begin"/>/<see cref="End"/>. A page unfolds for ~0.2 s after
+    /// <see cref="ResetFocus"/> (which every page change calls).
     /// </summary>
     public static class MenuWidgets
     {
@@ -323,17 +331,30 @@ namespace GodsRhythm.Game
         private static int _focus, _row, _rowCount = 1, _navFrame = -1;
         private static Vector2 _lastMouse = new Vector2(-1f, -1f);
         private static bool _mouseMoved;
-        private static GUIStyle _label, _title, _value;
+        private static GUIStyle _label, _title, _value, _button;
+        private static float _openedAt = -10f;
+        private static Color _savedColor = Color.white;
+        private static bool _colorPushed;
 
         public static int Focus => _focus;
 
-        public static void ResetFocus() { _focus = 0; }
+        public static void ResetFocus() { _focus = 0; _openedAt = Time.unscaledTime; }
+
+        /// <summary>0..1 over the ~0.22 s after the current page opened (drives the unfold).</summary>
+        public static float OpenT => Mathf.Clamp01((Time.unscaledTime - _openedAt) / 0.22f);
+
+        // The widgets fade in a touch after the panel starts to unfold.
+        private static float ContentFade => Mathf.Clamp01((OpenT - 0.3f) / 0.7f);
 
         /// <summary>Starts a page: applies this frame's up/down to the focused row.</summary>
         public static void Begin()
         {
             EnsureStyles();
             _row = 0;
+            _savedColor = GUI.color;
+            float fade = ContentFade;
+            _colorPushed = fade < 0.999f;
+            if (_colorPushed) GUI.color = new Color(_savedColor.r, _savedColor.g, _savedColor.b, _savedColor.a * fade);
             if (Event.current != null && Event.current.type == EventType.Repaint)
             {
                 Vector2 mp = Event.current.mousePosition;
@@ -353,6 +374,7 @@ namespace GodsRhythm.Game
         public static void End()
         {
             if (Event.current != null && Event.current.type == EventType.Repaint) _rowCount = Mathf.Max(1, _row);
+            if (_colorPushed) { GUI.color = _savedColor; _colorPushed = false; }
         }
 
         private static bool NextRow(Rect r)
@@ -368,29 +390,30 @@ namespace GodsRhythm.Game
         private static void EnsureStyles()
         {
             if (_label != null) return;
-            _label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            _title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false };
-            _value = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
+            _label = CelticStyle.NewStyle(CelticFont.BodySemi, TextAnchor.MiddleLeft);
+            _title = CelticStyle.NewStyle(CelticFont.Title, TextAnchor.MiddleCenter);
+            _value = CelticStyle.NewStyle(CelticFont.Heading, TextAnchor.MiddleRight);
+            _button = CelticStyle.NewStyle(CelticFont.HeadingBold, TextAnchor.MiddleCenter);
         }
 
         // ------------------------------------------------------------ drawing
 
+        /// <summary>The page panel: dark vellum with the gold knotwork frame; unfolds after a page change.</summary>
         public static void Panel(Rect r, float s, float alpha = 1f)
         {
-            float rad = 26f * s;
-            PromptDraw.Round(new Rect(r.x - 3f * s, r.y - 3f * s, r.width + 6f * s, r.height + 6f * s), new Color(PanelEdge.r, PanelEdge.g, PanelEdge.b, PanelEdge.a * alpha), rad + 3f * s);
-            PromptDraw.Round(r, new Color(PanelBody.r, PanelBody.g, PanelBody.b, PanelBody.a * alpha), rad);
-            PromptDraw.Round(new Rect(r.x + 6f * s, r.y + 6f * s, r.width - 12f * s, r.height - 12f * s), new Color(1f, 1f, 1f, 0.05f * alpha), rad - 6f * s);
+            CelticStyle.Panel(r, s, alpha, OpenT);
         }
 
+        /// <summary>A page title: engraved gold Uncial lettering over a knot-line divider.</summary>
         public static void Title(Rect r, string text, float s)
         {
             EnsureStyles();
-            _title.fontSize = Mathf.Max(14, Mathf.RoundToInt(40f * s));
-            Shadow(r, text, _title, Cream, 3f * s);
-            // A small gold underline.
-            float w = Mathf.Min(_title.CalcSize(new GUIContent(text)).x, r.width) * 0.5f;
-            PromptDraw.Round(new Rect(r.center.x - w * 0.5f, r.yMax - 2f * s, w, 4f * s), new Color(Gold.r, Gold.g, Gold.b, 0.8f), 2f * s);
+            float fade = Mathf.Clamp01(OpenT * 1.5f - 0.2f);
+            _title.fontSize = CelticStyle.FontPx(CelticFont.Title, 44f * s * CelticStyle.SoftScale(0.4f), 14);
+            CelticStyle.FitWidth(_title, text, r.width - 80f * s, 12);
+            CelticStyle.TitleText(new Rect(r.x, r.y - 4f * s, r.width, r.height), text, _title, s, fade, 3f * s);
+            float tw = Mathf.Min(_title.CalcSize(CelticStyle.Temp(text)).x + 120f * s, r.width - 60f * s);
+            CelticStyle.Divider(r.center.x, r.yMax + 2f * s, tw, s, fade);
         }
 
         public static void Shadow(Rect r, string text, GUIStyle style, Color c, float off)
@@ -403,19 +426,29 @@ namespace GodsRhythm.Game
             style.normal.textColor = old;
         }
 
+        // An enamel plaque with a gold rule; the focused one glows, and a gold shimmer sweeps across it.
         private static void RowBack(Rect r, bool focused, float s, bool accent)
         {
-            float rad = r.height * 0.5f;
             if (focused)
             {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f);
-                PromptDraw.Round(new Rect(r.x - 3f * s, r.y - 3f * s, r.width + 6f * s, r.height + 6f * s), new Color(Gold.r, Gold.g, Gold.b, 0.35f + 0.3f * pulse), rad + 3f * s);
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4f);
+                CelticStyle.Halo(r, 9f * s, new Color(CelticStyle.Gold.r, CelticStyle.Gold.g, CelticStyle.Gold.b, 0.28f + 0.18f * pulse));
             }
-            Color body = accent ? new Color(0.30f, 0.18f, 0.42f, 0.95f) : new Color(0.16f, 0.18f, 0.32f, 0.92f);
-            if (focused) body = Color.Lerp(body, new Color(0.30f, 0.30f, 0.52f, 1f), 0.5f);
-            PromptDraw.Round(r, body, rad);
-            PromptDraw.Round(new Rect(r.x + 6f * s, r.y + 3f * s, r.width - 12f * s, r.height * 0.42f), new Color(1f, 1f, 1f, 0.07f), rad * 0.7f);
+            CelticStyle.Plate(r, focused ? CelticPlate.Focus : accent ? CelticPlate.Accent : CelticPlate.Normal, s, focused ? 1f : 0.93f);
+            if (focused) CelticStyle.Shimmer(CelticStyle.Inset(r, 4f * s), Time.unscaledTime * 0.55f, 0.32f);
         }
+
+        // The jewel at a row's left end: dim when idle, glowing when focused.
+        private static void RowGem(Rect r, bool focused, float s, CelticGem gem)
+        {
+            float d = Mathf.Min(24f * s, r.height * 0.5f);
+            var gr = new Rect(r.x + 15f * s, r.center.y - d * 0.5f, d, d);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4f);
+            if (focused) CelticStyle.Gem(gr, gem, 1f, 0.55f + 0.35f * pulse);
+            else CelticStyle.Gem(gr, gem, new Color(0.55f, 0.58f, 0.66f, 0.8f), 0f);
+        }
+
+        private static float RowTextScale => CelticStyle.SoftScale(0.5f);
 
         // ------------------------------------------------------------ widgets
 
@@ -424,9 +457,27 @@ namespace GodsRhythm.Game
         {
             EnsureStyles();
             bool focused = NextRow(r);
-            RowBack(r, focused && enabled, s, accent);
-            _title.fontSize = Mathf.Max(12, Mathf.RoundToInt(28f * s));
-            Shadow(r, text, _title, enabled ? (focused ? Gold : Cream) : new Color(0.6f, 0.6f, 0.65f, 0.7f), 2f * s);
+            bool lit = focused && enabled;
+            RowBack(r, lit, s, accent);
+            // Jewels at both ends: set gems when focused, small gold lozenges otherwise.
+            float d = Mathf.Min(24f * s, r.height * 0.46f);
+            if (lit)
+            {
+                float glow = 0.6f + 0.3f * Mathf.Sin(Time.unscaledTime * 4f);
+                CelticGem gem = accent ? CelticGem.Emerald : CelticGem.Sapphire;
+                CelticStyle.Gem(new Rect(r.x + 16f * s, r.center.y - d * 0.5f, d, d), gem, 1f, glow);
+                CelticStyle.Gem(new Rect(r.xMax - 16f * s - d, r.center.y - d * 0.5f, d, d), gem, 1f, glow);
+            }
+            else
+            {
+                float da = enabled ? 0.75f : 0.35f;
+                CelticStyle.Diamond(new Vector2(r.x + 16f * s + d * 0.5f, r.center.y), 9f * s, da);
+                CelticStyle.Diamond(new Vector2(r.xMax - 16f * s - d * 0.5f, r.center.y), 9f * s, da);
+            }
+            _button.fontSize = CelticStyle.FontPx(CelticFont.HeadingBold, 27f * s * RowTextScale, 11);
+            CelticStyle.FitWidth(_button, text, r.width - 2f * (d + 30f * s), 10);
+            Color tc = enabled ? (focused ? CelticStyle.GoldLight : Cream) : new Color(0.62f, 0.62f, 0.68f, 0.6f);
+            Shadow(r, text, _button, tc, 2f * s);
             if (!enabled) return false;
             bool clicked = GUI.Button(r, GUIContent.none, GUIStyle.none);
             if (!clicked && focused && MenuNav.Confirm) { MenuNav.ConsumeConfirm(); clicked = true; }
@@ -440,9 +491,12 @@ namespace GodsRhythm.Game
             EnsureStyles();
             bool focused = NextRow(r);
             RowBack(r, focused, s, false);
-            _label.fontSize = _value.fontSize = Mathf.Max(11, Mathf.RoundToInt(24f * s));
-            var lr = new Rect(r.x + 26f * s, r.y, r.width * 0.36f, r.height);
-            Shadow(lr, label, _label, focused ? Gold : Cream, 2f * s);
+            RowGem(r, focused, s, CelticGem.Sapphire);
+            _label.fontSize = CelticStyle.FontPx(CelticFont.BodySemi, 26f * s * RowTextScale, 11);
+            _value.fontSize = CelticStyle.FontPx(CelticFont.Heading, 22f * s * RowTextScale, 10);
+            var lr = new Rect(r.x + 50f * s, r.y, r.width * 0.40f - 58f * s, r.height);
+            CelticStyle.FitWidth(_label, label, lr.width, 10);
+            Shadow(lr, label, _label, focused ? CelticStyle.GoldLight : Cream, 2f * s);
 
             var track = new Rect(r.x + r.width * 0.40f, r.center.y - 6f * s, r.width * 0.42f, 12f * s);
             var vr = new Rect(track.xMax + 10f * s, r.y, r.xMax - track.xMax - 30f * s, r.height);
@@ -474,14 +528,17 @@ namespace GodsRhythm.Game
                     break;
                 case EventType.Repaint:
                 {
+                    // A gold-rimmed groove, a gold fill and a cut sapphire for the knob.
                     float rad = track.height * 0.5f;
-                    PromptDraw.Round(new Rect(track.x - 2f * s, track.y - 2f * s, track.width + 4f * s, track.height + 4f * s), new Color(0f, 0f, 0.05f, 0.5f), rad + 2f * s);
-                    PromptDraw.Round(track, new Color(0.06f, 0.07f, 0.14f, 1f), rad);
-                    PromptDraw.Round(new Rect(track.x, track.y, Mathf.Max(track.height, track.width * t), track.height), focused ? Gold : new Color(0.62f, 0.78f, 1f, 1f), rad);
-                    float k = 26f * s;
+                    CelticStyle.Round(CelticStyle.Expand(track, 3f * s), new Color(CelticStyle.Ink.r, CelticStyle.Ink.g, CelticStyle.Ink.b, 0.85f), rad + 3f * s);
+                    CelticStyle.Round(CelticStyle.Expand(track, 1.6f * s), CelticStyle.GoldDeep, rad + 1.6f * s);
+                    CelticStyle.Round(track, new Color(0.03f, 0.04f, 0.09f, 1f), rad);
+                    var fill = new Rect(track.x, track.y, Mathf.Max(track.height, track.width * t), track.height);
+                    CelticStyle.Round(fill, focused ? CelticStyle.Gold : new Color(0.72f, 0.56f, 0.30f, 1f), rad);
+                    CelticStyle.Round(new Rect(fill.x + 2f * s, fill.y + 1.5f * s, Mathf.Max(0f, fill.width - 4f * s), fill.height * 0.4f), new Color(1f, 0.96f, 0.82f, focused ? 0.55f : 0.3f), rad * 0.5f);
+                    float k = 30f * s;
                     var knob = new Rect(track.x + track.width * t - k * 0.5f, track.center.y - k * 0.5f, k, k);
-                    PromptDraw.Round(new Rect(knob.x, knob.y + 3f * s, knob.width, knob.height), new Color(0.55f, 0.47f, 0.33f, 1f), k * 0.5f);
-                    PromptDraw.Round(knob, Cream, k * 0.5f);
+                    CelticStyle.Gem(knob, CelticGem.Sapphire, 1f, focused ? 0.65f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f) : 0f);
                     break;
                 }
             }
@@ -493,7 +550,8 @@ namespace GodsRhythm.Game
                 if (MenuNav.Left || MenuNav.Right) MenuNav.ConsumeLeftRight();
             }
             value = Mathf.Lerp(min, max, t);
-            Shadow(vr, valueText, _value, Cream, 2f * s);
+            CelticStyle.FitWidth(_value, valueText, vr.width, 9);
+            Shadow(vr, valueText, _value, focused ? CelticStyle.GoldLight : Cream, 2f * s);
             return !Mathf.Approximately(old, value);
         }
 
@@ -503,16 +561,22 @@ namespace GodsRhythm.Game
             EnsureStyles();
             bool focused = NextRow(r);
             RowBack(r, focused, s, false);
-            _label.fontSize = Mathf.Max(11, Mathf.RoundToInt(24f * s));
-            Shadow(new Rect(r.x + 26f * s, r.y, r.width * 0.6f, r.height), label, _label, focused ? Gold : Cream, 2f * s);
+            RowGem(r, focused, s, CelticGem.Emerald);
+            _label.fontSize = CelticStyle.FontPx(CelticFont.BodySemi, 26f * s * RowTextScale, 11);
+            float sw = 76f * s, sh = 34f * s;
+            var labelR = new Rect(r.x + 50f * s, r.y, r.width - sw - 100f * s, r.height);
+            CelticStyle.FitWidth(_label, label, labelR.width, 10);
+            Shadow(labelR, label, _label, focused ? CelticStyle.GoldLight : Cream, 2f * s);
 
-            float sw = 72f * s, sh = 34f * s;
+            // A gold-rimmed groove; an emerald set at the right when on, a dull stone at the left when off.
             var sr = new Rect(r.xMax - 30f * s - sw, r.center.y - sh * 0.5f, sw, sh);
-            PromptDraw.Round(new Rect(sr.x - 2f * s, sr.y - 2f * s, sr.width + 4f * s, sr.height + 4f * s), new Color(0f, 0f, 0.05f, 0.5f), sh * 0.5f + 2f * s);
-            PromptDraw.Round(sr, value ? new Color(0.45f, 0.78f, 0.52f, 1f) : new Color(0.06f, 0.07f, 0.14f, 1f), sh * 0.5f);
-            float k = sh - 6f * s;
-            var knob = new Rect(value ? sr.xMax - 3f * s - k : sr.x + 3f * s, sr.y + 3f * s, k, k);
-            PromptDraw.Round(knob, Cream, k * 0.5f);
+            CelticStyle.Round(CelticStyle.Expand(sr, 3f * s), new Color(CelticStyle.Ink.r, CelticStyle.Ink.g, CelticStyle.Ink.b, 0.85f), sh * 0.5f + 3f * s);
+            CelticStyle.Round(CelticStyle.Expand(sr, 1.6f * s), CelticStyle.GoldDeep, sh * 0.5f + 1.6f * s);
+            CelticStyle.Round(sr, value ? new Color(0.06f, 0.33f, 0.24f, 1f) : new Color(0.03f, 0.04f, 0.09f, 1f), sh * 0.5f);
+            float k = sh + 2f * s;
+            var knob = new Rect(value ? sr.xMax + 1f * s - k : sr.x - 1f * s, sr.center.y - k * 0.5f, k, k);
+            if (value) CelticStyle.Gem(knob, CelticGem.Emerald, 1f, focused ? 0.7f : 0.3f);
+            else CelticStyle.Gem(knob, CelticGem.Sapphire, new Color(0.5f, 0.52f, 0.58f, 1f), 0f);
 
             bool flip = GUI.Button(r, GUIContent.none, GUIStyle.none);
             if (!flip && focused && (MenuNav.Confirm || MenuNav.Left || MenuNav.Right))
@@ -535,19 +599,27 @@ namespace GodsRhythm.Game
             EnsureStyles();
             bool focused = NextRow(r);
             RowBack(r, focused, s, false);
-            _label.fontSize = _value.fontSize = Mathf.Max(11, Mathf.RoundToInt(24f * s));
-            Shadow(new Rect(r.x + 26f * s, r.y, r.width * 0.36f, r.height), label, _label, focused ? Gold : Cream, 2f * s);
+            RowGem(r, focused, s, CelticGem.Sapphire);
+            _label.fontSize = CelticStyle.FontPx(CelticFont.BodySemi, 26f * s * RowTextScale, 11);
+            var labelR = new Rect(r.x + 50f * s, r.y, r.width * 0.40f - 58f * s, r.height);
+            CelticStyle.FitWidth(_label, label, labelR.width, 10);
+            Shadow(labelR, label, _label, focused ? CelticStyle.GoldLight : Cream, 2f * s);
 
             float aw = 44f * s;
             var left = new Rect(r.x + r.width * 0.40f, r.y + 6f * s, aw, r.height - 12f * s);
             var right = new Rect(r.xMax - 30f * s - aw, r.y + 6f * s, aw, r.height - 12f * s);
             var mid = new Rect(left.xMax, r.y, right.x - left.xMax, r.height);
-            PromptDraw.Round(left, new Color(1f, 1f, 1f, 0.10f), aw * 0.5f);
-            PromptDraw.Round(right, new Color(1f, 1f, 1f, 0.10f), aw * 0.5f);
-            _title.fontSize = Mathf.Max(11, Mathf.RoundToInt(24f * s));
-            Shadow(left, "<", _title, Cream, 2f * s);
-            Shadow(right, ">", _title, Cream, 2f * s);
-            Shadow(mid, valueText, _title, focused ? Gold : Cream, 2f * s);
+            // The arrows are little bronze coins.
+            float cd = Mathf.Min(aw, r.height - 16f * s);
+            int ap = Mathf.Max(10, Mathf.RoundToInt(cd * 0.62f));
+            CelticStyle.KeyCoin(new Rect(left.center.x - cd * 0.5f, r.center.y - cd * 0.5f, cd, cd), "<", focused ? 1f : 0.8f, ap);
+            CelticStyle.KeyCoin(new Rect(right.center.x - cd * 0.5f, r.center.y - cd * 0.5f, cd, cd), ">", focused ? 1f : 0.8f, ap);
+            _value.fontSize = CelticStyle.FontPx(CelticFont.Heading, 23f * s * RowTextScale, 10);
+            var oldAlign = _value.alignment;
+            _value.alignment = TextAnchor.MiddleCenter;
+            CelticStyle.FitWidth(_value, valueText, mid.width - 12f * s, 9);
+            Shadow(mid, valueText, _value, focused ? CelticStyle.GoldLight : Cream, 2f * s);
+            _value.alignment = oldAlign;
 
             int step = 0;
             if (GUI.Button(left, GUIContent.none, GUIStyle.none)) step = -1;
