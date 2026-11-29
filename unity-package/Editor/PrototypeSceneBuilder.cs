@@ -268,6 +268,7 @@ namespace GodsRhythm.EditorTools
 
             // Soft, semi-realistic world lighting (materials, sun, ambient, post, SSAO): runs last, once
             // everything exists.
+            BuildOptimize(gen, island.transform, m, systems); // merge static character parts, drop tiny shadows
             BuildLighting(gen, island.transform, m, systems);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
