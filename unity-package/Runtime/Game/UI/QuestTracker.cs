@@ -95,6 +95,13 @@ namespace GodsRhythm.Game
                     : "Sail north-west to the Hush Fortress";
                 return 1500;
             }
+            // Pip's song is back: the storm on the far horizon is where the Maestro waits.
+            if (ChapterOne.Instance != null && FortressStage.IsCompleted && MaestroBoss.Instance != null && !MaestroBoss.Instance.Defeated)
+            {
+                var organQ = SilentOrgan.Instance;
+                text = organQ != null && organQ.HasBeenApproached ? "Silence the Maestro in the Silent Organ" : "Sail east-south-east, into the storm";
+                return 1600;
+            }
 
             // 1. The Singing Stone
             var stones = FindObjectsByType<SongStone>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
