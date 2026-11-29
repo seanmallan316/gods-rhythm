@@ -376,7 +376,7 @@ namespace GodsRhythm.Game
                 {
                     var pot = saltPots[i];
                     if (_pots[i] || pot == null || !pot.gameObject.activeInHierarchy) continue;
-                    if (!InReach(pc, pot.position, 1.7f)) continue;
+                    if (!InReach(pc, pot.position, 2.2f)) continue; // pots sit on crates: reach a bit further
                     if (canUse) SetPrompt("Take the sea-salt", pot.position + Vector3.up * 0.5f);
                     if (!pressed) continue;
                     _pots[i] = true;
