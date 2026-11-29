@@ -241,21 +241,21 @@ namespace GodsRhythm.EditorTools
             float HideField(Vector3 q) => s.Eval(q) + 0.0035f * CreatureNoise(new Vector3(q.x * 34f, q.y * 9f, q.z * 34f), 5f);
 
             var b = new B();
-            s.MeshWith(b, HideField, 0.016f, 0.05f, 0.38f);
+            s.MeshWith(b, HideField, 0.03f, 0.05f, 0.38f); // ~4x fewer triangles than 0.016: same look at play distance
 
             // ---------------- Long-fingered hands and big clawed feet
             var hR = new CreatureShape(0.015f);
             Vector3 grip = CreatureHuskHand(hR, wrR, wrR - elR, 1f, elder ? 1.2f : 1.05f, limb, nail, true);
-            hR.Mesh(b, 0.0055f, 0.015f, 0.35f);
+            hR.Mesh(b, 0.0093f, 0.015f, 0.35f);
             var hL = new CreatureShape(0.015f);
             CreatureHuskHand(hL, wrL, wrL - elL, -1f, elder ? 1.15f : 1.05f, limb, nail, elder);
-            hL.Mesh(b, 0.0055f, 0.015f, 0.35f);
+            hL.Mesh(b, 0.0093f, 0.015f, 0.35f);
             for (int i = 0; i < 2; i++)
             {
                 var fs = new CreatureShape(0.015f);
                 CreatureClawFoot(fs, ankles[i], elder ? 1.2f : 1f, limb, claw, i == 0 ? -1f : 1f);
                 fs.ClipPlane(CV(0f, 0.004f, 0f), Vector3.down, 0.008f);
-                fs.Mesh(b, 0.007f, 0.02f, 0.32f);
+                fs.Mesh(b, 0.0119f, 0.02f, 0.32f);
             }
 
             // ---------------- Coral antlers: its lost song, branching from the back and shoulders
@@ -547,7 +547,7 @@ namespace GodsRhythm.EditorTools
                 return Color.Lerp(c, bleached, Mathf.Clamp01(n.y * 0.5f + 0.2f) * 0.25f);
             };
             var b = new B();
-            cs.Mesh(b, 0.011f, 0.035f, 0.35f);
+            cs.Mesh(b, 0.0187f, 0.035f, 0.35f);
             // Rope bindings at the grip and round the head.
             CreatureRopeCoil(b, CV(0.005f, 0.02f, 0f), CV(0.01f, 0.16f, 0f), 0.05f, 5f, 0.01f, rope, ropeDark);
             CreatureRopeCoil(b, CV(0.005f, 0.52f, 0.02f), CV(0f, 0.62f, 0.03f), 0.088f, 3f, 0.011f, rope, ropeDark);
@@ -595,7 +595,7 @@ namespace GodsRhythm.EditorTools
             }
             cs.Post = (p, nrm, c) => c * (0.84f + 0.24f * CreatureNoise(new Vector3(p.x * 30f, p.y * 4f, p.z * 30f), 7f));
             var b = new B();
-            cs.Mesh(b, 0.01f, 0.035f, 0.35f);
+            cs.Mesh(b, 0.017f, 0.035f, 0.35f);
             CreatureRopeCoil(b, CV(0f, 0.07f, 0f), CV(0f, 0.2f, 0f), 0.048f, 4f, 0.01f, rope, ropeDark);
             CreatureRopeCoil(b, CV(0f, -0.22f, 0f), CV(0f, -0.08f, 0f), 0.05f, 4f, 0.01f, rope, ropeDark);
             tipLocal = c1;
@@ -730,7 +730,7 @@ namespace GodsRhythm.EditorTools
             s.Post = (q, n, c) => c * (0.9f + 0.13f * CreatureNoise(new Vector3(q.x * 40f, q.y * 55f, q.z * 40f), 6f));
             float Fluff(Vector3 q) => s.Eval(q) + 0.005f * CreatureNoise(q * 26f, 9f);
             var bb = new B();
-            s.MeshWith(bb, Fluff, 0.011f, 0.03f, 0.3f);
+            s.MeshWith(bb, Fluff, 0.018f, 0.03f, 0.3f);
 
             // Little talons.
             var ts = new CreatureShape(0.008f);
@@ -749,7 +749,7 @@ namespace GodsRhythm.EditorTools
                 ts.Capsule(f, bk, 0.011f, 0.008f, talon, 0.005f);
                 ts.Capsule(bk, bk + CV(0f, -0.018f, -0.01f), 0.008f, 0.002f, clawC, 0.003f);
             }
-            ts.Mesh(bb, 0.004f, 0.01f, 0.3f);
+            ts.Mesh(bb, 0.0068f, 0.01f, 0.3f);
 
             // Layered body feathers over the back, sides and belly, and a skirt round the bottom.
             Vector3 bc = CV(0f, -0.07f, -0.02f);
@@ -1119,18 +1119,18 @@ namespace GodsRhythm.EditorTools
             s.Post = (q, n, c) => c * (0.86f + 0.2f * CreatureNoise(q * 11f, 5f));
             float Rock(Vector3 q) => s.Eval(q) + 0.006f * CreatureNoise(q * 7f, 3f) + 0.0025f * CreatureNoise(q * 19f, 8f);
             var tb = new B();
-            s.MeshWith(tb, Rock, 0.022f, 0.06f, 0.4f);
+            s.MeshWith(tb, Rock, 0.034f, 0.06f, 0.4f);
 
             // Blocky stone fists (the right one gripping the maul) and hoof-like stone boots.
             System.Func<Vector3, Vector3, Color, Color> slatePost = (q, n, c) => Color.Lerp(c, grout, 1f - CreatureSlateEdge(q, 0.06f, 4f));
             var fr = new CreatureShape(0.02f);
             Vector3 grip = CreatureStoneFist(fr, wrA[1], wrA[1] - elA[1], 1f, 1f, slate, slateD, true);
             fr.Post = slatePost;
-            fr.Mesh(tb, 0.011f, 0.03f, 0.35f);
+            fr.Mesh(tb, 0.0187f, 0.03f, 0.35f);
             var fl = new CreatureShape(0.02f);
             CreatureStoneFist(fl, wrA[0], wrA[0] - elA[0], -1f, 1f, slate, slateD, false);
             fl.Post = slatePost;
-            fl.Mesh(tb, 0.011f, 0.03f, 0.35f);
+            fl.Mesh(tb, 0.0187f, 0.03f, 0.35f);
             for (int i = 0; i < 2; i++)
             {
                 float sx = i == 0 ? -1f : 1f;
@@ -1144,7 +1144,7 @@ namespace GodsRhythm.EditorTools
                 CreatureCrack(fs, eb, none, CV(sx * 0.2f, 0.12f, 0.1f), CV(sx * 0.3f, 0.05f, 0.2f), CV(sx * 0.3f, 0.3f, 1f), 3, 0.02f, ember, 0.012f, 0.006f);
                 CreatureCrack(fs, eb, none, CV(sx * 0.25f, 0.22f, 0.02f), CV(sx * 0.3f, 0.1f, 0.05f), CV(sx, 0f, 0.2f), 3, 0.02f, ember, 0.012f, 0.006f);
                 fs.Post = slatePost;
-                fs.Mesh(tb, 0.012f, 0.03f, 0.3f);
+                fs.Mesh(tb, 0.0204f, 0.03f, 0.3f);
             }
             MeshObj("Torso", model, SaveMesh(tb.ToMesh("WardenV3"), "WardenV3"), m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
 
@@ -1451,7 +1451,7 @@ namespace GodsRhythm.EditorTools
                 hs.Capsule(CV(0f, -0.29f, 0f), CV(0f, -0.318f, 0f), 0.016f, 0.016f, iron, 0.005f);
                 hs.Box(CV(0f, 0.585f, 0f), CV(0.056f, 0.03f, 0.056f), id, 0.01f, iron, 0.01f);   // collar
                 hs.Post = (q, n, c) => c * (0.86f + 0.2f * CreatureNoise(new Vector3(q.x * 40f, q.y * 5f, q.z * 40f), 3f));
-                hs.Mesh(haft, 0.007f, 0.02f, 0.3f);
+                hs.Mesh(haft, 0.0119f, 0.02f, 0.3f);
                 CreatureStrapSpiral(haft, -0.22f, 0.54f, 0.045f, 8f, 0.012f, 0.0055f, leather, leatherD);
                 var ring = new Vector3[17];
                 for (int k = 0; k < ring.Length; k++)
@@ -1492,7 +1492,7 @@ namespace GodsRhythm.EditorTools
                 }
             }
             var mb = new B();
-            ms.Mesh(mb, 0.012f, 0.04f, 0.35f);
+            ms.Mesh(mb, 0.0204f, 0.04f, 0.35f);
             MeshObj("MaulHead", model, SaveMesh(mb.ToMesh("WardenV3Maul"), "WardenV3Maul"), m.RockMat, grip, rotM, Vector3.one, isStatic: false);
 
             // Glowing seams on the rock body, boots and maul (they glow faintly even while silenced).

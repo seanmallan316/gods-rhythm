@@ -106,6 +106,7 @@ namespace GodsRhythm.EditorTools
             systems.AddComponent<HUD>();
             systems.AddComponent<TitleScreen>();
             systems.AddComponent<HurtFeedback>();
+            systems.AddComponent<DistanceCull>(); // far detail stops drawing (and casting shadows) by size
             var fx = systems.AddComponent<GameFX>();
             fx.glowMaterial = m.Glow;
             fx.puffMaterial = m.FXPuff;
@@ -1900,8 +1901,10 @@ namespace GodsRhythm.EditorTools
         {
             if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
             bool changed = false;
-            if (urp.shadowDistance < 140f) { urp.shadowDistance = 140f; changed = true; }
-            if (urp.shadowCascadeCount < 4) { urp.shadowCascadeCount = 4; changed = true; }
+            // 2 cascades over 90 m: a big saving (every shadow-casting mesh is redrawn per cascade), and the toon
+            // and soft shading hide the softer far shadows. Distant detail stops casting via DistanceCull.
+            if (Mathf.Abs(urp.shadowDistance - 90f) > 0.5f) { urp.shadowDistance = 90f; changed = true; }
+            if (urp.shadowCascadeCount != 2) { urp.shadowCascadeCount = 2; changed = true; }
             if (urp.msaaSampleCount < 4) { urp.msaaSampleCount = 4; changed = true; }
             // The clear shallows refract the scene behind the water, which needs the opaque texture.
             if (!urp.supportsCameraOpaqueTexture) { urp.supportsCameraOpaqueTexture = true; changed = true; }
