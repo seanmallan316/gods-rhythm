@@ -79,7 +79,9 @@ namespace GodsRhythm.Game
 
         private bool _raining;
         private float _squallEnd, _nextSquall, _nextStrike;
-        private float _strikeTime = -100f, _thunderAt = -1f, _thunder2At = -1f, _thunderVol;
+        private float _strikeTime = -100f, _strikeFlash = 1f;
+        // Thunder waiting to arrive (a queue, so a strike never loses its thunder to the next one).
+        private readonly System.Collections.Generic.List<Vector3> _thunderQueue = new System.Collections.Generic.List<Vector3>(); // x = time, y = distance, z = bearing (deg)
         private float _splashAcc;
 
         private bool _windHeld;
@@ -289,13 +291,15 @@ namespace GodsRhythm.Game
             {
                 _strikeTime = now;
                 _nextStrike = now + Random.Range(lightningInterval.x, lightningInterval.y);
+                float bearing = Random.Range(0f, 360f);
                 if (_flashLight != null)
-                    _flashLight.transform.rotation = Quaternion.Euler(Random.Range(45f, 80f), Random.Range(0f, 360f), 0f);
-                // Light travels faster than sound: the further the strike, the longer and quieter the thunder.
-                float delay = Random.Range(0.7f, 3.2f);
-                _thunderAt = now + delay;
-                _thunder2At = _thunderAt + Random.Range(0.15f, 0.4f);
-                _thunderVol = thunderVolume * Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(0.7f, 3.2f, delay));
+                    _flashLight.transform.rotation = Quaternion.Euler(Random.Range(45f, 80f), bearing, 0f);
+                // Where did it strike? Mostly far out over the sea, now and then close by.
+                float dist = Random.value < 0.15f ? Random.Range(150f, GameAudio.NearThunderDistance) : Random.Range(520f, 1700f);
+                _strikeFlash = Mathf.Lerp(1f, 0.6f, Mathf.InverseLerp(150f, 1700f, dist));
+                // Light travels faster than sound (343 m/s): distant strikes rumble in a couple of seconds later.
+                float delay = ThunderDelay(dist);
+                _thunderQueue.Add(new Vector3(now + delay, dist, bearing));
             }
 
             // Flicker: a main flash, a dimmer one, and sometimes a third.
@@ -306,7 +310,7 @@ namespace GodsRhythm.Game
                 f = Mathf.Max(Bump(t, 0.02f, 0.045f), Bump(t, 0.16f, 0.04f) * 0.55f);
                 if ((Mathf.FloorToInt(_strikeTime * 10f) & 1) == 0) f = Mathf.Max(f, Bump(t, 0.33f, 0.07f) * 0.8f);
             }
-            Flash = title ? 0f : f;
+            Flash = title ? 0f : f * _strikeFlash;
             if (_flashLight != null)
             {
                 _flashLight.intensity = Flash * lightningIntensity;
@@ -314,23 +318,32 @@ namespace GodsRhythm.Game
             }
 
             Vector3 at = _cam != null ? _cam.transform.position : transform.position;
-            if (_thunderAt > 0f && now >= _thunderAt)
+            for (int i = _thunderQueue.Count - 1; i >= 0; i--)
             {
-                _thunderAt = -1f;
-                // Placeholder thunder: existing thuds pitched far down, quiet.
-                Vector3 dir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-                GameAudio.Play(_thunderVol > thunderVolume * 0.8f ? GameAudio.Sfx.Thunder : GameAudio.Sfx.ThunderFar, at + dir * 15f, _thunderVol / Mathf.Max(0.01f, thunderVolume));
-                if (_thunderVol > thunderVolume * 0.8f)
+                var q = _thunderQueue[i];
+                if (now < q.x) continue;
+                _thunderQueue.RemoveAt(i);
+                float dist = q.y;
+                Vector3 dir = Quaternion.Euler(0f, q.z, 0f) * Vector3.forward;
+                // thunderVolume 0.4 (the scene default) is full size; near strikes are louder than far ones.
+                float vol = Mathf.Clamp(thunderVolume / 0.4f, 0f, 1.5f) * Mathf.Lerp(1f, 0.7f, Mathf.InverseLerp(150f, 1700f, dist));
+                GameAudio.PlayThunder(at + dir * 15f, dist, vol);
+                if (dist < GameAudio.NearThunderDistance)
                 {
                     var cam = ThirdPersonCamera.Instance;
-                    if (cam != null) cam.Shake(0.05f);
+                    if (cam != null) cam.Shake(Mathf.Lerp(0.12f, 0.05f, Mathf.InverseLerp(150f, GameAudio.NearThunderDistance, dist)));
                 }
             }
-            if (_thunder2At > 0f && now >= _thunder2At)
-            {
-                _thunder2At = -1f;
-                // (the thunder takes roll on by themselves)
-            }
+        }
+
+        /// <summary>
+        /// Seconds from flash to thunder for a strike <paramref name="distance"/> metres away (speed of sound,
+        /// 343 m/s). Distant strikes land 1.5–5 s later; near ones crack in sooner.
+        /// </summary>
+        public static float ThunderDelay(float distance)
+        {
+            float d = distance / 343f;
+            return distance < GameAudio.NearThunderDistance ? Mathf.Clamp(d, 0.3f, 1.5f) : Mathf.Clamp(d, 1.5f, 5f);
         }
 
         private static float Bump(float t, float centre, float width)

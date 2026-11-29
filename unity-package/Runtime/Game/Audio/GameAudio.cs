@@ -71,6 +71,7 @@ namespace GodsRhythm.Game
             LoadBank();
             BuildSynthFallbacks();
             BuildNotes();
+            BuildThunder();
 
             _pool = new AudioSource[20];
             for (int i = 0; i < _pool.Length; i++)
@@ -138,6 +139,21 @@ namespace GodsRhythm.Game
             return a != null ? a.Pick(key) : null;
         }
 
+        /// <summary>
+        /// Thunder for a lightning strike <paramref name="distance"/> metres away (call it after the sound delay).
+        /// Near strikes (under ~400 m) use the punchy near pool; far ones roll in low-passed. Every call picks a
+        /// different take from the last, with random pitch, level, tone and often a delayed second rumble layered on.
+        /// </summary>
+        public static void PlayThunder(Vector3 position, float distance, float volume = 1f)
+        {
+            var a = Instance;
+            if (a == null) return;
+            a.PlayThunderTake(distance < NearThunderDistance, position, volume, 1f, distance);
+        }
+
+        /// <summary>Strikes closer than this (metres) count as near thunder.</summary>
+        public const float NearThunderDistance = 400f;
+
         /// <summary>Asa's voice. chance lets frequent actions (jumps, swings) speak only some of the time.</summary>
         public static void Voice(VoiceLine line, float chance = 1f)
         {
@@ -186,8 +202,8 @@ namespace GodsRhythm.Game
                 case Sfx.ChestOpen: Bank("sfx_chest", s, pos, 0.8f * volume, pitch, 0.4f); break;
                 case Sfx.LadderCreak: Bank("sfx_ladder", s, pos, 0.4f * volume, pitch * Random.Range(0.92f, 1.08f), 0.25f); break;
                 case Sfx.ShieldBlock: Bank("sfx_shield", s, pos, 0.85f * volume, pitch * jitter, 0.5f); break;
-                case Sfx.Thunder: Bank("sfx_thunder_near", s, pos, 0.9f * volume, pitch * Random.Range(0.94f, 1.04f), 0.2f); break;
-                case Sfx.ThunderFar: Bank("sfx_thunder_far", s, pos, 0.8f * volume, pitch * Random.Range(0.9f, 1.05f), 0.35f); break;
+                case Sfx.Thunder: PlayThunderTake(true, pos, volume, pitch, 250f); break;
+                case Sfx.ThunderFar: PlayThunderTake(false, pos, volume, pitch, 1200f); break;
                 case Sfx.DolphinSplash: Bank("sfx_dolphin", s, pos, 0.75f * volume, pitch * jitter, 0.7f); break;
                 case Sfx.FishSplash: Bank("sfx_fish", s, pos, 0.6f * volume, pitch * Random.Range(0.9f, 1.15f), 0.7f); break;
                 case Sfx.GrassCut: Bank("sfx_grass_cut", s, pos, 0.6f * volume, pitch * Random.Range(0.9f, 1.1f), 0.4f); break;
@@ -223,6 +239,155 @@ namespace GodsRhythm.Game
             src.volume = volume * masterVolume * SfxVolume;
             src.clip = clip;
             src.Play();
+        }
+
+        // ------------------------------------------------------------ thunder
+
+        private const int ThunderVoices = 6;
+        private AudioSource[] _thunderSrc;
+        private AudioLowPassFilter[] _thunderLp;
+        private int _thunderNext;
+        private readonly List<AudioClip> _thunderFarAll = new List<AudioClip>(), _thunderNearAll = new List<AudioClip>();
+        private readonly List<AudioClip> _thunderFarBag = new List<AudioClip>(), _thunderNearBag = new List<AudioClip>();
+        private AudioClip _lastThunder;
+
+        /// <summary>
+        /// Dedicated thunder voices (long takes must not be cut off by the round-robin SFX pool), each with a
+        /// low-pass filter so distance and layering can darken the tone.
+        /// </summary>
+        private void BuildThunder()
+        {
+            _thunderSrc = new AudioSource[ThunderVoices];
+            _thunderLp = new AudioLowPassFilter[ThunderVoices];
+            for (int i = 0; i < ThunderVoices; i++)
+            {
+                var go = new GameObject("Thunder " + i);
+                go.transform.SetParent(transform, false);
+                var src = go.AddComponent<AudioSource>();
+                src.playOnAwake = false;
+                src.rolloffMode = AudioRolloffMode.Linear;
+                src.minDistance = 40f;
+                src.maxDistance = 600f;
+                src.dopplerLevel = 0f;
+                src.spread = 140f;
+                src.priority = 32;
+                var lp = go.AddComponent<AudioLowPassFilter>();
+                lp.cutoffFrequency = 22000f;
+                lp.enabled = false;
+                _thunderSrc[i] = src;
+                _thunderLp[i] = lp;
+            }
+
+            // Far pool: every far take. Near pool: the near takes plus the punchiest (highest RMS) far takes.
+            if (_bank.TryGetValue("sfx_thunder_far", out var far)) _thunderFarAll.AddRange(far);
+            if (_bank.TryGetValue("sfx_thunder_near", out var near)) _thunderNearAll.AddRange(near);
+            if (_thunderFarAll.Count > 0)
+            {
+                var byLoud = new List<AudioClip>(_thunderFarAll);
+                var rms = new Dictionary<AudioClip, float>();
+                foreach (var c in byLoud) rms[c] = Rms(c);
+                byLoud.Sort((x, y) => rms[y].CompareTo(rms[x]));
+                int take = Mathf.Clamp(byLoud.Count / 2, 1, 3);
+                for (int i = 0; i < take; i++)
+                    if (!_thunderNearAll.Contains(byLoud[i])) _thunderNearAll.Add(byLoud[i]);
+            }
+        }
+
+        private void PlayThunderTake(bool near, Vector3 pos, float volume, float pitch, float distance)
+        {
+            var clip = NextThunder(near, null);
+            if (clip == null)
+            {
+                Bank(near ? "sfx_thunder_near" : "sfx_thunder_far", near ? Sfx.Thunder : Sfx.ThunderFar, pos, volume, pitch, 0.25f);
+                return;
+            }
+            _lastThunder = clip;
+
+            float far01 = Mathf.InverseLerp(NearThunderDistance, 1800f, distance);
+            float p = pitch * Random.Range(0.85f, 1.08f);
+            float v = volume * Random.Range(0.85f, 1.1f);
+            // Distance eats the highs: near strikes crack bright, far ones arrive as a dark roll.
+            float cutoff = near ? 22000f : Mathf.Lerp(9000f, 1800f, far01) * Random.Range(0.8f, 1.2f);
+            PlayThunderVoice(clip, v, p, pos, cutoff, 0f);
+
+            // Often a second, darker take rolls in behind the first, so the rumble runs on and never repeats.
+            if (Random.value < (near ? 0.55f : 0.75f))
+            {
+                var layer = NextThunder(false, clip);
+                if (layer != null && layer != clip)
+                    PlayThunderVoice(layer, v * Random.Range(0.4f, 0.65f), Mathf.Max(0.5f, p * Random.Range(0.82f, 0.95f)),
+                        pos, Random.Range(450f, 1100f), Random.Range(0.3f, 1.2f));
+            }
+        }
+
+        private void PlayThunderVoice(AudioClip clip, float volume, float pitch, Vector3 pos, float cutoff, float delay)
+        {
+            if (_thunderSrc == null || clip == null) return;
+            // Prefer an idle voice; otherwise steal the oldest (round robin).
+            int idx = -1;
+            for (int k = 0; k < ThunderVoices; k++)
+            {
+                int i = (_thunderNext + k) % ThunderVoices;
+                if (!_thunderSrc[i].isPlaying) { idx = i; break; }
+            }
+            if (idx < 0) idx = _thunderNext;
+            _thunderNext = (idx + 1) % ThunderVoices;
+
+            var src = _thunderSrc[idx];
+            src.Stop();
+            src.transform.position = pos;
+            // Big and mostly non-directional: a hint of direction, but it fills the sky.
+            src.spatialBlend = pos == Vector3.zero ? 0f : 0.25f;
+            src.pitch = pitch;
+            src.volume = Mathf.Clamp01(sfxVolume * volume * masterVolume * SfxVolume);
+            src.clip = clip;
+            var lp = _thunderLp[idx];
+            lp.enabled = cutoff < 20000f;
+            lp.cutoffFrequency = Mathf.Clamp(cutoff, 200f, 22000f);
+            if (delay > 0f) src.PlayDelayed(delay); else src.Play();
+        }
+
+        /// <summary>
+        /// Shuffle bag over the pool: every take plays before any repeats, and the pick is never the take that
+        /// played last (nor <paramref name="avoid"/>, used so a layer never doubles its main take).
+        /// </summary>
+        private AudioClip NextThunder(bool near, AudioClip avoid)
+        {
+            var all = near ? _thunderNearAll : _thunderFarAll;
+            var bag = near ? _thunderNearBag : _thunderFarBag;
+            if (all.Count == 0) return null;
+            if (all.Count == 1) return all[0];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (bag.Count == 0 || pass == 1)
+                {
+                    bag.Clear();
+                    bag.AddRange(all);
+                    for (int i = bag.Count - 1; i > 0; i--)
+                    {
+                        int j = Random.Range(0, i + 1);
+                        var t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+                    }
+                }
+                for (int i = 0; i < bag.Count; i++)
+                {
+                    var c = bag[i];
+                    if (c == _lastThunder || c == avoid) continue;
+                    bag.RemoveAt(i);
+                    return c;
+                }
+            }
+            // Only reachable with two takes where both are excluded: anything but the last one.
+            foreach (var c in all) if (c != _lastThunder) return c;
+            return all[0];
+        }
+
+        private static float Rms(AudioClip clip)
+        {
+            if (!ReadSamples(clip, out var data, out _, out _) || data.Length == 0) return 0f;
+            double sum = 0;
+            for (int i = 0; i < data.Length; i++) sum += data[i] * data[i];
+            return (float)System.Math.Sqrt(sum / data.Length);
         }
 
         private static string VoiceKey(VoiceLine line)
@@ -350,7 +515,12 @@ namespace GodsRhythm.Game
                 string key = raw.name;
                 int us = key.LastIndexOf('_');
                 if (us > 0 && int.TryParse(key.Substring(us + 1), out _)) key = key.Substring(0, us);
-                var clip = key.StartsWith("amb_") ? Balance(raw, 0.12f) : Trim(raw, MaxLength(key));
+                // Thunder keeps its whole take: a soft start gate (slow-building growls keep their build) and a
+                // low tail gate with a long fade, so the rumble rolls all the way out.
+                bool thunder = key.StartsWith("sfx_thunder");
+                var clip = key.StartsWith("amb_") ? Balance(raw, 0.12f)
+                    : thunder ? Trim(raw, 0f, 0.02f, 0.05f, 0.6f)
+                    : Trim(raw, MaxLength(key));
                 if (key == "amb_rain" || key == "amb_waterfall") clip = Seamless(clip, 1.5f);
                 if (!_bank.TryGetValue(key, out var list)) _bank[key] = list = new List<AudioClip>();
                 list.Add(clip);
@@ -387,23 +557,23 @@ namespace GodsRhythm.Game
         /// One-shots: cut the dead air before the sound starts (game sounds must land on the frame they are
         /// triggered), cap the length with a short fade, and normalise the peak so every take sits at one level.
         /// </summary>
-        private static AudioClip Trim(AudioClip clip, float maxSeconds)
+        private static AudioClip Trim(AudioClip clip, float maxSeconds, float startGate = 0.08f, float tailGate = 0.25f, float fadeSeconds = 0.04f)
         {
             if (!ReadSamples(clip, out var data, out int ch, out int fs)) return clip;
             int frames = data.Length / ch;
             float peak = 0f;
             for (int i = 0; i < data.Length; i++) peak = Mathf.Max(peak, Mathf.Abs(data[i]));
             if (peak < 1e-4f) return clip;
-            float gate = peak * 0.08f;
+            float gate = peak * startGate;
             int first = 0, last = frames - 1;
             while (first < frames && MaxAbs(data, first, ch) < gate) first++;
-            while (last > first && MaxAbs(data, last, ch) < gate * 0.25f) last--;
+            while (last > first && MaxAbs(data, last, ch) < gate * tailGate) last--;
             first = Mathf.Max(0, first - (int)(0.008f * fs));           // keep the attack's first few ms
             last = Mathf.Min(frames - 1, last + (int)(0.05f * fs));      // and a little tail
             if (maxSeconds > 0f) last = Mathf.Min(last, first + (int)(maxSeconds * fs));
             int len = last - first + 1;
             float gain = Mathf.Min(0.85f / peak, 10f);
-            int fade = Mathf.Min((int)(0.04f * fs), len / 4);
+            int fade = Mathf.Max(1, Mathf.Min((int)(fadeSeconds * fs), len / 4));
             var outData = new float[len * ch];
             for (int f = 0; f < len; f++)
             {

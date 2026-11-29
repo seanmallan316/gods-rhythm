@@ -641,9 +641,10 @@ namespace GodsRhythm.Game
                 BuildBolt(_branch, from, to, 8, 4f);
             }
 
+            // Every strike gets its thunder (speed of sound: distant strikes rumble in 1.5–5 s later).
             float dist = Vector3.Distance(listener, target);
-            float vol = Mathf.Clamp01(1.15f - dist / 800f);
-            if (vol > 0.05f) StartCoroutine(Thunder(Mathf.Min(dist / 343f, 2.5f), dist, vol));
+            float vol = Mathf.Lerp(1.1f, 0.45f, Mathf.InverseLerp(100f, 1400f, dist));
+            StartCoroutine(Thunder(Weather.ThunderDelay(dist), dist, vol, target, listener));
 
             float[] level = { 1f, 0f, 0.7f, 0f, 1f };
             float[] hold = { 0.06f, 0.05f, 0.05f, 0.04f, 0.12f };
@@ -691,17 +692,16 @@ namespace GodsRhythm.Game
             lr.SetPositions(pts);
         }
 
-        private IEnumerator Thunder(float delay, float dist, float vol)
+        private IEnumerator Thunder(float delay, float dist, float vol, Vector3 strikeAt, Vector3 listenerAtStrike)
         {
             yield return new WaitForSeconds(delay);
             var cam = Camera.main;
-            if (cam == null) yield break;
-            Vector3 lp = cam.transform.position;
-            Vector3 dir = transform.position - lp;
+            Vector3 lp = cam != null ? cam.transform.position : listenerAtStrike;
+            Vector3 dir = strikeAt - lp;
             dir.y = 0f;
             dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.forward;
-            GameAudio.Play(dist < 180f ? GameAudio.Sfx.Thunder : GameAudio.Sfx.ThunderFar, lp + dir * 12f, vol, Random.Range(0.8f, 1f));
-            if (dist < 150f && ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.Shake(0.12f);
+            GameAudio.PlayThunder(lp + dir * 12f, dist, vol);
+            if (dist < 200f && ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.Shake(0.12f);
         }
 
         // ------------------------------------------------------------ drone

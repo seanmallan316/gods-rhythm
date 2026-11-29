@@ -9,16 +9,18 @@ namespace GodsRhythm.EditorTools
 {
     /// <summary>
     /// The Moralith, "Ancient Sea Dragon, Guardian of Deep Truths" (docs/concept-art/characters/moralith_sheet.png):
-    /// a colossal serpentine sea dragon in a deep spot about 260 m south-west of home. Dark blue-green armour of
-    /// overlapping gold-edged scales with moss, seaweed and barnacles; a pale cream ridged belly stripe down the
-    /// throat and underside; a crocodilian head with swept gold horns and spikes, torn teal fin-wings along the
-    /// jaw and neck, glowing cyan eyes and open fanged jaws dripping seaweed; three body coils arching out of the
-    /// sea and a tail rising into a fan fin.
+    /// a colossal sea serpent in a deep spot about 260 m south-west of home. ONE continuous body, 82 m from the
+    /// back of the skull to the tail fan, tapering from a thick neck to a whip of a tail: dark blue-green armour
+    /// of overlapping gold-edged scales (vertex colour + the toon shader) with moss patches and barnacles, a
+    /// cream ridged belly band the full length, a dorsal ridge of torn teal fin-sails on bony spines with gold
+    /// spikes between them, fin-wings on the neck, side flippers and a fan fin at the tail. The head: a long
+    /// crocodilian snout, swept gold horns and brow spikes, glowing cyan eyes, fanged jaws, whisker barbels,
+    /// frilled teal fin-ears and seaweed.
     ///
-    /// Rig: Body (rises and sinks) > Neck Root (yaw) > Spine 0..13 (a skinned neck follows them) > Head > Jaw;
-    /// Coil A/B/C and Tail > Tail Fan under the Body; a lone Breach Coil and the ripple rings under the root.
-    /// Behaviour lives in <see cref="Moralith"/>. No colliders anywhere (boat, map and ashore raycasts ignore it).
-    /// Runs after BuildSailing.
+    /// Rig: Body > Spine 0..53 (flat; posed in world space by <see cref="Moralith"/>, head to tail along the
+    /// rest line local -z). One SkinnedMeshRenderer ("Body (skinned)": hide, horn and fin submeshes) and a
+    /// detail one (barnacles, draped seaweed) follow them. Spine 0 > Head (pivot) > Head Frame (scaled) > Jaw.
+    /// No colliders anywhere (boat, map and ashore raycasts ignore it). Runs after BuildSailing.
     /// </summary>
     public static partial class PrototypeSceneBuilder
     {
@@ -29,7 +31,12 @@ namespace GodsRhythm.EditorTools
         // sea stacks (Palm Islet ~175 m, Far Spire ~197 m), the sunken treasures (far-deep ~112 m, south-ledge
         // ~158 m), Shrine Isle (north-east) and the Hush Fortress (north-west, ~336 m).
         private static readonly Vector2 MoralithSpotOffset = new Vector2(-213f, -149f);
-        private const int MoralithJoints = 14;
+        private const int MoralithBones = 54;
+        private const float MoralithLength = 82f;
+        private const float MoralithHeadScale = 1.3f;
+        // Body radius (m) at distances (m) back from the skull.
+        private static readonly float[] MoralithRadT = { 0f, 4f, 10f, 20f, 32f, 46f, 58f, 68f, 76f, 82f };
+        private static readonly float[] MoralithRadR = { 1.38f, 1.75f, 2.15f, 2.5f, 2.62f, 2.45f, 2.0f, 1.4f, 0.8f, 0.32f };
 
         private sealed class MoralithKit
         {
@@ -45,7 +52,6 @@ namespace GodsRhythm.EditorTools
             public readonly List<GameObject> Detail = new List<GameObject>();
             public readonly List<Transform> Fins = new List<Transform>();
             public readonly List<Transform> Weeds = new List<Transform>();
-            public readonly List<Transform> Waterline = new List<Transform>();
             public int Tris;
             public float R(float a, float b) => a + (b - a) * (float)Rng.NextDouble();
             public float Seed() => R(0f, 100f);
@@ -132,32 +138,48 @@ namespace GodsRhythm.EditorTools
             ctx.Root = root;
             ctx.Body = body;
 
-            // Neck, head and jaw.
-            MoralithNeck(ctx, out var neckRoot, out var joints);
-            var headT = joints[joints.Length - 1].Find("Head");
-            var jaw = headT != null ? headT.Find("Jaw") : null;
+            // The bone chain, head (0) to tail, straight down local -z at rest (each bone's +z faces the head).
+            // The runtime poses them in world space along the head's trail.
+            int N = MoralithBones;
+            float seg = MoralithLength / (N - 1);
+            var bones = new Transform[N];
+            var radius = new float[N];
+            for (int i = 0; i < N; i++)
+            {
+                var j = new GameObject("Spine " + i).transform;
+                j.SetParent(body, false);
+                j.localPosition = new Vector3(0f, 0f, -i * seg);
+                j.localRotation = Quaternion.identity;
+                bones[i] = j;
+                radius[i] = MoralithBodyRadius(i * seg);
+            }
+
+            // One continuous skinned serpent (hide, armour, belly, spikes, sails, fins and the tail fan).
+            MoralithBody(ctx, body, bones, seg);
+
+            // The head: a pivot at the back of the skull on bone 0, and the (scaled) skull frame in front of it.
+            var headT = new GameObject("Head").transform;
+            headT.SetParent(bones[0], false);
+            headT.localPosition = Vector3.zero;
+            headT.localRotation = Quaternion.identity;
+            var frame = new GameObject("Head Frame").transform;
+            frame.SetParent(headT, false);
+            frame.localPosition = new Vector3(0f, 0.25f, 1.2f); // the rounded front of the neck sits inside the skull
+            frame.localRotation = Quaternion.identity;
+            frame.localScale = Vector3.one * MoralithHeadScale;
+            var jaw = new GameObject("Jaw").transform;
+            jaw.SetParent(frame, false);
+            jaw.localPosition = MoralithJawPivot;
+            jaw.localRotation = Quaternion.identity;
             var eyes = new List<Renderer>();
             var halos = new List<Transform>();
-            Light eyeLight = null;
-            if (headT != null) MoralithHead(ctx, headT, jaw, eyes, halos, out eyeLight);
+            MoralithHead(ctx, frame, jaw, eyes, halos, out var eyeLight);
 
-            // Coils arching out of the sea behind the neck, and the tail with its fan.
-            var coils = new[]
-            {
-                MoralithCoil(ctx, body, "Coil A", new Vector3(2.5f, -1.2f, -12f), 20f, 7.0f, 2.3f, true, true),
-                MoralithCoil(ctx, body, "Coil B", new Vector3(-3.8f, -1.4f, -23.5f), -25f, 6.0f, 1.95f, true, true),
-                MoralithCoil(ctx, body, "Coil C", new Vector3(1.6f, -1.5f, -33.5f), 15f, 4.8f, 1.6f, true, true),
-            };
-            var tail = MoralithTail(ctx, body, new Vector3(0.6f, -4.6f, -38.5f), out var tailFin);
-
-            // A lone coil that rolls through the surface now and then while the dragon lies deep.
-            var breach = MoralithCoil(ctx, root, "Breach Coil", Vector3.zero, 0f, 4.8f, 1.6f, true, false);
-
-            // Ripple rings on the water.
+            // Foam rings on the water (wake, breaching humps, rearing and diving).
             var rippleMesh = MoralithRippleMesh(ctx);
             var rippleRoot = new GameObject("Ripples").transform;
             rippleRoot.SetParent(root, false);
-            var ripples = new Transform[5];
+            var ripples = new Transform[16];
             for (int i = 0; i < ripples.Length; i++)
             {
                 ripples[i] = MeshObj("Ripple " + i, rippleRoot, rippleMesh, ctx.Kit.Foam, Vector3.up * 0.35f, Quaternion.identity, Vector3.one * 8f, isStatic: false);
@@ -169,14 +191,11 @@ namespace GodsRhythm.EditorTools
 
             var mor = root.gameObject.AddComponent<Moralith>();
             mor.body = body;
-            mor.neckRoot = neckRoot;
-            mor.spine = joints;
+            mor.spine = bones;
+            mor.boneSpacing = seg;
+            mor.boneRadius = radius;
             mor.head = headT;
             mor.jaw = jaw;
-            mor.coils = coils;
-            mor.tail = tail;
-            mor.tailFin = tailFin;
-            mor.breachCoil = breach;
             mor.fins = ctx.Fins.ToArray();
             mor.seaweed = ctx.Weeds.ToArray();
             mor.eyes = eyes.ToArray();
@@ -184,10 +203,9 @@ namespace GodsRhythm.EditorTools
             mor.eyeLight = eyeLight;
             mor.cineAnchor = cine;
             mor.ripples = ripples;
-            mor.waterline = ctx.Waterline.ToArray();
             mor.detail = ctx.Detail.ToArray();
 
-            Debug.Log($"[God's Rhythm] The Moralith rests at ({spot.x:0}, {spot.z:0}), {ctx.Tris} triangles, {ctx.Detail.Count} detail parts.");
+            Debug.Log($"[God's Rhythm] The Moralith circles at ({spot.x:0}, {spot.z:0}): {MoralithLength:0} m, {N} bones, {ctx.Tris} triangles, {ctx.Detail.Count} detail parts.");
         }
 
         // =====================================================================
@@ -284,192 +302,240 @@ namespace GodsRhythm.EditorTools
         }
 
         // =====================================================================
-        // Neck (skinned) with its spikes, fins, barnacles and seaweed
+        // Body: one skinned serpent, head to tail
         // =====================================================================
 
-        private static void MoralithNeck(MoralithCtx ctx, out Transform neckRoot, out Transform[] joints)
+        private static float MoralithBodyRadius(float metres) => MoralithKeys(metres, MoralithRadT, MoralithRadR);
+
+        /// <summary>Geometry for one submesh plus, per vertex, the body distance (0..1, head to tail) it is skinned at.</summary>
+        private sealed class MoralithSkin
         {
-            var body = ctx.Body;
-            var ctrl = new[]
+            public readonly B Geo = new B();
+            public readonly List<float> Track = new List<float>();
+
+            /// <summary>Gives every vertex added since the last call the body distance s (a rigid part).</summary>
+            public void Pin(float s)
             {
-                new Vector3(0f, -11f, -6f), new Vector3(0f, -6f, -4.6f), new Vector3(0f, -1f, -3f), new Vector3(0f, 4f, -1.5f),
-                new Vector3(0f, 9f, -0.4f), new Vector3(0f, 13.5f, 0.1f), new Vector3(0f, 17.2f, 0.4f), new Vector3(0f, 20.2f, 1.5f),
-                new Vector3(0f, 22.2f, 3.2f), new Vector3(0f, 23.2f, 5f),
-            };
-            var path = new MoralithPath(ctrl, Vector3.right, Vector3.back);
-            System.Func<float, float> rad = s =>
-                Mathf.Lerp(2.75f, 1.45f, Mathf.Pow(Mathf.Clamp01(s), 0.85f)) * (1f + 0.06f * MoralithGauss(s, 0.62f, 0.08f)) * CharCap(s, 0.025f);
-            const float plate = 0.8f;
+                while (Track.Count < Geo.V.Count) Track.Add(s);
+            }
+        }
+
+        private static void MoralithBody(MoralithCtx ctx, Transform body, Transform[] bones, float seg)
+        {
+            float L = MoralithLength;
+            var ctrl = new Vector3[9];
+            for (int k = 0; k < ctrl.Length; k++) ctrl[k] = new Vector3(0f, 0f, -L * k / (ctrl.Length - 1f));
+            var path = new MoralithPath(ctrl, Vector3.right, Vector3.up, 600);
+            // Rounded shut inside the skull at the front and at the very tip of the tail.
+            System.Func<float, float> rad = s => MoralithBodyRadius(Mathf.Clamp01(s) * L) * CharCapStart(s, 0.012f) * CharCapEnd(s, 0.004f);
+            const float plate = 0.85f;
             float seed = ctx.Seed();
             System.Func<float, float, Vector3> F = (s, th) => MoralithTubeAt(path, rad, s, th, plate);
             System.Func<float, Vector3> inside = s => MoralithCentre(path, s);
-            float L = path.Length;
-            int N = MoralithJoints;
 
-            // The yaw pivot stands under the point where the neck meets the sea, so turning keeps it in place.
-            float sw = path.CrossingY(0f, 0f);
-            if (sw < 0f) sw = 0.3f;
-            Vector3 cross = MoralithCentre(path, sw);
-            neckRoot = new GameObject("Neck Root").transform;
-            neckRoot.SetParent(body, false);
-            neckRoot.localPosition = new Vector3(cross.x, path.P[0].y, cross.z);
+            var hide = new MoralithSkin();
+            var horn = new MoralithSkin();
+            var fin = new MoralithSkin();
+            var bits = new MoralithSkin(); // barnacles (detail)
+            var weed = new MoralithSkin(); // draped seaweed (detail)
+            const float top = Mathf.PI * 0.5f;
 
-            joints = new Transform[N];
-            Transform parent = neckRoot;
-            for (int i = 0; i < N; i++)
+            // ---- Hide: the tube with its ridged cream belly band, and rows of gold-edged armour scales
+            // overlapping towards the tail over the back and flanks.
+            MoralithGrid(hide.Geo, F, inside, 360, 48, (s, th, p) => MoralithHideColour(s, th, p, plate, L, seed), hide.Track);
+            MoralithScatterScales(hide.Geo, hide.Track, path, rad, F, inside, 0.5f, 0.52f, 1f, 0.02f, 0.975f, ctx.Rng, 0.12f);
+            hide.Pin(0.5f);
+
+            // ---- The dorsal ridge: torn teal fin-sails on bony spines the whole length of the back, swept towards
+            // the tail, with a gold spike between each pair.
+            Color spikeRoot = new Color(0.4f, 0.28f, 0.12f), spikeTip = new Color(0.95f, 0.85f, 0.55f);
+            int k2 = 0;
+            for (float sm = 2.6f; sm < L - 5f; sm += 3.1f, k2++)
             {
-                float s = i / (N - 1f);
-                path.Eval(s, out var p, out var t, out _, out var d);
-                var j = new GameObject("Spine " + i).transform;
-                j.SetParent(parent, false);
-                j.position = body.TransformPoint(p);
-                j.rotation = body.rotation * Quaternion.LookRotation(t, d);
-                joints[i] = j;
-                parent = j;
+                float s = sm / L;
+                float r = MoralithBodyRadius(sm);
+                Vector3 p = F(s, top);
+                Vector3 n = MoralithNormal(F, s, top, p, inside(s));
+                path.Eval(s, out _, out var t, out _, out var d); // t runs towards the tail
+                float len = (1.0f + 0.78f * r) * ctx.R(0.9f, 1.1f);
+                MoralithFin(fin.Geo, p - n * 0.2f, d * 0.8f + t * 0.6f, t, len, 78f, 5, ctx.Rng, 0.06f, 0.05f + 0.02f * r);
+                fin.Pin(s);
+
+                float sm2 = sm + 1.55f;
+                float s2 = sm2 / L;
+                float r2 = MoralithBodyRadius(sm2);
+                Vector3 p2 = F(s2, top);
+                Vector3 n2 = MoralithNormal(F, s2, top, p2, inside(s2));
+                path.Eval(s2, out _, out var t2, out _, out var d2);
+                float sl = (0.45f + 0.38f * r2) * ((k2 & 1) == 0 ? 1f : 0.75f) * ctx.R(0.9f, 1.1f);
+                MoralithPolyTube(horn.Geo, MoralithCurve(p2 - n2 * 0.12f, (d2 * 0.75f + t2 * 0.66f).normalized, t2 * 0.22f, sl, 6),
+                    0.08f + 0.06f * r2, 0.006f, 6, spikeRoot, spikeTip, 0f, 0f, 3f, 0.05f);
+                horn.Pin(s2);
             }
 
-            // ---- The skinned neck: tube, belly plates and overlapping scales, weighted along the spine.
-            var nb = new B();
-            var track = new List<float>();
-            MoralithGrid(nb, F, inside, 150, 44, (s, th, p) => MoralithHideColour(s, th, p, plate, L, seed), track);
-            MoralithScatterScales(nb, track, path, rad, F, inside, 0.46f, 0.5f, -1f, 0.03f, 0.985f, ctx.Rng, 0.1f);
-            var mesh = nb.ToMesh("MoralithNeck");
-            var weights = new BoneWeight[track.Count];
-            for (int v = 0; v < weights.Length; v++)
-            {
-                float f = Mathf.Clamp01(track[v]) * (N - 1);
-                int i0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, N - 2);
-                float w = Mathf.Clamp01(f - i0);
-                w = w * w * (3f - 2f * w);
-                weights[v] = new BoneWeight { boneIndex0 = i0, weight0 = 1f - w, boneIndex1 = i0 + 1, weight1 = w };
-            }
-            mesh.boneWeights = weights;
-            var neckGo = new GameObject("Neck (skinned)");
-            neckGo.transform.SetParent(body, false);
-            neckGo.isStatic = false;
-            var bind = new Matrix4x4[N];
-            for (int i = 0; i < N; i++) bind[i] = joints[i].worldToLocalMatrix * neckGo.transform.localToWorldMatrix;
-            mesh.bindposes = bind;
-            ctx.Tris += nb.T.Count / 3;
-            SaveMesh(mesh, "MoralithNeck");
-            var smr = neckGo.AddComponent<SkinnedMeshRenderer>();
-            smr.sharedMesh = mesh;
-            smr.bones = joints;
-            smr.rootBone = joints[0];
-            smr.sharedMaterial = ctx.Kit.Hide;
-            smr.updateWhenOffscreen = false;
-            smr.localBounds = new Bounds(new Vector3(0f, 0f, 14f), new Vector3(64f, 64f, 64f));
+            // ---- Fin-wings up both sides of the neck, growing towards the body.
+            float[] wingS = { 3.5f, 8f, 13f };
+            float[] wingL = { 2.8f, 3.5f, 3.9f };
+            for (int w = 0; w < wingS.Length; w++)
+                for (int sx = -1; sx <= 1; sx += 2)
+                {
+                    float s = wingS[w] / L;
+                    path.Eval(s, out _, out var t, out var side, out var d);
+                    float th = sx > 0 ? 0.62f : Mathf.PI - 0.62f; // upper flank (cos > 0 is the +side flank)
+                    Vector3 p = F(s, th);
+                    Vector3 n = MoralithNormal(F, s, th, p, inside(s));
+                    Vector3 outDir = side * (sx * 0.75f) + d * 0.4f + t * 0.55f;
+                    MoralithFin(fin.Geo, p - n * 0.2f, outDir, t, wingL[w] * ctx.R(0.92f, 1.08f), 95f, 6, ctx.Rng, 0.07f, 0.07f);
+                    fin.Pin(s);
+                }
 
-            // ---- Rigid detail on the joints, built in body space and moved into each joint's space.
-            var horn = new B[N];
-            var weed = new B[N];
-            for (int i = 0; i < N; i++) { horn[i] = new B(); weed[i] = new B(); }
-            System.Func<float, int> jointAt = s => Mathf.Clamp(Mathf.RoundToInt(s * (N - 1)), 0, N - 1);
+            // ---- Side flippers low on the flanks.
+            float[] flipS = { 24f, 50f };
+            float[] flipL = { 3.8f, 2.6f };
+            for (int w = 0; w < flipS.Length; w++)
+                for (int sx = -1; sx <= 1; sx += 2)
+                {
+                    float s = flipS[w] / L;
+                    path.Eval(s, out _, out var t, out var side, out var d);
+                    float th = sx > 0 ? -0.2f : Mathf.PI + 0.2f;
+                    Vector3 p = F(s, th);
+                    Vector3 n = MoralithNormal(F, s, th, p, inside(s));
+                    Vector3 outDir = side * (sx * 0.8f) - d * 0.25f + t * 0.5f;
+                    MoralithFin(fin.Geo, p - n * 0.2f, outDir, t, flipL[w], 110f, 6, ctx.Rng, 0.06f, 0.08f);
+                    fin.Pin(s);
+                }
 
-            // Gold spikes down the back, swept towards the body, big and small by turns.
-            int k = 0;
-            for (float s = 0.12f; s < 0.985f; s += 0.85f / L, k++)
+            // ---- The tail ends in a tall fan fin with bony spines (in the dorsal plane).
             {
-                float th = Mathf.PI * 0.5f;
-                Vector3 p = F(s, th);
-                Vector3 n = MoralithNormal(F, s, th, p, inside(s));
-                path.Eval(s, out _, out var t, out _, out var d);
-                float len = Mathf.Lerp(1.7f, 0.95f, s) * ((k & 1) == 0 ? 1f : 0.62f) * ctx.R(0.9f, 1.1f);
-                float r0 = 0.3f * Mathf.Lerp(1f, 0.6f, s) * ((k & 1) == 0 ? 1f : 0.75f);
-                var pts = MoralithCurve(p - n * 0.15f, (d * 0.75f - t * 0.66f).normalized, -t * 0.22f + d * 0.04f, len, 6);
-                MoralithPolyTube(horn[jointAt(s)], pts, r0, r0 * 0.06f, 6, new Color(0.4f, 0.28f, 0.12f), new Color(0.95f, 0.85f, 0.55f), 0f, 0f, 3f, 0.05f);
+                float s = 1f - 1.2f / L;
+                path.Eval(s, out var c, out var t, out _, out var d);
+                MoralithFin(fin.Geo, c, t, d, 6.5f, 150f, 9, ctx.Rng, 0.05f, 0.09f);
+                fin.Pin(1f);
             }
 
-            // Barnacle clusters on the flanks and throat, above the water.
-            for (int c = 0; c < 9; c++)
+            // ---- Barnacle clusters on the flanks.
+            for (int c = 0; c < 46; c++)
             {
-                float s = ctx.R(Mathf.Max(0.05f, sw + 0.02f), 0.7f);
-                float th = ctx.R(0f, 1f) < 0.5f ? ctx.R(-0.9f, 0.6f) : ctx.R(Mathf.PI - 0.6f, Mathf.PI + 0.9f);
-                int count = 2 + ctx.Rng.Next(3);
+                float s = ctx.R(0.04f, 0.9f);
+                float th = ctx.R(0f, 1f) < 0.5f ? ctx.R(-0.7f, 0.5f) : ctx.R(Mathf.PI - 0.5f, Mathf.PI + 0.7f);
+                float r = MoralithBodyRadius(s * L);
+                int count = 2 + ctx.Rng.Next(4);
                 for (int q = 0; q < count; q++)
                 {
-                    float ss = s + ctx.R(-0.25f, 0.25f) / L, tt = th + ctx.R(-0.15f, 0.15f);
+                    float ss = Mathf.Clamp01(s + ctx.R(-0.3f, 0.3f) / L), tt = th + ctx.R(-0.18f, 0.18f);
                     Vector3 p = F(ss, tt);
-                    Vector3 n = MoralithNormal(F, ss, tt, p, inside(ss));
-                    MoralithBarnacle(horn[jointAt(ss)], p, n, ctx.R(0.09f, 0.2f), ctx.Rng);
+                    MoralithBarnacle(bits.Geo, p, MoralithNormal(F, ss, tt, p, inside(ss)), ctx.R(0.08f, 0.2f) * Mathf.Clamp(r / 2f, 0.5f, 1.2f), ctx.Rng);
+                    bits.Pin(ss);
                 }
             }
 
-            // Seaweed draped down the neck (it sways in the wind through the material).
-            for (int w = 0; w < 16; w++)
+            // ---- Seaweed draped over the back and down the flanks (it sways through the material).
+            for (int w = 0; w < 34; w++)
             {
-                float s = ctx.R(Mathf.Max(0.35f, sw + 0.1f), 0.95f);
-                float th = ctx.R(-0.8f, Mathf.PI + 0.8f);
-                float len = ctx.R(1.2f, 2.8f), ph = ctx.R(0f, 6.28f);
+                float s = ctx.R(0.03f, 0.85f);
+                float r = Mathf.Max(0.5f, MoralithBodyRadius(s * L));
+                float sideK = ctx.R(0f, 1f) < 0.5f ? 1f : -1f;
+                float th0 = top - sideK * ctx.R(0.25f, 0.6f);
+                float len = ctx.R(1.4f, 3.2f), ph = ctx.R(0f, 6.28f);
                 const int K = 8;
                 var cs = new Vector3[K];
                 var ns = new Vector3[K];
                 for (int q = 0; q < K; q++)
                 {
                     float u = q / (K - 1f);
-                    float sq = Mathf.Max(0f, s - u * len / L);
-                    float tq = th + 0.14f * Mathf.Sin(u * 4f + ph);
+                    float tq = th0 - sideK * (u * len / r);
+                    float sq = Mathf.Clamp01(s + 0.12f * Mathf.Sin(u * 3f + ph) / L);
                     Vector3 p = F(sq, tq);
                     Vector3 n = MoralithNormal(F, sq, tq, p, inside(sq));
-                    cs[q] = p + n * 0.06f;
+                    cs[q] = p + n * 0.07f;
                     ns[q] = n;
                 }
-                MoralithRibbon(weed[jointAt(s)], cs, ns, ctx.R(0.16f, 0.3f), ph);
+                MoralithRibbon(weed.Geo, cs, ns, ctx.R(0.18f, 0.34f), ph);
+                weed.Pin(s);
             }
 
-            for (int i = 0; i < N; i++)
-            {
-                MoralithPart(ctx, "Spikes", joints[i], MoralithLocalize(horn[i], body, joints[i]), ctx.Kit.Horn, true);
-                MoralithPart(ctx, "Seaweed", joints[i], MoralithLocalize(weed[i], body, joints[i]), ctx.Kit.Weed, true, false);
-            }
+            var mainMesh = MoralithSkinnedMesh("MoralithBody", new[] { hide, horn, fin }, seg, bones.Length);
+            MoralithSkinned(ctx, "Body (skinned)", body, bones, mainMesh, new[] { ctx.Kit.Hide, ctx.Kit.Horn, ctx.Kit.Fin }, true);
+            var detailMesh = MoralithSkinnedMesh("MoralithBodyDetail", new[] { bits, weed }, seg, bones.Length);
+            var det = MoralithSkinned(ctx, "Body Detail (skinned)", body, bones, detailMesh, new[] { ctx.Kit.Horn, ctx.Kit.Weed }, false);
+            ctx.Detail.Add(det.gameObject);
+        }
 
-            // Torn teal fin-wings up both sides of the neck, growing towards the head.
-            float[] finS = { 0.5f, 0.63f, 0.76f, 0.88f };
-            for (int f = 0; f < finS.Length; f++)
+        /// <summary>
+        /// One mesh with a submesh per part, every vertex skinned to the two bones either side of its body
+        /// distance (smoothstep blend), for a straight rest chain of bones <paramref name="seg"/> apart.
+        /// </summary>
+        private static Mesh MoralithSkinnedMesh(string name, MoralithSkin[] parts, float seg, int boneCount)
+        {
+            var v = new List<Vector3>();
+            var nn = new List<Vector3>();
+            var c = new List<Color>();
+            var w = new List<BoneWeight>();
+            var tris = new List<int>[parts.Length];
+            float L = seg * (boneCount - 1);
+            for (int k = 0; k < parts.Length; k++)
             {
-                float s = finS[f];
-                path.Eval(s, out _, out var t, out var side, out var d);
-                for (int sx = -1; sx <= 1; sx += 2)
+                var g = parts[k].Geo;
+                parts[k].Pin(1f); // (any vertex not given a distance rides the tail)
+                int start = v.Count;
+                v.AddRange(g.V);
+                nn.AddRange(g.N);
+                c.AddRange(g.C);
+                for (int i = 0; i < g.V.Count; i++)
                 {
-                    float th = sx > 0 ? Mathf.PI * 0.5f - 0.95f : Mathf.PI * 0.5f + 0.95f;
-                    // th measured from the side axis: cos > 0 is the +side flank.
-                    Vector3 p = F(s, th);
-                    Vector3 n = MoralithNormal(F, s, th, p, inside(s));
-                    Vector3 outDir = (side * (sx * 0.75f) + d * 0.45f - t * 0.55f).normalized;
-                    float len = Mathf.Lerp(2.6f, 3.9f, (s - 0.5f) / 0.38f);
-                    MoralithFinPivot(ctx, (sx < 0 ? "Neck Fin L" : "Neck Fin R") + " " + f, joints[jointAt(s)], body,
-                        p - n * 0.2f, outDir, t, len, 95f, 6, 0.07f, 0.07f, true);
+                    float f = Mathf.Clamp01(parts[k].Track[i]) * L / seg;
+                    int i0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, boneCount - 2);
+                    float x = Mathf.Clamp01(f - i0);
+                    x = x * x * (3f - 2f * x);
+                    // Heaviest weight first.
+                    w.Add(x <= 0.5f
+                        ? new BoneWeight { boneIndex0 = i0, weight0 = 1f - x, boneIndex1 = i0 + 1, weight1 = x }
+                        : new BoneWeight { boneIndex0 = i0 + 1, weight0 = x, boneIndex1 = i0, weight1 = 1f - x });
                 }
+                var t = new List<int>(g.T.Count);
+                foreach (int idx in g.T) t.Add(start + idx);
+                tris[k] = t;
             }
+            var mesh = new Mesh { name = name };
+            if (v.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(v);
+            mesh.SetNormals(nn);
+            mesh.SetColors(c);
+            mesh.subMeshCount = parts.Length;
+            for (int k = 0; k < parts.Length; k++) mesh.SetTriangles(tris[k], k);
+            mesh.boneWeights = w.ToArray();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
 
-            // Where the neck meets the sea (spray points).
-            for (int q = 0; q < 4; q++)
-            {
-                float th = q * Mathf.PI * 0.5f;
-                var w = new GameObject("Waterline (neck) " + q).transform;
-                w.SetParent(body, false);
-                w.localPosition = F(sw, th);
-                ctx.Waterline.Add(w);
-            }
-
-            // The head sits on the end of the neck, looking out a little below level.
-            path.Eval(1f, out var pe, out _, out _, out _);
-            Vector3 headFwd = new Vector3(0f, -0.12f, 1f).normalized;
-            var head = new GameObject("Head").transform;
-            head.SetParent(joints[N - 1], false);
-            head.position = body.TransformPoint(pe + headFwd * 1.1f + Vector3.up * 0.15f);
-            head.rotation = body.rotation * Quaternion.LookRotation(headFwd, Vector3.up);
-            var jaw = new GameObject("Jaw").transform;
-            jaw.SetParent(head, false);
-            jaw.localPosition = MoralithJawPivot;
-            jaw.localRotation = Quaternion.identity;
+        private static SkinnedMeshRenderer MoralithSkinned(MoralithCtx ctx, string name, Transform body, Transform[] bones, Mesh mesh, Material[] mats, bool shadows)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(body, false);
+            go.isStatic = false;
+            var bind = new Matrix4x4[bones.Length];
+            for (int i = 0; i < bones.Length; i++) bind[i] = bones[i].worldToLocalMatrix * go.transform.localToWorldMatrix;
+            mesh.bindposes = bind;
+            for (int k = 0; k < mesh.subMeshCount; k++) ctx.Tris += (int)(mesh.GetIndexCount(k) / 3);
+            SaveMesh(mesh, mesh.name);
+            var smr = go.AddComponent<SkinnedMeshRenderer>();
+            smr.sharedMesh = mesh;
+            smr.bones = bones;
+            smr.rootBone = bones[bones.Length / 2];
+            smr.sharedMaterials = mats;
+            smr.quality = SkinQuality.Bone2;
+            smr.updateWhenOffscreen = false;
+            // Root bone space: big enough for the whole body however it is curled or reared.
+            smr.localBounds = new Bounds(Vector3.zero, Vector3.one * 130f);
+            if (!shadows) smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return smr;
         }
 
         // =====================================================================
         // Head
         // =====================================================================
 
-        private const float MoralithHZ0 = -1.6f, MoralithHZ1 = 4.6f;
+        private const float MoralithHZ0 = -1.6f, MoralithHZ1 = 5.4f, MoralithJZ1 = 5.15f; // a long crocodilian snout
         private static readonly Vector3 MoralithJawPivot = new Vector3(0f, -0.05f, -0.95f);
         private static readonly float[] MoralithHT = { 0f, 0.12f, 0.24f, 0.33f, 0.5f, 0.75f, 0.9f, 1f };
         private static readonly float[] MoralithHW = { 1.2f, 1.42f, 1.36f, 1.05f, 0.88f, 0.7f, 0.58f, 0.46f };
@@ -503,7 +569,7 @@ namespace GodsRhythm.EditorTools
         private static Vector3 MoralithJawShape(float t, float phi)
         {
             float cap = CharCapStart(t, 0.08f) * CharCapEnd(t, 0.05f);
-            float z = Mathf.Lerp(-1.3f, 4.35f, t);
+            float z = Mathf.Lerp(-1.3f, MoralithJZ1, t);
             float w = MoralithKeys(t, MoralithJT, MoralithJW) * cap;
             float d = MoralithKeys(t, MoralithJT, MoralithJD) * cap;
             float cs = Mathf.Cos(phi), sn = Mathf.Sin(phi);
@@ -593,7 +659,7 @@ namespace GodsRhythm.EditorTools
             System.Func<float, Vector3> jawIn = t =>
             {
                 Vector3 top = MoralithJawShape(t, Mathf.PI * 0.5f), bottom = MoralithJawShape(t, -Mathf.PI * 0.5f);
-                return new Vector3(0f, (top.y + bottom.y) * 0.5f, Mathf.Lerp(-1.3f, 4.35f, t)) - pivot;
+                return new Vector3(0f, (top.y + bottom.y) * 0.5f, Mathf.Lerp(-1.3f, MoralithJZ1, t)) - pivot;
             };
 
             // ---- Skull, with a dark throat behind the teeth.
@@ -763,7 +829,26 @@ namespace GodsRhythm.EditorTools
                     new Vector3(side * 0.85f, -0.15f, -0.55f), new Vector3(0f, 1f, 0.1f), 2.9f, 125f, 6, 0.08f, 0.075f, true);
                 MoralithFinPivot(ctx, "Crown Frill " + nm, head, head, new Vector3(side * 0.85f, 1.05f, -1.45f),
                     new Vector3(side * 0.65f, 0.35f, -0.85f), new Vector3(0f, 0.7f, 0.3f), 2.5f, 90f, 5, 0.08f, 0.065f, true);
+                // The great frilled fin-ears, fanned out sideways and back from behind the eyes.
+                MoralithFinPivot(ctx, "Ear Fin " + nm, head, head, skull(0.08f, sx > 0 ? 0.55f : Mathf.PI - 0.55f) - new Vector3(side * 0.1f, 0f, 0f),
+                    new Vector3(side * 0.9f, 0.45f, -0.7f), new Vector3(0f, 1f, -0.2f), 3.4f, 115f, 7, 0.07f, 0.07f, true);
             }
+
+            // ---- Whisker barbels: long fleshy feelers drooping from the sides of the snout and the chin
+            // (vertex alpha lets them sway in the seaweed material).
+            var barbels = new B();
+            Color barbRoot = new Color(0.14f, 0.3f, 0.27f), barbTip = new Color(0.72f, 0.62f, 0.34f);
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                float side = sx;
+                Vector3 bp = skull(0.86f, sx > 0 ? 0.25f : Mathf.PI - 0.25f);
+                MoralithPolyTube(barbels, MoralithCurve(bp, new Vector3(side * 0.55f, -0.45f, -0.6f).normalized, new Vector3(side * 0.05f, -0.35f, -0.3f), 3.6f, 12),
+                    0.085f, 0.012f, 6, barbRoot, barbTip, 0f, 0.9f, 0f, 0f);
+                Vector3 bp2 = skull(0.72f, sx > 0 ? 0.1f : Mathf.PI - 0.1f);
+                MoralithPolyTube(barbels, MoralithCurve(bp2, new Vector3(side * 0.7f, -0.3f, -0.55f).normalized, new Vector3(0f, -0.3f, -0.2f), 2.2f, 9),
+                    0.06f, 0.01f, 6, barbRoot, barbTip, 0f, 0.9f, 0f, 0f);
+            }
+            MoralithPart(ctx, "Barbels", head, barbels, kit.Weed, false, false);
 
             // ---- Seaweed dripping from the jaws (sway pivots) and from the upper lip.
             Vector3 down = head.InverseTransformDirection(Vector3.down);
@@ -783,182 +868,8 @@ namespace GodsRhythm.EditorTools
         }
 
         // =====================================================================
-        // Coils and tail
+        // Ripples
         // =====================================================================
-
-        private static Transform MoralithCoil(MoralithCtx ctx, Transform parent, string name, Vector3 centre, float yaw, float R, float r, bool fin, bool water)
-        {
-            var coil = new GameObject(name).transform;
-            coil.SetParent(parent, false);
-            coil.localPosition = centre;
-            coil.localRotation = Quaternion.Euler(0f, yaw, 0f);
-
-            const float a0 = -0.45f, a1 = Mathf.PI + 0.45f;
-            var ctrl = new Vector3[11];
-            for (int i = 0; i < ctrl.Length; i++)
-            {
-                float a = Mathf.Lerp(a0, a1, i / (ctrl.Length - 1f));
-                ctrl[i] = new Vector3(0f, R * Mathf.Sin(a), R * Mathf.Cos(a)); // flows from the front (+z) back over the arch
-            }
-            var path = new MoralithPath(ctrl, Vector3.right, Vector3.up);
-            System.Func<float, float> rad = s => r * (0.9f + 0.1f * Mathf.Sin(s * Mathf.PI)) * CharCap(s, 0.035f);
-            const float plate = 0.75f;
-            float seed = ctx.Seed();
-            System.Func<float, float, Vector3> F = (s, th) => MoralithTubeAt(path, rad, s, th, plate);
-            System.Func<float, Vector3> inside = s => MoralithCentre(path, s);
-            float L = path.Length;
-
-            var tube = new B();
-            MoralithGrid(tube, F, inside, 96, 40, (s, th, p) => MoralithHideColour(s, th, p, plate, L, seed), null);
-            MoralithPart(ctx, "Hide", coil, tube, ctx.Kit.Hide, false);
-            var scales = new B();
-            MoralithScatterScales(scales, null, path, rad, F, inside, 0.48f, 0.52f, 1f, 0.03f, 0.97f, ctx.Rng, 0.12f);
-            MoralithPart(ctx, "Scales", coil, scales, ctx.Kit.Hide, true);
-
-            var horn = new B();
-            var weed = new B();
-            int k = 0;
-            for (float s = 0.08f; s < 0.92f; s += 0.9f / L, k++)
-            {
-                float th = Mathf.PI * 0.5f;
-                Vector3 p = F(s, th);
-                if (centre.y + p.y < -1.5f) continue; // under water
-                Vector3 n = MoralithNormal(F, s, th, p, inside(s));
-                path.Eval(s, out _, out var t, out _, out var d);
-                float len = r * ((k & 1) == 0 ? 0.62f : 0.4f) * ctx.R(0.9f, 1.1f);
-                float r0 = 0.12f * r * ((k & 1) == 0 ? 1f : 0.75f);
-                MoralithPolyTube(horn, MoralithCurve(p - n * 0.12f, (d * 0.78f + t * 0.62f).normalized, t * 0.2f, len, 6), r0, r0 * 0.06f, 6,
-                    new Color(0.4f, 0.28f, 0.12f), new Color(0.95f, 0.85f, 0.55f), 0f, 0f, 3f, 0.05f);
-            }
-            // Barnacles low on the flanks, near the water.
-            for (int c = 0; c < 8; c++)
-            {
-                float s = ctx.R(0.05f, 0.95f);
-                float th = ctx.R(0f, 1f) < 0.5f ? ctx.R(-0.7f, 0.5f) : ctx.R(Mathf.PI - 0.5f, Mathf.PI + 0.7f);
-                Vector3 p = F(s, th);
-                float y = centre.y + p.y;
-                if (y < -0.3f || y > 3.5f) continue;
-                int count = 2 + ctx.Rng.Next(3);
-                for (int q = 0; q < count; q++)
-                {
-                    float ss = s + ctx.R(-0.25f, 0.25f) / L, tt = th + ctx.R(-0.15f, 0.15f);
-                    Vector3 pp = F(ss, tt);
-                    MoralithBarnacle(horn, pp, MoralithNormal(F, ss, tt, pp, inside(ss)), ctx.R(0.09f, 0.2f), ctx.Rng);
-                }
-            }
-            // Seaweed hanging from the flanks of the arch.
-            for (int w = 0; w < 7; w++)
-            {
-                float s = ctx.R(0.25f, 0.75f);
-                float th = ctx.R(0f, 1f) < 0.5f ? ctx.R(-0.3f, 0.3f) : ctx.R(Mathf.PI - 0.3f, Mathf.PI + 0.3f);
-                Vector3 p = F(s, th);
-                float above = centre.y + p.y;
-                if (above < 1f) continue;
-                Vector3 n = MoralithNormal(F, s, th, p, inside(s));
-                Vector3 sideDir = Vector3.Cross(Vector3.down, n);
-                if (sideDir.sqrMagnitude < 1e-4f) sideDir = Vector3.forward;
-                MoralithHangingWeed(weed, p + n * 0.05f, Vector3.down, sideDir.normalized, Mathf.Min(ctx.R(1.2f, 2.8f), above + 0.4f), ctx.R(0.16f, 0.3f), ctx.R(0f, 6.28f));
-            }
-            MoralithPart(ctx, "Spikes", coil, horn, ctx.Kit.Horn, true);
-            MoralithPart(ctx, "Seaweed", coil, weed, ctx.Kit.Weed, true, false);
-
-            if (fin)
-            {
-                const float s = 0.5f;
-                float th = Mathf.PI * 0.5f;
-                Vector3 p = F(s, th);
-                Vector3 n = MoralithNormal(F, s, th, p, inside(s));
-                path.Eval(s, out _, out var t, out _, out var d);
-                MoralithFinPivot(ctx, "Dorsal Fin", coil, coil, p - n * 0.25f, d * 0.85f + t * 0.5f, t, R * 0.42f + 1.2f, 110f, 7, 0.08f, 0.07f, true);
-            }
-
-            if (water)
-            {
-                float sa = path.CrossingY(0f, centre.y);
-                float sb = sa >= 0f ? path.CrossingY(0f, centre.y, path.IndexOf(sa) + 2) : -1f;
-                foreach (float sx in new[] { sa, sb })
-                {
-                    if (sx < 0f) continue;
-                    for (int q = 0; q < 2; q++)
-                    {
-                        var wpt = new GameObject("Waterline").transform;
-                        wpt.SetParent(coil, false);
-                        wpt.localPosition = F(sx, q == 0 ? 0f : Mathf.PI);
-                        ctx.Waterline.Add(wpt);
-                    }
-                }
-            }
-            return coil;
-        }
-
-        private static Transform MoralithTail(MoralithCtx ctx, Transform body, Vector3 at, out Transform tailFin)
-        {
-            var tail = new GameObject("Tail").transform;
-            tail.SetParent(body, false);
-            tail.localPosition = at;
-            tail.localRotation = Quaternion.Euler(0f, 8f, 0f);
-
-            var ctrl = new[]
-            {
-                new Vector3(0f, 0f, 0f), new Vector3(0f, 2.2f, -2f), new Vector3(0f, 4.6f, -3.4f),
-                new Vector3(0f, 7f, -4f), new Vector3(0f, 9.2f, -3.6f), new Vector3(0f, 10.6f, -2.6f),
-            };
-            // Rising out of the water, its back turns to face the way it came.
-            var path = new MoralithPath(ctrl, Vector3.right, Vector3.forward);
-            System.Func<float, float> rad = s => Mathf.Lerp(1.4f, 0.3f, Mathf.Pow(Mathf.Clamp01(s), 0.85f)) * CharCap(s, 0.03f);
-            const float plate = 0.6f;
-            float seed = ctx.Seed();
-            System.Func<float, float, Vector3> F = (s, th) => MoralithTubeAt(path, rad, s, th, plate);
-            System.Func<float, Vector3> inside = s => MoralithCentre(path, s);
-            float L = path.Length;
-
-            var tube = new B();
-            MoralithGrid(tube, F, inside, 70, 28, (s, th, p) => MoralithHideColour(s, th, p, plate, L, seed), null);
-            MoralithPart(ctx, "Hide", tail, tube, ctx.Kit.Hide, false);
-            var scales = new B();
-            MoralithScatterScales(scales, null, path, rad, F, inside, 0.36f, 0.38f, 1f, 0.04f, 0.93f, ctx.Rng, 0.1f);
-            MoralithPart(ctx, "Scales", tail, scales, ctx.Kit.Hide, true);
-
-            var horn = new B();
-            int k = 0;
-            for (float s = 0.3f; s < 0.9f; s += 0.7f / L, k++)
-            {
-                float th = Mathf.PI * 0.5f;
-                Vector3 p = F(s, th);
-                Vector3 n = MoralithNormal(F, s, th, p, inside(s));
-                path.Eval(s, out _, out var t, out _, out var d);
-                float len = rad(s) * ((k & 1) == 0 ? 0.75f : 0.5f);
-                float r0 = 0.13f * rad(s) + 0.03f;
-                MoralithPolyTube(horn, MoralithCurve(p - n * 0.08f, (d * 0.8f + t * 0.6f).normalized, t * 0.15f, len, 5), r0, r0 * 0.06f, 6,
-                    new Color(0.4f, 0.28f, 0.12f), new Color(0.95f, 0.85f, 0.55f), 0f, 0f, 0f, 0f);
-            }
-            MoralithPart(ctx, "Spikes", tail, horn, ctx.Kit.Horn, true);
-
-            {
-                const float s = 0.45f;
-                float th = Mathf.PI * 0.5f;
-                Vector3 p = F(s, th);
-                Vector3 n = MoralithNormal(F, s, th, p, inside(s));
-                path.Eval(s, out _, out var t, out _, out var d);
-                MoralithFinPivot(ctx, "Tail Dorsal Fin", tail, tail, p - n * 0.15f, d * 0.85f + t * 0.5f, t, 2.4f, 100f, 6, 0.08f, 0.06f, true);
-            }
-
-            // The fan at the tip: a tall teal fin with bony spines, in the plane of the tail's curl.
-            path.Eval(1f, out var tip, out var tt, out _, out var td);
-            path.Eval(0.975f, out var tipRoot, out _, out _, out _);
-            tailFin = MoralithFinPivot(ctx, "Tail Fan", tail, tail, tipRoot, tt, td, 5.2f, 150f, 9, 0.06f, 0.09f, false);
-
-            float sw = path.CrossingY(0f, at.y);
-            if (sw >= 0f)
-                for (int q = 0; q < 2; q++)
-                {
-                    var wpt = new GameObject("Waterline (tail)").transform;
-                    wpt.SetParent(tail, false);
-                    wpt.localPosition = F(sw, q == 0 ? 0f : Mathf.PI);
-                    ctx.Waterline.Add(wpt);
-                }
-            return tail;
-        }
 
         private static Mesh MoralithRippleMesh(MoralithCtx ctx)
         {

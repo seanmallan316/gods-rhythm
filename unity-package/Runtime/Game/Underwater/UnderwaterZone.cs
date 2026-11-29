@@ -784,9 +784,31 @@ namespace GodsRhythm.Game
 
         // ------------------------------------------------------------ camera, look and sound
 
+        // Underwater everything (music included: the filter sits on the listener) sounds muffled. The cutoff
+        // glides down as Asa goes under and back up to clear when he surfaces, instead of snapping.
+        private bool _muffled;
+        private float _muffleTarget = 900f, _cutoff = 22000f;
+
+        private void TickMuffle(float dt)
+        {
+            if (_lowPass == null) return;
+            float target = _muffled ? _muffleTarget : 22000f;
+            // Glide in log space (pitch-like), ~0.35 s to dip under, ~0.6 s to clear on surfacing.
+            float rate = _muffled ? 9f : 5f;
+            float lc = Mathf.Lerp(Mathf.Log(_cutoff), Mathf.Log(target), 1f - Mathf.Exp(-rate * dt));
+            _cutoff = Mathf.Exp(lc);
+            if (_muffled || _cutoff < 21000f)
+            {
+                if (!_lowPass.enabled) _lowPass.enabled = true;
+                _lowPass.cutoffFrequency = _cutoff;
+            }
+            else if (_lowPass.enabled) { _lowPass.enabled = false; _cutoff = 22000f; }
+        }
+
         private void LateUpdate()
         {
             float dt = Time.deltaTime;
+            TickMuffle(Time.unscaledDeltaTime);
             var cam = Camera.main;
             UpdateCamera(cam, Time.unscaledDeltaTime);
             bool under = false;
@@ -869,7 +891,7 @@ namespace GodsRhythm.Game
                     RenderSettings.ambientEquatorColor = _savedAmbEq;
                     RenderSettings.ambientGroundColor = _savedAmbGround;
                     if (_savedCam != null) { _savedCam.clearFlags = _savedClear; _savedCam.backgroundColor = _savedBackground; }
-                    if (_lowPass != null) _lowPass.enabled = false;
+                    _muffled = false; // the filter opens back up smoothly (TickMuffle), then switches off
                     if (_hum != null) { _hum.volume = 0f; _hum.Stop(); }
                     if (surfaceUnderside != null) surfaceUnderside.gameObject.SetActive(false);
 #if GR_URP
@@ -899,7 +921,8 @@ namespace GodsRhythm.Game
                 float sea = OceanSystem.Instance != null ? OceanSystem.Instance.seaLevel : 0f;
                 surfaceUnderside.position = new Vector3(cam.transform.position.x, sea - 0.15f, cam.transform.position.z);
             }
-            if (_lowPass != null) _lowPass.cutoffFrequency = Mathf.Lerp(1100f, 650f, deep);
+            _muffled = true;
+            _muffleTarget = Mathf.Lerp(1100f, 650f, deep);
             if (_hum != null) _hum.volume = Mathf.Lerp(0.22f, 0.4f, deep) * GameAudio.SfxVolume;
 
 #if GR_URP
