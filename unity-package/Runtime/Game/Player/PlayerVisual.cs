@@ -27,6 +27,22 @@ namespace GodsRhythm.Game
         [Tooltip("Head centre in this transform's space (look-at angles are measured from here).")]
         public Vector3 headCentre = new Vector3(0f, 1.0f, 0f);
 
+        [Header("Rig layout (Body space; the defaults are the 1.25 m cartoon Asa)")]
+        [Tooltip("Arm groups (Sleeve / Arm / Hand + L or R) swing about these.")]
+        public Vector3 shoulderPivotL = new Vector3(-0.24f, 0.68f, 0f);
+        public Vector3 shoulderPivotR = new Vector3(0.24f, 0.68f, 0f);
+        [Tooltip("Leg groups (Leg / Boot + L or R) swing about these.")]
+        public Vector3 hipPivotL = new Vector3(-0.1f, 0.34f, 0f);
+        public Vector3 hipPivotR = new Vector3(0.1f, 0.34f, 0f);
+        [Tooltip("Head parts turn and nod about this point.")]
+        public Vector3 neckPivot = new Vector3(0f, 0.84f, 0f);
+        [Tooltip("Direct children of Body above this height are head parts.")]
+        public float headPartMinY = 0.88f;
+        [Tooltip("Swimming turns the body about this point (the waist).")]
+        public Vector3 swimPivot = new Vector3(0f, 0.6f, 0f);
+        [Tooltip("Scales how far ScarfTail / ScarfTailB swing (1 = light scarf tails, lower for a heavy cape).")]
+        public float scarfSwing = 1f;
+
         public Material skinMaterial;
         public Material tunicMaterial;
         public Material hairMaterial;
@@ -69,7 +85,6 @@ namespace GodsRhythm.Game
         // Swim cycle: one full stroke per unit of _swimPhase. _swimMove blends treading water (0) and stroking
         // (1); _under blends the surface strokes (crawl / tread) and the underwater ones (breaststroke / hover).
         private float _swimPhase, _swimMove, _under;
-        private static readonly Vector3 SwimPivot = new Vector3(0f, 0.6f, 0f);
         /// <summary>Where in the current swim stroke Asa is (0..1), for syncing the push of each stroke.</summary>
         public float SwimPhase => Mathf.Repeat(_swimPhase, 1f);
         /// <summary>0 = treading water / hovering, 1 = swimming strokes.</summary>
@@ -91,7 +106,6 @@ namespace GodsRhythm.Game
         private Vector3[] _headPos;
         private Quaternion[] _headRot;
         private Quaternion _headQ = Quaternion.identity;
-        private static readonly Vector3 NeckPivot = new Vector3(0f, 0.84f, 0f);
         private static readonly Color WaterSplashColor = new Color(0.32f, 0.42f, 0.48f);
 
         // ---- Sculpted face rig (index 0 = left, 1 = right) ----
@@ -241,17 +255,17 @@ namespace GodsRhythm.Game
             _limbPos = new Vector3[_limbs.Length];
             _limbRot = new Quaternion[_limbs.Length];
             for (int i = 0; i < _limbs.Length; i++) { _limbPos[i] = _limbs[i].localPosition; _limbRot[i] = _limbs[i].localRotation; }
-            _groupPivot[0] = new Vector3(-0.24f, 0.68f, 0f);
-            _groupPivot[1] = new Vector3(0.24f, 0.68f, 0f);
-            _groupPivot[2] = new Vector3(-0.1f, 0.34f, 0f);
-            _groupPivot[3] = new Vector3(0.1f, 0.34f, 0f);
+            _groupPivot[0] = shoulderPivotL;
+            _groupPivot[1] = shoulderPivotR;
+            _groupPivot[2] = hipPivotL;
+            _groupPivot[3] = hipPivotR;
 
             // Head: every direct child above the neck (head, face, ears, eyes, brows, hair, fringe, cowlick).
             var head = new System.Collections.Generic.List<Transform>();
             for (int i = 0; i < _body.childCount; i++)
             {
                 var c = _body.GetChild(i);
-                if (c.localPosition.y > 0.88f) head.Add(c);
+                if (c.localPosition.y > headPartMinY) head.Add(c);
             }
             _headParts = head.ToArray();
             _headPos = new Vector3[_headParts.Length];
@@ -695,7 +709,7 @@ namespace GodsRhythm.Game
 
             _body.localRotation = Quaternion.Slerp(_body.localRotation, rot, _rollTimer > 0f ? 1f : 1f - Mathf.Exp(-14f * dt));
             // Swimming turns him about the waist (not the feet), so he lies in the water instead of swinging out.
-            Vector3 waist = SwimPivot * _swim;
+            Vector3 waist = swimPivot * _swim;
             _body.localPosition = waist - _body.localRotation * waist + new Vector3(0f, bob, 0f);
 
             AnimateLimbs(state, s01, vy, dt);
@@ -710,9 +724,9 @@ namespace GodsRhythm.Game
                 float flutter = Mathf.Sin(Time.time * 9f) * 6f * (0.3f + speed01);
                 float sway = Mathf.Clamp(-_bank * 1.2f, -20f, 20f);
                 if (_scarfTail != null)
-                    _scarfTail.localRotation = Quaternion.Euler(8f + stream + flutter, 0f, sway + Mathf.Sin(Time.time * 6.3f) * 3f);
+                    _scarfTail.localRotation = Quaternion.Euler((8f + stream + flutter) * scarfSwing, 0f, (sway + Mathf.Sin(Time.time * 6.3f) * 3f) * scarfSwing);
                 if (_scarfTailB != null)
-                    _scarfTailB.localRotation = Quaternion.Euler(4f + stream * 0.85f + Mathf.Sin(Time.time * 10.7f + 1.3f) * 6f * (0.3f + speed01), 0f, sway * 0.8f - 6f);
+                    _scarfTailB.localRotation = Quaternion.Euler((4f + stream * 0.85f + Mathf.Sin(Time.time * 10.7f + 1.3f) * 6f * (0.3f + speed01)) * scarfSwing, 0f, (sway * 0.8f - 6f) * scarfSwing);
             }
             else if (_scarfTail != null)
                 _scarfTail.localRotation = Quaternion.Euler(20f - 35f * speed01 + Mathf.Sin(Time.time * 9f) * 6f * (0.3f + speed01), 10f, 0f);
@@ -883,7 +897,7 @@ namespace GodsRhythm.Game
             {
                 var t = _headParts[i];
                 if (t == null) continue;
-                t.localPosition = NeckPivot + _headQ * (_headPos[i] - NeckPivot);
+                t.localPosition = neckPivot + _headQ * (_headPos[i] - neckPivot);
                 t.localRotation = _headQ * _headRot[i];
             }
         }

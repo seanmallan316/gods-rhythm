@@ -30,6 +30,9 @@ namespace GodsRhythm.EditorTools
         public static readonly Vector2 EyeL = new Vector2(540f, 133f);
         public const float NoseTipY = 158f, MouthY = 187.5f, ChinY = 228f;
 
+        /// <summary>Playable face: the painted lips are painted out to skin (rigged mouth shapes sit there instead).</summary>
+        public bool paintOutMouth;
+
         protected void Init() { ty = AsaRig.BakeCR(KY, AsaRig.TabN); }
         public AsaHead() { Init(); }
 
@@ -140,6 +143,18 @@ namespace GodsRhythm.EditorTools
             return new Vector3(x, y, ZH + zr + lift);
         }
 
+        /// <summary>The head-atlas UV of the face point seen at a front-picture pixel (so overlays can reuse the head texture seamlessly).</summary>
+        public Vector2 FrontUV(float x, float y)
+        {
+            float xo = x - CXH, yl = y;
+            for (int i = 0; i < 5; i++) yl = y - ShearAt(yl) * (ShearPivot - FrontZ(xo, yl));
+            float hw = Mathf.Max(1f, Herm(KY, KW, yl));
+            float a = Mathf.Clamp(xo / hw, -0.999f, 0.999f);
+            float cosT = Mathf.Sign(a) * Mathf.Pow(Mathf.Abs(a), Expo * 0.5f);
+            float theta = Mathf.Acos(Mathf.Clamp(cosT, -1f, 1f));       // front half: 0..pi
+            return new Vector2((theta + Mathf.PI * 0.5f) / (2f * Mathf.PI), InvYL(yl));
+        }
+
         protected static float FaceEmit(float x, float y, float r, float g, float b)
         {
             // the iridescent scale marks glint a little; the eyes and the hair must not
@@ -156,6 +171,16 @@ namespace GodsRhythm.EditorTools
                 // The picture has a row of pale scale dots across the forehead; the stylised face keeps marks only on
                 // the cheekbones and throat, so cool / white specks above the brows are dropped (skin fills in).
                 bool foreheadDot = emit && p.y < 124f && p.y > 70f && fr - fb < 40f && fr + fg + fb > 330f;
+                if (emit && paintOutMouth)
+                {
+                    // lips -> skin: clone the smooth skin just below the mouth over the painted lips, feathered at the edge
+                    float ex = (p.x - CXH) / 34f, ey = (p.y - MouthY) / 13f, e = ex * ex + ey * ey;
+                    if (e < 1f && AsaRig.Front.Sample(p.x * 0.6f + CXH * 0.4f, p.y + 22f, out float cr, out float cg, out float cb))
+                    {
+                        float k = 1f - AsaImg.Smooth(0.55f, 1f, e);
+                        fr = Mathf.Lerp(fr, cr, k); fg = Mathf.Lerp(fg, cg, k); fb = Mathf.Lerp(fb, cb, k);
+                    }
+                }
                 if (!foreheadDot)
                 {
                     float wf = n.z * n.z * 1.5f;

@@ -734,6 +734,9 @@ namespace GodsRhythm.EditorTools
 
         // ================================================================== Asa
 
+        /// <summary>True: the playable Asa is the stylised model built from the concept pictures; false: the sculpted cartoon Asa.</summary>
+        private static readonly bool UseStylisedAsa = true;
+
         /// <summary>
         /// Asa, sculpted: same root, controller, components, child names and proportions as BuildPlayer, but
         /// a smooth sculpted body and a rigged face (PlayerVisual.sculpted). Limbs (SleeveL/R, ArmL/R, HandL/R,
@@ -765,18 +768,27 @@ namespace GodsRhythm.EditorTools
 
             var body = new GameObject("Body").transform;
             body.SetParent(visualGo.transform, false);
-            var rig = CharBuildAsa(body, m);
-            visual.sculpted = true;
-            visual.eyeWhiteSize = rig.eyeSize;
-            visual.lidDrop = rig.face.LidDrop;
-            visual.lidForward = rig.face.LidForward;
-            visual.headCentre = rig.headCentre;
+            // The stylised Asa (AsaRealisticTrial: built from the concept pictures) or, behind the switch / if it
+            // fails, the sculpted cartoon Asa. Either way the same rig names, components and staff conventions.
+            Vector3 handPivot = new Vector3(0.32f, 0.62f, 0.08f);
+            bool stylised = UseStylisedAsa && AsaRealisticTrial.BuildPlayerBody(body, visual, out handPivot);
+            if (!stylised)
+            {
+                handPivot = new Vector3(0.32f, 0.62f, 0.08f);
+                var rig = CharBuildAsa(body, m);
+                visual.sculpted = true;
+                visual.eyeWhiteSize = rig.eyeSize;
+                visual.lidDrop = rig.face.LidDrop;
+                visual.lidForward = rig.face.LidForward;
+                visual.headCentre = rig.headCentre;
+            }
 
             // Song-staff "sword" in the right hand (same pivot, names and trail as BuildPlayer).
             var pivot = new GameObject("SwordPivot").transform;
             pivot.SetParent(visualGo.transform, false);
-            pivot.localPosition = new Vector3(0.32f, 0.62f, 0.08f);
-            CharAsaStaff(pivot, m); // the Helix staff from the concept sheet (CharBuildStaff is the old carved one)
+            pivot.localPosition = handPivot;
+            if (!stylised || !AsaRealisticTrial.BuildPlayerStaff(pivot))
+                CharAsaStaff(pivot, m); // the Helix staff from the concept sheet (CharBuildStaff is the old carved one)
             // StaffTip glows at the heart of the staff's crystal cage and carries the swing trail.
             var tip = Prim(PrimitiveType.Sphere, "StaffTip", pivot, new Vector3(0f, 0f, 0.92f), Vector3.one * 0.075f, m.Glow);
             var trail = tip.gameObject.AddComponent<TrailRenderer>();

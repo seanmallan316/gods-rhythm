@@ -15,8 +15,9 @@ namespace GodsRhythm.EditorTools
         public const float CX = 508f;     // body centre line in the front picture
         public const float TOP = 10f;     // top of the hair
         public const float SOLE = 1512f;  // bottom of the boot soles
-        public const float Height = 1.45f;
-        public static readonly float S = Height / (SOLE - TOP);
+        /// <summary>Model height in metres from soles to hair top (before the head enlargement). 1.45 for the trial statue; the playable body sets its own.</summary>
+        public static float Height = 1.45f;
+        public static float S { get { return Height / (SOLE - TOP); } }
 
         public static AsaRefView Front, Back, SideL, SideR;
 
