@@ -644,7 +644,8 @@ namespace GodsRhythm.EditorTools
             // The Helix, floating in front of Asa when drawn out.
             var helixGo = new GameObject("Helix");
             helixGo.transform.SetParent(visualGo.transform, false);
-            helixGo.transform.localPosition = new Vector3(0f, 0.95f, 0.6f);
+            // Chest height, a little in front: the keyboard form unfolds below his face, like an instrument he plays.
+            helixGo.transform.localPosition = new Vector3(0f, 0.62f, 0.55f);
             var hv = helixGo.AddComponent<HelixVisual>();
             hv.glowMaterial = m.Glow;
             hv.bronzeMaterial = SongKeysBronzeMaterial();

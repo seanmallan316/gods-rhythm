@@ -85,7 +85,8 @@ namespace GodsRhythm.Game
         private bool _subscribed;
 
         // Staff pose
-        private static readonly Quaternion RestRot = Quaternion.Euler(30f, 0f, -20f);
+        // At rest Asa carries the staff upright like a walking staff, crystal up (as on his concept sheet).
+        private static readonly Quaternion RestRot = Quaternion.Euler(-72f, 0f, -10f);
         private Vector3 _restPos;
         private Quaternion _swingFromRot = Quaternion.identity;
         private Vector3 _swingFromPos;

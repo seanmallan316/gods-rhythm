@@ -336,7 +336,10 @@ namespace GodsRhythm.Game
         private static bool NextRow(Rect r)
         {
             int id = _row++;
-            if (_mouseMoved && Event.current.type == EventType.Repaint && r.Contains(Event.current.mousePosition)) _focus = id;
+            // Only a real mouse move by a visible, unlocked cursor takes focus: a cursor parked over a button
+            // (or a locked cursor drifting) used to steal it, so Enter on the title chose Quit, not Continue.
+            if (_mouseMoved && Cursor.visible && Cursor.lockState == CursorLockMode.None &&
+                Event.current.type == EventType.Repaint && r.Contains(Event.current.mousePosition)) _focus = id;
             return id == _focus;
         }
 
