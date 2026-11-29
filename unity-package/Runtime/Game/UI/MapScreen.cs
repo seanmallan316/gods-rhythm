@@ -128,6 +128,12 @@ namespace GodsRhythm.Game
         private static HashSet<string> _revealed;
         private Transform _snowIsle;
         private Vector3 _snowCentre;
+        private Transform _wildMarks;
+        private static readonly Color[] WildMarkColours =
+        {
+            new Color(0.25f, 0.55f, 0.25f), new Color(0.80f, 0.65f, 0.30f), new Color(0.45f, 0.55f, 0.70f),
+            new Color(0.30f, 0.70f, 0.75f), new Color(0.65f, 0.45f, 0.70f),
+        };
 
         [Tooltip("Pixels per side of the painted map.")]
         public int resolution = 768;
@@ -237,6 +243,7 @@ namespace GodsRhythm.Game
                 if (_discovered.Contains(poi.Id)) continue;
                 Vector3 at = poi.Follow != null ? poi.Follow.position : poi.Pos;
                 float reach = (poi.Id == "far-island" || poi.Id == "moralith" || poi.Id == "snow-island") ? r2 * 9f : r2; // a whole island is seen from further off
+                if (poi.Id.StartsWith("wild-")) reach = r2 * 2.25f; // the wild places are big: found at their edges
                 Vector3 d = at - p; d.y = 0f;
                 if (d.sqrMagnitude < reach)
                 {
@@ -414,6 +421,19 @@ namespace GodsRhythm.Game
                 string snowName = _snowIsle.name.StartsWith("The ") ? _snowIsle.name : "The " + _snowIsle.name;
                 AddPoi("snow-island", snowName, _snowCentre, new Color(0.85f, 0.93f, 1f), null);
             }
+            // The home island's wild places (PrototypeSceneBuilder.Wilds): one child of "Wilds/Map Marks" each, named for the map.
+            if (_wildMarks == null)
+            {
+                var wilds = GameObject.Find("Wilds");
+                if (wilds != null) _wildMarks = wilds.transform.Find("Map Marks");
+            }
+            if (_wildMarks != null)
+                for (int wi = 0; wi < _wildMarks.childCount; wi++)
+                {
+                    var mark = _wildMarks.GetChild(wi);
+                    string wid = "wild-" + mark.name.ToLowerInvariant().Replace(' ', '-').Replace("'", "");
+                    AddPoi(wid, mark.name, mark.position, WildMarkColours[wi % WildMarkColours.Length], null);
+                }
             ApplyRevealed();
         }
 

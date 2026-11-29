@@ -121,10 +121,16 @@ namespace GodsRhythm.Game
                 if (!pl.Grown) { text = "Grow the Song Plant"; return 1; }
 
             // 3. Husks
+            // (The guardians of the wilderness ruins, under the "Wilds" root, are an optional side area, not this quest.)
             var husks = FindObjectsByType<SilentHusk>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            int hf = 0;
-            foreach (var h in husks) if (h.Current == SilentHusk.State.Freed) hf++;
-            if (husks.Length > 0 && hf < husks.Length) { text = $"Free the husks ({hf}/{husks.Length})"; return 2; }
+            int hf = 0, ht = 0;
+            foreach (var h in husks)
+            {
+                if (h.transform.root.name == "Wilds") continue;
+                ht++;
+                if (h.Current == SilentHusk.State.Freed) hf++;
+            }
+            if (ht > 0 && hf < ht) { text = $"Free the husks ({hf}/{ht})"; return 2; }
 
             // 4. Wisps
             var wisps = FindObjectsByType<MuteWisp>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);

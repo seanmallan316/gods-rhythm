@@ -65,5 +65,11 @@ namespace GodsRhythm.EditorTools
         // ---- Creatures
         /// <summary>Darach, the rideable forest-spirit Clydesdale, his hidden glade and the sweetroots (PrototypeSceneBuilder.Darach.cs).</summary>
         static partial void BuildDarach(IslandGenerator gen, Transform island, Mats m, GameObject systems);
+
+        // ---- The wilderness (PrototypeSceneBuilder.Wilds.cs)
+        /// <summary>Plans the wild areas and sets the generator's woods, painted ground, levelled / dug places and tracks; runs before Generate.</summary>
+        static partial void ShapeWilds(IslandGenerator gen);
+        /// <summary>The outer land: North Woods, East Ridge stones, West Highlands and sea cave, the old singers' ruins, the scatter; runs before BuildFoliage.</summary>
+        static partial void BuildWilds(IslandGenerator gen, Transform island, Mats m, GameObject systems);
     }
 }

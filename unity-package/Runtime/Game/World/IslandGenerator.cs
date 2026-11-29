@@ -44,6 +44,21 @@ namespace GodsRhythm.Game
         [Tooltip("Bearing (degrees, from +x towards +z, seen from landCentre) of the deepest bay in the coast.")]
         public float bayBearing = -68f;
 
+        [Header("Wilderness dressing (extended land only; set by the scene builder before Generate)")]
+        [Tooltip("Terrace strength far out in the wilderness: it blends from the near value (0.45) over 86-118 m from the core centre.")]
+        [Range(0f, 1f)] public float wildTerraceFar = WildTerrace;
+        [Tooltip("Woods: x, z (local), radius, density 0..1. Darker forest floor; WildForest() reports them.")]
+        public Vector4[] wildWoods = new Vector4[0];
+        [Tooltip("Painted ground: x, z, radius, kind (0 heather moor, 1 bare earth, 2 flowery meadow).")]
+        public Vector4[] wildPaint = new Vector4[0];
+        [Tooltip("Levelled ground: x, z, radius, height. Flat inside 55% of the radius, blending out to the edge.")]
+        public Vector4[] wildLevels = new Vector4[0];
+        [Tooltip("Dug ground (stream beds, pools): x, z, radius, depth. Overlapping digs don't add up.")]
+        public Vector4[] wildDigs = new Vector4[0];
+        [Tooltip("Worn earth tracks, a polyline of local XZ points (NaN breaks the line). Only painted beyond the core.")]
+        public Vector2[] wildTracks = new Vector2[0];
+        public float wildTrackWidth = 2f;
+
         /// <summary>Name of the child holding the render chunks.</summary>
         public const string ChunkRootName = "Terrain Chunks";
 
@@ -56,6 +71,9 @@ namespace GodsRhythm.Game
         private const float WildTerrace = 0.45f;
         // Rolling hills fade in this far (metres) from the core's centre.
         private const float HillsFrom = 70f, HillsFade = 45f;
+        // The terrace strength blends to wildTerraceFar between these distances (metres) from the core's centre. It starts
+        // beyond the corners of the old island's ground-cover square (60.5 m * sqrt 2), so nothing scattered there moves.
+        private const float TerraceFadeFrom = 86f, TerraceFadeTo = 118f;
 
         public Color sand = new Color(0.97f, 0.85f, 0.60f);
         public Color sandWet = new Color(0.78f, 0.66f, 0.47f);
@@ -243,19 +261,132 @@ namespace GodsRhythm.Game
                 h += fade * (ridge * amp * (1f - 0.4f * lobe) + lobe * highlandHeight);
             }
 
-            // Softened terrace steps, so even the highland has walkable shelves.
+            // Softened terrace steps, so even the highland has walkable shelves (fading further out, where the
+            // rings would read as contour lines across the open slopes).
             if (terraces > 0 && h > beachHeight + 0.5f)
             {
                 float step = (peakHeight + 2f) / (terraces + 1);
                 float level = (h - beachHeight) / step;
                 float fl = Mathf.Floor(level);
                 float shaped = fl + Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((level - fl - 0.5f) / 0.5f));
-                h = Mathf.Lerp(h, beachHeight + shaped * step, WildTerrace);
+                float strength = Mathf.Lerp(WildTerrace, wildTerraceFar, Smooth01(TerraceFadeFrom, TerraceFadeTo, fromCore));
+                h = Mathf.Lerp(h, beachHeight + shaped * step, strength);
             }
+
+            // Levelled and dug places (the builder's plateaus, sunken floors, stream beds and pools).
+            h = ApplyStamps(x, z, h);
 
             // Beach, then the shelf under the water.
             h -= Mathf.Clamp01((rr - 0.92f) / 0.23f) * (beachHeight + 4f);
             return h;
+        }
+
+        /// <summary>The wilderness's levelled places (blended in) and dug beds (the deepest dig wins, so overlaps don't add up).</summary>
+        private float ApplyStamps(float x, float z, float h)
+        {
+            if (wildLevels != null)
+                for (int i = 0; i < wildLevels.Length; i++)
+                {
+                    Vector4 s = wildLevels[i];
+                    float dx = x - s.x, dz = z - s.y, r = s.z;
+                    float d2 = dx * dx + dz * dz;
+                    if (r <= 0f || d2 >= r * r) continue;
+                    float w = 1f - Smooth01(r * 0.55f, r, Mathf.Sqrt(d2));
+                    h = Mathf.Lerp(h, s.w, w);
+                }
+            if (wildDigs != null && wildDigs.Length > 0)
+            {
+                float dig = 0f;
+                for (int i = 0; i < wildDigs.Length; i++)
+                {
+                    Vector4 s = wildDigs[i];
+                    float dx = x - s.x, dz = z - s.y, r = s.z;
+                    float d2 = dx * dx + dz * dz;
+                    if (r <= 0f || d2 >= r * r) continue;
+                    float w = 1f - Smooth01(r * 0.3f, r, Mathf.Sqrt(d2));
+                    dig = Mathf.Max(dig, s.w * w);
+                }
+                h -= dig;
+            }
+            return h;
+        }
+
+        /// <summary>GLSL-style smoothstep: 0 below e0, 1 above e1, smooth between.</summary>
+        private static float Smooth01(float e0, float e1, float x)
+        {
+            float t = Mathf.Clamp01((x - e0) / Mathf.Max(e1 - e0, 1e-5f));
+            return t * t * (3f - 2f * t);
+        }
+
+        // ------------------------------------------------------------------ wilderness queries (extended land)
+
+        /// <summary>0 on the old island (the core), rising to 1 a little beyond its coast: how much the wilderness palette applies.</summary>
+        public float WildBlend(float x, float z)
+        {
+            if (coreRadius <= 0f) return 0f;
+            return Smooth01(coreRadius, coreRadius * 1.35f, Mathf.Sqrt(x * x + z * z));
+        }
+
+        /// <summary>How wooded the ground is here (0 open, 1 deep forest): the builder's woods plus small noise groves, never on the core.</summary>
+        public float WildForest(float x, float z)
+        {
+            float wb = WildBlend(x, z);
+            return wb > 0f ? WildForestRaw(x, z) * wb : 0f;
+        }
+
+        private float WildForestRaw(float x, float z)
+        {
+            float f = 0f;
+            float edge = (Mathf.PerlinNoise(x * 0.06f + 17.3f, z * 0.06f - 9.2f) - 0.5f) * 0.36f; // ragged wood edges
+            if (wildWoods != null)
+                for (int i = 0; i < wildWoods.Length; i++)
+                {
+                    Vector4 s = wildWoods[i];
+                    float r = s.z * (1f + edge);
+                    float dx = x - s.x, dz = z - s.y;
+                    float d2 = dx * dx + dz * dz;
+                    if (r <= 0f || d2 >= r * r) continue;
+                    f = Mathf.Max(f, s.w * (1f - Smooth01(r * 0.55f, r, Mathf.Sqrt(d2))));
+                }
+            // Small groves where a slow noise is high, open meadows between.
+            float grove = Mathf.PerlinNoise(x * 0.022f + 13.3f, z * 0.022f - 4.1f);
+            f = Mathf.Max(f, Smooth01(0.6f, 0.78f, grove) * 0.6f);
+            // Meadows, bare ground and (partly) heather moors stay open.
+            f *= 1f - Mathf.Max(WildPaintWeight(x, z, 1), WildPaintWeight(x, z, 2));
+            f *= 1f - 0.6f * WildPaintWeight(x, z, 0);
+            return Mathf.Clamp01(f);
+        }
+
+        /// <summary>How strongly a painted ground kind (0 heather, 1 bare earth, 2 flowery meadow) covers this point (0..1).</summary>
+        public float WildPaintWeight(float x, float z, int kind)
+        {
+            if (wildPaint == null || wildPaint.Length == 0) return 0f;
+            float w = 0f;
+            for (int i = 0; i < wildPaint.Length; i++)
+            {
+                Vector4 s = wildPaint[i];
+                if (Mathf.RoundToInt(s.w) != kind) continue;
+                float dx = x - s.x, dz = z - s.y, r = s.z;
+                float d2 = dx * dx + dz * dz;
+                if (r <= 0f || d2 >= r * r) continue;
+                w = Mathf.Max(w, 1f - Smooth01(r * 0.5f, r, Mathf.Sqrt(d2)));
+            }
+            return w;
+        }
+
+        /// <summary>Distance (local XZ) to the nearest wilderness track, or +inf.</summary>
+        public float TrackDistance(Vector2 q) => PolylineDistance(wildTracks, q);
+
+        /// <summary>
+        /// Distance from the land centre over the coast radius at that bearing: about 0.93 at the waterline of an extended
+        /// land, 0.92-1.15 the beach and shelf. (A classic island: distance over the radius.)
+        /// </summary>
+        public float CoastFraction(float x, float z)
+        {
+            Vector2 c = LandCentreLocal;
+            float dx = x - c.x, dz = z - c.y;
+            float r = Mathf.Sqrt(dx * dx + dz * dz) / Mathf.Max(radius, 1e-3f);
+            return coreRadius > 0f ? r / WildCoast(Mathf.Atan2(dz, dx)) : r;
         }
 
         /// <summary>
@@ -312,17 +443,121 @@ namespace GodsRhythm.Game
                 c = Color.Lerp(c, path * (0.95f + fine * 0.1f), tPath * (1f - cliffT));
             }
             c.a = 1f;
+
+            // The wilderness beyond the old island has its own palette (the core above stays exactly as it was).
+            float wild = WildBlend(p.x, p.z);
+            if (wild > 0f)
+            {
+                c = Color.Lerp(c, WildColour(p, slope, broad, fine), wild);
+                c.a = 1f;
+            }
+            return c;
+        }
+
+        /// <summary>
+        /// Wilderness ground: deep, varied meadow greens with wildflower patches, a dark forest floor under the woods,
+        /// heather moors and bare earth where the builder painted them, mossy rock on the steep slopes, sand only in the
+        /// beach band, and worn earth on the paths and tracks.
+        /// </summary>
+        private Color WildColour(Vector3 p, float slope, float broad, float fine)
+        {
+            float h = p.y;
+            Color c = WildMeadow(p.x, p.z, broad, fine);
+
+            // Rock: layered strata, mossy except on the steepest faces.
+            float strata = Mathf.PerlinNoise(h * 0.9f + seed, (p.x + p.z) * 0.05f);
+            Color stone = Color.Lerp(rockDark, rock, Smooth01(0.25f, 0.7f, strata));
+            Color moss = Color.Lerp(new Color(0.20f, 0.34f, 0.14f), new Color(0.32f, 0.42f, 0.20f), fine);
+            stone = Color.Lerp(stone, moss, 0.65f * (1f - Smooth01(0.30f, 0.55f, slope)));
+            c = Color.Lerp(c, stone, Smooth01(0.17f, 0.40f, slope));
+
+            // Sand only in the beach band: wet at the waterline, a ragged edge up into the grass.
+            float edge = beachHeight + 0.45f + (fine - 0.5f) * 0.5f;
+            if (h < edge)
+            {
+                float dry = Smooth01(-0.5f, beachHeight * 0.9f, h);
+                Color sandC = Color.Lerp(sandWet, sand, dry) * (0.96f + fine * 0.06f);
+                sandC = Color.Lerp(sandC, stone, Smooth01(0.2f, 0.4f, slope) * 0.6f);
+                c = Color.Lerp(sandC, c, Smooth01(beachHeight - 0.15f, edge, h));
+            }
+
+            // Paths and tracks: worn earth.
+            float worn = 0f;
+            float pd = PathDistance(new Vector2(p.x, p.z));
+            if (pd < pathWidth * 1.6f)
+            {
+                float ragged = pathWidth * (0.8f + 0.4f * Mathf.PerlinNoise(p.x * 0.4f, p.z * 0.4f));
+                worn = 1f - Smooth01(ragged * 0.5f, ragged, pd);
+            }
+            if (wildTracks != null && wildTracks.Length > 1)
+            {
+                float td = TrackDistance(new Vector2(p.x, p.z));
+                if (td < wildTrackWidth * 1.6f)
+                {
+                    float ragged = wildTrackWidth * (0.75f + 0.5f * Mathf.PerlinNoise(p.x * 0.35f + 7f, p.z * 0.35f - 3f));
+                    worn = Mathf.Max(worn, 1f - Smooth01(ragged * 0.4f, ragged, td));
+                }
+            }
+            if (worn > 0f && h >= beachHeight - 0.2f)
+            {
+                Color earth = Color.Lerp(new Color(0.40f, 0.30f, 0.19f), new Color(0.53f, 0.42f, 0.28f), fine);
+                c = Color.Lerp(c, earth, worn * (1f - Smooth01(0.25f, 0.4f, slope)));
+            }
+            c.a = 1f;
+            return c;
+        }
+
+        /// <summary>The wilderness's grassy ground colour (before rock, sand and paths).</summary>
+        private Color WildMeadow(float x, float z, float broad, float fine)
+        {
+            Color deep = new Color(0.19f, 0.42f, 0.14f), lush = new Color(0.29f, 0.56f, 0.19f), sunny = new Color(0.45f, 0.65f, 0.22f);
+            float mid = Mathf.PerlinNoise(x * 0.07f + 31f, z * 0.07f - 17f);
+            Color c = Color.Lerp(deep, lush, Smooth01(0.2f, 0.65f, broad * 0.7f + mid * 0.3f));
+            c = Color.Lerp(c, sunny, Smooth01(0.55f, 0.85f, broad * 0.55f + mid * 0.45f) * 0.75f);
+            c *= 0.92f + 0.16f * fine;
+
+            // Wildflower patches tint the meadow (the flowers themselves are scattered by the builder).
+            float bloom = Mathf.PerlinNoise(x * 0.11f + 5f, z * 0.11f + 9f) + WildPaintWeight(x, z, 2) * 0.25f;
+            if (bloom > 0.62f)
+            {
+                float pick = Mathf.PerlinNoise(x * 0.03f + 50f, z * 0.03f - 20f);
+                Color tint = pick < 0.4f ? new Color(0.58f, 0.62f, 0.22f) : pick < 0.65f ? new Color(0.55f, 0.46f, 0.50f) : new Color(0.60f, 0.68f, 0.52f);
+                c = Color.Lerp(c, tint, Smooth01(0.62f, 0.85f, bloom) * 0.3f);
+            }
+
+            // Forest floor under the woods: dark moss with patches of leaf litter.
+            float forest = WildForestRaw(x, z);
+            if (forest > 0f)
+            {
+                Color floor = Color.Lerp(new Color(0.12f, 0.25f, 0.09f), new Color(0.25f, 0.21f, 0.12f), Smooth01(0.55f, 0.85f, fine));
+                c = Color.Lerp(c, floor, forest * 0.85f);
+            }
+
+            // Painted ground: heather moor, bare earth.
+            float heath = WildPaintWeight(x, z, 0);
+            if (heath > 0f)
+            {
+                float fleck = Mathf.PerlinNoise(x * 0.3f + 3f, z * 0.3f + 8f);
+                Color moor = Color.Lerp(new Color(0.29f, 0.32f, 0.18f), new Color(0.42f, 0.27f, 0.40f), Smooth01(0.5f, 0.78f, fleck));
+                c = Color.Lerp(c, moor, heath * 0.8f);
+            }
+            float earth = WildPaintWeight(x, z, 1);
+            if (earth > 0f)
+                c = Color.Lerp(c, Color.Lerp(new Color(0.36f, 0.30f, 0.20f), new Color(0.28f, 0.36f, 0.18f), fine), earth * 0.75f);
+            c.a = 1f;
             return c;
         }
 
         /// <summary>Distance (local XZ) to the nearest path segment, or +inf.</summary>
-        public float PathDistance(Vector2 q)
+        public float PathDistance(Vector2 q) => PolylineDistance(pathPoints, q);
+
+        private static float PolylineDistance(Vector2[] pts, Vector2 q)
         {
             float best = float.PositiveInfinity;
-            if (pathPoints == null) return best;
-            for (int i = 0; i + 1 < pathPoints.Length; i++)
+            if (pts == null) return best;
+            for (int i = 0; i + 1 < pts.Length; i++)
             {
-                Vector2 a = pathPoints[i], b = pathPoints[i + 1];
+                Vector2 a = pts[i], b = pts[i + 1];
                 if (float.IsNaN(a.x) || float.IsNaN(b.x)) continue;
                 Vector2 ab = b - a;
                 float t = Mathf.Clamp01(Vector2.Dot(q - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));

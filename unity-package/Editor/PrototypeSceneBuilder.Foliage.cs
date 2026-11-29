@@ -18,9 +18,12 @@ namespace GodsRhythm.EditorTools
         // Home island grass: full density within this distance (m) of the old island's centre, then (over 20 m)
         // this fraction of it in the wilderness, patched by a meadow noise. The whole field is capped at
         // FoliageGrassBladeCap blades (GrassField's default bladesPerSquareMetre is assumed).
-        private const float FoliageFullGrassRange = 60f, FoliageWildGrass = 0.35f;
+        // In the wilderness the budget goes to the open meadows near the paths and tracks: woods (WildForest) and slopes
+        // keep only a thin layer, so the cap thins the far forest floor instead of every meadow alike.
+        private const float FoliageFullGrassRange = 60f, FoliageWildGrass = 0.7f;
         private const float FoliageBladesPerSquareMetre = 56f;
         private const double FoliageGrassBladeCap = 600000;
+        private const double FoliageShrineBladeCap = 120000; // Shrine Isle (was ~400k blades)
 
         static partial void BuildFoliage(IslandGenerator gen, Transform island, Mats m, GameObject systems)
         {
@@ -30,12 +33,12 @@ namespace GodsRhythm.EditorTools
             var grassMat = FoliageGrassMaterial();
             var avoid = new List<Vector3>();
             foreach (var cg in Object.FindObjectsByType<CuttableGrass>(FindObjectsSortMode.None)) avoid.Add(cg.transform.position);
-            FoliageBuildGrassField(gen, island, grassMat, "Grass Field (Home Island)", avoid, true, 1);
+            FoliageBuildGrassField(gen, island, grassMat, "Grass Field (Home Island)", avoid, true, 1, FoliageGrassBladeCap);
             var isle = GameObject.Find("Shrine Isle");
             if (isle != null)
             {
                 var gen2 = isle.GetComponent<IslandGenerator>();
-                if (gen2 != null) FoliageBuildGrassField(gen2, isle.transform, grassMat, "Grass Field (Shrine Isle)", avoid, false, 2);
+                if (gen2 != null) FoliageBuildGrassField(gen2, isle.transform, grassMat, "Grass Field (Shrine Isle)", avoid, false, 2, FoliageShrineBladeCap);
             }
 
             // ---------------- Living bushes and trees
@@ -86,7 +89,7 @@ namespace GodsRhythm.EditorTools
         /// stands (huts, rocks, trunks, chests, platforms), found with one raycast and one overlap per cell.
         /// </summary>
         private static void FoliageBuildGrassField(IslandGenerator gen, Transform island, Material mat, string name,
-            List<Vector3> avoid, bool homeVillage, int seed)
+            List<Vector3> avoid, bool homeVillage, int seed, double bladeCap)
         {
             float extent = gen.LandRadius * 1.25f; // the coast wobbles out to ~1.19 radii
             Vector3 c = gen.LandCentreWorld;       // the island origin, or an extended island's land centre
@@ -133,7 +136,8 @@ namespace GodsRhythm.EditorTools
                         float vd = Vector2.Distance(new Vector2(lp.x, lp.z), village);
                         if (vd < 13f) d *= Mathf.Lerp(0.45f, 1f, FoliageSmooth(8f, 13f, vd));                  // a trodden village green
                     }
-                    // The wilderness beyond the old island: about a third as dense, in meadow patches.
+                    // The wilderness beyond the old island: meadow patches, thick in the open near the paths and tracks,
+                    // thin under the woods and on the slopes.
                     bool wild = false;
                     if (gen.coreRadius > 0f)
                     {
@@ -142,7 +146,11 @@ namespace GodsRhythm.EditorTools
                         {
                             float meadow = Mathf.PerlinNoise(lp.x * 0.018f + 71f, lp.z * 0.018f - 23f);
                             float patch = Mathf.Lerp(0.25f, 1.9f, FoliageSmooth(0.3f, 0.72f, meadow));
-                            d *= Mathf.Lerp(1f, FoliageWildGrass * patch, wt);
+                            float forest = gen.WildForest(lp.x, lp.z);
+                            float slopeKeep = Mathf.Lerp(1f, 0.3f, FoliageSmooth(0.07f, 0.24f, slope));
+                            float near = 1f - FoliageSmooth(6f, 32f, Mathf.Min(pd, gen.TrackDistance(new Vector2(lp.x, lp.z))));
+                            float wildD = FoliageWildGrass * patch * Mathf.Lerp(1f, 0.1f, forest) * slopeKeep * Mathf.Lerp(0.35f, 1.3f, near);
+                            d *= Mathf.Lerp(1f, Mathf.Min(wildD, 1f), wt);
                             wild = true;
                         }
                     }
@@ -189,10 +197,10 @@ namespace GodsRhythm.EditorTools
             for (int i = 0; i < dens.Count; i++)
                 if (wildCell[i]) wildBlades += dens[i] * perCell; else coreBlades += dens[i] * perCell;
             float wildScale = 1f, allScale = 1f;
-            if (coreBlades + wildBlades > FoliageGrassBladeCap)
+            if (coreBlades + wildBlades > bladeCap)
             {
-                if (coreBlades >= FoliageGrassBladeCap) { wildScale = 0f; allScale = (float)(FoliageGrassBladeCap / coreBlades); }
-                else wildScale = (float)((FoliageGrassBladeCap - coreBlades) / System.Math.Max(wildBlades, 1.0));
+                if (coreBlades >= bladeCap) { wildScale = 0f; allScale = (float)(bladeCap / coreBlades); }
+                else wildScale = (float)((bladeCap - coreBlades) / System.Math.Max(wildBlades, 1.0));
             }
             var colours = new List<int>(dens.Count);
             for (int i = 0; i < dens.Count; i++)
@@ -205,7 +213,7 @@ namespace GodsRhythm.EditorTools
             field.seed = seed;
             field.SetCells(origin, FoliageCell, width, idx.ToArray(), heights.ToArray(), colours.ToArray(), slopes.ToArray());
             EditorUtility.SetDirty(field);
-            Debug.Log($"[God's Rhythm] {name}: {idx.Count} grass cells, {field.BladeCount} blades.");
+            Debug.Log($"[God's Rhythm] {name}: {idx.Count} grass cells, {field.BladeCount} blades (cap {bladeCap:0}; core {coreBlades:0}, wilderness {wildBlades * wildScale:0} after x{wildScale:0.00}).");
             if (idx.Count > 0 && field.BladeCount == 0)
                 Debug.LogWarning("[God's Rhythm] " + name + " has grass cells but no blades: check the Console for errors in GodsRhythm/Grass " +
                                  "(the material falls back to Unlit and GrassField switches itself off).");

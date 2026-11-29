@@ -151,6 +151,8 @@ namespace GodsRhythm.EditorTools
                 new Vector2(-4f, 70f), new Vector2(-28f, 90f), new Vector2(-46f, 102f),
             };
             island.GetComponent<MeshRenderer>().sharedMaterial = m.Island;
+            // The wilderness's woods, painted ground, levelled / dug places and tracks (PrototypeSceneBuilder.Wilds.cs).
+            ShapeWilds(gen);
             gen.Generate();
             var islandMesh = island.GetComponent<MeshFilter>().sharedMesh;
             SaveAsset(islandMesh, Root + "/Meshes/HomeIsland.asset");
@@ -252,6 +254,8 @@ namespace GodsRhythm.EditorTools
             BuildAudioFeel(gen, island.transform, m, systems);
             BuildLife(gen, island.transform, m, systems);
             BuildEnemies(gen, island.transform, m, systems);
+            // The outer land's woods, ridge, highlands, sea cave and ruins: before the grass bake, which keeps off their colliders.
+            BuildWilds(gen, island.transform, m, systems);
             BuildFoliage(gen, island.transform, m, systems);
             BuildSea(gen, island.transform, m, systems);
             BuildMeta(gen, island.transform, m, systems);
@@ -275,9 +279,7 @@ namespace GodsRhythm.EditorTools
             BuildPet(gen, island.transform, m, systems); // Starlight Purr, Asa's cosmic kitten, and her starfall crater
             BuildNeve(gen, island.transform, m, systems); // Neve the Arctic Axolotl, under the Frostcrown lake's ice
             BuildDarach(gen, island.transform, m, systems); // Darach the Oakheart, the rideable forest horse, in his north-woods glade
-            // Trees, rocks and bushes on the wilderness beyond the old island: last, so they keep clear of
-            // every place the modules reserved or built.
-            BuildWildScatter(gen, island.transform, m);
+            // (The wilderness scatter is part of BuildWilds, before BuildFoliage.)
             // (Debug-only invincibility lives on PlayerController.DebugInvincible; it is static, never saved.)
 
             // ---------------- Player
@@ -863,7 +865,7 @@ namespace GodsRhythm.EditorTools
             int attempts = 0, broad = 0, pines = 0, palms = 0;
             while (attempts++ < 2600 && broad + pines + palms < 70)
             {
-                // The old island (the core); the wilderness beyond gets BuildWildScatter.
+                // The old island (the core); the wilderness beyond gets BuildWilds (PrototypeSceneBuilder.Wilds.cs).
                 float a = R01() * Mathf.PI * 2f, r = Mathf.Sqrt(R01()) * CoreR(gen) * 1.05f;
                 var lp = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                 float h = gen.HeightAt(lp.x, lp.z);
@@ -1025,217 +1027,7 @@ namespace GodsRhythm.EditorTools
 
         // ---------------------------------------------------------------- wilderness scatter
 
-        private const float WildCellSize = 100f; // m: one merged mesh per material per cell
-        private const int WildTreeTarget = 200, WildPalmMax = 30, WildRockTarget = 110, WildBushTarget = 140;
-
-        private sealed class WildCell
-        {
-            public readonly B Foliage = new B(), Thin = new B(), Rock = new B();
-        }
-
-        /// <summary>
-        /// Trees, rocks and bushes on the wilderness beyond the old island (only on an island with a core), at a
-        /// controlled density. Trees reuse 12 shared shapes per species; everything is merged into one mesh per
-        /// material per 100 m cell, with collider-only trunks and boulders. Not interactive (no rustle, no
-        /// climbing). Runs after every module, so it keeps off their reserved places, paths and colliders, and has
-        /// its own random stream (nothing built before or after it changes).
-        /// </summary>
-        private static void BuildWildScatter(IslandGenerator gen, Transform island, Mats m)
-        {
-            if (gen == null || island == null || gen.coreRadius <= 0f) return;
-            var savedRng = _rng;
-            _rng = new System.Random(2626);
-            try { WildScatter(gen, island, m); }
-            finally { _rng = savedRng; }
-        }
-
-        private static void WildScatter(IslandGenerator gen, Transform island, Mats m)
-        {
-            Physics.SyncTransforms();
-            var natureGo = GameObject.Find("Nature");
-            if (natureGo == null) { natureGo = new GameObject("Nature"); natureGo.isStatic = true; }
-            var wild = new GameObject("Wilderness").transform;
-            wild.SetParent(natureGo.transform, false);
-            wild.gameObject.isStatic = true;
-            var colliders = new GameObject("Wilderness Colliders").transform;
-            colliders.SetParent(wild, false);
-            colliders.gameObject.isStatic = true;
-            // The island's boulders wear the strata copy of the rock material (Scenery module), when it exists.
-            var rockMat = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Materials/RockStrata.mat");
-            if (rockMat == null) rockMat = m.RockMat;
-
-            // Shared shapes.
-            const int variants = 12;
-            var broad = new B[variants];
-            var broadH = new float[variants];
-            var pines = new B[variants];
-            var palms = new B[8];
-            var palmH = new float[palms.Length];
-            for (int i = 0; i < variants; i++) broad[i] = BroadleafShape(out _, out broadH[i], out _);
-            for (int i = 0; i < variants; i++) pines[i] = PineShape();
-            for (int i = 0; i < palms.Length; i++) palms[i] = PalmShape(out palmH[i], out _);
-
-            var cells = new Dictionary<Vector2Int, WildCell>();
-            WildCell CellAt(Vector3 p)
-            {
-                var key = new Vector2Int(Mathf.FloorToInt(p.x / WildCellSize), Mathf.FloorToInt(p.z / WildCellSize));
-                if (!cells.TryGetValue(key, out var c)) { c = new WildCell(); cells[key] = c; }
-                return c;
-            }
-
-            Vector2 lc = gen.LandCentreLocal;
-            float sampleR = gen.LandRadius * 1.2f;
-            float coreR = gen.coreRadius;
-            // A random point on the land, outside the old island (its own scatter covers that; a little overlap at the seam).
-            bool Sample(out Vector3 lp)
-            {
-                float a = R01() * Mathf.PI * 2f, r = Mathf.Sqrt(R01()) * sampleR;
-                lp = new Vector3(lc.x + Mathf.Cos(a) * r, 0f, lc.y + Mathf.Sin(a) * r);
-                lp.y = gen.HeightAt(lp.x, lp.z);
-                return new Vector2(lp.x, lp.z).magnitude > coreR * 0.95f;
-            }
-            var overlap = new Collider[16];
-            // Anything solid already there (not the ground itself): huts, cliffs, the dock, props, trunks.
-            bool Blocked(Vector3 p, float radius)
-            {
-                int n = Physics.OverlapSphereNonAlloc(p + Vector3.up * (radius + 0.3f), radius, overlap, ~(1 << 2), QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < n; i++)
-                {
-                    var c = overlap[i];
-                    if (c == null || IsIslandGround(c) || c is CharacterController) continue;
-                    return true;
-                }
-                return false;
-            }
-            // Woods where a slow noise is high, meadows between.
-            float Grove(Vector3 lp) => Mathf.PerlinNoise(lp.x * 0.022f + 13.3f, lp.z * 0.022f - 4.1f);
-
-            var placed = new List<Vector3>();
-            foreach (Transform ch in natureGo.transform)
-                if (ch.name == "Tree" || ch.name == "Pine" || ch.name == "Palm") placed.Add(ch.position);
-
-            // ---- Trees
-            int trees = 0, palmCount = 0, attempts = 0;
-            while (attempts++ < 14000 && trees < WildTreeTarget)
-            {
-                if (!Sample(out var lp)) continue;
-                float h = lp.y;
-                if (h < gen.beachHeight - 0.25f || Slope(gen, lp) > 0.32f) continue;
-                if (gen.PathDistance(new Vector2(lp.x, lp.z)) < 2.6f) continue;
-                Vector3 p = island.TransformPoint(lp);
-                if (IsReserved(p, 2f)) continue;
-                bool beach = h < gen.beachHeight + 0.9f;
-                if (beach) { if (palmCount >= WildPalmMax || R01() > 0.5f) continue; }
-                else if (Grove(lp) < 0.5f && R01() > 0.1f) continue;
-                float spacing = beach ? 5f : 4.4f;
-                bool close = false;
-                foreach (var q in placed) if ((q - p).sqrMagnitude < spacing * spacing) { close = true; break; }
-                if (close || Blocked(p, 1.2f)) continue;
-
-                Vector3 foot = p - Vector3.up * 0.15f;
-                var rot = Quaternion.Euler(0f, R01() * 360f, 0f);
-                var cell = CellAt(p);
-                if (beach)
-                {
-                    int v = _rng.Next(palms.Length);
-                    float s = RRange(0.85f, 1.2f);
-                    cell.Thin.Append(palms[v], Matrix4x4.TRS(foot, rot, Vector3.one * s), Color.white);
-                    WildTrunk(colliders, foot, 0.2f * s, palmH[v] * s);
-                    palmCount++;
-                }
-                else if (h > 6.5f && R01() < 0.6f)
-                {
-                    int v = _rng.Next(variants);
-                    float s = RRange(0.8f, 1.3f);
-                    cell.Foliage.Append(pines[v], Matrix4x4.TRS(foot, rot, Vector3.one * s), Color.white);
-                    WildTrunk(colliders, foot, 0.26f * s, 2.5f * s);
-                }
-                else
-                {
-                    int v = _rng.Next(variants);
-                    float s = RRange(0.8f, 1.35f);
-                    cell.Foliage.Append(broad[v], Matrix4x4.TRS(foot, rot, Vector3.one * s), Color.white);
-                    WildTrunk(colliders, foot, 0.28f * s, broadH[v] * s);
-                }
-                placed.Add(p);
-                trees++;
-            }
-
-            Physics.SyncTransforms(); // the new trunks block rocks and bushes too
-
-            // ---- Rocks: on the beaches, the steep slopes and the odd lone boulder in the grass
-            var light = new Color(0.78f, 0.74f, 0.70f); var dark = new Color(0.46f, 0.43f, 0.46f);
-            int rocks = 0;
-            attempts = 0;
-            while (attempts++ < 9000 && rocks < WildRockTarget)
-            {
-                if (!Sample(out var lp)) continue;
-                float h = lp.y;
-                float slope = Slope(gen, lp);
-                bool shoreline = h > -0.8f && h < gen.beachHeight + 0.2f;
-                bool steep = slope > 0.22f && h > gen.beachHeight;
-                bool lone = !shoreline && !steep && h > gen.beachHeight + 0.5f && R01() < 0.06f;
-                if (!shoreline && !steep && !lone) continue;
-                if (gen.PathDistance(new Vector2(lp.x, lp.z)) < 1.8f) continue;
-                Vector3 p = island.TransformPoint(lp);
-                if (IsReserved(p, 1f) || Blocked(p, 0.6f)) continue;
-                float size = shoreline ? RRange(0.35f, 1.5f) : RRange(0.3f, 1.0f);
-                if (R01() < 0.1f) size *= 1.9f; // the odd big boulder
-                var rock = PM.Rock(RRange(0f, 50f), Jitter(light, 0.1f), dark, RRange(0.22f, 0.38f));
-                var mtx = Matrix4x4.TRS(p - Vector3.up * size * 0.25f, Quaternion.Euler(RRange(-8f, 8f), R01() * 360f, RRange(-8f, 8f)),
-                    new Vector3(size * RRange(0.9f, 1.4f), size * RRange(0.6f, 1f), size * RRange(0.9f, 1.3f)));
-                CellAt(p).Rock.Append(rock, mtx, Color.white);
-                if (size > 1.2f) WildBoulder(colliders, p, size);
-                rocks++;
-            }
-
-            // ---- Bushes, gathered round the wood edges
-            int bushes = 0;
-            attempts = 0;
-            while (attempts++ < 7000 && bushes < WildBushTarget)
-            {
-                if (!Sample(out var lp)) continue;
-                float h = lp.y;
-                if (h < gen.beachHeight + 0.2f || Slope(gen, lp) > 0.28f) continue;
-                if (gen.PathDistance(new Vector2(lp.x, lp.z)) < 1.6f) continue;
-                if (Grove(lp) < 0.38f && R01() > 0.3f) continue;
-                Vector3 p = island.TransformPoint(lp);
-                if (IsReserved(p, 0.8f) || Blocked(p, 0.5f)) continue;
-                var b = CellAt(p).Foliage;
-                float s = RRange(0.45f, 0.9f);
-                var top = Jitter(new Color(0.40f, 0.68f, 0.24f), 0.3f);
-                var bottom = Jitter(new Color(0.08f, 0.28f, 0.20f), 0.25f);
-                int lumps = 1 + _rng.Next(3);
-                for (int i = 0; i < lumps; i++)
-                {
-                    var off = new Vector3(RRange(-0.5f, 0.5f), 0f, RRange(-0.5f, 0.5f)) * s;
-                    b.Append(PM.Blob(RRange(0f, 80f), top, bottom, 0.25f, 1),
-                        Matrix4x4.TRS(p + off + Vector3.up * s * 0.45f, Quaternion.Euler(0f, R01() * 360f, 0f), Vector3.one * s * RRange(0.8f, 1.1f)), Sway(0.35f));
-                }
-                if (R01() < 0.35f)
-                {
-                    var col = BaseCol((Base)_rng.Next(3));
-                    for (int f = 0; f < 6; f++)
-                    {
-                        float fa = R01() * Mathf.PI * 2f;
-                        var fp = p + new Vector3(Mathf.Cos(fa) * s * 0.75f, s * RRange(0.6f, 1.15f), Mathf.Sin(fa) * s * 0.75f);
-                        b.Append(PM.Blob(f, col * 1.15f, col * 0.8f, 0.2f, 0), Matrix4x4.TRS(fp, Quaternion.identity, Vector3.one * 0.1f), Sway(0.35f));
-                    }
-                }
-                bushes++;
-            }
-
-            // ---- One mesh per material per cell
-            int renderers = 0, verts = 0;
-            foreach (var kv in cells)
-            {
-                var c = kv.Value;
-                renderers += WildEmit(wild, "Wild Trees", c.Foliage, m.Foliage, ref verts);
-                renderers += WildEmit(wild, "Wild Palms", c.Thin, m.FoliageThin, ref verts);
-                renderers += WildEmit(wild, "Wild Rocks", c.Rock, rockMat, ref verts);
-            }
-            Debug.Log($"[God's Rhythm] Wilderness: {trees} trees ({palmCount} palms), {rocks} rocks, {bushes} bushes in {renderers} merged meshes ({verts} vertices).");
-        }
+        // The wilderness scatter itself lives in PrototypeSceneBuilder.Wilds.cs (BuildWilds); these helpers are shared.
 
         private static int WildEmit(Transform parent, string name, B b, Material mat, ref int verts)
         {
