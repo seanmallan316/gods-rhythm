@@ -81,6 +81,13 @@ namespace GodsRhythm.Game
             //    free-play steps below (0..6) take over without a tick.
             // The boss fight outranks everything while it's on.
             if (MaestroBoss.FightActive) { text = "Silence the Maestro"; return 2000; }
+            var choirQ = UnderwaterZone.Instance;
+            if (choirQ != null && UnderwaterZone.DiverActive && !choirQ.RewardTaken)
+            {
+                int rung = DrownedBell.RungCount, totalBells = Mathf.Max(1, DrownedBell.All.Count);
+                text = choirQ.SanctumOpen ? "Claim the treasure in the sanctum" : $"Ring the drowned bells ({rung}/{totalBells})";
+                return choirQ.SanctumOpen ? -90 : -100 + rung;
+            }
             if (ChapterOne.InProgress)
             {
                 text = ChapterOne.Objective;

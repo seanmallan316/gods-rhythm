@@ -229,6 +229,7 @@ namespace GodsRhythm.EditorTools
             BuildSailing(gen, island.transform, m, systems);
             BuildBoatV2Dressing(gen, island.transform, m, systems);
             BuildMoralith(gen, island.transform, m, systems);
+            BuildUnderwater(gen, island.transform, m, systems);
             BuildSilentOrgan(gen, island.transform, m, systems);
             BuildLandmarks(gen, island.transform, m, systems);
             BuildMaestroBoss(gen, island.transform, m, systems);
