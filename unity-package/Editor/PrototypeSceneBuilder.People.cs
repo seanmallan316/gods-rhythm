@@ -756,7 +756,7 @@ namespace GodsRhythm.EditorTools
             v.lines = new[]
             {
                 "Ahoy, young Asa. Forty years I've fished these waters, and I've never once heard 'em go this quiet.",
-                "My little boat's tied up off the east shore, past the cliffs. Walk right up to her and press {interact} to climb aboard.",
+                "My little boat's tied up at the dock in the bay, south-east of the village. Walk right up to her and press {interact} to climb aboard.",
                 "Mind, a sail's no use if the wind's against you. Play the Song of Breath on that Helix of yours - G A C, C A G - and the wind will swing round to fill her.",
                 "Once you're out, {sail} raises the sail and {hop} gives her a little hop over the swell. Steer gentle. The sea forgives, but she doesn't forget.",
             };

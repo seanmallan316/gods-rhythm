@@ -45,7 +45,7 @@ namespace GodsRhythm.Game
 
         [Header("Places")]
         public Vector3 islandCenter = Vector3.zero;
-        public float islandRadius = 55f;
+        public float islandRadius = 137.5f;
         public Vector3 villageCenter = new Vector3(-1f, 0f, -29f);
         [Tooltip("Direction (XZ) the silence rolls in from.")]
         public Vector3 silenceFrom = new Vector3(0.55f, 0f, 0.85f);
@@ -192,7 +192,7 @@ namespace GodsRhythm.Game
                     _nextRing = _t + 0.55f;
                     Vector3 dir = Flat(silenceFrom);
                     float u = Mathf.InverseLerp(_tC1, _tC2, _t);
-                    Vector3 at = islandCenter + dir * Mathf.Lerp(170f, islandRadius + 4f, u);
+                    Vector3 at = islandCenter + dir * Mathf.Lerp(islandRadius * 1.4f + 40f, islandRadius + 4f, u);
                     at.y = SeaY(at) + 0.4f;
                     GameFX.Ring(at, new Color(0.62f, 0.63f, 0.68f), 10f, 72, 0.7f);
                     GameAudio.Play(GameAudio.Sfx.Splash, Vector3.zero, 0.12f, 0.55f);
@@ -337,7 +337,7 @@ namespace GodsRhythm.Game
                     shore.y = GroundY(shore, 2f);
                     _p0 = shore + Vector3.up * 3.5f - d * 3f - side * 2f;
                     _p1 = shore + Vector3.up * 4.5f - d * 6f + side * 2f;
-                    Vector3 sea = islandCenter + d * 160f;
+                    Vector3 sea = islandCenter + d * (islandRadius + 105f);
                     sea.y = SeaY(sea) + 3f;
                     _look0 = sea;
                     _look1 = Vector3.Lerp(sea, shore + Vector3.up * 2f, 0.25f);

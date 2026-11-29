@@ -28,7 +28,8 @@ namespace GodsRhythm.EditorTools
         private const float IntW = 5.0f, IntD = 4.4f, IntH = 2.6f, IntPitch = 0.72f;
         // Rooms float this high above their huts (out of sight: past the camera's far plane from the ground),
         // each house another IntSpacing up so the dark void boxes never overlap.
-        private const float IntAltitude = 1400f, IntSpacing = 90f;
+        // (2000 m: the camera's far plane is 1600 m since the world rescale, so 1400 m would show from the ground.)
+        private const float IntAltitude = 2000f, IntSpacing = 90f;
         private const float IntVoidHalf = 18f;
 
         private static Material _intShell, _intCloth, _intStone, _intVoid, _intParchment;

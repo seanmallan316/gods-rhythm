@@ -449,14 +449,16 @@ namespace GodsRhythm.Game
 
         private Rect ComputeWorldRect()
         {
-            Bounds b = new Bounds(Vector3.zero, new Vector3(120f, 10f, 120f)); // the home island, ~55 m radius
+            Bounds b = new Bounds(new Vector3(0f, 0f, 35f), new Vector3(360f, 10f, 360f)); // the home island (~137 m radius)
             var home = MapLandmarks.HomeIsland;
             if (home != null)
             {
                 var gen = home.GetComponent<IslandGenerator>();
                 var mr = home.GetComponent<Renderer>();
-                if (mr != null) b = mr.bounds;
-                else if (gen != null) b = new Bounds(home.position, new Vector3(gen.radius * 2.2f, 10f, gen.radius * 2.2f));
+                // The land's own centre and radius (its coast wobbles out to ~1.2 radii); the root renderer is off
+                // when the island draws in chunks.
+                if (gen != null) b = new Bounds(gen.LandCentreWorld, new Vector3(gen.LandRadius * 2.5f, 10f, gen.LandRadius * 2.5f));
+                else if (mr != null) b = mr.bounds;
             }
             if (MapLandmarks.TryFarBounds(out var fb)) b.Encapsulate(fb);
             var boat = MapLandmarks.Boat;
@@ -468,11 +470,11 @@ namespace GodsRhythm.Game
             {
                 if (!_discovered.Contains(poi.Id) || poi.Id == "snow-island") continue;
                 Vector3 at = poi.Follow != null ? poi.Follow.position : poi.Pos;
-                if (new Vector2(at.x - b.center.x, at.z - b.center.z).magnitude < 2500f) b.Encapsulate(new Vector3(at.x, b.center.y, at.z));
+                if (new Vector2(at.x - b.center.x, at.z - b.center.z).magnitude < 4000f) b.Encapsulate(new Vector3(at.x, b.center.y, at.z));
             }
 
             float size = Mathf.Max(b.size.x, b.size.z) + margin * 2f;
-            size = Mathf.Clamp(size, 60f, 2000f);
+            size = Mathf.Clamp(size, 60f, 3000f);
             return new Rect(b.center.x - size * 0.5f, b.center.z - size * 0.5f, size, size);
         }
 

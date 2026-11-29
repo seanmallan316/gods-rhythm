@@ -60,8 +60,8 @@ namespace GodsRhythm.EditorTools
                 float bestD = float.MaxValue;
                 for (int i = 0; i < islands.Count; i++)
                 {
-                    Vector3 d = c.Pos - islands[i].transform.position; d.y = 0f;
-                    float reach = islands[i].radius * 1.7f;
+                    Vector3 d = c.Pos - islands[i].LandCentreWorld; d.y = 0f;
+                    float reach = islands[i].LandRadius * 1.7f;
                     if (d.magnitude < reach && d.magnitude < bestD) { best = i; bestD = d.magnitude; }
                 }
                 if (best >= 0) perIsland[best].Add(c); else openSea.Add(c);
@@ -76,11 +76,12 @@ namespace GodsRhythm.EditorTools
                 var surf = go.AddComponent<ShoreSurf>();
                 surf.island = ig;
                 surf.ringMaterial = ringMat;
-                surf.ringSegments = home ? 180 : 90;
+                // ~2 m foam segments round the (now much longer) home coast.
+                surf.ringSegments = home ? 400 : 160;
                 surf.ringWidth = home ? 2.6f : 2.2f;
                 surf.ringColor = new Color(1f, 1f, 1f, 0.78f);
-                surf.activeRange = 180f;
-                surf.emitters = SurfThin(perIsland[i], home ? 56 : 24);
+                surf.activeRange = home ? 260f : 180f;
+                surf.emitters = SurfThin(perIsland[i], home ? 80 : 32);
                 surf.SampleCoast();
                 EditorUtility.SetDirty(surf);
             }
@@ -167,8 +168,9 @@ namespace GodsRhythm.EditorTools
             foreach (var ig in islands)
             {
                 Vector3 l = ig.transform.InverseTransformPoint(w);
-                float ext = ig.radius * 1.5f;
-                if (Mathf.Abs(l.x) > ext || Mathf.Abs(l.z) > ext) continue;
+                float ext = ig.LandRadius * 1.5f; // the mesh's square, round the land centre
+                Vector2 lc = ig.LandCentreLocal;
+                if (Mathf.Abs(l.x - lc.x) > ext || Mathf.Abs(l.z - lc.y) > ext) continue;
                 h = Mathf.Max(h, ig.transform.TransformPoint(new Vector3(l.x, ig.HeightAt(l.x, l.z), l.z)).y);
             }
             return h;
@@ -186,7 +188,8 @@ namespace GodsRhythm.EditorTools
                     var r = mf.GetComponent<MeshRenderer>();
                     var mesh = mf.sharedMesh;
                     if (r == null || !r.enabled || mesh == null || !mesh.isReadable) continue;
-                    if (mf.GetComponent<IslandGenerator>() != null) continue;
+                    var owner = mf.GetComponentInParent<IslandGenerator>();
+                    if (owner != null && owner.IsTerrainPart(mf.transform)) continue; // island ground (root or chunk)
                     if (mf.GetComponentInParent<BoatController>() != null) continue;
                     if (!SurfIsRocky(mf.transform, r)) continue;
                     var wb = r.bounds;
@@ -254,17 +257,19 @@ namespace GodsRhythm.EditorTools
         {
             foreach (var ig in islands)
             {
-                int n = Mathf.Clamp(Mathf.RoundToInt(2f * Mathf.PI * ig.radius / 4f), 24, 120);
+                float R = ig.LandRadius;
+                Vector2 lc = ig.LandCentreLocal; // rays go out from the land's centre
+                int n = Mathf.Clamp(Mathf.RoundToInt(2f * Mathf.PI * R / 4f), 24, 220);
                 for (int i = 0; i < n; i++)
                 {
                     float a = i / (float)n * Mathf.PI * 2f;
                     float cx = Mathf.Cos(a), cz = Mathf.Sin(a);
-                    float r = ig.radius * 1.6f;
-                    while (r > 0.5f && ig.HeightAt(cx * r, cz * r) < 0f) r -= 0.5f;
-                    float rise = ig.HeightAt(cx * (r - 1f), cz * (r - 1f)) - ig.HeightAt(cx * (r + 1f), cz * (r + 1f));
+                    float r = R * 1.6f;
+                    while (r > 0.5f && ig.HeightAt(lc.x + cx * r, lc.y + cz * r) < 0f) r -= 0.5f;
+                    float rise = ig.HeightAt(lc.x + cx * (r - 1f), lc.y + cz * (r - 1f)) - ig.HeightAt(lc.x + cx * (r + 1f), lc.y + cz * (r + 1f));
                     float slope = rise / 2f;
                     if (slope < 0.75f) continue; // a beach, not a rocky point
-                    Vector3 p = ig.transform.TransformPoint(new Vector3(cx * r, 0f, cz * r));
+                    Vector3 p = ig.transform.TransformPoint(new Vector3(lc.x + cx * r, 0f, lc.y + cz * r));
                     Vector3 o = ig.transform.TransformDirection(new Vector3(cx, 0f, cz));
                     p.y = 0f;
                     into.Add(new SurfCandidate { Pos = p + o * 0.3f, Out = o, Size = Mathf.Clamp(slope * 1.5f, 1f, 4f), Weight = 3 });

@@ -299,11 +299,13 @@ namespace GodsRhythm.Game
         {
             if (ocean == null || ocean.calmPoints == null) return 1f;
             float open = 1f;
-            foreach (var p in ocean.calmPoints)
+            for (int i = 0; i < ocean.calmPoints.Length; i++)
             {
+                var p = ocean.calmPoints[i];
                 if (p == null) continue;
+                float cr = ocean.CalmRadiusAt(i);
                 float d = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(p.position.x, p.position.z));
-                open = Mathf.Min(open, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ocean.calmRadius * 0.5f, ocean.calmRadius * 1.6f, d)));
+                open = Mathf.Min(open, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(cr * 0.5f, cr * 1.6f, d)));
             }
             return open;
         }

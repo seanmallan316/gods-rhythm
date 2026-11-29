@@ -29,7 +29,7 @@ namespace GodsRhythm.EditorTools
     public static partial class PrototypeSceneBuilder
     {
         private const float FortressBearing = 145f;     // degrees from +x (east) towards +z (north): north-west
-        private const float FortressDistance = 320f;    // metres from the home island's centre
+        private const float FortressDistance = LayoutFortressDistance; // metres from the home island's origin (640)
         private const float FortRock = 2.5f;            // islet top
         private const float FortT0 = 2.6f;              // courtyard paving
         private const float FortT1 = 7.6f;              // rampart terrace and wall-walks

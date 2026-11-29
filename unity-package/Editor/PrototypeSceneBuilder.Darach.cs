@@ -73,8 +73,9 @@ namespace GodsRhythm.EditorTools
             horse.transform.SetParent(root, true);
             var dh = horse.GetComponent<DarachHorse>();
             dh.gladeSpots = spots.ToArray();
-            dh.islandCentre = island.position;
-            dh.islandRadius = gen.radius + 12f;
+            // Calling works anywhere on the home land (its centre and wobbly coast, plus a margin).
+            dh.islandCentre = gen.LandCentreWorld;
+            dh.islandRadius = gen.LandRadius * 1.2f + 12f;
 
             // Sweetroots in the woods around the glade.
             int made = 0;
@@ -97,7 +98,7 @@ namespace GodsRhythm.EditorTools
             float h = gen.HeightAt(lp.x, lp.z);
             float pen = 0f;
             if (h < gen.beachHeight + 0.9f) pen += 1000f;
-            if (new Vector2(lp.x, lp.z).magnitude > gen.radius - 6f) pen += 1000f;
+            if (new Vector2(lp.x, lp.z).magnitude > CoreR(gen) - 6f) pen += 1000f; // inside the old island, as before the land grew
             foreach (var k in DarachKeepAway)
                 if (new Vector2(lp.x - k.x, lp.z - k.z).magnitude < k.w) pen += 1000f;
             float worst = 0f;
@@ -113,7 +114,7 @@ namespace GodsRhythm.EditorTools
             var cols = Physics.OverlapSphere(w + Vector3.up * (clear * 0.5f + 1f), clear * 0.5f, ~0, QueryTriggerInteraction.Ignore);
             foreach (var c in cols)
             {
-                if (c == null || c.transform == island || c.GetComponent<IslandGenerator>() != null) continue;
+                if (c == null || c.transform == island || IsIslandGround(c)) continue;
                 if (nature != null && c.transform.IsChildOf(nature)) continue;
                 if (c is CharacterController) continue;
                 pen += 400f;

@@ -42,8 +42,19 @@ namespace GodsRhythm.Game
                 if (r.GetComponentInParent<PlayerController>() != null || r.GetComponentInParent<OceanSystem>() != null) continue;
                 var b = r.bounds;
                 float size = b.size.magnitude;
-                if (size > 120f) continue; // whole-island meshes, the sea: always visible
-                float cull = Mathf.Clamp(size * distancePerMetre, minDistance, maxDistance);
+                float cull;
+                // A CullOverride on the renderer (or, if it says so, on a parent) sets the distance outright.
+                var ov = r.GetComponentInParent<CullOverride>();
+                if (ov != null && (ov.transform == r.transform || ov.includeChildren))
+                {
+                    if (ov.distance <= 0f) continue; // never culled
+                    cull = ov.distance;
+                }
+                else
+                {
+                    if (size > 120f) continue; // whole-island meshes, the sea: always visible
+                    cull = Mathf.Clamp(size * distancePerMetre, minDistance, maxDistance);
+                }
                 _items.Add(new Item
                 {
                     R = r,

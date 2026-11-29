@@ -15,6 +15,12 @@ namespace GodsRhythm.EditorTools
     public static partial class PrototypeSceneBuilder
     {
         private const float FoliageCell = 0.5f;
+        // Home island grass: full density within this distance (m) of the old island's centre, then (over 20 m)
+        // this fraction of it in the wilderness, patched by a meadow noise. The whole field is capped at
+        // FoliageGrassBladeCap blades (GrassField's default bladesPerSquareMetre is assumed).
+        private const float FoliageFullGrassRange = 60f, FoliageWildGrass = 0.35f;
+        private const float FoliageBladesPerSquareMetre = 56f;
+        private const double FoliageGrassBladeCap = 600000;
 
         static partial void BuildFoliage(IslandGenerator gen, Transform island, Mats m, GameObject systems)
         {
@@ -82,15 +88,16 @@ namespace GodsRhythm.EditorTools
         private static void FoliageBuildGrassField(IslandGenerator gen, Transform island, Material mat, string name,
             List<Vector3> avoid, bool homeVillage, int seed)
         {
-            float extent = gen.radius * 1.25f; // the coast wobbles out to ~1.19 radii
-            Vector3 c = island.position;
+            float extent = gen.LandRadius * 1.25f; // the coast wobbles out to ~1.19 radii
+            Vector3 c = gen.LandCentreWorld;       // the island origin, or an extended island's land centre
             var origin = new Vector2(c.x - extent, c.z - extent);
             int width = Mathf.CeilToInt(extent * 2f / FoliageCell);
             var idx = new List<int>();
             var heights = new List<float>();
-            var colours = new List<int>();
+            var cellCol = new List<Color>();
+            var dens = new List<float>();
+            var wildCell = new List<bool>();
             var slopes = new List<int>();
-            var islandCol = island.GetComponent<Collider>();
             var overlap = new Collider[16];
             int mask = ~(1 << 2); // skip Ignore Raycast (grass-clump triggers and the like)
             var village = new Vector2(-1f, -29f);
@@ -126,6 +133,19 @@ namespace GodsRhythm.EditorTools
                         float vd = Vector2.Distance(new Vector2(lp.x, lp.z), village);
                         if (vd < 13f) d *= Mathf.Lerp(0.45f, 1f, FoliageSmooth(8f, 13f, vd));                  // a trodden village green
                     }
+                    // The wilderness beyond the old island: about a third as dense, in meadow patches.
+                    bool wild = false;
+                    if (gen.coreRadius > 0f)
+                    {
+                        float wt = FoliageSmooth(FoliageFullGrassRange, FoliageFullGrassRange + 20f, new Vector2(lp.x, lp.z).magnitude);
+                        if (wt > 0f)
+                        {
+                            float meadow = Mathf.PerlinNoise(lp.x * 0.018f + 71f, lp.z * 0.018f - 23f);
+                            float patch = Mathf.Lerp(0.25f, 1.9f, FoliageSmooth(0.3f, 0.72f, meadow));
+                            d *= Mathf.Lerp(1f, FoliageWildGrass * patch, wt);
+                            wild = true;
+                        }
+                    }
                     for (int a = 0; a < avoid.Count && d > 0f; a++)
                     {
                         float ax = avoid[a].x - wp.x, az = avoid[a].z - wp.z;
@@ -137,7 +157,7 @@ namespace GodsRhythm.EditorTools
                     float groundY = wp.y;
                     if (Physics.Raycast(new Vector3(wx, groundY + 4f, wz), Vector3.down, out RaycastHit hit, 4.6f, mask, QueryTriggerInteraction.Ignore))
                     {
-                        if (hit.collider != islandCol) continue;
+                        if (!gen.IsIslandCollider(hit.collider)) continue;
                         groundY = hit.point.y;
                     }
                     int count = Physics.OverlapSphereNonAlloc(new Vector3(wx, groundY + 0.5f, wz), 0.32f, overlap, mask, QueryTriggerInteraction.Ignore);
@@ -145,7 +165,7 @@ namespace GodsRhythm.EditorTools
                     for (int k = 0; k < count; k++)
                     {
                         var oc = overlap[k];
-                        if (oc == null || oc == islandCol || oc is CharacterController) continue;
+                        if (oc == null || gen.IsIslandCollider(oc) || oc is CharacterController) continue;
                         if (oc.attachedRigidbody != null && !oc.attachedRigidbody.isKinematic) continue; // things that move
                         blocked = true;
                         break;
@@ -156,9 +176,27 @@ namespace GodsRhythm.EditorTools
                     float ny = Mathf.Max(nw.y, 0.2f);
                     idx.Add(ix + iz * width);
                     heights.Add(groundY);
-                    colours.Add(GrassField.PackColour(col, d));
+                    cellCol.Add(col);
+                    dens.Add(d);
+                    wildCell.Add(wild);
                     slopes.Add(GrassField.PackSlope(-nw.x / ny, -nw.z / ny));
                 }
+
+            // Blade budget: GrassField scatters density x bladesPerSquareMetre x cell area per cell. Over the cap, the
+            // wilderness thins first (then everything, if the core alone is over).
+            float perCell = FoliageBladesPerSquareMetre * FoliageCell * FoliageCell;
+            double coreBlades = 0, wildBlades = 0;
+            for (int i = 0; i < dens.Count; i++)
+                if (wildCell[i]) wildBlades += dens[i] * perCell; else coreBlades += dens[i] * perCell;
+            float wildScale = 1f, allScale = 1f;
+            if (coreBlades + wildBlades > FoliageGrassBladeCap)
+            {
+                if (coreBlades >= FoliageGrassBladeCap) { wildScale = 0f; allScale = (float)(FoliageGrassBladeCap / coreBlades); }
+                else wildScale = (float)((FoliageGrassBladeCap - coreBlades) / System.Math.Max(wildBlades, 1.0));
+            }
+            var colours = new List<int>(dens.Count);
+            for (int i = 0; i < dens.Count; i++)
+                colours.Add(GrassField.PackColour(cellCol[i], dens[i] * allScale * (wildCell[i] ? wildScale : 1f)));
 
             var go = new GameObject(name);
             go.isStatic = false;
@@ -383,6 +421,7 @@ namespace GodsRhythm.EditorTools
                 fi.leafMesh = leafMesh;
                 fi.leafMaterial = leafMat;
                 fi.maxTilt = 10f;
+                go.AddComponent<CullOverride>().distance = 150f; // small, but they pop visibly across the bigger island
                 made++;
             }
 

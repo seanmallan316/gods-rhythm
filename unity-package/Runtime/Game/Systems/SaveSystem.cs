@@ -24,7 +24,13 @@ namespace GodsRhythm.Game
     public sealed class SaveSystem : MonoBehaviour
     {
         public const string Key = "GodsRhythm.Save.v1";
-        public const int Version = 1;
+        /// <summary>Save format version. 2: added <see cref="SaveData.layout"/>. Older saves still load.</summary>
+        public const int Version = 2;
+        /// <summary>
+        /// The world layout the saved position belongs to. When the world is re-laid (the 2.5x island rescale), a
+        /// save from another layout keeps all its progress but not Asa's position (it could be in the sea now).
+        /// </summary>
+        public const string LayoutId = "home-2.5x";
 
         public static SaveSystem Instance { get; private set; }
         /// <summary>True once the saved game (if any) has been applied to the scene.</summary>
@@ -41,6 +47,7 @@ namespace GodsRhythm.Game
         public sealed class SaveData
         {
             public int version = Version;
+            public string layout = ""; // set on capture (an old save has none)
             public List<string> songs = new List<string>();
             public List<string> stones = new List<string>();
             public List<string> plants = new List<string>();
@@ -152,6 +159,7 @@ namespace GodsRhythm.Game
         private SaveData Capture(bool withPosition)
         {
             var d = new SaveData();
+            d.layout = LayoutId;
             var session = GameSession.Instance;
             if (session != null)
                 foreach (var s in session.Songs.Known) d.songs.Add(s.Id);
@@ -231,7 +239,15 @@ namespace GodsRhythm.Game
             try
             {
                 var d = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(Key));
-                if (d == null || d.version != Version) return null;
+                if (d == null || d.version < 1 || d.version > Version) return null;
+                if (d.version < Version || d.layout != LayoutId)
+                {
+                    // An older save or another world layout: keep the progress, forget where Asa stood (she starts
+                    // at the spawn instead of wherever those coordinates land now).
+                    d.hasPosition = false;
+                    d.version = Version;
+                    d.layout = LayoutId;
+                }
                 return d;
             }
             catch (Exception e)

@@ -22,8 +22,10 @@ namespace GodsRhythm.EditorTools
 
             var intro = systems.GetComponent<IntroCutscene>();
             if (intro == null) intro = systems.AddComponent<IntroCutscene>();
-            intro.islandCenter = island != null ? new Vector3(island.position.x, 0f, island.position.z) : Vector3.zero;
-            intro.islandRadius = 55f;
+            // The whole home land: its centre and radius (PrototypeSceneBuilder.Layout.cs).
+            Vector3 lc = gen != null ? gen.LandCentreWorld : (island != null ? island.position : Vector3.zero);
+            intro.islandCenter = new Vector3(lc.x, 0f, lc.z);
+            intro.islandRadius = gen != null ? gen.LandRadius : LayoutHomeRadius;
             intro.villageCenter = new Vector3(-1f, 0f, -29f);
             intro.silenceFrom = new Vector3(0.55f, 0f, 0.85f); // the open north-east sea
 

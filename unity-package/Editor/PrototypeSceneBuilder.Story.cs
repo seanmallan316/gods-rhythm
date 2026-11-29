@@ -33,12 +33,16 @@ namespace GodsRhythm.EditorTools
             StoryBuildTrainingGround(gen, island, m, root, square, director);
             StoryBuildNet(gen, island, m, root, director);
 
-            Vector3 shore = FindShore(gen, island, Vector3.right);
-            Vector3 land = StoryLandFrom(gen, island, shore, Vector3.left);
-            StoryBuildSaltCrates(m, root, land, director);
+            // The crew land and the ship moors by the dock, in the bay south-east of the village.
+            Vector3 shore = HomeDockShore(gen, island);
+            Vector3 seaward = HomeDockDir(island);
+            Vector3 land = StoryLandFrom(gen, island, shore, -seaward);
+            // Beside the landing (laid out as when the dock faced east: 1.5 m inland, 3.2 m to the dock's left).
+            float dockTurn = Mathf.Atan2(seaward.x, seaward.z) * Mathf.Rad2Deg - 90f;
+            StoryBuildSaltCrates(m, root, StoryGroundAt(gen, island, land + HomeDockOffset(island, -1.5f, 0f, 3.2f)), dockTurn, director);
             StoryBuildCage(gen, island, m, root, director);
             StoryBuildWispFlock(m, root, director);
-            StoryBuildShip(m, root, shore, director);
+            StoryBuildShip(m, root, shore, seaward, director);
             StoryBuildCrew(gen, island, m, root, land);
         }
 
@@ -427,12 +431,14 @@ namespace GodsRhythm.EditorTools
             director.net = netRoot;
         }
 
-        private static void StoryBuildSaltCrates(Mats m, Transform parent, Vector3 land, ChapterOne director)
+        /// <param name="at">Ground point for the stack.</param>
+        /// <param name="turn">Extra yaw (degrees) turning the layout with the dock.</param>
+        private static void StoryBuildSaltCrates(Mats m, Transform parent, Vector3 at, float turn, ChapterOne director)
         {
             var root = new GameObject("Salt Crates").transform;
             root.SetParent(parent, false);
-            root.position = land + new Vector3(-1.5f, 0f, 3.2f);
-            root.rotation = Quaternion.Euler(0f, -15f, 0f);
+            root.position = at;
+            root.rotation = Quaternion.Euler(0f, -15f + turn, 0f);
             var clay = Mats.Toon("StorySaltClay", new Color(0.82f, 0.5f, 0.34f));
             Mats.Paint(clay, 0.12f, 1.4f);
             var salt = Mats.Toon("StorySalt", new Color(0.98f, 0.98f, 0.96f), outline: false);
@@ -566,21 +572,34 @@ namespace GodsRhythm.EditorTools
 
         // ------------------------------------------------------------------ the Merry Refrain
 
-        private static void StoryBuildShip(Mats m, Transform parent, Vector3 shore, ChapterOne director)
+        /// <param name="seaward">Flat direction the dock runs out to sea.</param>
+        private static void StoryBuildShip(Mats m, Transform parent, Vector3 shore, Vector3 seaward, ChapterOne director)
         {
-            Vector3 moorPos = new Vector3(shore.x + 13f, 0f, shore.z - 3f);
+            seaward.y = 0f;
+            seaward = seaward.sqrMagnitude > 1e-6f ? seaward.normalized : Vector3.right;
+            var along = new Vector3(-seaward.z, 0f, seaward.x); // the dock's left: along the shore
+            // 13 m out past the dock end, 3 m to its right, bow along the shore (as with the old east dock).
+            Vector3 moorPos = shore + seaward * 13f - along * 3f;
+            moorPos.y = 0f;
+            var moorRot = Quaternion.LookRotation(along, Vector3.up);
             var moor = new GameObject("Ship Mooring").transform;
             moor.SetParent(parent, false);
-            moor.SetPositionAndRotation(moorPos, Quaternion.identity); // bow north, along the shore
+            moor.SetPositionAndRotation(moorPos, moorRot);
+            // It sails in from far out on the dock's right (1.5x the old offset, for the bigger world)...
             var start = new GameObject("Ship Start").transform;
             start.SetParent(parent, false);
-            start.position = moorPos + new Vector3(95f, 0f, -75f);
+            start.position = moorPos + (seaward * 95f - along * 75f) * 1.5f;
+            // ...and leaves straight out of the bay, clear of the headland on its left.
+            var depart = new GameObject("Ship Departure").transform;
+            depart.SetParent(parent, false);
+            depart.position = moorPos + seaward * 90f + along * 20f;
             director.shipMoor = moor;
             director.shipStart = start;
+            director.shipDepart = depart;
 
             var ship = new GameObject("Tidecaller Ship (Merry Refrain)").transform;
             ship.SetParent(parent, false);
-            ship.SetPositionAndRotation(moorPos, Quaternion.identity);
+            ship.SetPositionAndRotation(moorPos, moorRot);
             director.ship = ship;
 
             const float S = 2.9f;
@@ -681,7 +700,11 @@ namespace GodsRhythm.EditorTools
         {
             var crew = new GameObject("The Tidecallers").transform;
             crew.SetParent(parent, false);
-            Vector3 look = new Vector3(-1f, 0f, 0.15f); // toward the island
+            // Laid out in the dock's frame (x seaward, z to the dock's left), so it turns with the dock.
+            Vector3 Frame(Vector3 o) => HomeDockOffset(island, o.x, o.y, o.z);
+            Vector3 seaward = HomeDockDir(island);
+            float dockTurn = Mathf.Atan2(seaward.x, seaward.z) * Mathf.Rad2Deg - 90f;
+            Vector3 look = Frame(new Vector3(-1f, 0f, 0.15f)); // toward the island
 
             var looks = new[]
             {
@@ -733,15 +756,15 @@ namespace GodsRhythm.EditorTools
             Vector3[] offsets = { new Vector3(-0.6f, 0f, -2.0f), new Vector3(-1.4f, 0f, -3.6f), new Vector3(0.2f, 0f, -4.9f), new Vector3(-1.9f, 0f, -0.5f) };
             for (int i = 0; i < looks.Length; i++)
             {
-                Vector3 at = StoryGroundAt(gen, island, land + offsets[i]);
-                var v = StoryBuildSailor(crew, at, PeopleYaw(at, at + look + new Vector3(0f, 0f, (i - 1.5f) * 0.3f)), m, looks[i]);
+                Vector3 at = StoryGroundAt(gen, island, land + Frame(offsets[i]));
+                var v = StoryBuildSailor(crew, at, PeopleYaw(at, at + look + Frame(new Vector3(0f, 0f, (i - 1.5f) * 0.3f))), m, looks[i]);
                 v.gameObject.SetActive(false); // they come ashore when the ship arrives
             }
 
             // The rowboat they came ashore in, pulled up on the sand.
-            Vector3 boatAt = StoryGroundAt(gen, island, land + new Vector3(1.4f, 0f, -1.4f));
+            Vector3 boatAt = StoryGroundAt(gen, island, land + Frame(new Vector3(1.4f, 0f, -1.4f)));
             var row = PM.Hull(2.4f, 1.1f, new Color(0.96f, 0.9f, 0.8f), new Color(0.12f, 0.44f, 0.5f), new Color(0.5f, 0.18f, 0.16f), new Color(0.72f, 0.52f, 0.34f), new Color(0.42f, 0.28f, 0.19f));
-            var rb = MeshObj("Tidecaller Rowboat", crew, SaveMesh(row.ToMesh("Rowboat"), "Rowboat"), m.Roof, boatAt + Vector3.up * 0.25f, Quaternion.Euler(4f, 70f, 8f), Vector3.one, isStatic: false);
+            var rb = MeshObj("Tidecaller Rowboat", crew, SaveMesh(row.ToMesh("Rowboat"), "Rowboat"), m.Roof, boatAt + Vector3.up * 0.25f, Quaternion.Euler(4f, 70f + dockTurn, 8f), Vector3.one, isStatic: false);
             StoryRope(rb, "Oar", new Vector3(-0.3f, 0.45f, -0.6f), new Vector3(0.4f, 0.5f, 0.7f), 0.03f, m.Wood, false);
         }
 

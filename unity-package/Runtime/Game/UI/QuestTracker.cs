@@ -162,7 +162,7 @@ namespace GodsRhythm.Game
             var far = MapLandmarks.FarIsland;
             if (far != null) return (new Vector2(p.x - far.position.x, p.z - far.position.z)).sqrMagnitude < 60f * 60f;
             // No second island in this build: sailing well out to sea counts.
-            return new Vector2(p.x, p.z).sqrMagnitude > 140f * 140f;
+            return new Vector2(p.x, p.z).sqrMagnitude > 280f * 280f; // past the (2.5x) home coast
         }
 
         private void OnGUI()

@@ -27,10 +27,11 @@ namespace GodsRhythm.EditorTools
         /// <summary>The Moralith, the sea dragon of the deep south-west.</summary>
         static partial void BuildMoralith(IslandGenerator gen, Transform island, Mats m, GameObject systems);
 
-        // ~260 m at a bearing of 215 degrees (from +x towards +z) from the island centre. Clear by 80 m+ of the
-        // sea stacks (Palm Islet ~175 m, Far Spire ~197 m), the sunken treasures (far-deep ~112 m, south-ledge
-        // ~158 m), Shrine Isle (north-east) and the Hush Fortress (north-west, ~336 m).
-        private static readonly Vector2 MoralithSpotOffset = new Vector2(-213f, -149f);
+        // ~520 m at a bearing of 215 degrees (from +x towards +z) from the island origin (Layout, the old spot
+        // spread 2x). Clear by ~220 m+ of the sea stacks (Palm Islet ~350 m, Far Spire ~395 m), the sunken
+        // treasures (far-deep ~225 m, south-ledge ~315 m), the home coast (~370 m), Shrine Isle (north-east) and
+        // the Hush Fortress (north-west, ~670 m). The Drowned Choir (Underwater module) follows this spot.
+        private static Vector2 MoralithSpotOffset => LayoutMoralithSpot;
         private const int MoralithBones = 54;
         private const float MoralithLength = 82f;
         private const float MoralithHeadScale = 1.3f;

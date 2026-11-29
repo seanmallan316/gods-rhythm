@@ -17,7 +17,7 @@ namespace GodsRhythm.Game
         [Tooltip("Rest height of the sea surface in world units.")]
         public float seaLevel = 0f;
         [Tooltip("Size of the moving ocean grid in metres.")]
-        public float gridSize = 1200f; // reaches the sea stacks on the horizon
+        public float gridSize = 1600f; // reaches the sea stacks on the horizon
         [Tooltip("Spacing of grid vertices in metres (smaller = smoother waves, more vertices).")]
         public float cellSize = 2f;
         [Tooltip("Overall wave height multiplier (1 = default sea).")]
@@ -26,6 +26,8 @@ namespace GodsRhythm.Game
         [Range(0f, 1f)] public float calmFactor = 0.35f;
         public float calmRadius = 60f;
         public Transform[] calmPoints = new Transform[0];
+        [Tooltip("Per-point calm radius (same order as calmPoints). Missing or 0 entries use calmRadius.")]
+        public float[] calmRadii = new float[0];
         public Material oceanMaterial;
 
         public WaveParams[] waves = new WaveParams[GerstnerWaves.MaxWaves];
@@ -98,6 +100,13 @@ namespace GodsRhythm.Game
             return m.HeightAt(worldPos.x, worldPos.z, WaveTime, seaLevel);
         }
 
+        /// <summary>Calm radius of calm point i (its own entry in calmRadii, else calmRadius).</summary>
+        public float CalmRadiusAt(int i)
+        {
+            if (calmRadii != null && i >= 0 && i < calmRadii.Length && calmRadii[i] > 0f) return calmRadii[i];
+            return calmRadius;
+        }
+
         public Vector3 NormalAt(Vector3 worldPos)
         {
             var m = Model;
@@ -114,11 +123,13 @@ namespace GodsRhythm.Game
             float calm = 1f;
             if (calmPoints != null)
             {
-                foreach (var p in calmPoints)
+                for (int i = 0; i < calmPoints.Length; i++)
                 {
+                    var p = calmPoints[i];
                     if (p == null) continue;
+                    float cr = CalmRadiusAt(i);
                     float d = Vector3.Distance(new Vector3(focus.x, 0f, focus.z), new Vector3(p.position.x, 0f, p.position.z));
-                    float k = Mathf.SmoothStep(calmFactor, 1f, Mathf.InverseLerp(calmRadius * 0.5f, calmRadius * 1.6f, d));
+                    float k = Mathf.SmoothStep(calmFactor, 1f, Mathf.InverseLerp(cr * 0.5f, cr * 1.6f, d));
                     calm = Mathf.Min(calm, k);
                 }
             }

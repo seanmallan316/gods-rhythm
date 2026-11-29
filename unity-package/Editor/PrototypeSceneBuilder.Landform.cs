@@ -252,7 +252,8 @@ namespace GodsRhythm.EditorTools
                 var dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
                 Vector2 xz = LandVillage + dir * (R + Mathf.Max(frontRf[i], frontRf[i + 1]) * 2f + rf * 0.6f);
                 Vector3 lp = island.InverseTransformPoint(island.TransformPoint(new Vector3(xz.x, 0f, xz.y)));
-                if (gen.HeightAt(lp.x, lp.z) < -2.5f) continue; // out in deep water
+                // Out in deep water on the old island: skipped, as before the land grew (keeps the massif's shape).
+                if (gen.CoreHeightAt(lp.x, lp.z) < -2.5f) continue;
                 LandPlaceColumn(gen, island, islandCol, nature, root, rockMat, xz, new Vector3(-dir.x, 0f, -dir.y),
                     ra, rf, h, 0f, false, false, "Cliff (Back)");
             }
@@ -895,7 +896,7 @@ namespace GodsRhythm.EditorTools
             for (int i = 0; i < count; i++)
             {
                 var c = LandOverlap[i];
-                if (c == null || c == islandCol || c is CharacterController) continue;
+                if (c == null || c == islandCol || IsIslandGround(c) || c is CharacterController) continue;
                 if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) continue;
                 if (ignoreA != null && c.transform.IsChildOf(ignoreA)) continue;
                 if (ignoreB != null && c.transform.IsChildOf(ignoreB)) continue;
@@ -1205,6 +1206,7 @@ namespace GodsRhythm.EditorTools
                     {
                         if (LandR01() > 0.5f) continue;
                         Vector2 q = a + d * s + perp * (side * (gen.pathWidth * 0.5f + LandRange(1.4f, 2.6f)));
+                        if (q.magnitude > CoreR(gen)) continue; // tropical clusters stay round the village (old island)
                         centres.Add((island.TransformPoint(new Vector3(q.x, 0f, q.y)), 0));
                     }
             }
@@ -1503,6 +1505,9 @@ namespace GodsRhythm.EditorTools
                 if (t.name == "Palm") existing.Add(t.position);
             var mine = new List<Vector3>();
             Vector3 village = island.TransformPoint(new Vector3(-1f, 0f, -29f));
+            Vector3 dockLocal = island.InverseTransformPoint(HomeDockShore(gen, island));
+            Vector3 dockDirLocal = island.InverseTransformDirection(HomeDockDir(island));
+            Vector2 lc = gen.LandCentreLocal;
             int beach = 0, near = 0;
             const int beachMax = 15, nearMax = 7;
             for (int attempt = 0; attempt < 4000 && (beach < beachMax || near < nearMax); attempt++)
@@ -1511,8 +1516,9 @@ namespace GodsRhythm.EditorTools
                 Vector3 lp;
                 if (wantBeach)
                 {
-                    float a = LandRange(0f, Mathf.PI * 2f), r = gen.radius * LandRange(0.8f, 1.22f);
-                    lp = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                    // Round the land's centre, across the band the (wobbly) beaches lie in.
+                    float a = LandRange(0f, Mathf.PI * 2f), r = gen.LandRadius * LandRange(0.68f, 1.2f);
+                    lp = new Vector3(lc.x + Mathf.Cos(a) * r, 0f, lc.y + Mathf.Sin(a) * r);
                 }
                 else
                 {
@@ -1526,7 +1532,10 @@ namespace GodsRhythm.EditorTools
                 lp.y = h;
                 if (Slope(gen, lp) > 0.35f) continue;
                 if (gen.PathDistance(new Vector2(lp.x, lp.z)) < gen.pathWidth * 0.5f + 1.4f) continue;
-                if (lp.x > 38f && Mathf.Abs(lp.z) < 12f) continue; // the dock and the sailing lane east
+                // The dock and the sailing lane out of the bay.
+                Vector3 fromDock = lp - dockLocal; fromDock.y = 0f;
+                float along = Vector3.Dot(fromDock, dockDirLocal);
+                if (along > -10f && (fromDock - dockDirLocal * along).magnitude < 12f) continue;
                 Vector3 p = island.TransformPoint(lp);
                 if (IsReserved(p, 1.5f)) continue;
                 if (LandInsideCliff(p, 2f)) continue;
@@ -1540,7 +1549,7 @@ namespace GodsRhythm.EditorTools
                 Vector3 leanDir;
                 if (wantBeach)
                 {
-                    Vector3 outward = new Vector3(lp.x, 0f, lp.z).normalized;
+                    Vector3 outward = new Vector3(lp.x - lc.x, 0f, lp.z - lc.y).normalized;
                     leanDir = Quaternion.Euler(0f, LandRange(-35f, 35f), 0f) * outward;
                 }
                 else leanDir = Quaternion.Euler(0f, LandRange(0f, 360f), 0f) * Vector3.forward;

@@ -33,7 +33,8 @@ namespace GodsRhythm.EditorTools
             public float DomeHeight;
         }
 
-        // Nothing inside +-55 degrees of east, so the sailing lane out of the dock stays open.
+        // Nothing inside +-55 degrees of east, so the sailing lanes stay open. Distances are the original layout's:
+        // BuildSeaStack spreads them by LayoutWorldSpread (2x) round the bigger home island.
         private static readonly SeaStackSpec[] SeaStacks =
         {
             new SeaStackSpec { Name = "Twin Needle", AngleDeg = 64f, Distance = 235f, Height = 62f, Radius = 11f, Lean = 0.06f, Palms = 1, Trees = 1 },
@@ -124,14 +125,15 @@ namespace GodsRhythm.EditorTools
         private static void BuildSeaStack(SeaStackSpec s, Vector3 islandCentre, Transform root, Material rockMat, Mats m, System.Random rng)
         {
             float a = s.AngleDeg * Mathf.Deg2Rad;
+            float dist = s.Distance * LayoutWorldSpread; // spread out with the bigger home island
             var group = new GameObject(s.Name).transform;
             group.SetParent(root, false);
-            group.position = islandCentre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * s.Distance;
+            group.position = islandCentre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * dist;
             group.rotation = Quaternion.Euler(0f, ScRange(rng, 0f, 360f), 0f);
             group.gameObject.isStatic = true;
 
             // Far scenery is past the shadow distance anyway; skip it in the shadow pass.
-            var shadows = s.Distance > 200f ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            var shadows = dist > 400f ? ShadowCastingMode.Off : ShadowCastingMode.On;
 
             var rockMesh = SaveMesh(SeaStackRockMesh(s, rng, out var top), "SeaStack");
             var rock = MeshObj("Rock", group, rockMesh, rockMat, Vector3.zero, Quaternion.identity, Vector3.one, outline: false, local: true);

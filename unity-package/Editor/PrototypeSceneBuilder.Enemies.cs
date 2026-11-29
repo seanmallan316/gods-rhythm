@@ -140,7 +140,7 @@ namespace GodsRhythm.EditorTools
             {
                 if (h == null) continue;
                 Transform t = h.transform;
-                if (t == groundRoot || (islandRoot != null && t == islandRoot) || h.GetComponent<IslandGenerator>() != null) continue;
+                if (t == groundRoot || (islandRoot != null && t == islandRoot) || IsIslandGround(h)) continue;
                 if (ignoreUnder != null && t.IsChildOf(ignoreUnder)) continue;
                 return 1000f + uneven;
             }

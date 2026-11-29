@@ -18,9 +18,10 @@ namespace GodsRhythm.Game
         public string title = "GOD'S RHYTHM";
         public string subtitle = "Every heart holds a song";
         [Tooltip("The flyover circles this point.")]
-        public Vector3 orbitCenter = new Vector3(0f, 6f, -4f);
-        public float orbitRadius = 72f;
-        public float orbitHeight = 24f;
+        public Vector3 orbitCenter = new Vector3(-1f, 6f, -26f); // the village (the island grew round it)
+        public float orbitRadius = 45f;
+        [Tooltip("Above the orbit centre: clears the village cliffs (~30 m) and the first hills.")]
+        public float orbitHeight = 34f;
         [Tooltip("Degrees per second.")]
         public float orbitSpeed = 4f;
         public float blendSeconds = 1.8f;

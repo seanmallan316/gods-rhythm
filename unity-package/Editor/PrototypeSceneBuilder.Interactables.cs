@@ -11,13 +11,13 @@ namespace GodsRhythm.EditorTools
 {
     // Interactables module: clay pots, barrels and crates to smash around the village and the dock;
     // two treasure chests on the home island (on top of the ledge course, and hidden behind the Song
-    // Tree); and Shrine Isle, a small second island ~170 m north-east with a beach, palms, a dock and a
+    // Tree); and Shrine Isle, a second island ~400 m north-east with a beach, palms, a dock and a
     // song-pillar shrine whose puzzle unseals a chest holding a Heart Container.
     public static partial class PrototypeSceneBuilder
     {
-        /// <summary>Shrine Isle: bearing 40 degrees (from +x towards +z), 170 m from the home island centre.
-        /// Over 100 m from every sea stack (nearest: Twin Needle at 64 degrees / 235 m).</summary>
-        private const float InteractablesIsleBearing = 40f, InteractablesIsleDistance = 170f;
+        /// <summary>Shrine Isle: bearing 40 degrees (from +x towards +z), 400 m from the home island origin
+        /// (Layout). ~190 m from the nearest sea stack (Twin Needle at 64 degrees / 470 m).</summary>
+        private const float InteractablesIsleBearing = LayoutShrineBearing, InteractablesIsleDistance = LayoutShrineDistance;
 
         private sealed class InteractablesKit
         {
@@ -181,8 +181,9 @@ namespace GodsRhythm.EditorTools
                 InteractablesBreakable(parent, kind, tall, Ground(gen, island, new Vector3(at.x, 0f, at.y)), m, kit);
 
             // Dock: a little stack of cargo on the sand just before the planks.
-            Vector3 shore = FindShore(gen, island, Vector3.right);
-            Vector3 islandLocalShore = island.InverseTransformPoint(shore);
+            Vector3 shore = HomeDockShore(gen, island);
+            // Offsets in the dock's frame: x seaward along the dock, y to its left.
+            Vector3 inland = island.InverseTransformDirection(-HomeDockDir(island));
             (Vector2 off, BreakableKind kind, bool tall)[] dock =
             {
                 (new Vector2(-3.6f, 1.7f), BreakableKind.Barrel, false),
@@ -191,9 +192,10 @@ namespace GodsRhythm.EditorTools
             };
             foreach (var (off, kind, tall) in dock)
             {
-                var lp = new Vector3(islandLocalShore.x + off.x, 0f, islandLocalShore.z + off.y);
+                var lp = island.InverseTransformPoint(shore + HomeDockOffset(island, off.x, 0f, off.y));
+                lp.y = 0f;
                 // Step inland until it stands on dry sand.
-                for (int t = 0; t < 8 && gen.HeightAt(lp.x, lp.z) < 0.25f; t++) lp.x -= 0.8f;
+                for (int t = 0; t < 8 && gen.HeightAt(lp.x, lp.z) < 0.25f; t++) lp += inland * 0.8f;
                 InteractablesBreakable(parent, kind, tall, Ground(gen, island, lp), m, kit);
             }
         }
@@ -464,11 +466,11 @@ namespace GodsRhythm.EditorTools
             isle.transform.position = centre;
             var gen2 = isle.AddComponent<IslandGenerator>();
             gen2.seed = 23;
-            gen2.radius = 24f;
-            gen2.peakHeight = 4.6f;
+            gen2.radius = LayoutShrineRadius;
+            gen2.peakHeight = 8f;
             gen2.beachHeight = 1.0f;
             gen2.terraces = 0;
-            gen2.resolution = 96;
+            gen2.resolution = 160; // ~1.1 m grid
             Vector3 shoreWorld = FindShore(gen2, isle.transform, toHome);
             Vector3 shoreLocal = shoreWorld - centre;
             Vector2 s2 = new Vector2(shoreLocal.x, shoreLocal.z);
@@ -492,8 +494,15 @@ namespace GodsRhythm.EditorTools
             {
                 var calm = new List<Transform>();
                 if (ocean.calmPoints != null) calm.AddRange(ocean.calmPoints);
+                // Radii line up with the points (0 = the ocean's default radius).
+                var radii = new List<float>();
+                if (ocean.calmRadii != null) radii.AddRange(ocean.calmRadii);
+                while (radii.Count < calm.Count) radii.Add(0f);
+                if (radii.Count > calm.Count) radii.RemoveRange(calm.Count, radii.Count - calm.Count);
                 calm.Add(isle.transform);
+                radii.Add(LayoutShrineCalmRadius);
                 ocean.calmPoints = calm.ToArray();
+                ocean.calmRadii = radii.ToArray();
                 EditorUtility.SetDirty(ocean);
             }
 
@@ -516,9 +525,10 @@ namespace GodsRhythm.EditorTools
             var nature = new GameObject("Shrine Isle Nature").transform;
             nature.gameObject.isStatic = true;
             float dockAngle = Mathf.Atan2(toHome.z, toHome.x);
-            for (int k = 0; k < 7; k++)
+            const int isPalms = 12; // round the (bigger) coast
+            for (int k = 0; k < isPalms; k++)
             {
-                float a = dockAngle + (35f + k * (290f / 6f) + RRange(-8f, 8f)) * Mathf.Deg2Rad;
+                float a = dockAngle + (35f + k * (290f / (isPalms - 1)) + RRange(-8f, 8f)) * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 float r = gen2.radius * 0.45f;
                 while (r < gen2.radius * 1.3f && gen2.HeightAt(dir.x * r, dir.z * r) > gen2.beachHeight * 0.55f) r += 0.3f;
@@ -529,11 +539,13 @@ namespace GodsRhythm.EditorTools
             }
 
             // ---- The shrine on the hilltop: a round stone platform.
+            // Highest ground under the platform (radius 5.5 m): two rings, so no hump pokes through its rim.
             float top = gen2.HeightAt(0f, 0f);
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 16; i++)
             {
-                float a = i / 8f * Mathf.PI * 2f;
-                top = Mathf.Max(top, gen2.HeightAt(Mathf.Cos(a) * 4.5f, Mathf.Sin(a) * 4.5f));
+                float a = i / 16f * Mathf.PI * 2f;
+                foreach (float rr in new[] { 3f, 5.8f })
+                    top = Mathf.Max(top, gen2.HeightAt(Mathf.Cos(a) * rr, Mathf.Sin(a) * rr));
             }
             top += 0.25f;
             Vector3 S = centre + Vector3.up * top;
@@ -619,7 +631,8 @@ namespace GodsRhythm.EditorTools
             var rocks = new B();
             var bush = new B();
             int placedRocks = 0, placedBushes = 0, attempts = 0;
-            while (attempts++ < 400 && (placedRocks < 9 || placedBushes < 10))
+            const int isRocks = 18, isBushes = 22; // sized for the 60 m isle
+            while (attempts++ < 900 && (placedRocks < isRocks || placedBushes < isBushes))
             {
                 float a = R01() * Mathf.PI * 2f, r = RRange(7.5f, gen2.radius * 0.8f);
                 var lp = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
@@ -627,14 +640,14 @@ namespace GodsRhythm.EditorTools
                 if (h < gen2.beachHeight - 0.2f || gen2.PathDistance(new Vector2(lp.x, lp.z)) < 2.2f) continue;
                 if (Vector3.Distance(lp, shoreLocal) < 5f) continue;
                 var at = new Vector3(lp.x, h, lp.z); // local to the isle (merged meshes sit at its origin)
-                if (placedRocks < 9 && R01() < 0.5f)
+                if (placedRocks < isRocks && R01() < 0.5f)
                 {
                     float s = RRange(0.45f, 1.1f);
                     rocks.Append(PM.Rock(RRange(0f, 100f), new Color(0.8f, 0.76f, 0.72f), new Color(0.47f, 0.44f, 0.47f)),
                         Matrix4x4.TRS(at - Vector3.up * 0.15f * s, Quaternion.Euler(0f, RRange(0f, 360f), 0f), Vector3.one * s), Color.white);
                     placedRocks++;
                 }
-                else if (placedBushes < 10)
+                else if (placedBushes < isBushes)
                 {
                     float s = RRange(0.55f, 0.9f);
                     bush.Append(PM.Blob(RRange(0f, 100f), Jitter(new Color(0.44f, 0.72f, 0.26f), 0.25f), new Color(0.1f, 0.32f, 0.22f)),

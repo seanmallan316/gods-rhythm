@@ -113,20 +113,23 @@ namespace GodsRhythm.EditorTools
         private static List<Flotsam.KeepOut> SeaKeepOuts(IslandGenerator gen, Transform island)
         {
             var list = new List<Flotsam.KeepOut>();
-            list.Add(new Flotsam.KeepOut(new Vector2(island.position.x, island.position.z), gen.radius + 40f));
+            // The home land: its centre and radius (the coast wobbles out to ~1.2 radii), plus 30 m of water.
+            Vector3 home = gen.LandCentreWorld;
+            list.Add(new Flotsam.KeepOut(new Vector2(home.x, home.z), gen.LandRadius * 1.2f + 30f));
 
             bool shrine = false;
             foreach (var g in Object.FindObjectsByType<IslandGenerator>(FindObjectsSortMode.None))
             {
                 if (g == null || g == gen) continue;
                 if (g.name == "Shrine Isle") shrine = true;
-                list.Add(new Flotsam.KeepOut(new Vector2(g.transform.position.x, g.transform.position.z), g.radius + 40f));
+                Vector3 gc = g.LandCentreWorld;
+                list.Add(new Flotsam.KeepOut(new Vector2(gc.x, gc.z), g.LandRadius + 40f));
             }
-            // Shrine Isle (Interactables module): bearing 40 degrees, 170 m, radius 24, in case it isn't built.
+            // Shrine Isle (Interactables module), from the Layout, in case it isn't built.
             if (!shrine)
             {
-                float a = 40f * Mathf.Deg2Rad;
-                list.Add(new Flotsam.KeepOut(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 170f, 24f + 40f));
+                float a = LayoutShrineBearing * Mathf.Deg2Rad;
+                list.Add(new Flotsam.KeepOut(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * LayoutShrineDistance, LayoutShrineRadius + 40f));
             }
 
             var scenery = GameObject.Find("Distant Scenery");
@@ -168,16 +171,17 @@ namespace GodsRhythm.EditorTools
             var go = new GameObject("Flotsam");
             go.transform.SetParent(root, false);
             var field = go.AddComponent<Flotsam>();
-            field.centre = new Vector2(island.position.x, island.position.z);
-            field.ringMin = gen.radius + 40f;
-            field.ringMax = 330f;
+            Vector3 home = gen.LandCentreWorld;
+            field.centre = new Vector2(home.x, home.z);
+            field.ringMin = gen.LandRadius * 1.2f + 30f;
+            field.ringMax = 700f;
             field.keepOut = keepOut.ToArray();
             field.minSpacing = 25f;
             field.debrisMeshes = kit.Debris;
             field.debrisMaterials = new[] { kit.Chip, kit.ChipDark, kit.Chip };
             field.debrisCount = 9;
 
-            const int count = 16;
+            const int count = 22; // a wider sea
             var placed = new List<Vector3>();
             for (int i = 0; i < count; i++)
             {
@@ -189,7 +193,7 @@ namespace GodsRhythm.EditorTools
                 {
                     float a = RRange(0f, Mathf.PI * 2f);
                     float r = Mathf.Sqrt(Mathf.Lerp(field.ringMin * field.ringMin, field.ringMax * field.ringMax, R01()));
-                    at = island.position + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                    at = home + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                     at.y = 0f;
                     if (!SeaOutside(keepOut, at)) continue;
                     ok = true;
@@ -285,14 +289,16 @@ namespace GodsRhythm.EditorTools
             // Three inside the area the island map covers; the fourth, farthest and richest, off the chart.
             var specs = new (string id, Vector2 xz, int shards, string flavour, bool grand)[]
             {
-                ("sunken-east-shoal", new Vector2(120f, -70f), 4, "A barnacled sea chest, lost overboard from some long-ago trading boat.", false),
-                ("sunken-north-reef", new Vector2(-90f, 100f), 4, "A chest wrapped in kelp. Its lock has rusted clean through.", false),
-                ("sunken-south-ledge", new Vector2(-60f, -108f), 5, "A little chest that settled on a sandy ledge, out of reach of the tide.", false),
-                ("sunken-far-deep", new Vector2(-200f, -260f), 12, "A captain's strongbox, far out where the deep water hums. Whoever lost it was carrying something precious.", true),
+                ("sunken-east-shoal", new Vector2(120f, -70f) * LayoutWorldSpread, 4, "A barnacled sea chest, lost overboard from some long-ago trading boat.", false),
+                ("sunken-north-reef", new Vector2(-90f, 100f) * LayoutWorldSpread, 4, "A chest wrapped in kelp. Its lock has rusted clean through.", false),
+                ("sunken-south-ledge", new Vector2(-60f, -108f) * LayoutWorldSpread, 5, "A little chest that settled on a sandy ledge, out of reach of the tide.", false),
+                ("sunken-far-deep", new Vector2(-200f, -260f) * LayoutWorldSpread, 12, "A captain's strongbox, far out where the deep water hums. Whoever lost it was carrying something precious.", true),
             };
             var parent = new GameObject("Sunken Treasure").transform;
             parent.SetParent(root, false);
-            Vector3 home = new Vector3(island.position.x, 0f, island.position.z);
+            // Nudged outward from the home land's centre.
+            Vector3 land = gen.LandCentreWorld;
+            Vector3 home = new Vector3(land.x, 0f, land.z);
             foreach (var s in specs)
             {
                 // Nudge outward until it is clear of every island and stack.

@@ -73,8 +73,13 @@ namespace GodsRhythm.Game
 
         [Header("The Tidecallers")]
         public Transform ship;
+        /// <summary>An NPC further than this from where the story needs them is placed there instead of walking (m).</summary>
+        private const float NpcTeleportDistance = 120f;
+
         public Transform shipMoor;
         public Transform shipStart;
+        [Tooltip("Where the ship sails to when it leaves (unset: ahead and to the east, as before).")]
+        public Transform shipDepart;
         public float shipArriveSeconds = 26f;
 
         [Header("Training")]
@@ -433,7 +438,7 @@ namespace GodsRhythm.Game
             if (_teodor != null && teodorTrainingSpot != null)
             {
                 Vector3 spot = GroundPoint(teodorTrainingSpot.position);
-                if (Vector3.Distance(_teodor.transform.position, spot) > 60f) _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y);
+                if (Vector3.Distance(_teodor.transform.position, spot) > NpcTeleportDistance) _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y);
                 else _teodor.WalkTo(spot, 3.2f, () => _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y));
             }
             RefreshLines();
@@ -486,7 +491,7 @@ namespace GodsRhythm.Game
                 Vector3 off = _teodor.transform.position - spot; off.y = 0f;
                 if (off.magnitude > 1.5f)
                 {
-                    if (off.magnitude > 40f || near) _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y);
+                    if (off.magnitude > NpcTeleportDistance || near) _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y);
                     else _teodor.WalkTo(spot, 3.2f, () => _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y));
                 }
             }
@@ -1040,7 +1045,9 @@ namespace GodsRhythm.Game
             HUD.ShowMessage("The Merry Refrain sets sail for the Hush Fortress...", 5f);
             VoiceLines.Narrate("The Merry Refrain sets sail for the Hush Fortress...");
             Vector3 from = ship != null ? ship.position : Vector3.zero;
-            Vector3 to = ship != null ? from + ship.forward * 50f + Vector3.right * 70f : Vector3.zero;
+            Vector3 to = ship == null ? Vector3.zero
+                : shipDepart != null ? new Vector3(shipDepart.position.x, from.y, shipDepart.position.z)
+                : from + ship.forward * 50f + Vector3.right * 70f;
             float t = 0f;
             while (t < 9f)
             {
@@ -1110,7 +1117,7 @@ namespace GodsRhythm.Game
         {
             if (_pip == null || lookoutTower == null) return;
             Vector3 foot = LadderFoot();
-            if (Vector3.Distance(_pip.transform.position, foot) > 70f) { PlacePipOnTower(); return; }
+            if (Vector3.Distance(_pip.transform.position, foot) > NpcTeleportDistance) { PlacePipOnTower(); return; }
             _pip.WalkTo(foot, 4.2f, () =>
             {
                 GameFX.Dust(_pip.transform.position, 4, 0.25f, 0.6f);

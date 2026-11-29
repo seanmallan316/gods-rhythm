@@ -18,6 +18,8 @@ namespace GodsRhythm.Game
         public string zoneId = "home-island";
         [Range(0f, 1f)] public float startingSong = 0.25f;
         public float radius = 70f;
+        [Tooltip("Centre of the zone, local to this transform (an island's land can be centred off its origin).")]
+        public Vector3 centreOffset = Vector3.zero;
         [Tooltip("Higher priority zones win where they overlap (dungeons inside islands).")]
         public int priority = 0;
 
@@ -39,7 +41,7 @@ namespace GodsRhythm.Game
 
         public bool Contains(Vector3 p)
         {
-            Vector3 d = p - transform.position;
+            Vector3 d = p - transform.TransformPoint(centreOffset);
             d.y = 0f;
             return d.sqrMagnitude <= radius * radius;
         }
@@ -72,7 +74,7 @@ namespace GodsRhythm.Game
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(1f, 0.8f, 0.3f, 0.5f);
-            Gizmos.DrawWireSphere(transform.position, radius);
+            Gizmos.DrawWireSphere(transform.TransformPoint(centreOffset), radius);
         }
     }
 }

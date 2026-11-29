@@ -35,7 +35,7 @@ namespace GodsRhythm.EditorTools
         static partial void BuildSilentOrgan(IslandGenerator gen, Transform island, Mats m, GameObject systems);
 
         private const float SilentOrganBearingDeg = 330f;
-        private const float SilentOrganDistance = 490f;
+        private const float SilentOrganDistance = LayoutOrganDistance; // 980 m from the home island's origin
         private const float SilentOrganFloorY = 16f;
         private const float SilentOrganPlinthR = 50f;
         private const float SilentOrganCaseTop = 40f;

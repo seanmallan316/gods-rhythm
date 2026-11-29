@@ -1360,13 +1360,15 @@ namespace GodsRhythm.EditorTools
         private static void SnowHomeSign(IslandGenerator gen, Transform island, Mats m, SnowKit kit)
         {
             if (gen == null || island == null) return;
-            Vector3 shore = FindShore(gen, island, Vector3.right);
-            Vector3 l = island.InverseTransformPoint(shore);
-            float lx = l.x - 4.5f, lz = l.z + 4f;
+            // Beside the landward end of the dock (4.5 m inland, 4 m to its left), stepping inland onto dry ground.
+            Vector3 shore = HomeDockShore(gen, island);
+            Vector3 l = island.InverseTransformPoint(shore + HomeDockOffset(island, -4.5f, 0f, 4f));
+            Vector3 inland = island.InverseTransformDirection(-HomeDockDir(island));
+            float lx = l.x, lz = l.z;
             Vector3 g = Ground(gen, island, new Vector3(lx, 0f, lz));
             for (int k = 0; k < 16 && g.y < island.position.y + 0.45f; k++)
             {
-                lx -= 0.6f;
+                lx += inland.x * 0.6f; lz += inland.z * 0.6f;
                 g = Ground(gen, island, new Vector3(lx, 0f, lz));
             }
             var dockGo = GameObject.Find("Dock");

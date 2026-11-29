@@ -98,7 +98,8 @@ namespace GodsRhythm.Game
             coastOut = new Vector2[n];
             coastSlope = new float[n];
             var tr = island.transform;
-            float R = island.radius;
+            float R = island.LandRadius;
+            Vector2 lc = island.LandCentreLocal; // rays go out from the land's centre (the origin on a classic island)
             for (int i = 0; i < n; i++)
             {
                 float a = i / (float)n * Mathf.PI * 2f;
@@ -107,22 +108,22 @@ namespace GodsRhythm.Game
                 // never count as the coast), then refine.
                 float r = R * 1.6f;
                 float step = 0.5f;
-                while (r > 0.5f && island.HeightAt(cx * r, cz * r) < 0f) r -= step;
+                while (r > 0.5f && island.HeightAt(lc.x + cx * r, lc.y + cz * r) < 0f) r -= step;
                 float lo = r, hi = r + step; // lo above water, hi below
                 for (int k = 0; k < 10; k++)
                 {
                     float mid = (lo + hi) * 0.5f;
-                    if (island.HeightAt(cx * mid, cz * mid) >= 0f) lo = mid; else hi = mid;
+                    if (island.HeightAt(lc.x + cx * mid, lc.y + cz * mid) >= 0f) lo = mid; else hi = mid;
                 }
                 float rc = (lo + hi) * 0.5f;
-                Vector3 w = tr.TransformPoint(new Vector3(cx * rc, 0f, cz * rc));
+                Vector3 w = tr.TransformPoint(new Vector3(lc.x + cx * rc, 0f, lc.y + cz * rc));
                 coast[i] = new Vector2(w.x, w.z);
                 // Beach slope across the waterline (m of rise per m inland).
-                float rise = island.HeightAt(cx * (rc - 1.5f), cz * (rc - 1.5f)) - island.HeightAt(cx * (rc + 1.5f), cz * (rc + 1.5f));
+                float rise = island.HeightAt(lc.x + cx * (rc - 1.5f), lc.y + cz * (rc - 1.5f)) - island.HeightAt(lc.x + cx * (rc + 1.5f), lc.y + cz * (rc + 1.5f));
                 coastSlope[i] = Mathf.Clamp(rise / 3f, 0.05f, 3f);
             }
             // Outward = perpendicular to the coast tangent (handles the wobbly coastline), facing out.
-            Vector3 centre = island.transform.position;
+            Vector3 centre = island.LandCentreWorld;
             for (int i = 0; i < n; i++)
             {
                 Vector2 t = coast[(i + 1) % n] - coast[(i - 1 + n) % n];

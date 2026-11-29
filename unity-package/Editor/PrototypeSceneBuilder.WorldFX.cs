@@ -88,7 +88,7 @@ namespace GodsRhythm.EditorTools
             int patches = 0, attempts = 0, clumps = 0;
             while (patches < 24 && attempts++ < 4000)
             {
-                float a = R01() * Mathf.PI * 2f, r = Mathf.Sqrt(R01()) * gen.radius * 0.95f;
+                float a = R01() * Mathf.PI * 2f, r = Mathf.Sqrt(R01()) * CoreR(gen) * 0.95f; // the old island
                 var lp = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                 if (!GoodGrassSpot(gen, island, lp, village, 1.5f, out Vector3 centre)) continue;
                 bool crowded = false;

@@ -173,22 +173,29 @@ namespace GodsRhythm.EditorTools
 
         private static void LifeWaterfall(IslandGenerator gen, Transform island, Mats m, Material foamMat, Transform root)
         {
-            // Find a stretch of north-west coast: walk out until the seabed is a metre or so deep.
+            // Find a stretch of coast, north-west first: walk out from the land's centre until the seabed is a
+            // metre or so deep. The lip is a fixed 5.2 m, so the ground just inland must be 2-6 m high (not a
+            // highland it would be buried in, nor a flat beach it would tower over).
             Vector3 dir = Vector3.zero, landing = Vector3.zero;
             bool found = false;
-            float[] tryAngles = { 0f, 12f, -12f, 24f, -24f, 36f, -36f };
+            Vector2 lc2 = gen.LandCentreLocal;
+            var lc = new Vector3(lc2.x, 0f, lc2.y);
+            var tryAngles = new List<float> { 0f };
+            for (float da = 12f; da <= 180f; da += 12f) { tryAngles.Add(da); tryAngles.Add(-da); }
             foreach (float da in tryAngles)
             {
                 var d = Quaternion.Euler(0f, da, 0f) * new Vector3(-1f, 0f, 1f).normalized;
                 float shore = -1f, deep = -1f;
-                for (float r = 15f; r < gen.radius * 1.6f; r += 0.5f)
+                for (float r = 15f; r < gen.LandRadius * 1.6f; r += 0.5f)
                 {
-                    float h = gen.HeightAt(d.x * r, d.z * r);
+                    float h = gen.HeightAt(lc.x + d.x * r, lc.z + d.z * r);
                     if (shore < 0f && h < -0.2f) shore = r;
                     if (h < -1.3f) { deep = r; break; }
                 }
                 if (shore < 0f || deep < 0f) continue;
-                var candidate = new Vector3(d.x * deep, 0f, d.z * deep);
+                float inland = gen.HeightAt(lc.x + d.x * (shore - 7f), lc.z + d.z * (shore - 7f));
+                if (inland < 2f || inland > 6f) continue;
+                var candidate = lc + new Vector3(d.x * deep, 0f, d.z * deep);
                 if (IsReserved(island.TransformPoint(candidate), 3f)) continue;
                 dir = d; landing = candidate; found = true;
                 break;
@@ -196,7 +203,7 @@ namespace GodsRhythm.EditorTools
             if (!found)
             {
                 dir = new Vector3(-1f, 0f, 1f).normalized;
-                landing = dir * gen.radius * 1.15f;
+                landing = lc + dir * gen.LandRadius * 1.15f;
             }
 
             const float throwDist = 1.4f, fallWidth = 1.6f, lipHeight = 5.2f;
