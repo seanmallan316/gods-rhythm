@@ -235,7 +235,7 @@ namespace GodsRhythm.Game
             GUI.color = c0;
 
             // Hint line.
-            string hint = GameInput.LastUsedGamepad ? "D-pad / stick  choose        A  select        B  back" : "Arrows / mouse  choose        Enter  select        Esc  back";
+            string hint = GameInput.LastUsedGamepad ? $"D-pad / stick  choose        {GameInput.MenuConfirmKey}  select        {GameInput.MenuBackKey}  back" : "Arrows / mouse  choose        Enter  select        Esc  back";
             Shadowed(new Rect(0, Screen.height - 54f * s, Screen.width, 30f * s), hint, _promptStyle, new Color(1f, 1f, 1f, 0.6f * ma), 2f * s);
         }
 

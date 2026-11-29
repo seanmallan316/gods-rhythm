@@ -750,7 +750,7 @@ namespace GodsRhythm.Game
             // Footer.
             _legend.fontSize = Mathf.Max(10, Mathf.RoundToInt(22f * s));
             _legend.normal.textColor = new Color(1f, 0.96f, 0.86f, 0.9f * ease);
-            string close = GameInput.LastUsedGamepad ? "View / B  close" : "M / Esc  close";
+            string close = GameInput.LastUsedGamepad ? $"{GameInput.PadView} / {GameInput.MenuBackKey}  close" : "M / Esc  close";
             GUI.Label(new Rect(0, sheet.yMax + 18f * s, Screen.width, 30f * s), close + "        Undiscovered places appear as you explore", _legend);
         }
 

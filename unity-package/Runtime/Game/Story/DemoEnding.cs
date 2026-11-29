@@ -434,7 +434,7 @@ namespace GodsRhythm.Game
             if (_cardT > 2.5f && !_closing)
             {
                 float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 3f);
-                string key = GameInput.LastUsedGamepad ? "A" : "E";
+                string key = GameInput.LastUsedGamepad ? GameInput.PadSouth : "E";
                 MenuWidgets.Shadow(new Rect(panel.x, panel.yMax - 66f * s, panel.width, 40f * s), $"Press {key} to keep exploring", _hintStyle, new Color(1f, 1f, 1f, pulse * a), 2f * s);
             }
         }

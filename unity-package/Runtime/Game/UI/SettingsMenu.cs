@@ -250,8 +250,10 @@ namespace GodsRhythm.Game
                 _down |= pad.dpad.down.wasPressedThisFrame;
                 _left |= pad.dpad.left.wasPressedThisFrame;
                 _right |= pad.dpad.right.wasPressedThisFrame;
-                _confirm |= pad.buttonSouth.wasPressedThisFrame;
-                _back |= pad.buttonEast.wasPressedThisFrame;
+                // Nintendo pads confirm with A (right) and go back with B (bottom); the others the other way.
+                bool nintendo = GameInput.Style == GameInput.PadStyle.Nintendo;
+                _confirm |= (nintendo ? pad.buttonEast : pad.buttonSouth).wasPressedThisFrame;
+                _back |= (nintendo ? pad.buttonSouth : pad.buttonEast).wasPressedThisFrame;
                 Stick(pad.leftStick.ReadValue());
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER

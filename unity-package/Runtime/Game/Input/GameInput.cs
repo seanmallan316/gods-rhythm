@@ -21,6 +21,7 @@ namespace GodsRhythm.Game
         public bool BoatHopPressed;
         public bool HelpPressed;
         public bool PausePressed;
+        public bool StowPressed;      // put the staff away on his back / take it out again (R / d-pad down)
         public bool UsingGamepad;
     }
 
@@ -60,14 +61,55 @@ namespace GodsRhythm.Game
         /// </summary>
         public static bool LastUsedGamepad { get; private set; }
 
+        /// <summary>Which face-button lettering the connected pad uses. The game binds buttons by position
+        /// (bottom = jump, right = roll, left = attack, top = talk), so only the names on screen change.</summary>
+        public enum PadStyle { Xbox, Nintendo, PlayStation }
+
+        /// <summary>The lettering of the gamepad in use: Switch Pro (and the many Bluetooth pads that report
+        /// as one) -> Nintendo; DualShock / DualSense -> PlayStation; anything else (XInput) -> Xbox.</summary>
+        public static PadStyle Style
+        {
+            get
+            {
+#if GR_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+                var pad = Gamepad.current;
+                if (pad is UnityEngine.InputSystem.Switch.SwitchProControllerHID) return PadStyle.Nintendo;
+                if (pad is UnityEngine.InputSystem.DualShock.DualShockGamepad) return PadStyle.PlayStation;
+                if (pad != null)
+                {
+                    string n = (pad.description.product + " " + pad.description.manufacturer).ToLowerInvariant();
+                    if (n.Contains("pro controller") || n.Contains("nintendo") || n.Contains("switch")) return PadStyle.Nintendo;
+                    if (n.Contains("dualshock") || n.Contains("dualsense") || n.Contains("wireless controller")) return PadStyle.PlayStation;
+                }
+#endif
+                return PadStyle.Xbox;
+            }
+        }
+
+        // Face buttons by position, named the way the pad in hand prints them.
+        public static string PadSouth => Style == PadStyle.Nintendo ? "B" : Style == PadStyle.PlayStation ? "Cross" : "A";
+        public static string PadEast => Style == PadStyle.Nintendo ? "A" : Style == PadStyle.PlayStation ? "Circle" : "B";
+        public static string PadWest => Style == PadStyle.Nintendo ? "Y" : Style == PadStyle.PlayStation ? "Square" : "X";
+        public static string PadNorth => Style == PadStyle.Nintendo ? "X" : Style == PadStyle.PlayStation ? "Triangle" : "Y";
+        public static string PadLeftBumper => Style == PadStyle.Nintendo ? "L" : Style == PadStyle.PlayStation ? "L1" : "LB";
+        public static string PadLeftTrigger => Style == PadStyle.Nintendo ? "ZL" : Style == PadStyle.PlayStation ? "L2" : "LT";
+        public static string PadRightTrigger => Style == PadStyle.Nintendo ? "ZR" : Style == PadStyle.PlayStation ? "R2" : "RT";
+        public static string PadRightBumper => Style == PadStyle.Nintendo ? "R" : Style == PadStyle.PlayStation ? "R1" : "RB";
+        public static string PadView => Style == PadStyle.Nintendo ? "-" : Style == PadStyle.PlayStation ? "Share" : "View";
+
         // Button names for on-screen prompts, following the device last used.
-        public static string InteractKey => LastUsedGamepad ? "Y" : "E";
-        public static string AttackKey => LastUsedGamepad ? "X" : "Click";
-        public static string JumpKey => LastUsedGamepad ? "A" : "Space";
-        public static string SailKey => LastUsedGamepad ? "A" : "Space";
-        public static string HopKey => LastUsedGamepad ? "B" : "Shift";
-        public static string HelixKey => LastUsedGamepad ? "LB" : "Q";
-        public static string LockOnKey => LastUsedGamepad ? "LT" : "Right mouse";
+        public static string InteractKey => LastUsedGamepad ? PadNorth : "E";
+        public static string AttackKey => LastUsedGamepad ? PadWest : "Click";
+        public static string JumpKey => LastUsedGamepad ? PadSouth : "Space";
+        public static string SailKey => LastUsedGamepad ? PadSouth : "Space";
+        public static string HopKey => LastUsedGamepad ? PadEast : "Shift";
+        public static string HelixKey => LastUsedGamepad ? PadLeftBumper : "Q";
+        public static string LockOnKey => LastUsedGamepad ? PadLeftTrigger : "Right mouse";
+        public static string DiveKey => LastUsedGamepad ? PadEast : "Shift";
+        public static string StowKey => LastUsedGamepad ? "D-pad down" : "R";
+        /// <summary>Menu confirm / back on the pad (Nintendo: A / B on the right / bottom; others bottom / right).</summary>
+        public static string MenuConfirmKey => Style == PadStyle.Nintendo ? "A" : PadSouth;
+        public static string MenuBackKey => Style == PadStyle.Nintendo ? "B" : PadEast;
 
         public static void LockCursor(bool locked)
         {
@@ -108,6 +150,7 @@ namespace GodsRhythm.Game
                 f.BoatHopPressed = kb.leftShiftKey.wasPressedThisFrame;
                 f.HelpPressed = kb.f1Key.wasPressedThisFrame;
                 f.PausePressed = kb.escapeKey.wasPressedThisFrame;
+                f.StowPressed = kb.rKey.wasPressedThisFrame;
                 f.NoteA = kb.digit1Key.wasPressedThisFrame || kb.jKey.wasPressedThisFrame;
                 f.NoteT = kb.digit2Key.wasPressedThisFrame || kb.kKey.wasPressedThisFrame;
                 f.NoteC = kb.digit3Key.wasPressedThisFrame || kb.lKey.wasPressedThisFrame;
@@ -156,6 +199,7 @@ namespace GodsRhythm.Game
                 f.LockOnHeld |= pad.leftTrigger.ReadValue() > 0.4f;
                 f.HelpPressed |= pad.selectButton.wasPressedThisFrame;
                 f.PausePressed |= pad.startButton.wasPressedThisFrame;
+                f.StowPressed |= pad.dpad.down.wasPressedThisFrame;
             }
             f.Move = move;
             f.HelixHeld = helix;
@@ -197,6 +241,7 @@ namespace GodsRhythm.Game
             f.SailTogglePressed = Input.GetKeyDown(KeyCode.Space);
             f.BoatHopPressed = Input.GetKeyDown(KeyCode.LeftShift);
             f.HelpPressed = Input.GetKeyDown(KeyCode.F1);
+            f.StowPressed = Input.GetKeyDown(KeyCode.R);
             f.PausePressed = Input.GetKeyDown(KeyCode.Escape);
             if (CursorLocked)
                 f.Look = new Vector2(Input.GetAxisRaw("Mouse X"), (InvertY ? 1f : -1f) * Input.GetAxisRaw("Mouse Y")) * (MouseSensitivity * 20f);

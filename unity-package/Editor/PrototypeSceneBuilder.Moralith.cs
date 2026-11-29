@@ -270,8 +270,8 @@ namespace GodsRhythm.EditorTools
             Mats.SetColor(k.Pupil, "_SpecColor", new Color(0.8f, 1f, 1f));
             Mats.SetFloat(k.Pupil, "_SpecSize", 0.05f);
 
-            k.Eye = CreatureGlowMaterial("MoralithEyeGlow", new Color(0.3f, 0.92f, 1f), 3f, 0.12f, 1.4f);
-            k.Halo = CreatureGlowMaterial("MoralithEyeHalo", new Color(0.12f, 0.55f, 0.85f), 0.8f, 0.18f, 1.1f);
+            k.Eye = CreatureGlowMaterial("MoralithEyeGlow", new Color(0.3f, 0.92f, 1f), 1.6f, 0.12f, 1.4f);
+            k.Halo = CreatureGlowMaterial("MoralithEyeHalo", new Color(0.12f, 0.55f, 0.85f), 0.3f, 0.18f, 1.1f);
             Mats.SetFloat(k.Halo, "_FresnelStrength", 0f);
             k.Foam = MoralithAlphaMaterial("MoralithFoam", 3012);
             return k;
@@ -800,7 +800,8 @@ namespace GodsRhythm.EditorTools
                 eyes.Add(eye.GetComponent<Renderer>());
 
                 var hb = new B();
-                MoralithEllipsoid(hb, Vector3.zero, f * 0.5f, u * 0.34f, n * 0.22f, Color.white, 14, 8);
+                // Kept just a little larger than the eye: a big halo plus bloom read as one huge glowing eye.
+                MoralithEllipsoid(hb, Vector3.zero, f * 0.34f, u * 0.22f, n * 0.16f, Color.white, 14, 8);
                 var halo = MeshObj("Eye Halo " + nm, head, MoralithSave(ctx, hb, "MoralithEyeHalo"), kit.Halo, p + n * 0.02f, Quaternion.identity, Vector3.one, isStatic: false);
                 CreatureNoShadow(halo);
                 halos.Add(halo);

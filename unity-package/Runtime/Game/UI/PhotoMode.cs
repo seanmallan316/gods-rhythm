@@ -527,7 +527,10 @@ namespace GodsRhythm.Game
                 $"Filter   <b>{FilterNames[(int)_filter]}</b>\n" +
                 $"Frame   <b>{(_frame ? "On" : "Off")}</b>";
             string help = pad
-                ? "Sticks  move / look     RT / LT  up / down\nLB / RB  roll     D-pad  FOV, exposure\nY  depth of field     X  filter     View  frame\nA  take photo     B  leave"
+                ? $"Sticks  move / look     {GameInput.PadRightTrigger} / {GameInput.PadLeftTrigger}  up / down\n" +
+                  $"{GameInput.PadLeftBumper} / {GameInput.PadRightBumper}  roll     D-pad  FOV, exposure\n" +
+                  $"{GameInput.PadNorth}  depth of field     {GameInput.PadWest}  filter     {GameInput.PadView}  frame\n" +
+                  $"{GameInput.PadSouth}  take photo     {GameInput.PadEast}  leave"
                 : "WASD  move     E / Q  up / down     Shift  fast\nMouse  look     Z / C  roll     Wheel  FOV\n[ / ]  exposure     F  depth of field     G  filter\nV  frame     H  hide panel     R  reset\nEnter / Space  take photo     P / Esc  leave";
 
             float ts = GameSettings.TextScale;

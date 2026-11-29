@@ -354,7 +354,7 @@ namespace GodsRhythm.Game
             GameAudio.Play(GameAudio.Sfx.SongLearned, Vector3.zero);
             var pc = PlayerController.Instance;
             if (pc != null) GameFX.Ring(pc.transform.position, new Color(0.45f, 0.95f, 1f), 5f, 56, 0.3f);
-            string dive = GameInput.LastUsedGamepad ? "B" : "Shift";
+            string dive = GameInput.DiveKey;
             HUD.ShowMessage($"You received the Breath of the Deep!\nIn the Moralith's waters, swim and hold {dive} to dive.", 5f);
         }
 
@@ -444,7 +444,7 @@ namespace GodsRhythm.Game
             if (!_diveHinted)
             {
                 _diveHinted = true;
-                string dive = GameInput.LastUsedGamepad ? "B" : "Shift";
+                string dive = GameInput.DiveKey;
                 string up = GameInput.JumpKey;
                 HUD.ShowMessage($"The Breath of the Deep stirs. Hold {dive} to dive, {up} to rise.", 4f);
             }
@@ -496,8 +496,16 @@ namespace GodsRhythm.Game
             float sea = SeaAt(pos);
 
             _strokeT += dt;
-            float stroke = 0.5f + 0.5f * Mathf.Cos(_strokeT * Mathf.PI * 2f / 0.8f);
-            float pulse = Mathf.Lerp(0.6f, 1f, stroke);
+            // Each push follows the animation: under water the breaststroke surges on the arm pull and again on
+            // the kick, then glides; the surface crawl pulls steadily.
+            float pulse = 0.95f;
+            if (_mode == Mode.Under && _pv != null)
+            {
+                float p = _pv.SwimPhase;
+                float pull = Mathf.Exp(-Mathf.Pow((p - 0.5f) / 0.1f, 2f));
+                float kick = Mathf.Exp(-Mathf.Pow((p - 0.88f) / 0.07f, 2f));
+                pulse = Mathf.Lerp(1f, 0.62f + 0.5f * Mathf.Max(pull, kick * 1.1f), _pv.SwimStroking);
+            }
 
             if (_mode == Mode.Surface)
             {
@@ -646,21 +654,24 @@ namespace GodsRhythm.Game
                 float want = Mathf.Atan2(hv.x, hv.z) * Mathf.Rad2Deg;
                 _heading = Mathf.MoveTowardsAngle(_heading, want, 300f * dt);
             }
-            // PlayerVisual's swim pose already leans the body 55 degrees forward: diving tips the nose down,
-            // rising tips it up, and treading water (idle under the surface) brings her nearly upright.
+            // PlayerVisual lies Asa flat for the strokes (and nearly upright to hover): here diving tips his
+            // head down and rising tips it up, turning about his waist.
             float tilt = 0f;
             if (_mode == Mode.Under)
             {
                 float total = _vel.magnitude;
-                if (total > 0.6f) tilt = Mathf.Clamp(-Mathf.Atan2(_vel.y, Mathf.Max(hs, 0.01f)) * Mathf.Rad2Deg * 0.7f, -45f, 45f);
-                else tilt = -38f;
+                if (total > 0.6f) tilt = Mathf.Clamp(-Mathf.Atan2(_vel.y, Mathf.Max(hs, 0.01f)) * Mathf.Rad2Deg * 0.85f, -60f, 60f);
+                // Straight up or down with no forward speed: the hover pose (about upright) leans into it a little.
+                if (hs < 0.5f && Mathf.Abs(_vel.y) > 0.6f) tilt = _vel.y > 0f ? -10f : 25f;
             }
             _visualTilt = Mathf.Lerp(_visualTilt, tilt, 1f - Mathf.Exp(-5f * dt));
             if (pc.visual != null)
             {
-                pc.visual.localPosition = Vector3.zero;
                 var rot = Quaternion.Euler(_visualTilt, _heading, 0f);
                 pc.visual.rotation = Quaternion.Slerp(pc.visual.rotation, rot, 1f - Mathf.Exp(-12f * dt));
+                Quaternion local = Quaternion.Inverse(pc.transform.rotation) * pc.visual.rotation;
+                Vector3 waist = new Vector3(0f, 0.6f, 0f);
+                pc.visual.localPosition = waist - local * waist;
             }
             if (_pv != null) _pv.SetMotion(Mathf.Clamp01(_vel.magnitude / Mathf.Max(0.1f, swimSpeed)), MoveState.Swimming, dt);
         }

@@ -66,6 +66,26 @@ namespace GodsRhythm.Game
         private readonly Vector3[] _groupPivot = new Vector3[4];
         private readonly Quaternion[] _groupRot = new Quaternion[4];
         private float _stride, _air, _swim, _tuck, _swordArm;
+        // Swim cycle: one full stroke per unit of _swimPhase. _swimMove blends treading water (0) and stroking
+        // (1); _under blends the surface strokes (crawl / tread) and the underwater ones (breaststroke / hover).
+        private float _swimPhase, _swimMove, _under;
+        private static readonly Vector3 SwimPivot = new Vector3(0f, 0.6f, 0f);
+        /// <summary>Where in the current swim stroke Asa is (0..1), for syncing the push of each stroke.</summary>
+        public float SwimPhase => Mathf.Repeat(_swimPhase, 1f);
+        /// <summary>0 = treading water / hovering, 1 = swimming strokes.</summary>
+        public float SwimStroking => _swimMove;
+
+        private void UpdateSwimCycle(float s01, float dt)
+        {
+            bool under = UnderwaterZone.Submerged;
+            _under = Mathf.Lerp(_under, under ? 1f : 0f, Smooth(4f, dt));
+            _swimMove = Mathf.Lerp(_swimMove, s01 > 0.15f ? Mathf.Clamp01(0.35f + s01) : 0f, Smooth(4.5f, dt));
+            // Strokes per second: crawl ~0.72, breaststroke ~0.85, treading water ~0.6 (a touch quicker when fast).
+            float stroke = Mathf.Lerp(0.72f, 0.85f, _under) * Mathf.Lerp(0.85f, 1.1f, s01);
+            float tread = Mathf.Lerp(0.6f, 0.45f, _under);
+            _swimPhase += dt * Mathf.Lerp(tread, stroke, _swimMove);
+            if (_swimPhase > 1000f) _swimPhase -= 1000f;
+        }
         // Head parts tilt together around the neck.
         private Transform[] _headParts;
         private Vector3[] _headPos;
@@ -544,11 +564,24 @@ namespace GodsRhythm.Game
                 lean = 12f * s01 + Mathf.Clamp(_accel * 3f, -7f, 9f);
             }
             else if (state == MoveState.Air) lean = 6f * s01;
+            float swimRoll = 0f;
             if (state == MoveState.Swimming)
             {
-                _bobPhase += dt * 4f;
-                bob = Mathf.Sin(_bobPhase) * 0.05f - 0.35f;
-                lean = 55f;
+                UpdateSwimCycle(s01, dt);
+                float tau = Mathf.PI * 2f;
+                float ph = _swimPhase * tau;
+                float crawl = _swimMove * (1f - _under);
+                // Surface: flat on the water for the crawl, upright with shoulders just under to tread water.
+                // Under water: flat out for the breaststroke, nearly upright to hover.
+                float surfLean = Mathf.Lerp(10f, 74f, _swimMove);
+                float underLean = Mathf.Lerp(12f, 84f, _swimMove);
+                lean = Mathf.Lerp(surfLean, underLean, _under);
+                // Heights are for the waist pivot (the sea sits ~1.05 m above Asa's feet while he floats).
+                float surfBob = Mathf.Lerp(0.2f + Mathf.Sin(ph) * 0.035f, 0.4f + Mathf.Sin(ph * 2f) * 0.02f, _swimMove);
+                float underBob = Mathf.Sin(ph) * 0.03f * (1f - _swimMove);
+                bob = Mathf.Lerp(surfBob, underBob, _under);
+                // The crawl rolls the body toward the pulling arm (left shoulder lifts while the left arm recovers).
+                swimRoll = -Mathf.Sin(ph) * 22f * crawl;
             }
 
             // Bank into turns (turning right tips the top of the body to the right).
@@ -558,6 +591,7 @@ namespace GodsRhythm.Game
             _bank = Mathf.Lerp(_bank, bankTarget, Smooth(12f, dt));
 
             Quaternion rot = Quaternion.Euler(lean, 0f, _bank);
+            if (swimRoll != 0f) rot *= Quaternion.AngleAxis(swimRoll, Vector3.up); // roll about his own long axis
             if (_rollTimer > 0f)
             {
                 _rollTimer -= dt;
@@ -571,7 +605,9 @@ namespace GodsRhythm.Game
             if (state == MoveState.Stunned) rot = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 18f) * 8f);
 
             _body.localRotation = Quaternion.Slerp(_body.localRotation, rot, _rollTimer > 0f ? 1f : 1f - Mathf.Exp(-14f * dt));
-            _body.localPosition = new Vector3(0f, bob, 0f);
+            // Swimming turns him about the waist (not the feet), so he lies in the water instead of swinging out.
+            Vector3 waist = SwimPivot * _swim;
+            _body.localPosition = waist - _body.localRotation * waist + new Vector3(0f, bob, 0f);
 
             AnimateLimbs(state, s01, vy, dt);
             UpdateLook(state, s01, dt);
@@ -619,17 +655,16 @@ namespace GodsRhythm.Game
             _swordArm = Mathf.Lerp(_swordArm, swordSwing ? 1f : 0f, Smooth(25f, dt));
 
             float c = Mathf.Cos(_bobPhase);        // +1 / -1 at each footfall (legs at full spread)
-            float kick = Mathf.Sin(_bobPhase * 2f); // fast flutter for swimming legs
             float falling = Mathf.Clamp01(-vy / 8f);
 
             // Swing angles: positive X rotation sends the hand / foot backwards.
-            float legL = -c * 38f * _stride - 30f * _air + kick * 20f * _swim - 55f * _tuck;
-            float legR = c * 38f * _stride + 22f * _air - kick * 20f * _swim - 55f * _tuck;
-            float armL = c * 48f * _stride - 25f * _air + c * 80f * _swim - 40f * _tuck;
-            float armR = -c * 48f * _stride - 15f * _air - c * 80f * _swim - 40f * _tuck;
+            float legL = -c * 38f * _stride - 30f * _air - 55f * _tuck;
+            float legR = c * 38f * _stride + 22f * _air - 55f * _tuck;
+            float armL = c * 48f * _stride - 25f * _air - 40f * _tuck;
+            float armR = -c * 48f * _stride - 15f * _air - 40f * _tuck;
             // Outward flare (degrees, mirrored per side): arms lift out in the air, more when dropping.
-            float armFlare = 8f * _stride + (50f + 25f * falling) * _air + 30f * _swim + 10f * _tuck;
-            float legFlare = 8f * _air + 6f * _swim;
+            float armFlare = 8f * _stride + (50f + 25f * falling) * _air + 10f * _tuck;
+            float legFlare = 8f * _air;
 
             // The staff arm reaches forward while swinging.
             armR = Mathf.Lerp(armR, -80f, _swordArm);
@@ -639,6 +674,10 @@ namespace GodsRhythm.Game
             _groupRot[1] = Quaternion.Euler(armR, 0f, armFlareR);
             _groupRot[2] = Quaternion.Euler(legL, 0f, -legFlare);
             _groupRot[3] = Quaternion.Euler(legR, 0f, legFlare);
+
+            if (_swim > 0.001f)
+                for (int g = 0; g < 4; g++)
+                    _groupRot[g] = Quaternion.Slerp(_groupRot[g], SwimLimb(g), _swim);
 
             for (int i = 0; i < _limbs.Length; i++)
             {
@@ -652,6 +691,74 @@ namespace GodsRhythm.Game
             }
         }
 
+        // Breaststroke keys (phase, swing X, outward flare), one full stroke: glide with arms out front, sweep
+        // the hands out wide, scoop them in under the chest, shoot them forward again; the legs draw up and out,
+        // whip round and snap together (the push), then the long glide.
+        private static readonly Vector3[] BreastArm =
+        {
+            new Vector3(0.00f, -180f, 6f), new Vector3(0.20f, -180f, 6f), new Vector3(0.42f, -180f, 92f),
+            new Vector3(0.58f, -100f, 26f), new Vector3(0.76f, -180f, 6f), new Vector3(1.00f, -180f, 6f),
+        };
+        private static readonly Vector3[] BreastLeg =
+        {
+            new Vector3(0.00f, 4f, 3f), new Vector3(0.48f, 4f, 3f), new Vector3(0.64f, -58f, 30f),
+            new Vector3(0.80f, 10f, 40f), new Vector3(0.92f, 4f, 3f), new Vector3(1.00f, 4f, 3f),
+        };
+
+        private static Vector2 Keyed(Vector3[] keys, float p)
+        {
+            for (int i = 1; i < keys.Length; i++)
+            {
+                if (p > keys[i].x) continue;
+                var a = keys[i - 1];
+                var b = keys[i];
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a.x, b.x, p));
+                return new Vector2(Mathf.Lerp(a.y, b.y, t), Mathf.Lerp(a.z, b.z, t));
+            }
+            var last = keys[keys.Length - 1];
+            return new Vector2(last.y, last.z);
+        }
+
+        private static Quaternion LimbQ(float swing, float flare, bool left) => Quaternion.Euler(swing, 0f, left ? -flare : flare);
+
+        /// <summary>The swim pose of one limb group (0 arm L, 1 arm R, 2 leg L, 3 leg R): a front crawl or
+        /// treading water at the surface, a breaststroke or a gentle hover under water.</summary>
+        private Quaternion SwimLimb(int g)
+        {
+            bool left = g == 0 || g == 2;
+            bool arm = g < 2;
+            float p = Mathf.Repeat(_swimPhase, 1f);
+            float ph = p * Mathf.PI * 2f;
+            float side = left ? 1f : -1f; // alternating limbs
+            Quaternion surf, under;
+            if (arm)
+            {
+                // Crawl: each arm windmills (out of the water behind, reaching ahead, pulling under), half a turn apart.
+                float a = p * 360f + (left ? 0f : 180f);
+                float lift = Mathf.Max(0f, Mathf.Sin(a * Mathf.Deg2Rad)); // recovering above the water
+                Quaternion crawl = LimbQ(a, 8f + 24f * lift, left);
+                // Treading: forearms out in front, sculling in and out just under the surface.
+                Quaternion tread = LimbQ(-55f + Mathf.Sin(ph + (left ? 0f : 0.6f)) * 8f, 36f + Mathf.Sin(ph) * 16f, left);
+                surf = Quaternion.Slerp(tread, crawl, _swimMove);
+                Vector2 k = Keyed(BreastArm, p);
+                Quaternion breast = LimbQ(k.x, k.y, left);
+                Quaternion hover = LimbQ(-40f + Mathf.Sin(ph + (left ? 0f : 0.8f)) * 10f, 32f + Mathf.Sin(ph) * 14f, left);
+                under = Quaternion.Slerp(hover, breast, _swimMove);
+            }
+            else
+            {
+                // Crawl: a quick flutter kick, six beats a stroke. Treading: slow alternate (eggbeater) kicks.
+                Quaternion crawl = LimbQ(Mathf.Sin(ph * 3f) * 24f * side, 4f, left);
+                Quaternion tread = LimbQ(-28f + Mathf.Sin(ph) * 26f * side, 14f, left);
+                surf = Quaternion.Slerp(tread, crawl, _swimMove);
+                Vector2 k = Keyed(BreastLeg, p);
+                Quaternion frog = LimbQ(k.x, k.y, left);
+                Quaternion hover = LimbQ(-12f + Mathf.Sin(ph) * 18f * side, 8f, left);
+                under = Quaternion.Slerp(hover, frog, _swimMove);
+            }
+            return Quaternion.Slerp(surf, under, _under);
+        }
+
         /// <summary>The head counters the body: it tilts against the bank and lifts against the lean so the
         /// face keeps looking where he's going, with a little nod in the run.</summary>
         private void AnimateHead(MoveState state, float lean, float s01, float dt)
@@ -661,8 +768,15 @@ namespace GodsRhythm.Game
             float pitch = spinning ? 0f : -lean * 0.35f + Mathf.Sin(_bobPhase * 2f) * 3f * _stride;
             float roll = spinning ? 0f : -_bank * 0.6f;
             if (state == MoveState.Stunned) roll += Mathf.Sin(Time.time * 11f) * 10f;
+            // Crawl: turn the head to the side for a breath as the right arm comes over.
+            float breathe = 0f;
+            if (state == MoveState.Swimming)
+            {
+                float s = -Mathf.Sin(Mathf.Repeat(_swimPhase, 1f) * Mathf.PI * 2f);
+                breathe = _swimMove * (1f - _under) * Mathf.Pow(Mathf.Max(0f, s), 2f) * 50f;
+            }
             // The look-at turn (already zero while spinning) rides on top.
-            Quaternion target = Quaternion.Euler(pitch + _lookPitch, _lookYaw, roll);
+            Quaternion target = Quaternion.Euler(pitch + _lookPitch, _lookYaw + breathe, roll);
             _headQ = Quaternion.Slerp(_headQ, target, Smooth(16f, dt));
             for (int i = 0; i < _headParts.Length; i++)
             {

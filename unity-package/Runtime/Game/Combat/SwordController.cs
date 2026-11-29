@@ -88,7 +88,18 @@ namespace GodsRhythm.Game
         // At rest Asa carries the staff upright like a walking staff, crystal up (as on his concept sheet).
         private static readonly Quaternion RestRot = Quaternion.Euler(-72f, 0f, -10f);
         private Vector3 _restPos;
+        // The in-hand pose the swing animation works on (kept apart from what LateUpdate shows when slung).
+        private Vector3 _animPos;
+        private Quaternion _animRot = Quaternion.identity;
         private Quaternion _swingFromRot = Quaternion.identity;
+
+        // Sling: the staff is put away on Asa's back (R / d-pad down, and always before swimming, climbing or
+        // sailing); attacking takes it straight back out.
+        private Transform _body;
+        private bool _sheathed;
+        private float _stow; // 0 = in his hand, 1 = on his back
+        /// <summary>True while the staff is put away on Asa's back (or on its way there).</summary>
+        public bool Stowed => _sheathed;
         private Vector3 _swingFromPos;
         private bool _slammed;
 
@@ -115,7 +126,13 @@ namespace GodsRhythm.Game
             _mpb = new MaterialPropertyBlock();
             Combo = new ComboChain(tuning);
             Combo.SwingStarted += OnSwingStarted;
-            if (swordVisual != null) _restPos = swordVisual.localPosition;
+            if (swordVisual != null)
+            {
+                _restPos = swordVisual.localPosition;
+                _animPos = _restPos;
+                _animRot = RestRot;
+                _body = swordVisual.parent != null ? swordVisual.parent.Find("Body") : null;
+            }
             if (trail != null)
             {
                 _tip = trail.transform;
@@ -149,8 +166,8 @@ namespace GodsRhythm.Game
             _slammed = false;
             if (swordVisual != null)
             {
-                _swingFromRot = swordVisual.localRotation;
-                _swingFromPos = swordVisual.localPosition;
+                _swingFromRot = _animRot;
+                _swingFromPos = _animPos;
             }
             Vector3 p = transform.position;
             switch (s.Kind)
@@ -178,7 +195,16 @@ namespace GodsRhythm.Game
         {
             if (HUD.IsMenuOpen) return;
             float dt = Time.deltaTime;
-            if (_player.IsOnBoat || _player.IsClimbing)
+            // Hands are needed to swim, climb and sail: the staff goes on his back first, and stays there after.
+            bool handsBusy = _player.IsOnBoat || _player.IsClimbing || InWater();
+            if (handsBusy && !_sheathed) SetSheathed(true);
+            else if (!handsBusy && GameInput.Current.StowPressed && !_player.InputLocked && !GameInput.Current.HelixHeld &&
+                     !Combo.Swinging && _plunge == PlungePhase.None)
+            {
+                StopCharge();
+                SetSheathed(!_sheathed);
+            }
+            if (handsBusy)
             {
                 StopCharge();
                 _plunge = PlungePhase.None;
@@ -197,6 +223,7 @@ namespace GodsRhythm.Game
             bool attack = input.AttackPressed && (GameInput.CursorLocked || input.UsingGamepad);
             if (attack && canAct)
             {
+                if (_sheathed) SetSheathed(false, quiet: true); // drawn and swung in one move
                 double now = AudioSettings.dspTime;
                 // A parry takes priority when an enemy attack is inside its window.
                 var parryable = EnemyRegistry.FindParryable(transform.position, 3.6f);
@@ -593,9 +620,60 @@ namespace GodsRhythm.Game
         // Euler lerp (not slerp) so wide arcs go the way they are written, through the front.
         private static Quaternion EulerLerp(Vector3 a, Vector3 b, float t) => Quaternion.Euler(Vector3.LerpUnclamped(a, b, t));
 
+        private bool InWater()
+        {
+            if (UnderwaterZone.DiverActive) return true;
+            return _player.Motor != null && _player.Motor.State == MoveState.Swimming;
+        }
+
+        private void SetSheathed(bool on, bool quiet = false)
+        {
+            if (_sheathed == on) return;
+            _sheathed = on;
+            if (!quiet) GameAudio.Play(GameAudio.Sfx.Swing, transform.position, 0.3f, on ? 0.62f : 0.78f);
+            if (on && !_stowHinted && !TitleScreen.Active)
+            {
+                _stowHinted = true;
+                HUD.ShowMessage($"Asa slings his staff on his back. {GameInput.StowKey} puts it away or takes it out; attacking draws it.", 3.2f);
+            }
+        }
+        private static bool _stowHinted;
+
+        private static readonly Vector3 StowArc = new Vector3(0.06f, 0.28f, -0.12f);
+
+        /// <summary>Shows the staff in his hand, on his back, or on the way between (lifted up and over his
+        /// shoulder so it never cuts through him). Runs after the body pose for this frame is set.</summary>
+        private void LateUpdate()
+        {
+            if (swordVisual == null) return;
+            float dt = Time.deltaTime;
+            float target = _sheathed ? 1f : 0f;
+            // Putting it away takes a moment; drawing to strike is almost instant.
+            float rate = target > _stow ? 3.4f : (Combo != null && Combo.Swinging ? 10f : 4.5f);
+            float before = _stow;
+            _stow = Mathf.MoveTowards(_stow, target, rate * dt);
+            if (_stow <= 0f)
+            {
+                if (before > 0f) { swordVisual.localPosition = _animPos; swordVisual.localRotation = _animRot; }
+                return;
+            }
+            if (trail != null) trail.emitting = false;
+
+            Transform parent = swordVisual.parent;
+            Transform body = _body != null ? _body : parent;
+            Vector3 backPos = parent.InverseTransformPoint(body.TransformPoint(StaffSling.Position));
+            Quaternion backRot = Quaternion.Inverse(parent.rotation) * (body.rotation * StaffSling.Rotation);
+            float e = EaseInOut(_stow);
+            swordVisual.localPosition = Vector3.Lerp(_animPos, backPos, e) + StowArc * Mathf.Sin(e * Mathf.PI);
+            swordVisual.localRotation = Quaternion.Slerp(_animRot, backRot, e);
+        }
+
         private void AnimateSword(float dt)
         {
             if (swordVisual == null) return;
+            // Work on the in-hand pose (LateUpdate may be showing the staff on his back).
+            swordVisual.localPosition = _animPos;
+            swordVisual.localRotation = _animRot;
             Quaternion rot;
             Vector3 pos;
             bool trailOn = false;
@@ -686,6 +764,8 @@ namespace GodsRhythm.Game
 
             swordVisual.localRotation = rot;
             swordVisual.localPosition = pos;
+            _animRot = rot;
+            _animPos = pos;
             // The trail (the smear) draws only through the fast part of each move.
             if (trail != null) trail.emitting = trailOn;
         }

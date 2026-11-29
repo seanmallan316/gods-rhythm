@@ -771,7 +771,9 @@ namespace GodsRhythm.EditorTools
                     ups[k] = new Vector3(Mathf.Cos(th) / r.x, 0f, Mathf.Sin(th) / r.y).normalized;
                 }
                 string tag = si == 0 ? "A" : "B";
-                CharObj("Strap" + tag, body, CharTube(pts, ups, v => 0.013f, v => 0.0045f, n * 3, 8, true), strapMat, Vector3.zero, Quaternion.identity);
+                // Strap B (right shoulder to left hip) doubles as the staff sling, so it is wider and thicker.
+                float sw = si == 1 ? 0.021f : 0.013f, st = si == 1 ? 0.0062f : 0.0045f;
+                CharObj("Strap" + tag, body, CharTube(pts, ups, v => sw, v => st, n * 3, 8, true), strapMat, Vector3.zero, Quaternion.identity);
                 // A buckle on the front of each strap, just below where they cross.
                 float bth = (si == 0 ? 68f : 112f) * Mathf.Deg2Rad;
                 Vector3 bp = CharAsaStrapPoint(tunicKeys, bth, slope, 0.019f);
@@ -779,6 +781,27 @@ namespace GodsRhythm.EditorTools
                 Vector2 br = CharAsaTorsoR(tunicKeys, bp.y);
                 Vector3 bn = new Vector3(Mathf.Cos(bth) / br.x, 0f, Mathf.Sin(bth) / br.y).normalized;
                 CharObj("StrapBuckle" + tag, body, CharAsaBuckleFrame(0.019f, 0.015f), bronze, bp, Quaternion.LookRotation(bn, tan));
+            }
+
+            // ---------------------------------------------------------- staff sling: two leather loops on the back
+            // The staff slides through these when Asa puts it away (StaffSling has the same numbers at runtime).
+            for (int li = 0; li < StaffSling.LoopsAlongStaff.Length; li++)
+            {
+                Vector3 p = StaffSling.PointAlong(StaffSling.LoopsAlongStaff[li]);
+                Vector2 tr = CharAsaTorsoR(tunicKeys, Mathf.Clamp(p.y, 0.32f, 0.8f));
+                Vector3 flat = new Vector3(p.x, 0f, p.z);
+                Vector3 radial = flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.back;
+                Vector3 onBody = new Vector3(radial.x * tr.x, p.y, radial.z * tr.y);
+                Vector3 outward = CharSafeUnit(p - onBody);
+                string tag = li == 0 ? "Low" : "High";
+                CharObj("SlingLoop" + tag, body, CharRing(p, StaffSling.Axis, 0.031f, 0.031f, 0.024f, 0.0065f, 22), strapMat,
+                    Vector3.zero, Quaternion.identity);
+                // A short leather tab ties the loop to the strap / tunic.
+                CharObj("SlingTab" + tag, body, CharLimb(new[] { onBody - outward * 0.004f, Vector3.Lerp(onBody, p, 0.5f), p - outward * 0.026f },
+                    0.014f, 0.012f, StaffSling.Axis, 0.3f), strapMat, Vector3.zero, Quaternion.identity);
+                if (li == 1)
+                    CharObj("SlingBuckle", body, CharAsaBuckleFrame(0.017f, 0.014f), bronze, p + outward * 0.034f,
+                        Quaternion.LookRotation(outward, StaffSling.Axis));
             }
 
             // ---------------------------------------------------------- belt, round buckle, glowing helix emblem, pouches
