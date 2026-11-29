@@ -223,7 +223,11 @@ namespace GodsRhythm.EditorTools
             BuildSurf(gen, island.transform, m, systems);
             BuildStory(gen, island.transform, m, systems);
             BuildFortress(gen, island.transform, m, systems);
+            BuildCast(gen, island.transform, m, systems);
+            BuildSongKeys(gen, island.transform, m, systems);
             BuildSailing(gen, island.transform, m, systems);
+            BuildBoatV2Dressing(gen, island.transform, m, systems);
+            BuildMoralith(gen, island.transform, m, systems);
 
             // ---------------- Player
             var player = BuildPlayerV2(m, spawn + Vector3.up * 0.05f);

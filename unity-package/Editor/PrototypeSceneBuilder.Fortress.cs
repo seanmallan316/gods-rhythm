@@ -36,7 +36,16 @@ namespace GodsRhythm.EditorTools
         {
             public Material Slate, SlateDark, Paving, Rock, Iron, Painted, Banner, Soil;
             public Material Beam, Lens, Silence, SilenceHalo, JarGlass, Song, Lamp, Eye;
-            public Mesh Barrel, BarrelLid, Bell, Sentry, Staff, Banner1, Jar, JarLid;
+            public Mesh Barrel, BarrelLid, Bell, Banner1, Jar, JarLid;
+            public FortressSentryParts Sentry;
+        }
+
+        /// <summary>Shared meshes and materials for every Hush Sentry (built once).</summary>
+        private sealed class FortressSentryParts
+        {
+            public Mesh Body, Cloth, Void, Belt, Brass, LanternMetal, LanternGlass, LanternFlame;
+            public Material BodyMat, ClothMat, VoidMat, LeatherMat, BrassMat, GlassMat, EyeHalo, Smoke;
+            public Vector3 LanternPivot;
         }
 
         static partial void BuildFortress(IslandGenerator gen, Transform island, Mats m, GameObject systems)
@@ -166,13 +175,7 @@ namespace GodsRhythm.EditorTools
                 new[] { lidIron, lidIron, lidTop, lidIron, lidIron, lidTop, lidTop }, 20, true, false, lidIron, 0f).ToMesh("FortressJarLid"), "FortressJarLid");
 
             k.Banner1 = SaveMesh(FortressBannerBuilder(1.3f, 3.2f).ToMesh("FortressBanner"), "FortressBanner");
-            k.Sentry = FortressSentryMesh();
-            var staff = new B();
-            staff.Append(PM.Box(new Vector3(0.06f, 2.25f, 0.06f), new Color(0.34f, 0.35f, 0.38f), new Color(0.22f, 0.22f, 0.25f)), Matrix4x4.Translate(new Vector3(0f, 1.125f, 0f)), Color.white);
-            staff.Append(PM.Box(new Vector3(0.36f, 0.05f, 0.05f), new Color(0.34f, 0.35f, 0.38f), new Color(0.26f, 0.26f, 0.3f)), Matrix4x4.Translate(new Vector3(0f, 2.2f, 0f)), Color.white);
-            staff.Append(FortressBellBuilder(new Color(0.46f, 0.44f, 0.4f), new Color(0.6f, 0.58f, 0.54f), new Color(0.5f, 0.51f, 0.55f)),
-                Matrix4x4.TRS(new Vector3(0.15f, 2.18f, 0f), Quaternion.identity, Vector3.one * 0.3f), Color.white);
-            k.Staff = SaveMesh(staff.ToMesh("HushSentryStaff"), "HushSentryStaff");
+            k.Sentry = FortressSentryBuild(m);
             return k;
         }
 
@@ -349,50 +352,350 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>
-        /// The Hush Sentry: a tall hooded figure in slate-grey robes that drifts above the ground, its hands hidden
-        /// in long sleeves. In the hood, a pale mask with closed-slit eyes and a stitched-shut mouth; the same
-        /// emblem is painted on its chest. Built like the other creatures (sculpted signed-distance shape).
+        /// The Hush Sentry (concept sheets hush_sentry_*, definitive: hush_sentry_turnaround_parts.png): a floating
+        /// hooded wraith. Outer hood with a bent tip and a pale sun-circle glyph on each side, a trimmed opening and
+        /// a violet inner hood round a black void with two glowing white eyes; a cowl with a bronze disc brooch and
+        /// tassels; a dark violet robe under three ragged violet cape layers (shoulder, hip, hem) fading to
+        /// lavender; bell sleeves with ragged cuffs, bandaged forearms and long grey clawed hands; a gold-edged
+        /// tabard with the circle glyph; a brown leather double belt with a ring and a brass lantern at the left
+        /// hip; and a hem that thins into smoke (particles, added at runtime by HushSentry).
         /// </summary>
-        private static Mesh FortressSentryMesh()
+        private static FortressSentryParts FortressSentryBuild(Mats m)
         {
+            var p = new FortressSentryParts();
             var id = Quaternion.identity;
-            Color robe = new Color(0.4f, 0.42f, 0.48f), robeDark = new Color(0.22f, 0.23f, 0.28f), trim = new Color(0.64f, 0.65f, 0.7f);
-            Color mask = new Color(0.88f, 0.87f, 0.84f), maskShade = new Color(0.6f, 0.6f, 0.64f), seam = new Color(0.1f, 0.09f, 0.12f);
+            // Colours from the definitive turnaround (hush_sentry_turnaround_parts.png): a dark violet-navy robe
+            // under three ragged violet cape layers fading to lavender, gold-beige trim and glyphs.
+            Color robe = new Color(0.5f, 0.44f, 0.62f), robeD = new Color(0.24f, 0.21f, 0.34f);
+            Color vio = new Color(0.45f, 0.3f, 0.62f), vioD = new Color(0.22f, 0.16f, 0.33f), lav = new Color(0.7f, 0.64f, 0.8f);
+            Color trim = new Color(0.84f, 0.74f, 0.52f), skin = new Color(0.62f, 0.62f, 0.66f), claw = new Color(0.28f, 0.27f, 0.31f), wrap = new Color(0.74f, 0.72f, 0.68f);
 
-            var s = new CreatureShape(0.04f);
-            s.Capsule(CV(0f, 0.24f, 0f), CV(0f, 1.3f, 0f), 0.46f, 0.25f, robe, 0f);                       // robe body
-            s.Ellipsoid(CV(0f, 0.2f, 0f), CV(0.5f, 0.16f, 0.46f), id, robeDark, 0.12f);                     // hem flare
-            s.Ellipsoid(CV(0f, 1.36f, -0.02f), CV(0.36f, 0.17f, 0.25f), id, robe, 0.12f);                   // shoulders
-            s.Ellipsoid(CV(0f, 1.72f, 0f), CV(0.27f, 0.3f, 0.28f), id, robe, 0.1f);                        // hood
-            s.Capsule(CV(0f, 1.86f, -0.12f), CV(0f, 2.12f, -0.32f), 0.14f, 0.025f, robe, 0.08f);            // hood peak
-            s.CutEllipsoid(CV(0f, 1.68f, 0.23f), CV(0.18f, 0.22f, 0.16f), id, 0.04f);                       // face opening
-            s.Ellipsoid(CV(0f, 1.68f, 0.12f), CV(0.15f, 0.19f, 0.11f), id, mask, 0.02f);                   // the mask
-            foreach (float sx in new[] { -1f, 1f })
+            // ---------------------------------------------------------- the robe, hood and sleeves (one sculpt)
+            var s = new CreatureShape(0.035f);
+            s.Capsule(CV(0f, 0.7f, 0f), CV(0f, 1.3f, 0f), 0.3f, 0.2f, robeD, 0f);                          // body under the capelet
+            s.Capsule(CV(0f, 0.44f, 0f), CV(0f, 0.92f, 0f), 0.36f, 0.29f, robeD, 0.1f);                     // skirt top
+            s.Ellipsoid(CV(0f, 1.36f, -0.01f), CV(0.36f, 0.15f, 0.27f), id, robe, 0.1f);                   // capelet
+            s.Ellipsoid(CV(0f, 1.5f, 0.02f), CV(0.23f, 0.1f, 0.23f), id, robeD, 0.05f);                    // the cowl
+            s.Ellipsoid(CV(0f, 1.56f, 0.03f), CV(0.2f, 0.07f, 0.2f), id, robeD, 0.04f);
+            s.Ellipsoid(CV(0f, 1.74f, 0f), CV(0.23f, 0.27f, 0.25f), id, robe, 0.08f);                      // hood
+            s.Ellipsoid(CV(0f, 1.72f, 0.12f), CV(0.2f, 0.24f, 0.14f), id, robe, 0.05f);                    // hood brim
+            s.Capsule(CV(0f, 1.9f, -0.05f), CV(0f, 2.17f, -0.15f), 0.15f, 0.035f, robe, 0.08f);            // the tall point
+            s.Capsule(CV(0f, 2.17f, -0.15f), CV(0.1f, 2.22f, -0.12f), 0.035f, 0.02f, vio, 0.03f);          // ...bent over to one side
+            s.Capsule(CV(0.1f, 2.22f, -0.12f), CV(0.2f, 2.16f, -0.02f), 0.02f, 0.008f, vio, 0.02f);
+            var sleeveEnd = new Vector3[2];
+            var sleeveDir = new Vector3[2];
+            for (int k = 0; k < 2; k++)
             {
-                s.Capsule(CV(sx * 0.3f, 1.34f, 0f), CV(sx * 0.38f, 0.98f, 0.1f), 0.1f, 0.14f, robe, 0.06f); // long sleeves
-                s.Sphere(CV(sx * 0.39f, 0.92f, 0.12f), 0.1f, robeDark, 0.05f);                             // sleeve ends
+                float sx = k == 0 ? -1f : 1f;
+                Vector3 sh = CV(sx * 0.27f, 1.39f, 0f), el = CV(sx * 0.5f, 1.13f, 0.06f), en = CV(sx * 0.67f, 0.9f, 0.12f);
+                s.Capsule(sh, el, 0.1f, 0.12f, robe, 0.06f);
+                s.Capsule(el, en, 0.12f, 0.19f, robe, 0.05f);                                            // the bell
+                sleeveEnd[k] = en;
+                sleeveDir[k] = (en - el).normalized;
             }
-            s.ClipPlane(CV(0f, 0.06f, 0f), Vector3.down, 0.02f);                                             // flat hem
+            s.CutEllipsoid(CV(0f, 1.68f, 0.27f), CV(0.15f, 0.2f, 0.17f), id, 0.035f);                      // face opening
+            s.CutEllipsoid(CV(0f, 1.7f, 0.12f), CV(0.13f, 0.17f, 0.13f), id, 0.03f);                       // the hollow inside
+            for (int k = 0; k < 2; k++)
+                s.CutEllipsoid(sleeveEnd[k] + sleeveDir[k] * 0.05f, CV(0.15f, 0.15f, 0.08f), Quaternion.LookRotation(sleeveDir[k]), 0.02f);
+            s.ClipPlane(CV(0f, 0.42f, 0f), Vector3.down, 0.03f);                                           // the tatters take over below
 
-            // Paint: a pale hem band, robe folds, the emblem on the chest, the mask's closed eyes and stitched mouth.
-            s.PaintEllipsoid(CV(0f, 0.27f, 0f), CV(0.56f, 0.05f, 0.52f), id, trim, 0.02f);
+            // Paint: violet lining and underlayers, pale trim, swirl glyphs on the hood and capelet.
+            s.PaintEllipsoid(CV(0f, 1.7f, 0.1f), CV(0.15f, 0.19f, 0.13f), id, vioD, 0.02f);
+            s.PaintEllipsoid(CV(0f, 1.68f, 0.27f), CV(0.19f, 0.24f, 0.08f), id, trim, 0.012f);
+            s.PaintEllipsoid(CV(0f, 0.5f, 0f), CV(0.5f, 0.16f, 0.5f), id, vio, 0.08f);
+            s.PaintEllipsoid(CV(0f, 1.25f, -0.01f), CV(0.42f, 0.025f, 0.32f), id, trim, 0.01f);
+            for (int k = 0; k < 2; k++)
+            {
+                s.PaintEllipsoid(sleeveEnd[k] + sleeveDir[k] * 0.02f, CV(0.17f, 0.17f, 0.07f), Quaternion.LookRotation(sleeveDir[k]), vio, 0.02f);
+                float sx = k == 0 ? -1f : 1f;
+                // The pale sun-circle glyph on each side of the outer hood.
+                FortressPaintSunGlyph(s, CV(0f, 1.8f, 0f), CV(sx, 0.45f, 0.15f), 0.6f, trim, 0.008f);
+            }
+
+            var b = new B();
+            s.Mesh(b, 0.02f, 0.05f, 0.35f);
+
+            // ---------------------------------------------------------- long grey clawed hands (fine sculpts)
+            for (int k = 0; k < 2; k++)
+            {
+                float sx = k == 0 ? -1f : 1f;
+                var h = new CreatureShape(0.008f);
+                Vector3 wrist = sleeveEnd[k] + sleeveDir[k] * 0.14f + Vector3.down * 0.06f; // bandaged forearm shows
+                FortressClawHand(h, wrist, new Vector3(sx * 0.35f, -1f, 0.18f), Vector3.forward, skin, claw, wrap);
+                h.Mesh(b, 0.005f, 0.012f, 0.3f);
+            }
+            p.Body = SaveMesh(b.ToMesh("HushSentryRobe"), "HushSentryRobe");
+
+            // ---------------------------------------------------------- cloth: tatters, stole and tab (they sway)
+            var c = new B();
+            var rng = new System.Random(515);
+            float Rnd(float a0, float a1) => a0 + (a1 - a0) * (float)rng.NextDouble();
+            // Outer layer of the hem: grey, pointed, longer at the back where the robe trails.
+            for (int i = 0; i < 15; i++)
+            {
+                float a = (i + Rnd(-0.25f, 0.25f)) / 15f * Mathf.PI * 2f;
+                Vector3 o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                float back = Mathf.Clamp01(-o.z);
+                Vector3 root = o * 0.31f + Vector3.up * 0.64f;
+                Vector3 along = (Vector3.down + o * 0.26f + Vector3.back * (0.25f * back)).normalized;
+                Color c0 = (i % 3 == 1) ? vio : robe;
+                CastStrip(c, root, along, o, Rnd(0.5f, 0.62f) + back * 0.18f, 0.08f, 0.06f, 0.012f, c0, Color.Lerp(c0, lav, 0.6f), 0.05f, Rnd(0f, 6f), 0f, 0.9f, back * 0.12f);
+            }
+            // Inner layer: violet, longer, thinning to lavender smoke-pale tips.
+            for (int i = 0; i < 12; i++)
+            {
+                float a = (i + 0.5f + Rnd(-0.2f, 0.2f)) / 12f * Mathf.PI * 2f;
+                Vector3 o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                float back = Mathf.Clamp01(-o.z);
+                Vector3 root = o * 0.27f + Vector3.up * 0.5f;
+                Vector3 along = (Vector3.down + o * 0.18f + Vector3.back * (0.3f * back)).normalized;
+                CastStrip(c, root, along, o, Rnd(0.45f, 0.55f) + back * 0.2f, 0.07f, 0.05f, 0.01f, vioD, lav, 0.06f, Rnd(0f, 6f), 0f, 1f, back * 0.15f);
+            }
+            // Three ragged violet cape layers (the sheet's "Cape Layers (3)"): the shoulder cape, a middle tier
+            // falling to the hips, and the long hem layers above. Lighter at the ragged ends; the gaps between the
+            // strips read as the burnt holes. The front stays open for the tabard.
+            for (int tier = 0; tier < 2; tier++)
+            {
+                int count = tier == 0 ? 15 : 13;
+                float y = tier == 0 ? 1.31f : 1.13f;
+                for (int i = 0; i < count; i++)
+                {
+                    float a = (i + Rnd(-0.2f, 0.2f)) / count * Mathf.PI * 2f;
+                    Vector3 o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    if (tier == 1 && (o.z > 0.8f || (o.x < -0.55f && o.z > -0.1f))) continue; // the tabard and the lantern
+                    float back = Mathf.Clamp01(-o.z);
+                    Vector3 root = tier == 0 ? new Vector3(o.x * 0.33f, y, o.z * 0.24f - 0.01f) : new Vector3(o.x * 0.25f, y, o.z * 0.24f);
+                    float len = tier == 0 ? Rnd(0.2f, 0.32f) : Rnd(0.32f, 0.46f) + back * 0.12f;
+                    Color c0 = tier == 0 ? (i % 3 == 0 ? robe : vio) : vio;
+                    CastStrip(c, root, (Vector3.down + o * (tier == 0 ? 0.4f : 0.3f)).normalized, o, len, tier == 0 ? 0.075f : 0.08f, 0.055f, 0.01f,
+                        c0, Color.Lerp(c0, lav, 0.55f), 0.03f, Rnd(0f, 6f), 0f, tier == 0 ? 0.5f : 0.8f, 0.03f + back * 0.05f);
+                }
+            }
+            // Ragged sleeve cuffs, hanging from the bell rims.
+            for (int k = 0; k < 2; k++)
+            {
+                Vector3 d = sleeveDir[k];
+                Vector3 e1 = Vector3.Cross(d, Vector3.up).normalized, e2 = Vector3.Cross(e1, d).normalized;
+                for (int i = 0; i < 7; i++)
+                {
+                    float a = (i + 0.5f) / 7f * Mathf.PI * 2f;
+                    Vector3 o = e1 * Mathf.Cos(a) + e2 * Mathf.Sin(a);
+                    Vector3 root = sleeveEnd[k] + o * 0.15f - d * 0.03f;
+                    float under = Mathf.Clamp01(-Vector3.Dot(o, Vector3.up) + 0.4f);
+                    Color c0 = (i & 1) == 0 ? robe : vio;
+                    CastStrip(c, root, (Vector3.down + d * 0.5f).normalized, o, Rnd(0.22f, 0.3f) + under * 0.2f, 0.07f, 0.05f, 0.01f, c0, Color.Lerp(c0, lav, 0.5f), 0.03f, Rnd(0f, 6f), 0f, 0.8f, 0.03f);
+                }
+            }
+            // The tabard: a lavender panel down the front, conformed to the robe, gold-edged, with the sun-circle glyph
+            // and a pointed end.
+            Color stole = new Color(0.52f, 0.44f, 0.66f), glyph = trim;
+            System.Func<float, float, Vector3> front = (x, t) => CreatureSurface(s, new Vector3(x, Mathf.Lerp(1.4f, 0.52f, t), 0f), Vector3.forward) + Vector3.forward * 0.03f;
+            {
+                const int n = 14;
+                var pts = new Vector3[n]; var w = new float[n]; var th = new float[n]; var cols = new Color[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (n - 1f);
+                    pts[i] = front(0f, t);
+                    w[i] = 0.068f * (t < 0.85f ? 1f : Mathf.Lerp(1f, 0.08f, (t - 0.85f) / 0.15f));
+                    th[i] = 0.007f;
+                    cols[i] = stole;
+                }
+                CreatureTube(c, pts, w, th, cols, Vector3.right, 8, 0f, 0.15f, true, true);
+            }
+            // Gold edges down both sides, meeting at the point.
+            foreach (float ex in new[] { -1f, 1f })
+            {
+                const int n = 16;
+                var pts = new Vector3[n]; var w = new float[n]; var th = new float[n]; var cols = new Color[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (n - 1f);
+                    float half = 0.062f * (t < 0.85f ? 1f : Mathf.Lerp(1f, 0.05f, (t - 0.85f) / 0.15f));
+                    pts[i] = front(ex * half, t) + Vector3.forward * 0.006f;
+                    w[i] = 0.0055f; th[i] = 0.004f; cols[i] = glyph;
+                }
+                CreatureTube(c, pts, w, th, cols, Vector3.right, 5, 0f, 0.15f, true, true);
+            }
+            // The sun-circle glyph (a ring crossed by a long vertical stroke and a short bar) low on the tabard.
+            {
+                Vector3 gc = front(0f, 0.6f) + Vector3.forward * 0.008f;
+                const int n = 28;
+                var ring = new Vector3[n]; var w = new float[n]; var th = new float[n]; var cols = new Color[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float a = i / (float)n * Mathf.PI * 2f;
+                    ring[i] = gc + new Vector3(Mathf.Cos(a) * 0.04f, Mathf.Sin(a) * 0.045f, 0f);
+                    w[i] = 0.005f; th[i] = 0.003f; cols[i] = glyph;
+                }
+                var ringB = new B();
+                CreatureTube(ringB, ring, w, th, cols, Vector3.forward, 5, 0f, 0f, false, false);
+                // Close the loop by repeating the first ring point.
+                c.Append(ringB, Matrix4x4.identity, Color.white);
+                CreatureTube(c, new[] { ring[n - 1], ring[0] }, new[] { 0.005f, 0.005f }, new[] { 0.003f, 0.003f }, new[] { glyph, glyph }, Vector3.forward, 5, 0f, 0f, false, false);
+                var stroke = new Vector3[8];
+                for (int i = 0; i < stroke.Length; i++) stroke[i] = front(0f, Mathf.Lerp(0.38f, 0.86f, i / 7f)) + Vector3.forward * 0.008f;
+                CreatureTube(c, stroke, new[] { 0.004f, 0.004f, 0.004f, 0.004f, 0.004f, 0.004f, 0.004f, 0.002f }, new[] { 0.003f, 0.003f, 0.003f, 0.003f, 0.003f, 0.003f, 0.003f, 0.002f },
+                    new[] { glyph, glyph, glyph, glyph, glyph, glyph, glyph, glyph }, Vector3.right, 5, 0f, 0f, true, true);
+                CreatureTube(c, new[] { gc + new Vector3(-0.07f, 0f, 0f), gc, gc + new Vector3(0.07f, 0f, 0f) }, new[] { 0.002f, 0.004f, 0.002f }, new[] { 0.003f, 0.003f, 0.003f },
+                    new[] { glyph, glyph, glyph }, Vector3.up, 5, 0f, 0f, true, true);
+                // The same glyph's top half repeated on the chest of the tabard, small.
+                Vector3 gt = front(0f, 0.12f) + Vector3.forward * 0.008f;
+                CreatureBall(c, gt, new Vector3(0.012f, 0.012f, 0.004f), Quaternion.identity, glyph, glyph, 8, 5, 0f);
+            }
+            p.Cloth = SaveMesh(c.ToMesh("HushSentryCloth"), "HushSentryCloth");
+
+            // ---------------------------------------------------------- the void in the hood
+            p.Void = SaveMesh(CharEllipsoid(new Vector3(0.13f, 0.17f, 0.1f), 24, 16).ToMesh("HushSentryVoid"), "HushSentryVoid");
+
+            // ---------------------------------------------------------- leather double belt, brass buckle, lantern
+            float rx = CreatureSurface(s, CV(0f, 1.04f, 0f), Vector3.right).x;
+            float rz = CreatureSurface(s, CV(0f, 1.04f, 0f), Vector3.forward).z;
+            rx = Mathf.Clamp(rx, 0.15f, 0.4f);
+            rz = Mathf.Clamp(rz, 0.15f, 0.4f);
+            var belt = new B();
+            belt.Append(CharRing(CV(0f, 1.04f, 0f), Vector3.up, rx + 0.012f, rz + 0.012f, 0.034f, 0.013f, 28), Matrix4x4.identity, Color.white);
+            belt.Append(CharRing(CV(0f, 1.0f, 0f), new Vector3(0.2f, 1f, 0f), rx + 0.026f, rz + 0.024f, 0.024f, 0.011f, 28), Matrix4x4.identity, Color.white);
+            p.Belt = SaveMesh(belt.ToMesh("HushSentryBelt"), "HushSentryBelt");
+
+            var brass = new B();
+            brass.Append(CharRing(CV(0.08f, 1.04f, rz + 0.03f), Vector3.forward, 0.03f, 0.026f, 0.007f, 0.006f, 16), Matrix4x4.identity, Color.white); // buckle
+            p.LanternPivot = CV(-rx * 0.93f, 1.03f, rz * 0.38f);
+            // The belt ring the lantern hangs from.
+            brass.Append(CharRing(p.LanternPivot + Vector3.up * 0.012f, Vector3.right, 0.024f, 0.024f, 0.006f, 0.006f, 16), Matrix4x4.identity, Color.white);
+            // The bronze disc brooch on the cowl, with two tassels.
+            {
+                Vector3 bp = CreatureSurface(s, CV(0f, 1.46f, 0f), Vector3.forward) + Vector3.forward * 0.012f;
+                brass.Append(CharEllipsoid(new Vector3(0.042f, 0.042f, 0.01f), 20, 10), Matrix4x4.Translate(bp), Color.white);
+                brass.Append(CharRing(bp + Vector3.forward * 0.008f, Vector3.forward, 0.034f, 0.034f, 0.005f, 0.005f, 24), Matrix4x4.identity, Color.white);
+                brass.Append(CharEllipsoid(new Vector3(0.014f, 0.014f, 0.008f), 12, 8), Matrix4x4.Translate(bp + Vector3.forward * 0.01f), Color.white);
+                foreach (float tx in new[] { -0.014f, 0.014f })
+                    brass.Append(CharTube(new[] { bp + new Vector3(tx, -0.04f, 0.004f), bp + new Vector3(tx * 1.1f, -0.1f, 0.02f), bp + new Vector3(tx * 1.2f, -0.16f, 0.03f) },
+                        CharFill(Vector3.forward, 3), v => 0.008f * CharCapEnd(v, 0.1f), v => 0.003f, 16, 6), Matrix4x4.identity, Color.white);
+            }
+            // The lantern (in pivot space, appended into a separate mesh below).
+            var lantern = new B();
+            lantern.Append(CharRing(CV(0f, -0.025f, 0f), Vector3.forward, 0.022f, 0.022f, 0.005f, 0.005f, 16), Matrix4x4.identity, Color.white);
+            lantern.Append(CharLimb(new[] { CV(0f, -0.042f, 0f), CV(0f, -0.072f, 0f) }, 0.005f, 0.005f, Vector3.forward, 0.3f, -1f, 8, 8), Matrix4x4.identity, Color.white);
+            lantern.Append(CharLathe(new[] { CV(-0.118f, 0.058f, 0.058f), CV(-0.106f, 0.062f, 0.062f), CV(-0.092f, 0.046f, 0.046f), CV(-0.08f, 0.022f, 0.022f), CV(-0.072f, 0.008f, 0.008f), CV(-0.068f, 0f, 0f) }, 6, 14), Matrix4x4.identity, Color.white);
             for (int i = 0; i < 6; i++)
             {
                 float a = (i + 0.5f) / 6f * Mathf.PI * 2f;
-                Vector3 d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                s.PaintCapsule(d * 0.5f + Vector3.up * 0.3f, d * 0.3f + Vector3.up * 1.2f, 0.035f, 0.02f, robeDark, 0.03f);
+                Vector3 o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.047f;
+                lantern.Append(CharLimb(new[] { o + Vector3.up * -0.112f, o + Vector3.up * -0.248f }, 0.0045f, 0.0045f, Vector3.forward, 0.2f, -1f, 8, 8), Matrix4x4.identity, Color.white);
+                // Crossed bars on alternate faces (the concept's X lattice).
+                if ((i & 1) == 0)
+                {
+                    Vector3 o2 = new Vector3(Mathf.Cos(a + Mathf.PI / 3f), 0f, Mathf.Sin(a + Mathf.PI / 3f)) * 0.047f;
+                    lantern.Append(CharLimb(new[] { o + Vector3.up * -0.12f, o2 + Vector3.up * -0.24f }, 0.0028f, 0.0028f, Vector3.forward, 0.2f, -1f, 8, 6), Matrix4x4.identity, Color.white);
+                    lantern.Append(CharLimb(new[] { o2 + Vector3.up * -0.12f, o + Vector3.up * -0.24f }, 0.0028f, 0.0028f, Vector3.forward, 0.2f, -1f, 8, 6), Matrix4x4.identity, Color.white);
+                }
             }
-            s.PaintSphere(CV(0f, 1.12f, 0.3f), 0.1f, mask, 0.01f);
-            s.PaintCapsule(CV(-0.05f, 1.1f, 0.33f), CV(0.05f, 1.1f, 0.33f), 0.012f, 0.012f, seam, 0.004f);
-            foreach (float sx in new[] { -1f, 1f })
-                s.PaintEllipsoid(CV(sx * 0.065f, 1.72f, 0.22f), CV(0.055f, 0.035f, 0.04f), id, maskShade, 0.01f);
-            s.PaintCapsule(CV(-0.08f, 1.58f, 0.23f), CV(0.08f, 1.58f, 0.23f), 0.011f, 0.011f, seam, 0.004f);
-            for (int st = -2; st <= 2; st++)
-                s.PaintCapsule(CV(st * 0.035f, 1.555f, 0.23f), CV(st * 0.035f, 1.605f, 0.23f), 0.006f, 0.006f, seam, 0.003f);
+            lantern.Append(CharLathe(new[] { CV(-0.29f, 0f, 0f), CV(-0.284f, 0.02f, 0.02f), CV(-0.27f, 0.042f, 0.042f), CV(-0.257f, 0.06f, 0.06f), CV(-0.247f, 0.06f, 0.06f), CV(-0.242f, 0.046f, 0.046f) }, 6, 14), Matrix4x4.identity, Color.white);
+            lantern.Append(CharEllipsoid(new Vector3(0.008f, 0.014f, 0.008f), 10, 8), Matrix4x4.Translate(CV(0f, -0.3f, 0f)), Color.white);
+            p.Brass = SaveMesh(brass.ToMesh("HushSentryBuckle"), "HushSentryBuckle");
+            p.LanternMetal = SaveMesh(lantern.ToMesh("HushSentryLantern"), "HushSentryLantern");
+            // Glow meshes need opaque white vertex colour (HelixGlow multiplies by vertex alpha).
+            var glassB = CharLathe(new[] { CV(-0.246f, 0.041f, 0.041f), CV(-0.238f, 0.043f, 0.043f), CV(-0.122f, 0.043f, 0.043f), CV(-0.114f, 0.039f, 0.039f) }, 6, 10);
+            CastWhite(glassB);
+            p.LanternGlass = SaveMesh(glassB.ToMesh("HushSentryLanternGlass"), "HushSentryLanternGlass");
+            var flameB = CharEllipsoid(new Vector3(0.013f, 0.026f, 0.013f), 12, 10);
+            CastWhite(flameB);
+            p.LanternFlame = SaveMesh(flameB.ToMesh("HushSentryFlame"), "HushSentryFlame");
 
-            var b = new B();
-            s.Mesh(b, 0.03f, 0.06f, 0.35f);
-            return SaveMesh(b.ToMesh("HushSentry"), "HushSentry");
+            // ---------------------------------------------------------- materials
+            p.BodyMat = Mats.Toon("HushSentryRobe", Color.white, vertexColor: true);
+            Mats.SetColor(p.BodyMat, "_ShadeColor", new Color(0.6f, 0.57f, 0.78f));
+            Mats.SetColor(p.BodyMat, "_OutlineColor", new Color(0.12f, 0.08f, 0.18f));
+            Mats.SetFloat(p.BodyMat, "_RimStrength", 0.3f);
+            Mats.SetFloat(p.BodyMat, "_AmbientStrength", 0.32f);
+            Mats.SetFloat(p.BodyMat, "_BandSoftness", 0.12f);
+            Mats.Paint(p.BodyMat, 0.12f, 2.2f);
+            p.ClothMat = Mats.Toon("HushSentryCloth", Color.white, vertexColor: true, outline: false);
+            Mats.SetColor(p.ClothMat, "_ShadeColor", new Color(0.6f, 0.57f, 0.78f));
+            Mats.SetFloat(p.ClothMat, "_BandSoftness", 0.16f);
+            Mats.SetFloat(p.ClothMat, "_AmbientStrength", 0.34f);
+            Mats.SetFloat(p.ClothMat, "_WindAmount", 0.08f);
+            Mats.SetFloat(p.ClothMat, "_WindSpeed", 2.4f);
+            p.VoidMat = Mats.Toon("HushSentryVoid", new Color(0.035f, 0.03f, 0.055f), outline: false);
+            Mats.SetColor(p.VoidMat, "_ShadeColor", new Color(0.02f, 0.018f, 0.035f));
+            Mats.SetFloat(p.VoidMat, "_RimStrength", 0f);
+            Mats.SetFloat(p.VoidMat, "_SkyRim", 0f);
+            Mats.SetFloat(p.VoidMat, "_AmbientStrength", 0.05f);
+            p.LeatherMat = Mats.Toon("HushSentryLeather", new Color(0.44f, 0.29f, 0.19f));
+            Mats.Paint(p.LeatherMat, 0.12f, 6f);
+            p.BrassMat = Mats.Toon("HushSentryBrass", new Color(0.72f, 0.55f, 0.3f));
+            Mats.SetColor(p.BrassMat, "_SpecColor", new Color(1f, 0.9f, 0.7f));
+            Mats.SetFloat(p.BrassMat, "_SpecSize", 0.12f);
+            Mats.SetFloat(p.BrassMat, "_RimStrength", 0.4f);
+            p.GlassMat = CreatureGlowMaterial("HushSentryLanternGlass", new Color(1f, 0.72f, 0.38f), 1.3f, 0.12f, 7f);
+            p.EyeHalo = CreatureGlowMaterial("HushSentryEyeHalo", Color.white, 0.35f, 0.1f, 3f);
+            Mats.SetFloat(p.EyeHalo, "_FresnelStrength", 0f);
+            p.Smoke = CastAlphaMaterial("HushSentrySmoke", 3100);
+            return p;
+        }
+
+        /// <summary>
+        /// Paints the sentry's sun-circle glyph onto a sculpt: a ring round <paramref name="axis"/> (seen from
+        /// <paramref name="centre"/>), crossed by a long stroke and a short bar, each marched onto the surface.
+        /// </summary>
+        private static void FortressPaintSunGlyph(CreatureShape s, Vector3 centre, Vector3 axis, float size, Color col, float width)
+        {
+            axis.Normalize();
+            Vector3 e1 = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized; // across
+            Vector3 e2 = Vector3.Cross(axis, e1).normalized;                                                       // up-ish
+            System.Func<float, float, Vector3> on = (x, y) => CreatureSurface(s, centre, (axis + e1 * x + e2 * y).normalized);
+            const int n = 18;
+            Vector3 prev = on(size * 0.5f, 0f);
+            for (int i = 1; i <= n; i++)
+            {
+                float a = i / (float)n * Mathf.PI * 2f;
+                Vector3 hit = on(Mathf.Cos(a) * size * 0.5f, Mathf.Sin(a) * size * 0.5f);
+                s.PaintCapsule(prev, hit, width, width, col, width * 0.4f);
+                prev = hit;
+            }
+            for (int i = 0; i < 6; i++)
+                s.PaintCapsule(on(0f, Mathf.Lerp(-size, size, i / 6f)), on(0f, Mathf.Lerp(-size, size, (i + 1) / 6f)), width * 0.8f, width * 0.8f, col, width * 0.4f);
+            s.PaintCapsule(on(-size * 0.75f, 0f), on(0f, 0f), width * 0.7f, width * 0.7f, col, width * 0.4f);
+            s.PaintCapsule(on(0f, 0f), on(size * 0.75f, 0f), width * 0.7f, width * 0.7f, col, width * 0.4f);
+        }
+
+        /// <summary>
+        /// A long grey clawed hand on a thin wrapped forearm: four long jointed fingers curling to dark claws, and a
+        /// thumb on the <paramref name="spread"/> side. <paramref name="along"/> points from the wrist to the fingertips.
+        /// </summary>
+        private static void FortressClawHand(CreatureShape h, Vector3 wrist, Vector3 along, Vector3 spread, Color skin, Color claw, Color wrap)
+        {
+            Vector3 a = along.normalized;
+            Vector3 f = spread - a * Vector3.Dot(spread, a);
+            if (f.sqrMagnitude < 1e-6f) f = Vector3.Cross(a, Vector3.up);
+            f.Normalize();
+            Vector3 n = Vector3.Cross(f, a).normalized; // the back of the hand
+            var rot = Quaternion.LookRotation(n, a);
+            h.Capsule(wrist - a * 0.17f, wrist, 0.027f, 0.021f, skin, 0.01f);
+            h.Ellipsoid(wrist + a * 0.05f, new Vector3(0.036f, 0.052f, 0.014f), rot, skin, 0.012f);
+            for (int i = 0; i < 4; i++)
+            {
+                float o = i - 1.5f;
+                float len = (i == 0 || i == 3) ? 0.85f : 1f;
+                Vector3 dir = (a + f * (o * 0.14f)).normalized;
+                Vector3 k0 = wrist + a * 0.088f + f * (o * 0.017f);
+                Vector3 k1 = k0 + dir * (0.052f * len) - n * 0.004f;
+                Vector3 k2 = k1 + (dir - n * 0.35f).normalized * (0.044f * len);
+                Vector3 k3 = k2 + (dir - n * 0.9f).normalized * (0.036f * len);
+                h.Capsule(k0, k1, 0.0088f, 0.0076f, skin, 0.004f);
+                h.Capsule(k1, k2, 0.0076f, 0.0064f, skin, 0.003f);
+                h.Capsule(k2, k3, 0.0062f, 0.0018f, claw, 0.002f);
+            }
+            Vector3 t0 = wrist + a * 0.03f + f * 0.03f;
+            Vector3 t1 = t0 + (a * 0.5f + f * 0.8f - n * 0.25f).normalized * 0.042f;
+            Vector3 t2 = t1 + (a - n * 0.6f).normalized * 0.036f;
+            h.Capsule(t0, t1, 0.01f, 0.0085f, skin, 0.004f);
+            h.Capsule(t1, t2, 0.0075f, 0.002f, claw, 0.002f);
+            // Cloth wraps round the wrist.
+            // Bandages wound up the whole forearm (with thin gaps between the turns).
+            for (int i = 0; i < 6; i++)
+                h.PaintCapsule(wrist - a * (0.015f + i * 0.027f), wrist - a * (0.033f + i * 0.027f), 0.031f, 0.031f, wrap, 0.003f);
         }
 
         // ------------------------------------------------------------------ islet
@@ -948,15 +1251,41 @@ namespace GodsRhythm.EditorTools
             var body = new GameObject("Body").transform;
             body.SetParent(go.transform, false);
             body.localPosition = new Vector3(0f, 0.12f, 0f);
-            MeshObj("Robe", body, k.Sentry, m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
-            MeshObj("Staff", body, k.Staff, k.Painted, new Vector3(0.42f, 0.02f, 0.2f), Quaternion.Euler(0f, 0f, -3f), Vector3.one, isStatic: false);
+            var sp = k.Sentry;
+            MeshObj("Robe", body, sp.Body, sp.BodyMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+            MeshObj("Tatters", body, sp.Cloth, sp.ClothMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+            CreatureNoShadow(MeshObj("Void", body, sp.Void, sp.VoidMat, new Vector3(0f, 1.69f, 0.12f), Quaternion.identity, Vector3.one, isStatic: false));
+            MeshObj("Belt", body, sp.Belt, sp.LeatherMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+            MeshObj("Buckle", body, sp.Brass, sp.BrassMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+            var lantern = new GameObject("Lantern").transform;
+            lantern.SetParent(body, false);
+            lantern.localPosition = sp.LanternPivot;
+            MeshObj("Lantern Frame", lantern, sp.LanternMetal, sp.BrassMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
+            CreatureNoShadow(MeshObj("Lantern Glass", lantern, sp.LanternGlass, sp.GlassMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false));
+            CreatureNoShadow(MeshObj("Lantern Flame", lantern, sp.LanternFlame, m.Glow, new Vector3(0f, -0.18f, 0f), Quaternion.identity, Vector3.one, isStatic: false));
+            var lanternLight = new GameObject("Lantern Light").AddComponent<Light>();
+            lanternLight.transform.SetParent(lantern, false);
+            lanternLight.transform.localPosition = new Vector3(0f, -0.18f, 0f);
+            lanternLight.type = LightType.Point;
+            lanternLight.color = new Color(1f, 0.72f, 0.4f);
+            lanternLight.intensity = 1.3f;
+            lanternLight.range = 3.2f;
+            lanternLight.shadows = LightShadows.None;
+            var smoke = new GameObject("Smoke Anchor").transform;
+            smoke.SetParent(body, false);
+            smoke.localPosition = new Vector3(0f, 0.18f, -0.05f);
             var eyes = new List<Renderer>();
             foreach (float sx in new[] { -1f, 1f })
             {
-                var e = Prim(PrimitiveType.Sphere, sx < 0 ? "EyeL" : "EyeR", body, new Vector3(sx * 0.065f, 1.72f, 0.226f), new Vector3(0.08f, 0.022f, 0.03f), k.Eye, local: true);
-                e.localRotation = Quaternion.Euler(0f, 0f, -sx * 8f);
+                // Two glowing almond eyes in the dark of the hood, each with a faint halo (both take the mood colour).
+                var e = Prim(PrimitiveType.Sphere, sx < 0 ? "EyeL" : "EyeR", body, new Vector3(sx * 0.058f, 1.72f, 0.222f), new Vector3(0.062f, 0.026f, 0.02f), k.Eye, local: true);
+                e.localRotation = Quaternion.Euler(0f, 0f, -sx * 14f);
                 CreatureNoShadow(e);
                 eyes.Add(e.GetComponent<Renderer>());
+                var halo = Prim(PrimitiveType.Sphere, sx < 0 ? "EyeHaloL" : "EyeHaloR", body, new Vector3(sx * 0.058f, 1.72f, 0.226f), new Vector3(0.13f, 0.08f, 0.02f), sp.EyeHalo, local: true);
+                halo.localRotation = e.localRotation;
+                CreatureNoShadow(halo);
+                eyes.Add(halo.GetComponent<Renderer>());
             }
             var eyeLightGo = new GameObject("Eye Light");
             eyeLightGo.transform.SetParent(body, false);
@@ -983,6 +1312,11 @@ namespace GodsRhythm.EditorTools
             s.eyeLight = eyeLight;
             s.eyeGlows = eyes.ToArray();
             s.iconAnchor = icon;
+            s.calmEye = new Color(0.93f, 0.95f, 1f); // the concept's glowing white eyes
+            s.lantern = lantern;
+            s.lanternLight = lanternLight;
+            s.smokeMaterial = sp.Smoke;
+            s.smokeAnchor = smoke;
         }
 
         // ------------------------------------------------------------------ hiding spots

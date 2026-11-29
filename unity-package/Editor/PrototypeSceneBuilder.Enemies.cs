@@ -431,10 +431,11 @@ namespace GodsRhythm.EditorTools
             body.SetParent(go.transform, false);
             float seed = name.GetHashCode() % 97;
 
-            // The sculpted husk (PrototypeSceneBuilder.Creatures): smooth body and head, hollow glowing eyes,
-            // a little mouth, real hands and feet, coral song-spines and a driftwood club. Vivid colours, drawn
-            // grey (silenced) until freed. Shield husks are a broad, horned, sea-green kind whose left arm
-            // braces the shield below.
+            // The sculpted husk (PrototypeSceneBuilder.Creatures, matching docs/concept-art/characters/silent_husk_*):
+            // gaunt and hunched, huge glowing eyes, coral antlers with glowing bulbs, seaweed rags, rope wraps,
+            // clawed feet and a barnacled driftwood club. True colours, drawn grey (silenced) until freed. Shield
+            // husks are the hooded elder (silent_husk_elder_front): bulkier, with a hood, net shawl and tall
+            // driftwood staff, the left arm held forward behind the shield below.
             CreatureHuskVisual(m, body, shield);
 
             Transform shieldT = null;

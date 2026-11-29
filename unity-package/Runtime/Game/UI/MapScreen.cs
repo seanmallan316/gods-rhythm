@@ -229,7 +229,7 @@ namespace GodsRhythm.Game
                 var poi = _pois[i];
                 if (_discovered.Contains(poi.Id)) continue;
                 Vector3 at = poi.Follow != null ? poi.Follow.position : poi.Pos;
-                float reach = poi.Id == "far-island" ? r2 * 9f : r2; // a whole island is seen from further off
+                float reach = (poi.Id == "far-island" || poi.Id == "moralith") ? r2 * 9f : r2; // a whole island is seen from further off
                 Vector3 d = at - p; d.y = 0f;
                 if (d.sqrMagnitude < reach)
                 {
@@ -272,6 +272,8 @@ namespace GodsRhythm.Game
             var cove = GameObject.Find("Sea Stack Cove");
             var coveLadder = cove != null ? cove.GetComponentInChildren<Ladder>() : null;
             if (coveLadder != null) AddPoi("sea-stack-cove", "Hidden Cove", coveLadder.transform.position, new Color(0.55f, 0.75f, 0.85f), null);
+            var dragon = Moralith.Instance;
+            if (dragon != null && dragon.Met) AddPoi("moralith", "The Moralith", dragon.transform.position, new Color(0.35f, 0.85f, 0.95f), null);
         }
 
         private void AddPoi(string id, string name, Vector3 pos, Color col, Transform follow)

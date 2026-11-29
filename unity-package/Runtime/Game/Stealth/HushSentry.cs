@@ -64,6 +64,17 @@ namespace GodsRhythm.Game
         [Tooltip("Where the ? / ! icon floats (optional).")]
         public Transform iconAnchor;
 
+        [Header("Look extras (assigned by the builder, optional)")]
+        [Tooltip("The lantern hanging from the belt: it swings behind the sentry's drift.")]
+        public Transform lantern;
+        [Tooltip("The small light inside the lantern (it flickers).")]
+        public Light lanternLight;
+        [Tooltip("Alpha-blended particle material for the smoky trailing hem (none = no smoke).")]
+        public Material smokeMaterial;
+        [Tooltip("Where the smoke trails from (default: the body).")]
+        public Transform smokeAnchor;
+        public Color smokeColour = new Color(0.6f, 0.56f, 0.7f, 0.3f);
+
         [Header("Colours")]
         public Color calmEye = new Color(0.72f, 0.82f, 1f);
         public Color suspiciousEye = new Color(1f, 0.78f, 0.35f);
@@ -88,6 +99,12 @@ namespace GodsRhythm.Game
         private Color _eyeShown;
         private MaterialPropertyBlock _mpb;
         private float _alertPop;
+        // Look extras (visual only).
+        private Quaternion _lanternRest = Quaternion.identity;
+        private float _lanternLightBase = 1.2f;
+        private Vector3 _lastPos;
+        private Vector2 _lanternSwing;
+        private ParticleSystem _smoke;
 
         private void Awake()
         {
@@ -99,6 +116,32 @@ namespace GodsRhythm.Game
             _index = patrol != null && patrol.Length > 1 ? 1 : 0;
             _eyeShown = calmEye;
             _bob = Random.value * 10f;
+            _lastPos = transform.position;
+            if (lantern != null) _lanternRest = lantern.localRotation;
+            if (lanternLight != null) _lanternLightBase = lanternLight.intensity;
+            if (smokeMaterial != null) _smoke = BuildSmoke();
+        }
+
+        /// <summary>The wispy smoke that trails from the hem (world space, so it streams behind the drift).</summary>
+        private ParticleSystem BuildSmoke()
+        {
+            Transform at = smokeAnchor != null ? smokeAnchor : (body != null ? body : transform);
+            var ps = CastPresence.CreateMist(at, smokeMaterial, "Hem Smoke", Vector3.zero, 70);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 2.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.03f, 0.16f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.65f);
+            main.startColor = smokeColour;
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = -0.01f;
+            var em = ps.emission; em.enabled = true; em.rateOverTime = 16f;
+            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = 0.28f;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+            CastPresence.FadeInOut(ps, 0.15f, 2.2f);
+            var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-0.8f, 0.8f);
+            var noise = ps.noise; noise.enabled = true; noise.strength = 0.15f; noise.frequency = 0.8f;
+            ps.Play();
+            return ps;
         }
 
         private void OnEnable() { if (!AllSentries.Contains(this)) AllSentries.Add(this); }
@@ -490,7 +533,24 @@ namespace GodsRhythm.Game
                 float shiver = _alertPop > 0f ? Mathf.Sin(Time.time * 60f) * 4f * _alertPop : 0f;
                 if (Current == State.Calm) { bob = Mathf.Sin(_bob * 1.2f) * 0.07f; lean = -6f; } // swaying, head lifted, listening
                 body.localPosition = new Vector3(0f, 0.12f + bob + _alertPop * 0.15f, 0f);
-                body.localRotation = Quaternion.Euler(lean, 0f, Mathf.Sin(_bob * 1.3f) * 2f + shiver);
+                body.localRotation = Quaternion.Euler(lean + Mathf.Sin(_bob * 0.9f + 1.1f) * 1.2f, 0f, Mathf.Sin(_bob * 1.3f) * 2.6f + shiver);
+            }
+
+            // The lantern trails behind the drift like a pendulum and swings a little at rest; its flame flickers.
+            Vector3 vel = (transform.position - _lastPos) / Mathf.Max(dt, 1e-4f);
+            _lastPos = transform.position;
+            if (vel.sqrMagnitude > 36f) vel = Vector3.zero; // a teleport back to the post, not a movement
+            Vector3 lv = transform.InverseTransformDirection(vel);
+            Vector2 wantSwing = new Vector2(-lv.z * 7f, lv.x * 7f);
+            _lanternSwing = Vector2.Lerp(_lanternSwing, wantSwing, 1f - Mathf.Exp(-3.5f * dt));
+            if (lantern != null)
+                lantern.localRotation = _lanternRest * Quaternion.Euler(_lanternSwing.x + Mathf.Sin(_bob * 2.1f) * 4f, 0f, _lanternSwing.y + Mathf.Sin(_bob * 1.7f + 0.5f) * 3f + _alertPop * Mathf.Sin(Time.time * 40f) * 6f);
+            if (lanternLight != null)
+                lanternLight.intensity = _lanternLightBase * (0.82f + 0.3f * Mathf.PerlinNoise(Time.time * 6f, _bob * 0.1f)) * (Current == State.Calm ? 1.2f : 1f);
+            if (_smoke != null)
+            {
+                var em = _smoke.emission;
+                em.rateOverTime = Current == State.Calm ? 6f : (Current == State.Alert ? 26f : 16f);
             }
 
             Color want;

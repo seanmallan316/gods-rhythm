@@ -67,8 +67,10 @@ namespace GodsRhythm.Game
                 {
                     var boat = WorldQuery.OccupiedBoat();
                     var sunk = SunkenTreasure.FindHaulable(player);
+                    var dragon = Moralith.FindTalkable(player);
                     _entries.Add(sunk != null ? new Entry(GameInput.InteractKey, "Haul up", urgent: true)
-                                              : new Entry(GameInput.InteractKey, "Go ashore"));
+                               : dragon != null ? new Entry(GameInput.InteractKey, "Talk", urgent: true)
+                               : new Entry(GameInput.InteractKey, "Go ashore"));
                     if (boat != null)
                     {
                         bool sailUp = boat.Model != null && boat.Model.SailUp;
@@ -99,6 +101,8 @@ namespace GodsRhythm.Game
                     if (WorldQuery.FreeBoatInReach(p) != null)
                         _entries.Add(new Entry(GameInput.InteractKey, "Board"));
                     else if (Villager.FindTalkable(player) != null)
+                        _entries.Add(new Entry(GameInput.InteractKey, "Talk"));
+                    else if (CastPresence.FindTalkable(player) != null)
                         _entries.Add(new Entry(GameInput.InteractKey, "Talk"));
                     else if (TreasureChest.FindOpenable(player) is TreasureChest chest)
                         _entries.Add(new Entry(GameInput.InteractKey, chest.IsLocked ? "Check" : "Open"));

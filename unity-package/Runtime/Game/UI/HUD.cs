@@ -228,7 +228,8 @@ namespace GodsRhythm.Game
 
             float heartsRight = 24f * s;
             if (player != null && player.Health != null) heartsRight = DrawHearts(player.Health, s);
-            DrawShards(heartsRight, s);
+            float afterShards = DrawShards(heartsRight, s);
+            DrawSongKeys(afterShards, s);
             DrawCompass(player, s);
             DrawWind(s);
             DrawHelix(s);
@@ -331,7 +332,7 @@ namespace GodsRhythm.Game
         }
 
         /// <summary>The permanent song-shard counter: a small pill right of the hearts.</summary>
-        private void DrawShards(float afterHearts, float s)
+        private float DrawShards(float afterHearts, float s)
         {
             if (_shownShards < 0) _shownShards = Pickup.Shards;
             int n = Pickup.Shards;
@@ -360,6 +361,30 @@ namespace GodsRhythm.Game
             GUI.Label(new Rect(lr.x + 2f * s, lr.y + 2f * s, lr.width, lr.height), text, _pill);
             _pill.normal.textColor = new Color(0.85f, 0.96f, 1f, 1f);
             GUI.Label(lr, text, _pill);
+            return r.xMax;
+        }
+
+        /// <summary>The four Song Keys beside the shard counter: a little key per note, lit in its colour once found.</summary>
+        private void DrawSongKeys(float x, float s)
+        {
+            if (!SongKey.AnyInScene) return;
+            float h = 38f * s;
+            var r = new Rect(x + 10f * s, 22f * s, 104f * s, h);
+            PromptDraw.Round(new Rect(r.x - 2.5f * s, r.y - 2.5f * s, r.width + 5f * s, r.height + 5f * s), new Color(0.02f, 0.03f, 0.07f, 0.45f), h * 0.5f + 2.5f * s);
+            PromptDraw.Round(r, new Color(0.08f, 0.10f, 0.20f, 0.80f), h * 0.5f);
+            for (int i = 0; i < 4; i++)
+            {
+                var b = Bases.All[i];
+                bool have = SongKey.Has(b);
+                Color c = have ? GameSettings.HelixColor(b) : new Color(0.35f, 0.38f, 0.48f, 0.7f);
+                Color bronze = have ? new Color(0.95f, 0.72f, 0.38f) : new Color(0.3f, 0.32f, 0.4f, 0.7f);
+                float cx = r.x + 21f * s + i * 20f * s, top = r.y + 6f * s;
+                PromptDraw.Round(new Rect(cx - 6f * s, top, 12f * s, 12f * s), bronze, 6f * s);
+                PromptDraw.Round(new Rect(cx - 3.5f * s, top + 2.5f * s, 7f * s, 7f * s), c, 3.5f * s);
+                PromptDraw.Round(new Rect(cx - 2f * s, top + 11f * s, 4f * s, 16f * s), c, 1.5f * s);
+                PromptDraw.Round(new Rect(cx + 2f * s, top + 19f * s, 5f * s, 3f * s), bronze, 1f * s);
+                PromptDraw.Round(new Rect(cx + 2f * s, top + 24f * s, 5f * s, 3f * s), bronze, 1f * s);
+            }
         }
 
         private readonly List<(Vector3 pos, Color col, string label)> _marks = new List<(Vector3, Color, string)>(4);
