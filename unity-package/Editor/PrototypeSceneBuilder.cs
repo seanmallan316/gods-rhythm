@@ -1802,7 +1802,13 @@ namespace GodsRhythm.EditorTools
                 go.GetComponent<MeshRenderer>().sharedMaterial = m.Text.shader.name == "GodsRhythm/WorldText" ? m.Text : font.material;
             }
             go.AddComponent<Billboard>();
+            // Floating prototype hints are off in the finished game: the action prompt, quest tracker,
+            // dialogue and carved signs carry this now. Flip ShowDevLabels to bring them back for testing.
+            if (!ShowDevLabels) go.SetActive(false);
         }
+
+        /// <summary>Show the floating text hints over the boat, ledges, stone and plant (a testing aid).</summary>
+        private const bool ShowDevLabels = false;
 
         /// <summary>World position on the island surface above a local XZ point.</summary>
         private static Vector3 Ground(IslandGenerator gen, Transform island, Vector3 localXZ)

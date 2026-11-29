@@ -479,6 +479,19 @@ namespace GodsRhythm.Game
             if (trainingGround == null) { FinishTrainingNow(); return; }
             bool near = !PlayerFar(trainingGround.position, trainingRadius);
 
+            // Teodor must be at his spot to teach. If his walk there was interrupted (a talk, a load), send him
+            // again; if he's somehow stuck, put him there.
+            if (_teodor != null && teodorTrainingSpot != null && !_teodor.IsWalking && !DialogueBox.IsOpen)
+            {
+                Vector3 spot = GroundPoint(teodorTrainingSpot.position);
+                Vector3 off = _teodor.transform.position - spot; off.y = 0f;
+                if (off.magnitude > 1.5f)
+                {
+                    if (off.magnitude > 40f || near) _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y);
+                    else _teodor.WalkTo(spot, 3.2f, () => _teodor.PlaceAt(spot, teodorTrainingSpot.eulerAngles.y));
+                }
+            }
+
             if (_trainStep > _stepAnnounced && near && !DialogueBox.IsOpen && _teodor != null && !_teodor.IsWalking)
             {
                 var lines = new List<string>();

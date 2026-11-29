@@ -359,6 +359,9 @@ namespace GodsRhythm.Game
             return true;
         }
 
+        /// <summary>Dev/test hook: deal damage as if a hit landed (editor tooling only).</summary>
+        public void DebugDamage(int amount) { if (Current != State.Dormant && Current != State.Freed) Damage(amount); }
+
         private bool Damage(int amount)
         {
             if (Current == State.Freed) return true;

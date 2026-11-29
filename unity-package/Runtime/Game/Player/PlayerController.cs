@@ -618,6 +618,13 @@ namespace GodsRhythm.Game
             var t = Motor.Tuning;
             var lad = _ladder;
             if (lad == null || !lad.isActiveAndEnabled) { DropHold(Vector3.zero, 0f); return; }
+            // Safety: if something moved Asa away from the ladder (a respawn, a cutscene, a save load), let go,
+            // so the hold can never stick and lock out talking and interacting.
+            {
+                Vector3 off = transform.position - lad.Base; off.y = 0f;
+                if (off.magnitude > 2.5f || transform.position.y < lad.Base.y - 1.5f || transform.position.y > lad.Base.y + lad.height + 2.5f)
+                { DropHold(Vector3.zero, 0f); return; }
+            }
             if (_holdBusy) return;
 
             // Jump pushes off backwards; roll just lets go.

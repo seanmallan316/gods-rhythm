@@ -86,6 +86,15 @@ namespace GodsRhythm.Game
                 text = ChapterOne.Objective;
                 return 1000 + ChapterOne.ObjectiveIndex;
             }
+            // After Chapter One the Tidecallers send Asa to the Hush Fortress, where Pip's song is kept.
+            if (ChapterOne.Instance != null && FortressStage.Instance != null && !FortressStage.IsCompleted)
+            {
+                var pcq = PlayerController.Instance;
+                text = FortressStage.Active && pcq != null && !pcq.IsOnBoat
+                    ? "Sneak to the top of the Hush Fortress"
+                    : "Sail north-west to the Hush Fortress";
+                return 1500;
+            }
 
             // 1. The Singing Stone
             var stones = FindObjectsByType<SongStone>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
