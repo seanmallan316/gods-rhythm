@@ -295,6 +295,12 @@ namespace GodsRhythm.Game
             Vector3 p = player.transform.position;
 
             ScanWardens(p, now);
+            if (MaestroBoss.FightActive)
+            {
+                _lastBoss = now;
+                intensity = MaestroBoss.MusicIntensity;
+                return State.Boss;
+            }
             if (_bossNow != null) _lastBoss = now;
             if (now - _lastBoss < bossHold)
             {

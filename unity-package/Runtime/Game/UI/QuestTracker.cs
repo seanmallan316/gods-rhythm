@@ -79,6 +79,8 @@ namespace GodsRhythm.Game
             // 0. Chapter One owns the quest line while it is being played (empty until it starts after the intro).
             //    Its steps count from 1000 so each new objective reads as progress; when the chapter ends the
             //    free-play steps below (0..6) take over without a tick.
+            // The boss fight outranks everything while it's on.
+            if (MaestroBoss.FightActive) { text = "Silence the Maestro"; return 2000; }
             if (ChapterOne.InProgress)
             {
                 text = ChapterOne.Objective;
@@ -117,9 +119,11 @@ namespace GodsRhythm.Game
             if (!_reachedFar) { text = "Sail to the far island"; return 5; }
             var organ = SilentOrgan.Instance;
             if (organ != null && !organ.HasBeenApproached) { text = "Sail east-south-east, towards the storm on the horizon"; return 6; }
+            var maestro = MaestroBoss.Instance;
+            if (maestro != null && !maestro.Defeated) { text = "Silence the Maestro"; return 7; }
 
             text = "";
-            return 7;
+            return 8;
         }
 
         private static bool CheckReachedFar()

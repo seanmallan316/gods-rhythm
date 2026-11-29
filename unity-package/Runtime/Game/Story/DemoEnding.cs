@@ -144,8 +144,20 @@ namespace GodsRhythm.Game
             if (h.LastGrade == BeatGrade.Perfect) _perfect++;
         }
 
+        /// <summary>Starts the ending now (the Maestro's defeat), whatever the goals; shown even if seen before.</summary>
+        public static bool PlayNow(string newTitle = "The world sings again", string newSubtitle = "Thank you for playing the God's Rhythm demo")
+        {
+            var d = Instance;
+            if (d == null || Playing) return false;
+            if (!string.IsNullOrEmpty(newTitle)) d.title = newTitle;
+            if (!string.IsNullOrEmpty(newSubtitle)) d.subtitle = newSubtitle;
+            d.Begin();
+            return Playing;
+        }
+
         private bool GoalsDone()
         {
+            if (MaestroBoss.Instance != null && !MaestroBoss.Instance.Defeated) return false; // the true ending is the Maestro
             if (ChapterOne.BlocksDemoEnding) return false; // the story is still being told
             bool anyWarden = false, wardenFreed = true;
             foreach (var g in FindObjectsByType<GreyWarden>(FindObjectsInactive.Include, FindObjectsSortMode.None))

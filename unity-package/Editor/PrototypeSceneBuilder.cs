@@ -230,6 +230,7 @@ namespace GodsRhythm.EditorTools
             BuildMoralith(gen, island.transform, m, systems);
             BuildSilentOrgan(gen, island.transform, m, systems);
             BuildLandmarks(gen, island.transform, m, systems);
+            BuildMaestroBoss(gen, island.transform, m, systems);
 
             // ---------------- Player
             var player = BuildPlayerV2(m, spawn + Vector3.up * 0.05f);
