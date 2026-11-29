@@ -10,6 +10,9 @@ $PEOPLE = $R + 'Editor\PrototypeSceneBuilder.People.cs'
 $MAESTRO = $R + 'Runtime\Game\Combat\MaestroBoss.cs'
 $MORA = $R + 'Runtime\Game\World\Moralith.cs'
 $MOVES = $R + 'Runtime\Game\Player\AbilityMoves.cs'
+$RIME = $R + 'Runtime\Game\World\Rimewing.cs'
+$NEVE = $R + 'Runtime\Game\World\Neve.cs'
+$PURR = $R + 'Runtime\Game\World\PurrStarfall.cs'
 
 function L($tier, $speaker, $src, $context, $text, $direction, $tagged) {
     [pscustomobject]@{ tier = $tier; speaker = $speaker; src = $src; context = $context; text = $text; direction = $direction; tagged = $tagged }
@@ -438,4 +441,86 @@ L 3 $M $null 'salt errand, runtime count 1' "Three pots of sea-salt, dear - you'
   'Gentle reminder.' "Three pots of sea-salt, dear - you've 1. They're stacked on the crates by the east dock."
 L 3 $M $null 'salt errand, runtime count 2' "Three pots of sea-salt, dear - you've 2. They're stacked on the crates by the east dock." `
   'Gentle reminder.' "Three pots of sea-salt, dear - you've 2. They're stacked on the crates by the east dock."
+# ---------------------------------------------------------------- The Rimewing (snow-leopard griffin, guardian of the Frostcrown peak)
+L 1 'The Rimewing' $RIME 'talk 1/3' "Hold, little singer. You stand on the Rimewing's snow." `
+  'First meeting: a big cat stopping a stranger. Proud and commanding, but not hostile; a low purr of curiosity.' `
+  "[slowly] [deep voice] Hold, little singer. [pause] You stand on the Rimewing's snow."
+L 1 'The Rimewing' $RIME 'talk 1/3' "I have kept this peak since the ice was young." `
+  'Ancient pride, unhurried; let "since the ice was young" feel vast.' `
+  "[proudly] I have kept this peak... since the ice was young."
+L 1 'The Rimewing' $RIME 'talk 1/3' "Your song reached me on the wind. Small... but warm." `
+  'Grudging warmth; a slight smile on "but warm".' `
+  "Your song reached me on the wind. [pause] Small... [warmly] but warm."
+L 1 'The Rimewing' $RIME 'talk 1/3' "Tread softly near the frozen shrine. I guard what sleeps there." `
+  'A quiet warning from a protector; lower, serious.' `
+  "[serious] Tread softly near the frozen shrine. [softly] I guard what sleeps there."
+L 1 'The Rimewing' $RIME 'talk 2/3' "You came back. Most who see my wings do not." `
+  'Mild surprise, a hint of amusement and respect.' `
+  "[amused] You came back. [chuckles] Most who see my wings do not."
+L 1 'The Rimewing' $RIME 'talk 2/3' "The silence crept even here. The wind forgot its song." `
+  'Old sorrow; slow and heavy.' `
+  "[sadly] The silence crept even here. [slowly] The wind forgot its song."
+L 1 'The Rimewing' $RIME 'talk 2/3' "But when you play, the snow remembers." `
+  'Wonder and gratitude, softening.' `
+  "[warmly] But when you play... the snow remembers."
+L 1 'The Rimewing' $RIME 'talk 2/3' "Wake the shrine's ice with your music. I will watch." `
+  'A guardian giving his blessing; firm, majestic.' `
+  "[determined] Wake the shrine's ice with your music. [proudly] I will watch."
+L 1 'The Rimewing' $RIME 'talk 3/3' "Listen. The peak hums again, low and deep." `
+  'Hushed awe; he is listening to the mountain.' `
+  "[softly] Listen. [pause] The peak hums again... low and deep."
+L 1 'The Rimewing' $RIME 'talk 3/3' "That is your doing, singer. I do not forget a gift." `
+  'Solemn thanks, proud and warm.' `
+  "[warmly] That is your doing, singer. [seriously] I do not forget a gift."
+L 1 'The Rimewing' $RIME 'talk 3/3' "When the world grows quiet, look to the sky. I will be there." `
+  'A promise; majestic, swelling gently at the end.' `
+  "[slowly] When the world grows quiet, look to the sky. [proudly] I will be there."
+L 3 'The Rimewing' $RIME 'repeat' "The wind is kind today, singer." `
+  'Relaxed, content big cat.' "[contentedly] The wind is kind today, singer."
+L 3 'The Rimewing' $RIME 'repeat' "Go on. I will keep the peak." `
+  'Gruffly affectionate send-off.' "[warmly] Go on. I will keep the peak."
+L 3 'The Rimewing' $RIME 'repeat' "Your song still warms the snow." `
+  'Quiet fondness.' "[softly] Your song still warms the snow."
+L 3 'The Rimewing' $RIME 'repeat' "Sing as you climb. The mountain likes it." `
+  'Dry, wry humour.' "Sing as you climb. [chuckles] The mountain likes it."
+# ---------------------------------------------------------------- Neve (arctic axolotl lake spirit)
+L 1 'Neve' $NEVE 'talk 1/2' "Oh! You found my little window in the ice." `
+  'Shy surprise turning to delight; a small gasp.' `
+  "[gasps] Oh! [happy] You found my little window in the ice."
+L 1 'Neve' $NEVE 'talk 1/2' "I am Neve. I have dreamed beneath this lake for a thousand winters." `
+  'Soft, dreamy, ancient but childlike.' `
+  "[shyly] I am Neve. [softly] I have dreamed beneath this lake... for a thousand winters."
+L 1 'Neve' $NEVE 'talk 1/2' "Your footsteps were warm. I followed them." `
+  'Innocent wonder, a little bashful.' `
+  "[curious] Your footsteps were warm. [giggles] I followed them."
+L 1 'Neve' $NEVE 'talk 1/2' "Would you sing for me, here by the water?" `
+  'A hopeful, shy request.' `
+  "[hopeful] [softly] Would you sing for me, here by the water?"
+L 1 'Neve' $NEVE 'talk 2/2' "You came back! The ice feels lighter today." `
+  'Bright, happy, airy.' `
+  "[excited] You came back! [happy] The ice feels lighter today."
+L 1 'Neve' $NEVE 'talk 2/2' "The silence froze my songs. Yours are melting them." `
+  'A touch of sadness lifting into gratitude.' `
+  "[sadly] The silence froze my songs. [warmly] Yours are melting them."
+L 1 'Neve' $NEVE 'talk 2/2' "Visit when you like. I will always swim up to say hello." `
+  'Sweet, sincere promise.' `
+  "[sweetly] Visit when you like. I will always swim up to say hello."
+L 3 'Neve' $NEVE 'repeat' "Hello again, little singer." `
+  'Gentle, happy greeting.' "[softly] [happy] Hello again, little singer."
+L 3 'Neve' $NEVE 'repeat' "Shh... the fish are dreaming." `
+  'A playful whisper.' "[whispers] Shh... the fish are dreaming."
+L 3 'Neve' $NEVE 'repeat' "The water is cold, but my heart is not." `
+  'Tender, warm.' "[warmly] The water is cold... but my heart is not."
+L 1 'Neve' $NEVE 'gift' "For you. It was sleeping at the bottom of the lake." `
+  'Shy giving of a precious gift.' `
+  "[shyly] For you. [softly] It was sleeping at the bottom of the lake."
+L 1 'Neve' $NEVE 'gift' "Keep it warm." `
+  'A tender little whisper.' "[whispers] Keep it warm."
+# ---------------------------------------------------------------- Starlight Purr adoption (narration under the "Starlight Purr" tag)
+L 1 'Starlight Purr' $PURR 'adoption 1/2' "A kitten made of starlight, fallen from the night sky. She has chosen you!" `
+  'Narrator, fairy-tale wonder rising to delight on "She has chosen you!".' `
+  "[softly] A kitten made of starlight, fallen from the night sky. [excited] She has chosen you!"
+L 1 'Starlight Purr' $PURR 'adoption 2/2' 'Asa calls her "Purr". She''ll follow him everywhere, and her stars light the way after dark.' `
+  'Narrator, warm and smiling; gentle close.' `
+  '[warmly] Asa calls her "Purr". She''ll follow him everywhere, and her stars light the way after dark.'
 )

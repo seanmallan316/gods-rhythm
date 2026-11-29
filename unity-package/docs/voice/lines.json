@@ -1418,5 +1418,295 @@
         "tier":  3,
         "context":  "salt errand, runtime count 2",
         "chars":  88
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Hold, little singer. You stand on the Rimewing's snow.",
+        "key":  "the_rimewing_b1be03ba",
+        "direction":  "First meeting: a big cat stopping a stranger. Proud and commanding, but not hostile; a low purr of curiosity.",
+        "tagged":  "[slowly] [deep voice] Hold, little singer. [pause] You stand on the Rimewing's snow.",
+        "tier":  1,
+        "context":  "talk 1/3",
+        "chars":  84
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "I have kept this peak since the ice was young.",
+        "key":  "the_rimewing_fb454110",
+        "direction":  "Ancient pride, unhurried; let \"since the ice was young\" feel vast.",
+        "tagged":  "[proudly] I have kept this peak... since the ice was young.",
+        "tier":  1,
+        "context":  "talk 1/3",
+        "chars":  59
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Your song reached me on the wind. Small... but warm.",
+        "key":  "the_rimewing_96d8e4de",
+        "direction":  "Grudging warmth; a slight smile on \"but warm\".",
+        "tagged":  "Your song reached me on the wind. [pause] Small... [warmly] but warm.",
+        "tier":  1,
+        "context":  "talk 1/3",
+        "chars":  69
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Tread softly near the frozen shrine. I guard what sleeps there.",
+        "key":  "the_rimewing_1f9051a8",
+        "direction":  "A quiet warning from a protector; lower, serious.",
+        "tagged":  "[serious] Tread softly near the frozen shrine. [softly] I guard what sleeps there.",
+        "tier":  1,
+        "context":  "talk 1/3",
+        "chars":  82
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "You came back. Most who see my wings do not.",
+        "key":  "the_rimewing_77ef220d",
+        "direction":  "Mild surprise, a hint of amusement and respect.",
+        "tagged":  "[amused] You came back. [chuckles] Most who see my wings do not.",
+        "tier":  1,
+        "context":  "talk 2/3",
+        "chars":  64
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "The silence crept even here. The wind forgot its song.",
+        "key":  "the_rimewing_a7b8973c",
+        "direction":  "Old sorrow; slow and heavy.",
+        "tagged":  "[sadly] The silence crept even here. [slowly] The wind forgot its song.",
+        "tier":  1,
+        "context":  "talk 2/3",
+        "chars":  71
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "But when you play, the snow remembers.",
+        "key":  "the_rimewing_59c137b9",
+        "direction":  "Wonder and gratitude, softening.",
+        "tagged":  "[warmly] But when you play... the snow remembers.",
+        "tier":  1,
+        "context":  "talk 2/3",
+        "chars":  49
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Wake the shrine's ice with your music. I will watch.",
+        "key":  "the_rimewing_62327e12",
+        "direction":  "A guardian giving his blessing; firm, majestic.",
+        "tagged":  "[determined] Wake the shrine's ice with your music. [proudly] I will watch.",
+        "tier":  1,
+        "context":  "talk 2/3",
+        "chars":  75
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Listen. The peak hums again, low and deep.",
+        "key":  "the_rimewing_468e87d0",
+        "direction":  "Hushed awe; he is listening to the mountain.",
+        "tagged":  "[softly] Listen. [pause] The peak hums again... low and deep.",
+        "tier":  1,
+        "context":  "talk 3/3",
+        "chars":  61
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "That is your doing, singer. I do not forget a gift.",
+        "key":  "the_rimewing_544396fb",
+        "direction":  "Solemn thanks, proud and warm.",
+        "tagged":  "[warmly] That is your doing, singer. [seriously] I do not forget a gift.",
+        "tier":  1,
+        "context":  "talk 3/3",
+        "chars":  72
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "When the world grows quiet, look to the sky. I will be there.",
+        "key":  "the_rimewing_275c60d4",
+        "direction":  "A promise; majestic, swelling gently at the end.",
+        "tagged":  "[slowly] When the world grows quiet, look to the sky. [proudly] I will be there.",
+        "tier":  1,
+        "context":  "talk 3/3",
+        "chars":  80
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "The wind is kind today, singer.",
+        "key":  "the_rimewing_8e78bfed",
+        "direction":  "Relaxed, content big cat.",
+        "tagged":  "[contentedly] The wind is kind today, singer.",
+        "tier":  3,
+        "context":  "repeat",
+        "chars":  45
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Go on. I will keep the peak.",
+        "key":  "the_rimewing_3ddd1aa8",
+        "direction":  "Gruffly affectionate send-off.",
+        "tagged":  "[warmly] Go on. I will keep the peak.",
+        "tier":  3,
+        "context":  "repeat",
+        "chars":  37
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Your song still warms the snow.",
+        "key":  "the_rimewing_ad78144b",
+        "direction":  "Quiet fondness.",
+        "tagged":  "[softly] Your song still warms the snow.",
+        "tier":  3,
+        "context":  "repeat",
+        "chars":  40
+    },
+    {
+        "speaker":  "The Rimewing",
+        "text":  "Sing as you climb. The mountain likes it.",
+        "key":  "the_rimewing_4ce23731",
+        "direction":  "Dry, wry humour.",
+        "tagged":  "Sing as you climb. [chuckles] The mountain likes it.",
+        "tier":  3,
+        "context":  "repeat",
+        "chars":  52
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "Oh! You found my little window in the ice.",
+        "key":  "neve_33f7d8ef",
+        "direction":  "Shy surprise turning to delight; a small gasp.",
+        "tagged":  "[gasps] Oh! [happy] You found my little window in the ice.",
+        "tier":  1,
+        "context":  "talk 1/2",
+        "chars":  58
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "I am Neve. I have dreamed beneath this lake for a thousand winters.",
+        "key":  "neve_713f6e73",
+        "direction":  "Soft, dreamy, ancient but childlike.",
+        "tagged":  "[shyly] I am Neve. [softly] I have dreamed beneath this lake... for a thousand winters.",
+        "tier":  1,
+        "context":  "talk 1/2",
+        "chars":  87
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "Your footsteps were warm. I followed them.",
+        "key":  "neve_413b3e98",
+        "direction":  "Innocent wonder, a little bashful.",
+        "tagged":  "[curious] Your footsteps were warm. [giggles] I followed them.",
+        "tier":  1,
+        "context":  "talk 1/2",
+        "chars":  62
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "Would you sing for me, here by the water?",
+        "key":  "neve_b48491d3",
+        "direction":  "A hopeful, shy request.",
+        "tagged":  "[hopeful] [softly] Would you sing for me, here by the water?",
+        "tier":  1,
+        "context":  "talk 1/2",
+        "chars":  60
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "You came back! The ice feels lighter today.",
+        "key":  "neve_8064dc4b",
+        "direction":  "Bright, happy, airy.",
+        "tagged":  "[excited] You came back! [happy] The ice feels lighter today.",
+        "tier":  1,
+        "context":  "talk 2/2",
+        "chars":  61
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "The silence froze my songs. Yours are melting them.",
+        "key":  "neve_3cab5235",
+        "direction":  "A touch of sadness lifting into gratitude.",
+        "tagged":  "[sadly] The silence froze my songs. [warmly] Yours are melting them.",
+        "tier":  1,
+        "context":  "talk 2/2",
+        "chars":  68
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "Visit when you like. I will always swim up to say hello.",
+        "key":  "neve_647ecb53",
+        "direction":  "Sweet, sincere promise.",
+        "tagged":  "[sweetly] Visit when you like. I will always swim up to say hello.",
+        "tier":  1,
+        "context":  "talk 2/2",
+        "chars":  66
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "Hello again, little singer.",
+        "key":  "neve_f1cd0b31",
+        "direction":  "Gentle, happy greeting.",
+        "tagged":  "[softly] [happy] Hello again, little singer.",
+        "tier":  3,
+        "context":  "repeat",
+        "chars":  44
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "Shh... the fish are dreaming.",
+        "key":  "neve_fc090834",
+        "direction":  "A playful whisper.",
+        "tagged":  "[whispers] Shh... the fish are dreaming.",
+        "tier":  3,
+        "context":  "repeat",
+        "chars":  40
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "The water is cold, but my heart is not.",
+        "key":  "neve_e277a6cf",
+        "direction":  "Tender, warm.",
+        "tagged":  "[warmly] The water is cold... but my heart is not.",
+        "tier":  3,
+        "context":  "repeat",
+        "chars":  50
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "For you. It was sleeping at the bottom of the lake.",
+        "key":  "neve_ae09cf54",
+        "direction":  "Shy giving of a precious gift.",
+        "tagged":  "[shyly] For you. [softly] It was sleeping at the bottom of the lake.",
+        "tier":  1,
+        "context":  "gift",
+        "chars":  68
+    },
+    {
+        "speaker":  "Neve",
+        "text":  "Keep it warm.",
+        "key":  "neve_c12cd5c4",
+        "direction":  "A tender little whisper.",
+        "tagged":  "[whispers] Keep it warm.",
+        "tier":  1,
+        "context":  "gift",
+        "chars":  24
+    },
+    {
+        "speaker":  "Starlight Purr",
+        "text":  "A kitten made of starlight, fallen from the night sky. She has chosen you!",
+        "key":  "starlight_purr_fa42cebb",
+        "direction":  "Narrator, fairy-tale wonder rising to delight on \"She has chosen you!\".",
+        "tagged":  "[softly] A kitten made of starlight, fallen from the night sky. [excited] She has chosen you!",
+        "tier":  1,
+        "context":  "adoption 1/2",
+        "chars":  93
+    },
+    {
+        "speaker":  "Starlight Purr",
+        "text":  "Asa calls her \"Purr\". She'll follow him everywhere, and her stars light the way after dark.",
+        "key":  "starlight_purr_fb09c75c",
+        "direction":  "Narrator, warm and smiling; gentle close.",
+        "tagged":  "[warmly] Asa calls her \"Purr\". She'll follow him everywhere, and her stars light the way after dark.",
+        "tier":  1,
+        "context":  "adoption 2/2",
+        "chars":  100
     }
 ]

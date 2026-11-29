@@ -102,6 +102,32 @@
     "alternative": { "voice_id": "RsWhJadjwfxA0DsrtYJe", "voice_name": "Joe - Deep Voice (rich bass, less monstrous)" },
     "settings": { "stability": 0.5, "similarity_boost": 0.8 }
   },
+  "The Rimewing": {
+    "voice_id": "507tTFX0IPtqFzGd1CAL",
+    "voice_name": "Rusty Malone - Deep & Raspy",
+    "library": true,
+    "why": "Deep, raspy and weathered but warm, described for guardians and fantasy creatures: an ancient, proud snow-leopard griffin who is gruff on top and kind underneath. The rasp gives a feline edge; [slowly] / [proudly] tags carry the majesty. Standard rate (about 1 credit per character). Pitch it down a few percent in Unity for extra size if wanted.",
+    "alternative": { "voice_id": "QjEdRoRdZC2i3ncmFpNy", "voice_name": "Obsidian (deep, gravelly, with tender range; standard rate)" },
+    "rejected": "Mossbeard - The God of the Wild (bFrjFL4nlpeYNwNRhXxq) fits the ancient-guardian brief very well but is billed at a premium rate (about 2.4 credits per character).",
+    "settings": { "stability": 0.5, "similarity_boost": 0.8 }
+  },
+  "Neve": {
+    "voice_id": "PiBXZZuiwjbPrmxGgRi3",
+    "voice_name": "Delicate Fairy Voice",
+    "library": true,
+    "why": "Soft, delicate and gentle with a childlike, whimsical quality, made for magical creatures: a shy, sweet lake spirit with wide-eyed wonder. Standard rate. Neve.cs plays her blips at pitch 1.25; the clip itself is not pitched.",
+    "alternative": { "voice_id": "lx89UDneDIMTZMGHnvS1", "voice_name": "Bloom - Soft, Sweet & Feminine (airier, dreamier; standard rate)" },
+    "rejected": "Folly Willowmere - Moonlight Fairy (WUyjxM8OTY6l8LhTmdkq) is the closest match (whispery, childlike wonder, ancient) but is billed at a premium rate (about 2.4 credits per character).",
+    "settings": { "stability": 0.5, "similarity_boost": 0.75 }
+  },
+  "Starlight Purr": {
+    "voice_id": "9TYDukkUVpJPDSIuv3ir",
+    "voice_name": "Darren - Calm Masculine Irish Storyteller",
+    "library": true,
+    "why": "The adoption lines shown under the 'Starlight Purr' tag (PurrStarfall.cs) are third-person narration, not the kitten speaking, so they use the Narrator's voice. Clips are keyed under the speaker 'Starlight Purr' (no code change needed).",
+    "alternative": { "voice_id": "PXMcl9zGUnc9w7DofLWk", "voice_name": "Mark Vale - Deep Storyteller (same alternative as the Narrator)" },
+    "settings": { "stability": 0.5, "similarity_boost": 0.8 }
+  },
   "Villagers": {
     "voice_id": null,
     "voice_name": null,
