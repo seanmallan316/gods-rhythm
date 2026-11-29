@@ -138,9 +138,39 @@ namespace GodsRhythm.Game
 
         private static float Smooth(float rate, float dt) => 1f - Mathf.Exp(-rate * dt);
 
+        // The feather and ribbons hanging from the staff pommel swing like a pendulum (on top of the wind sway).
+        private Transform _staffCharms;
+        private Vector3 _charmTip, _charmTipPrev;
+        private bool _charmInit;
+        private const float CharmLen = 0.1f;
+
+        private void LateUpdate()
+        {
+            if (_staffCharms == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            Transform parent = _staffCharms.parent;
+            Vector3 root = _staffCharms.position;
+            if (!_charmInit || dt <= 0f || (_charmTip - root).sqrMagnitude > 1f)
+            {
+                _charmTip = _charmTipPrev = root + Vector3.down * CharmLen;
+                _charmInit = true;
+            }
+            else
+            {
+                Vector3 vel = (_charmTip - _charmTipPrev) * 0.9f; // damping
+                _charmTipPrev = _charmTip;
+                _charmTip += vel + Physics.gravity * (dt * dt);
+            }
+            Vector3 d = _charmTip - root;
+            d = d.sqrMagnitude > 1e-8f ? d / d.magnitude : Vector3.down;
+            _charmTip = root + d * CharmLen;
+            _staffCharms.rotation = Quaternion.FromToRotation(parent.rotation * Vector3.down, d) * parent.rotation;
+        }
+
         private void Awake()
         {
             if (transform.Find("Body") == null) Build();
+            _staffCharms = transform.Find("SwordPivot/StaffCharms");
             _body = transform.Find("Body");
             _scarfTail = _body != null ? _body.Find("ScarfTail") : null;
             _scarfTailB = _body != null ? _body.Find("ScarfTailB") : null;

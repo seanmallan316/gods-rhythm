@@ -122,7 +122,11 @@ namespace GodsRhythm.Game
         }
 
         /// <summary>Restored state from a save: no effects or messages.</summary>
-        public void RestoreSilently() { if (Restored) return; Restored = true; SetSaturation(1.2f); }
+        public void RestoreSilently() { if (Restored) return; Restored = true; ShowRestoreGlows(); SetSaturation(1.2f); }
+
+        [Tooltip("Shown once restored (gem halos, light). Assigned by the builder.")]
+        public GameObject[] restoreGlows = new GameObject[0];
+        private void ShowRestoreGlows() { if (restoreGlows != null) foreach (var g in restoreGlows) if (g != null) g.SetActive(true); }
 
         private void SetSaturation(float s)
         {

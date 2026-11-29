@@ -88,6 +88,13 @@ namespace GodsRhythm.EditorTools
         /// from finite differences of P, so any deformation shades smoothly; winding and normals are turned
         /// to face away from <paramref name="inside"/> (decided once, by a majority of samples).
         /// </summary>
+        /// <summary>Normalise without Unity's 1e-5 cutoff (Vector3.normalized returns zero below it, which gave small parts zero normals).</summary>
+        private static Vector3 CharSafeUnit(Vector3 n)
+        {
+            float mag = n.magnitude;
+            return mag > 1e-12f && !float.IsNaN(mag) && !float.IsInfinity(mag) ? n / mag : Vector3.up;
+        }
+
         private static B CharSurface(System.Func<float, float, Vector3> P, System.Func<float, float, Vector3> inside, int nu, int nv,
             System.Func<float, float, Color> col = null)
         {
@@ -119,7 +126,7 @@ namespace GodsRhythm.EditorTools
                     if (flip) n = -n;
                     if (n.sqrMagnitude < 1e-24f) n = p - inside(u, v);
                     if (n.sqrMagnitude < 1e-24f) n = Vector3.up;
-                    b.Add(p, n.normalized, col != null ? col(u, v) : CharWhite);
+                    b.Add(p, CharSafeUnit(n), col != null ? col(u, v) : CharWhite);
                 }
             }
             int row = nu + 1;
@@ -1261,132 +1268,661 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>
-        /// The Helix staff from the sheet, along the pivot's +Z: three driftwood strands twisting round a core
-        /// with a glowing vein in one groove, a leather-wound grip, and at the top the strands parting into a
-        /// cage round a glowing blue crystal before curling out again; a few small leaves sprout near the top.
+        /// Asa's staff from the definitive prop sheet (docs/concept-art/props/asa_staff.png), along the pivot's +Z
+        /// (the hand holds it at the pivot): a brass pommel with a Celtic knot band at the butt, a crosshatched
+        /// leather grip, a brass band with music notes, then a twisted, knotted driftwood shaft with two cut branch
+        /// stubs, moss patches, carved music notes and a central triskele with interlace in relief. At the head: a
+        /// riveted leather collar, a brass band with treble clefs, a second riveted collar, and a two-pronged
+        /// brass-and-wood fork carved with knotwork whose curved prongs cradle a faceted glowing blue crystal on a
+        /// short spike (centred at z 0.92, where BuildPlayerV2 puts StaffTip and its trail). Hanging from the grip
+        /// just above the pommel, on its own child "StaffCharms" (local -Y hangs down, rest rotation identity): a
+        /// blue bead, a blue-tipped feather and two red ribbons with gold knotwork, which sway in the wind by
+        /// vertex alpha (0 at the tie, 1 at the tips).
         /// </summary>
         private static void CharAsaStaff(Transform pivot, Mats m)
         {
-            var wood = Mats.Toon("AsaDriftwood", new Color(0.66f, 0.48f, 0.30f));
+            // ---------------------------------------------------------- materials
+            var wood = Mats.Toon("AsaStaffWood", Color.white, vertexColor: true);
+            Mats.SetColor(wood, "_ShadeColor", new Color(0.62f, 0.56f, 0.66f));
+            Mats.SetColor(wood, "_OutlineColor", new Color(0.17f, 0.10f, 0.06f));
+            Mats.SetFloat(wood, "_OutlineWidth", 1.0f);
             Mats.Paint(wood, 0.16f, 3f);
-            var leather = Mats.Toon("AsaLeather", new Color(0.45f, 0.29f, 0.18f));
-            Mats.Paint(leather, 0.12f, 1.8f);
-            var crystal = Mats.Toon("AsaCrystal", new Color(0.62f, 0.92f, 1f), outline: false);
-            Mats.SetColor(crystal, "_ShadeColor", new Color(0.30f, 0.58f, 0.95f));
-            Mats.SetColor(crystal, "_EmissionColor", new Color(0.35f, 0.95f, 1.4f));
-            Mats.SetColor(crystal, "_SpecColor", Color.white);
-            Mats.SetFloat(crystal, "_SpecSize", 0.12f);
-            var leafMat = Mats.Toon("AsaStaffLeaf", new Color(0.50f, 0.78f, 0.30f), outline: false);
-            Mats.SetColor(leafMat, "_ShadeColor", new Color(0.26f, 0.48f, 0.28f));
+            var carveMat = Mats.Toon("AsaStaffCarving", Color.white, vertexColor: true, outline: false);
+            Mats.SetColor(carveMat, "_ShadeColor", new Color(0.62f, 0.56f, 0.66f));
+            var brassMat = Mats.Toon("AsaStaffBrass", Color.white, vertexColor: true);
+            Mats.SetColor(brassMat, "_ShadeColor", new Color(0.60f, 0.52f, 0.56f));
+            Mats.SetColor(brassMat, "_OutlineColor", new Color(0.20f, 0.12f, 0.05f));
+            Mats.SetFloat(brassMat, "_OutlineWidth", 1.0f);
+            Mats.SetColor(brassMat, "_SpecColor", new Color(1f, 0.92f, 0.72f));
+            Mats.SetFloat(brassMat, "_SpecSize", 0.1f);
+            var leatherMat = Mats.Toon("AsaStaffLeather", Color.white, vertexColor: true);
+            Mats.SetColor(leatherMat, "_ShadeColor", new Color(0.58f, 0.52f, 0.62f));
+            Mats.SetColor(leatherMat, "_OutlineColor", new Color(0.14f, 0.07f, 0.04f));
+            Mats.SetFloat(leatherMat, "_OutlineWidth", 1.0f);
+            Mats.Paint(leatherMat, 0.1f, 2f);
+            var crystalMat = Mats.Toon("AsaStaffCrystal", Color.white, vertexColor: true, outline: false);
+            Mats.SetColor(crystalMat, "_ShadeColor", new Color(0.55f, 0.70f, 1f));
+            Mats.SetColor(crystalMat, "_EmissionColor", new Color(0.25f, 0.75f, 1.5f));
+            Mats.SetColor(crystalMat, "_SpecColor", Color.white);
+            Mats.SetFloat(crystalMat, "_SpecSize", 0.14f);
+            var charmMat = Mats.Toon("AsaStaffCharm", Color.white, vertexColor: true, outline: false);
+            Mats.SetColor(charmMat, "_ShadeColor", new Color(0.62f, 0.56f, 0.70f));
+            Mats.SetFloat(charmMat, "_WindAmount", 0.045f); // sways by vertex alpha: 0 at the tie, 1 at the tips
+            Mats.SetFloat(charmMat, "_WindSpeed", 3.2f);
             var glow = CharAsaGlowMat();
 
-            // z0: a short butt behind the hand (a longer one pokes into the sleeve at rest).
-            const float z0 = -0.06f, zCage = 0.80f, cageLen = 0.24f, turns = 5.5f, strandR = 0.0105f;
-            System.Func<int, float, Vector3> strandAt = (k, z) =>
+            // ---------------------------------------------------------- palette (alpha 0: no sway)
+            var woodLight = new Color(0.76f, 0.58f, 0.38f, 0f);
+            var woodDark = new Color(0.45f, 0.30f, 0.18f, 0f);
+            var endGrainA = new Color(0.86f, 0.71f, 0.50f, 0f);
+            var endGrainB = new Color(0.68f, 0.52f, 0.33f, 0f);
+            var mossDark = new Color(0.40f, 0.50f, 0.18f, 0f);
+            var mossLight = new Color(0.60f, 0.66f, 0.28f, 0f);
+            var carveLight = new Color(0.80f, 0.62f, 0.40f, 0f);
+            var carveDark = new Color(0.27f, 0.16f, 0.09f, 0f);
+            var brassC = new Color(0.82f, 0.62f, 0.31f, 0f);
+            var brassLight = new Color(0.95f, 0.78f, 0.44f, 0f);
+            var brassDark = new Color(0.44f, 0.29f, 0.13f, 0f);
+            var knotGround = new Color(0.36f, 0.24f, 0.12f, 0f);
+            var leatherDark = new Color(0.33f, 0.17f, 0.10f, 0f);
+            var leatherA = new Color(0.56f, 0.29f, 0.16f, 0f);
+            var leatherB = new Color(0.50f, 0.25f, 0.14f, 0f);
+            var collarC = new Color(0.52f, 0.27f, 0.15f, 0f);
+            var cordC = new Color(0.40f, 0.24f, 0.13f, 0f);
+
+            // ---------------------------------------------------------- driftwood shaft
+            const float zA = 0.205f, zB = 0.716f;
+            System.Func<float, float> env = z => CharSmooth(zA, zA + 0.07f, z) * (1f - CharSmooth(zB - 0.07f, zB, z));
+            System.Func<float, Vector3> centre = z =>
             {
-                float zs = Mathf.Min(z, zCage);
-                float ang = k * Mathf.PI * 2f / 3f + (zs - z0) / (zCage - z0) * turns * Mathf.PI * 2f;
-                float r = strandR + 0.0015f * Mathf.Sin(zs * 37f + k * 2.1f);
-                if (z > zCage)
+                float e = env(z);
+                return new Vector3((0.0045f * Mathf.Sin(z * 7.3f + 0.4f) + 0.0022f * Mathf.Sin(z * 19f + 1.1f)) * e,
+                                   (0.0040f * Mathf.Sin(z * 9.1f + 1.3f) + 0.0018f * Mathf.Sin(z * 23f)) * e, z);
+            };
+            System.Func<float, float, float> ridge = (th, z) => Mathf.Sin(5f * th + z * 16f);
+            // The carved panel faces +X (outwards from Asa's right hand); the grain is smoothed there.
+            System.Func<float, float, float> carve = (th, z) =>
+                Mathf.Exp((Mathf.Cos(th) - 1f) / 0.3f) * CharSmooth(0.245f, 0.27f, z) * (1f - CharSmooth(0.665f, 0.69f, z));
+            float[] kTh = { 1.9f, 4.2f, 2.6f, 5.0f, 1.5708f, 4.7124f, 3.4f };
+            float[] kZ = { 0.30f, 0.39f, 0.60f, 0.66f, 0.495f, 0.46f, 0.53f };
+            float[] kAmp = { 0.0032f, 0.0028f, 0.0036f, 0.0026f, 0.0042f, 0.0042f, 0.0025f };
+            float[] kSig = { 0.012f, 0.010f, 0.014f, 0.010f, 0.020f, 0.020f, 0.012f };
+            System.Func<float, float, float> radius = (th, z) =>
+            {
+                float dzs = (z - 0.48f) / 0.045f;
+                float r = 0.0182f + 0.0011f * Mathf.Sin(z * 11f + 0.5f) + 0.0016f * Mathf.Exp(-dzs * dzs);
+                float amp = 1f - 0.8f * carve(th, z);
+                r *= 1f + amp * (0.075f * ridge(th, z) + 0.035f * Mathf.Sin(3f * th - z * 11f + 1.7f));
+                for (int k = 0; k < kTh.Length; k++)
                 {
-                    float q = (z - zCage) / cageLen;
-                    ang += q * 1.1f;
-                    r += 0.041f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(q / 0.8f)) + 0.02f * CharSmooth(0.8f, 1f, q);
+                    float dz = (z - kZ[k]) / kSig[k];
+                    r += kAmp[k] * Mathf.Exp((Mathf.Cos(th - kTh[k]) - 1f) / 0.12f - dz * dz);
                 }
-                return new Vector3(Mathf.Cos(ang) * r, Mathf.Sin(ang) * r, z);
+                return r;
+            };
+            System.Func<float, float, float, Vector3> shaftAt = (th, z, off) =>
+                centre(z) + new Vector3(Mathf.Cos(th), Mathf.Sin(th), 0f) * (radius(th, z) + off);
+            System.Func<float, float, Color> woodAt = (th, z) =>
+            {
+                float g = Mathf.Sin(th * 23f + z * 140f + 2f * Mathf.Sin(z * 37f + th));
+                float cv = carve(th, z);
+                Color c = Color.Lerp(woodDark, woodLight, Mathf.Clamp01(0.5f + 0.45f * ridge(th, z) * (1f - 0.8f * cv) + 0.06f * g));
+                float dzm = (z - 0.49f) / 0.03f;
+                float moss = Mathf.Sin(th * 2f + z * 19f + 0.7f) * Mathf.Sin(z * 31f - th * 3f + 1.9f) + 0.35f * Mathf.Sin(th * 7f + z * 61f)
+                           + 0.5f * Mathf.Exp(-dzm * dzm) * Mathf.Abs(Mathf.Sin(th)) - 1.2f * cv;
+                if (moss > 0.62f) c = Color.Lerp(mossDark, mossLight, Mathf.Clamp01((moss - 0.62f) * 3f) * (0.6f + 0.4f * g));
+                c.a = 0f;
+                return c;
             };
 
             var staff = new B();
-            staff.Append(CharLimb(new[] { new Vector3(0f, 0f, z0 + 0.005f), new Vector3(0f, 0f, 0.33f), new Vector3(0f, 0f, zCage + 0.01f) }, 0.0125f, 0.011f, Vector3.up, 0.03f, -1f, 30, 10),
-                Matrix4x4.identity, Color.white);
-            const int nS = 64, nC = 16;
-            float vc = (nS - 1f) / (nS + nC - 1f);
-            System.Func<float, float> strandW = v => (v < vc ? 0.0118f : Mathf.Lerp(0.0118f, 0.0052f, (v - vc) / (1f - vc))) * CharCapStart(v, 0.015f) * CharCapEnd(v, 0.03f);
-            for (int k = 0; k < 3; k++)
-            {
-                var pts = new Vector3[nS + nC];
-                var ups = new Vector3[nS + nC];
-                for (int i = 0; i < nS; i++) pts[i] = strandAt(k, Mathf.Lerp(z0, zCage, i / (float)nS));
-                for (int i = 0; i < nC; i++) pts[nS + i] = strandAt(k, zCage + cageLen * (i + 1) / nC);
-                for (int i = 0; i < pts.Length; i++)
+            staff.Append(CharSurface(
+                (u, v) =>
                 {
-                    var radial = new Vector3(pts[i].x, pts[i].y, 0f);
-                    ups[i] = radial.sqrMagnitude > 1e-10f ? radial.normalized : Vector3.up;
-                }
-                staff.Append(CharTube(pts, ups, strandW, strandW, 300, 9), Matrix4x4.identity, Color.white);
+                    float th = u * Mathf.PI * 2f, z = Mathf.Lerp(zA, zB, v);
+                    float r = radius(th, z) * CharCapStart(v, 0.012f) * CharCapEnd(v, 0.012f);
+                    return centre(z) + new Vector3(Mathf.Cos(th), Mathf.Sin(th), 0f) * r;
+                },
+                (u, v) => centre(Mathf.Lerp(zA, zB, v)), 40, 170,
+                (u, v) => woodAt(u * Mathf.PI * 2f, Mathf.Lerp(zA, zB, v))), Matrix4x4.identity, Color.white);
+
+            // Two cut branch stubs, both leaning towards the head (+Y top, -Y bottom), with pale end grain.
+            for (int sb = 0; sb < 2; sb++)
+            {
+                float sg = sb == 0 ? 1f : -1f;
+                float z0 = sb == 0 ? 0.49f : 0.455f, len = sb == 0 ? 0.062f : 0.082f;
+                float r0 = sb == 0 ? 0.0085f : 0.0095f, r1 = sb == 0 ? 0.0074f : 0.0082f;
+                Vector3 d = new Vector3(sb == 0 ? 0.10f : -0.08f, 0.72f * sg, sb == 0 ? 0.69f : 0.71f).normalized;
+                Vector3 bend = new Vector3(0f, 0.002f * sg, 0.006f);
+                Vector3 b0 = centre(z0) + new Vector3(0f, 0.008f * sg, 0f);
+                var pts = new[] { b0, b0 + d * (len * 0.35f) + bend * 0.4f, b0 + d * (len * 0.7f) + bend, b0 + d * len + bend * 1.2f };
+                float rr0 = r0, rr1 = r1, phase = sg;
+                System.Func<float, float> w = v => Mathf.Lerp(rr0, rr1, v) * (1f + 0.6f * Mathf.Exp(-v * v / 0.02f)) * CharCapStart(v, 0.03f);
+                staff.Append(CharTube(pts, CharFill(Vector3.right, pts.Length), w, w, 30, 14, false, (u, v) =>
+                {
+                    Color c = Color.Lerp(woodDark, woodLight, 0.5f + 0.4f * Mathf.Sin(u * Mathf.PI * 8f + v * 6f));
+                    if (v < 0.3f && Mathf.Sin(u * Mathf.PI * 4f + phase) > 0.35f) c = mossDark;
+                    c.a = 0f;
+                    return c;
+                }), Matrix4x4.identity, Color.white);
+                Vector3 tEnd = pts[3] - pts[2];
+                tEnd = tEnd.sqrMagnitude > 1e-12f ? tEnd.normalized : d;
+                var disc = CharEllipsoid(new Vector3(r1 * 1.04f, 0.0011f, r1 * 1.04f), 18, 10, 1f, null, (u, v) =>
+                {
+                    float rad = Mathf.Sin(Mathf.PI * v);
+                    Color c = rad > 0.9f ? woodDark : Color.Lerp(endGrainA, endGrainB, 0.5f + 0.5f * Mathf.Sin(rad * 22f));
+                    c.a = 0f;
+                    return c;
+                });
+                staff.Append(disc, Matrix4x4.TRS(pts[3], Quaternion.FromToRotation(Vector3.up, tEnd), Vector3.one), Color.white);
             }
-            CharObj("Staff", pivot, staff, wood, Vector3.zero, Quaternion.identity);
+            CharObj("Staff", pivot, CharAsaStaffFix(staff), wood, Vector3.zero, Quaternion.identity);
 
-            // The glowing vein spiralling up one groove.
+            // ---------------------------------------------------------- relief carvings on the +X face
             {
-                const int n = 90;
-                var pts = new Vector3[n];
-                var ups = new Vector3[n];
-                for (int i = 0; i < n; i++)
-                {
-                    float z = Mathf.Lerp(0f, zCage - 0.01f, i / (n - 1f));
-                    float ang = Mathf.PI / 3f + (z - z0) / (zCage - z0) * turns * Mathf.PI * 2f;
-                    ups[i] = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f);
-                    pts[i] = ups[i] * 0.0172f + new Vector3(0f, 0f, z);
-                }
-                var veinCol = new Color(0.45f, 0.9f, 1f, 1f);
-                CharObj("StaffVein", pivot, CharTube(pts, ups, v => 0.0026f * CharCap(v, 0.03f), v => 0.0026f * CharCap(v, 0.03f), 360, 6, false, (u, v) => veinCol),
-                    glow, Vector3.zero, Quaternion.identity, false);
-            }
+                var cv = new B();
+                const float rNom = 0.0195f;
+                System.Func<float, System.Func<float, float, float, Vector3>> shaftMap = zc => (s, a, off) => shaftAt(a / rNom, zc + s, off);
 
-            // Leather thong wound round the grip, with a ring at each end.
-            {
-                const int n = 80;
-                var pts = new Vector3[n];
-                var ups = new Vector3[n];
-                for (int i = 0; i < n; i++)
-                {
-                    float f = i / (n - 1f);
-                    float ang = f * 6f * Mathf.PI * 2f;
-                    ups[i] = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f);
-                    pts[i] = ups[i] * 0.025f + new Vector3(0f, 0f, Mathf.Lerp(0.06f, 0.2f, f));
-                }
-                var grip = CharTube(pts, ups, v => 0.0045f * CharCap(v, 0.01f), v => 0.0025f * CharCap(v, 0.01f), 320, 6);
-                grip.Append(CharRing(new Vector3(0f, 0f, 0.055f), Vector3.forward, 0.0245f, 0.0245f, 0.006f, 0.004f, 18), Matrix4x4.identity, Color.white);
-                grip.Append(CharRing(new Vector3(0f, 0f, 0.205f), Vector3.forward, 0.0245f, 0.0245f, 0.006f, 0.004f, 18), Matrix4x4.identity, Color.white);
-                CharObj("StaffGrip", pivot, grip, leather, Vector3.zero, Quaternion.identity);
-            }
+                // Music notes before and after the knot: (s, a, kind) with kind 0 crotchet, 1 quaver, 2 beamed pair.
+                const float hN = 0.012f;
+                var mapA = shaftMap(0.32f);
+                float[,] notesA = { { -0.046f, -0.004f, 0f }, { -0.030f, 0.0f, 1f }, { -0.014f, -0.006f, 2f }, { 0.010f, 0.002f, 1f }, { 0.024f, -0.003f, 0f }, { 0.036f, 0.001f, 2f } };
+                for (int i = 0; i < notesA.GetLength(0); i++)
+                    CharAsaStaffNote(cv, mapA, notesA[i, 0], notesA[i, 1] - 0.5f * hN, hN, (int)notesA[i, 2], carveDark);
+                var mapB = shaftMap(0.61f);
+                float[,] notesB = { { -0.048f, 0.001f, 2f }, { -0.026f, -0.004f, 0f }, { -0.012f, 0.002f, 1f }, { 0.004f, -0.005f, 2f }, { 0.028f, 0.0f, 1f }, { 0.042f, -0.003f, 0f } };
+                for (int i = 0; i < notesB.GetLength(0); i++)
+                    CharAsaStaffNote(cv, mapB, notesB[i, 0], notesB[i, 1] - 0.5f * hN, hN, (int)notesB[i, 2], carveDark);
 
-            // The crystal in its cage (StaffTip glows at its heart), with an additive halo.
-            var rotY2Z = Quaternion.Euler(90f, 0f, 0f);
-            CharObj("StaffCrystal", pivot, CharEllipsoid(new Vector3(0.024f, 0.05f, 0.024f), 20, 18, 1.45f), crystal, new Vector3(0f, 0f, 0.9f), rotY2Z, false);
-            CharObj("StaffCrystalGlow", pivot, CharRecolor(CharEllipsoid(new Vector3(0.036f, 0.068f, 0.036f), 18, 14, 1.2f), new Color(0.4f, 0.85f, 1f, 1f)), glow,
-                new Vector3(0f, 0f, 0.9f), rotY2Z, false);
-
-            // A few small leaves sprouting from the strands near the top.
-            {
-                var leaves = new B();
-                int[] leafStrand = { 0, 1, 2, 0, 1 };
-                float[] leafZ = { 0.86f, 0.93f, 0.84f, 1.0f, 0.72f };
-                float[] leafSize = { 1f, 0.85f, 0.9f, 0.75f, 0.8f };
-                for (int i = 0; i < leafZ.Length; i++)
+                // The central triskele: the trefoil interlace (strands weave over and under) inside a ring.
+                var mapK = shaftMap(0.455f);
+                const float kS = 0.0042f;
                 {
-                    Vector3 b0 = strandAt(leafStrand[i], leafZ[i]);
-                    var radial = new Vector3(b0.x, b0.y, 0f);
-                    radial = radial.sqrMagnitude > 1e-10f ? radial.normalized : Vector3.right;
-                    Vector3 dir = (radial * 0.8f + Vector3.forward * 0.6f).normalized;
-                    Vector3 side = Vector3.Cross(dir, radial).normalized;
-                    leaves.Append(CharLimb(new[] { b0, b0 + dir * 0.006f + radial * 0.002f, b0 + dir * 0.013f }, 0.0022f, 0.0017f, side, 0.2f, -1f, 8, 6),
-                        Matrix4x4.identity, Color.white);
-                    float sz = leafSize[i];
-                    float rz = 0.02f * sz;
-                    System.Func<Vector3, Vector3> shape = p =>
+                    const int n = 96;
+                    var p2 = new Vector2[n];
+                    for (int i = 0; i < n; i++)
                     {
-                        p.x *= Mathf.Lerp(1f, 0.3f, CharSmooth(-0.3f * rz, rz, p.z));
-                        p.y += 6f * p.x * p.x + 0.6f * (p.z + rz) * (p.z + rz); // cupped, tip curling up a little
-                        p.z += rz;
-                        return p;
-                    };
-                    leaves.Append(CharEllipsoid(new Vector3(0.011f * sz, 0.0022f * sz, rz), 14, 10, 1f, shape),
-                        Matrix4x4.TRS(b0 + dir * 0.012f, Quaternion.LookRotation(dir, radial), Vector3.one), Color.white);
+                        float t = i * Mathf.PI * 2f / n;
+                        p2[i] = new Vector2(Mathf.Sin(t) + 2f * Mathf.Sin(2f * t), Mathf.Cos(t) - 2f * Mathf.Cos(2f * t)) * kS;
+                    }
+                    CharAsaStaffStroke(cv, mapK, p2, 0.00105f, 0.0009f, carveLight, true, i => 0.0009f - 0.00055f * Mathf.Sin(3f * (i * Mathf.PI * 2f / n)));
+                    var ring = new Vector2[48];
+                    for (int i = 0; i < ring.Length; i++)
+                    {
+                        float t = i * Mathf.PI * 2f / ring.Length;
+                        ring[i] = new Vector2(Mathf.Cos(t), Mathf.Sin(t)) * (2f * kS);
+                    }
+                    CharAsaStaffStroke(cv, mapK, ring, 0.0009f, 0.0007f, carveLight, true);
                 }
-                CharObj("StaffLeaves", pivot, leaves, leafMat, Vector3.zero, Quaternion.identity);
+                // Interlace running along the shaft either side of the knot.
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float s0 = side < 0 ? -0.075f : 0.018f, s1 = side < 0 ? -0.018f : 0.075f;
+                    const float period = 0.016f, amp = 0.004f;
+                    for (int strand = -1; strand <= 1; strand += 2)
+                    {
+                        const int n = 44;
+                        var p2 = new Vector2[n];
+                        var offs = new float[n];
+                        for (int i = 0; i < n; i++)
+                        {
+                            float s = Mathf.Lerp(s0, s1, i / (n - 1f));
+                            float ph = (s - s0) / period * Mathf.PI * 2f;
+                            p2[i] = new Vector2(s, strand * amp * Mathf.Sin(ph));
+                            offs[i] = 0.0009f + strand * 0.0005f * Mathf.Cos(ph);
+                        }
+                        CharAsaStaffStroke(cv, mapK, p2, 0.0009f, 0.0009f, carveLight, false, i => offs[i]);
+                    }
+                }
+                CharObj("StaffCarvings", pivot, CharAsaStaffFix(cv), carveMat, Vector3.zero, Quaternion.identity, false);
             }
+
+            // ---------------------------------------------------------- leather: grip, tie, head collars
+            {
+                var lb = new B();
+                lb.Append(CharRecolor(CharLimb(new[] { new Vector3(0f, 0f, -0.021f), new Vector3(0f, 0f, 0.078f), new Vector3(0f, 0f, 0.176f) },
+                    0.0228f, 0.0228f, Vector3.up, 0.03f, -1f, 24, 18), leatherDark), Matrix4x4.identity, Color.white);
+                // Crosshatch: two flat thongs wound in opposite directions.
+                for (int dir = -1; dir <= 1; dir += 2)
+                {
+                    const int n = 150;
+                    const float turns = 8f;
+                    float rr = dir > 0 ? 0.0235f : 0.0239f;
+                    var pts = new Vector3[n];
+                    var ups = new Vector3[n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        float f = i / (n - 1f);
+                        float ang = dir * f * turns * Mathf.PI * 2f + (dir > 0 ? 0f : 0.4f);
+                        ups[i] = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f);
+                        pts[i] = ups[i] * rr + new Vector3(0f, 0f, Mathf.Lerp(-0.016f, 0.172f, f));
+                    }
+                    Color sc = dir > 0 ? leatherA : leatherB;
+                    lb.Append(CharTube(pts, ups, v => 0.0026f * CharCap(v, 0.004f), v => 0.0007f * CharCap(v, 0.004f), 600, 6, false,
+                        (u, v) => sc * (0.92f + 0.08f * Mathf.Sin(v * 900f))), Matrix4x4.identity, Color.white);
+                }
+                // The tie the charms hang from, just above the pommel.
+                lb.Append(CharRecolor(CharRing(new Vector3(0f, 0f, -0.009f), Vector3.forward, 0.0247f, 0.0247f, 0.0028f, 0.0016f, 24), cordC), Matrix4x4.identity, Color.white);
+                // The two riveted leather collars below the head.
+                lb.Append(CharRecolor(CharRing(new Vector3(0f, 0f, 0.722f), Vector3.forward, 0.0235f, 0.0235f, 0.012f, 0.0045f, 28), collarC), Matrix4x4.identity, Color.white);
+                lb.Append(CharRecolor(CharRing(new Vector3(0f, 0f, 0.780f), Vector3.forward, 0.0235f, 0.0235f, 0.0095f, 0.0045f, 28), collarC), Matrix4x4.identity, Color.white);
+                CharObj("StaffGrip", pivot, CharAsaStaffFix(lb), leatherMat, Vector3.zero, Quaternion.identity);
+            }
+
+            // ---------------------------------------------------------- brass: pommel, bands, fork head, spike
+            var brass = new B();
+            {
+                // Pommel: a dome at the butt with a knot band round it.
+                brass.Append(CharAsaStaffLathe(new[]
+                {
+                    new Vector3(-0.076f, 0f, 0f), new Vector3(-0.0755f, 0.010f, 0.010f), new Vector3(-0.073f, 0.019f, 0.019f),
+                    new Vector3(-0.068f, 0.025f, 0.025f), new Vector3(-0.061f, 0.0285f, 0.0285f), new Vector3(-0.052f, 0.030f, 0.030f),
+                    new Vector3(-0.030f, 0.030f, 0.030f), new Vector3(-0.022f, 0.0285f, 0.0285f), new Vector3(-0.018f, 0.026f, 0.026f),
+                    new Vector3(-0.016f, 0.022f, 0.022f), new Vector3(-0.015f, 0f, 0f)
+                }, brassC), Matrix4x4.identity, Color.white);
+                CharRingPts(new Vector3(0f, 0f, -0.041f), Vector3.forward, 0.0302f, 0.0302f, 40, null, out var kp, out var ku);
+                brass.Append(CharKnotBand(kp, ku, 0.0085f, 0.0012f, 0.019f, knotGround, brassLight, 16), Matrix4x4.identity, Color.white);
+
+                // Brass band between the grip and the shaft, with raised notes round it.
+                brass.Append(CharAsaStaffLathe(new[]
+                {
+                    new Vector3(0.1705f, 0f, 0f), new Vector3(0.171f, 0.024f, 0.024f), new Vector3(0.1735f, 0.0278f, 0.0278f),
+                    new Vector3(0.178f, 0.0283f, 0.0283f), new Vector3(0.200f, 0.0281f, 0.0281f), new Vector3(0.222f, 0.0283f, 0.0283f),
+                    new Vector3(0.2265f, 0.0278f, 0.0278f), new Vector3(0.229f, 0.024f, 0.024f), new Vector3(0.2295f, 0f, 0f)
+                }, brassC), Matrix4x4.identity, Color.white);
+                brass.Append(CharRecolor(CharRing(new Vector3(0f, 0f, 0.1755f), Vector3.forward, 0.0283f, 0.0283f, 0.0016f, 0.0011f, 32), brassLight), Matrix4x4.identity, Color.white);
+                brass.Append(CharRecolor(CharRing(new Vector3(0f, 0f, 0.2245f), Vector3.forward, 0.0283f, 0.0283f, 0.0016f, 0.0011f, 32), brassLight), Matrix4x4.identity, Color.white);
+                const float hB = 0.016f;
+                for (int k = 0; k < 6; k++)
+                {
+                    var map = CharAsaStaffCylMap(0.2f, 0.0281f, k * Mathf.PI / 3f);
+                    int kind = k % 2 == 0 ? 2 : 1;
+                    CharAsaStaffNote(brass, map, kind == 2 ? -0.5f * hB : -0.3f * hB, -0.5f * hB, hB, kind, brassDark);
+                }
+
+                // Brass clef band between the leather collars, with studs between the clefs.
+                brass.Append(CharAsaStaffLathe(new[]
+                {
+                    new Vector3(0.7315f, 0f, 0f), new Vector3(0.732f, 0.0235f, 0.0235f), new Vector3(0.734f, 0.0272f, 0.0272f),
+                    new Vector3(0.737f, 0.0277f, 0.0277f), new Vector3(0.752f, 0.0275f, 0.0275f), new Vector3(0.767f, 0.0277f, 0.0277f),
+                    new Vector3(0.770f, 0.0272f, 0.0272f), new Vector3(0.772f, 0.0235f, 0.0235f), new Vector3(0.7725f, 0f, 0f)
+                }, brassC), Matrix4x4.identity, Color.white);
+                for (int k = 0; k < 3; k++)
+                {
+                    float th0 = k * Mathf.PI * 2f / 3f;
+                    CharAsaStaffClef(brass, CharAsaStaffCylMap(0.752f, 0.0275f, th0), 0.025f, brassDark);
+                    CharAsaStaffRivets(brass, 0.7415f, 0.0273f, 1, th0 + Mathf.PI / 3f, brassLight);
+                    CharAsaStaffRivets(brass, 0.7625f, 0.0273f, 1, th0 + Mathf.PI / 3f, brassLight);
+                }
+                // Rivets round both leather collars.
+                CharAsaStaffRivets(brass, 0.722f, 0.0277f, 8, 0.2f, brassLight);
+                CharAsaStaffRivets(brass, 0.780f, 0.0277f, 8, 0.6f, brassLight);
+
+                // The fork: a socket, then two curved prongs in the Y-Z plane, carved with knotwork on both faces.
+                brass.Append(CharRecolor(CharEllipsoid(new Vector3(0.021f, 0.026f, 0.020f), 22, 14), new Color(0.62f, 0.44f, 0.22f, 0f)),
+                    Matrix4x4.TRS(new Vector3(0f, 0f, 0.800f), Quaternion.identity, Vector3.one), Color.white);
+                for (int sgI = -1; sgI <= 1; sgI += 2)
+                {
+                    float sg = sgI;
+                    var pp = CharAsaStaffProng(sg);
+                    System.Func<float, float> pw = v => Mathf.Lerp(0.0122f, 0.0062f, v) * CharCapStart(v, 0.02f) * CharCapEnd(v, 0.05f);
+                    System.Func<float, float> pt = v => Mathf.Lerp(0.0082f, 0.0052f, v) * CharCapStart(v, 0.02f) * CharCapEnd(v, 0.05f);
+                    const int reps = 6;
+                    brass.Append(CharTube(pp, CharFill(Vector3.right, pp.Length), pw, pt, 110, 32, false, (u, v) =>
+                    {
+                        float a = u * Mathf.PI * 2f;
+                        float sa = Mathf.Sin(a);
+                        if (Mathf.Abs(sa) < 0.55f) return brassC;      // the rim
+                        float x = Mathf.Cos(a) / 0.835f;                // across the face
+                        if (Mathf.Abs(x) > 0.8f) return brassLight;     // border line
+                        float sn = Mathf.Sin(v * reps * Mathf.PI * 2f + (sa > 0f ? 0f : 1.3f));
+                        bool line = Mathf.Abs(x - 0.5f * sn) < 0.17f || Mathf.Abs(x + 0.5f * sn) < 0.17f;
+                        return line ? brassLight : knotGround;
+                    }), Matrix4x4.identity, Color.white);
+                }
+
+                // The spike the crystal sits on, with a collar and a cup.
+                brass.Append(CharRecolor(CharLimb(new[] { new Vector3(0f, 0f, 0.798f), new Vector3(0f, 0f, 0.840f), new Vector3(0f, 0f, 0.886f) },
+                    0.0058f, 0.0046f, Vector3.up, 0.05f, -1f, 14, 10), brassC), Matrix4x4.identity, Color.white);
+                brass.Append(CharRecolor(CharRing(new Vector3(0f, 0f, 0.868f), Vector3.forward, 0.0072f, 0.0072f, 0.0035f, 0.0022f, 18), brassLight), Matrix4x4.identity, Color.white);
+                brass.Append(CharRecolor(CharEllipsoid(new Vector3(0.0095f, 0.0095f, 0.0055f), 16, 10), brassC),
+                    Matrix4x4.TRS(new Vector3(0f, 0f, 0.884f), Quaternion.identity, Vector3.one), Color.white);
+            }
+            CharObj("StaffBrass", pivot, CharAsaStaffFix(brass), brassMat, Vector3.zero, Quaternion.identity);
+
+            // ---------------------------------------------------------- the crystal (StaffTip glows at its heart)
+            {
+                var cr = new B();
+                const int sides = 8;
+                Vector3 cc = new Vector3(0f, 0f, 0.922f);
+                Vector3 bot = new Vector3(0f, 0f, 0.884f), top = new Vector3(0f, 0f, 0.962f);
+                System.Func<int, float, float, float, Vector3> ringAt = (i, z, r, off) =>
+                {
+                    float a = (i + off) * Mathf.PI * 2f / sides;
+                    return new Vector3(Mathf.Cos(a) * r * 0.86f, Mathf.Sin(a) * r, z);
+                };
+                var cA = new Color(0.55f, 0.85f, 1f, 0f);
+                var cB = new Color(0.32f, 0.62f, 1f, 0f);
+                var cT = new Color(0.78f, 0.96f, 1f, 0f);
+                for (int i = 0; i < sides; i++)
+                {
+                    Vector3 a0 = ringAt(i, 0.905f, 0.021f, 0f), a1 = ringAt(i + 1, 0.905f, 0.021f, 0f);
+                    Vector3 b0 = ringAt(i, 0.918f, 0.0215f, 0.5f), bm = ringAt(i - 1, 0.918f, 0.0215f, 0.5f), b1 = ringAt(i + 1, 0.918f, 0.0215f, 0.5f);
+                    Vector3 c0 = ringAt(i, 0.940f, 0.0125f, 0f), c1 = ringAt(i + 1, 0.940f, 0.0125f, 0f);
+                    Color alt = i % 2 == 0 ? cA : cB, alt2 = i % 2 == 0 ? cB : cA;
+                    CharAsaStaffFacet(cr, bot, a1, a0, cc, alt2);   // pavilion
+                    CharAsaStaffFacet(cr, a0, a1, b0, cc, alt);     // girdle
+                    CharAsaStaffFacet(cr, b0, b1, a1, cc, alt2);
+                    CharAsaStaffFacet(cr, c0, c1, b0, cc, alt);     // crown
+                    CharAsaStaffFacet(cr, bm, b0, c0, cc, alt2);
+                    CharAsaStaffFacet(cr, c0, c1, top, cc, i % 2 == 0 ? cT : cA); // table point
+                }
+                CharObj("StaffCrystal", pivot, cr, crystalMat, Vector3.zero, Quaternion.identity, false);
+            }
+
+            // ---------------------------------------------------------- additive glow (vertex alpha 1)
+            {
+                var gb = new B();
+                gb.Append(CharRecolor(CharEllipsoid(new Vector3(0.026f, 0.028f, 0.046f), 18, 14), new Color(0.25f, 0.60f, 1f, 1f)),
+                    Matrix4x4.TRS(new Vector3(0f, 0f, 0.922f), Quaternion.identity, Vector3.one), Color.white);
+                // Blue light on the inner edges of the prongs, fading at both ends.
+                for (int sgI = -1; sgI <= 1; sgI += 2)
+                {
+                    float sg = sgI;
+                    var pp = CharAsaStaffProng(sg);
+                    const int n = 22;
+                    var pts = new Vector3[n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        float v = Mathf.Lerp(0.28f, 0.86f, i / (n - 1f));
+                        Vector3 c = CharSpline(pp, v);
+                        Vector3 t = CharSpline(pp, Mathf.Min(1f, v + 0.01f)) - CharSpline(pp, Mathf.Max(0f, v - 0.01f));
+                        Vector3 nIn = Vector3.Cross(Vector3.right, t);
+                        nIn = nIn.sqrMagnitude > 1e-14f ? nIn / nIn.magnitude : Vector3.up;
+                        if (nIn.y * sg > 0f) nIn = -nIn;
+                        float w = Mathf.Lerp(0.0122f, 0.0062f, v);
+                        pts[i] = c + nIn * (w + 0.0006f);
+                    }
+                    gb.Append(CharTube(pts, CharFill(Vector3.right, n), v => 0.0024f * CharCap(v, 0.1f), v => 0.0062f * CharCap(v, 0.1f), 60, 8, false,
+                        (u, v) =>
+                        {
+                            float f = Mathf.Sin(Mathf.PI * v);
+                            return new Color(0.18f * f, 0.46f * f, 0.95f * f, 1f);
+                        }), Matrix4x4.identity, Color.white);
+                }
+                CharObj("StaffCrystalGlow", pivot, CharAsaStaffFix(gb), glow, Vector3.zero, Quaternion.identity, false);
+            }
+
+            // ---------------------------------------------------------- charms: bead, feather, two ribbons
+            {
+                var ch = new B();
+                var brassCharm = new Color(0.86f, 0.66f, 0.32f, 0f);
+                ch.Append(CharRecolor(CharLimb(new[] { new Vector3(0f, 0.003f, 0f), new Vector3(0f, -0.014f, 0.0015f), new Vector3(0f, -0.028f, 0.002f) },
+                    0.0017f, 0.0015f, Vector3.right, 0.1f, -1f, 10, 8), cordC), Matrix4x4.identity, Color.white);
+                ch.Append(CharRecolor(CharEllipsoid(new Vector3(0.0034f, 0.0030f, 0.0034f), 12, 8), cordC),
+                    Matrix4x4.TRS(new Vector3(0f, -0.030f, 0.002f), Quaternion.identity, Vector3.one), Color.white);
+                ch.Append(CharRecolor(CharEllipsoid(new Vector3(0.0036f, 0.0016f, 0.0036f), 12, 6), brassCharm),
+                    Matrix4x4.TRS(new Vector3(0f, -0.0345f, 0.002f), Quaternion.identity, Vector3.one), Color.white);
+                ch.Append(CharRecolor(CharEllipsoid(new Vector3(0.0064f, 0.0058f, 0.0064f), 16, 12), new Color(0.16f, 0.42f, 0.86f, 0f)),
+                    Matrix4x4.TRS(new Vector3(0f, -0.041f, 0.002f), Quaternion.identity, Vector3.one), Color.white);
+                ch.Append(CharRecolor(CharEllipsoid(new Vector3(0.0034f, 0.0015f, 0.0034f), 12, 6), brassCharm),
+                    Matrix4x4.TRS(new Vector3(0f, -0.0475f, 0.002f), Quaternion.identity, Vector3.one), Color.white);
+
+                // Feather: a quill and a two-sided vane, tan with dark bars, blue towards the tip.
+                {
+                    Vector3 q0 = new Vector3(0f, -0.049f, -0.001f), q1 = new Vector3(0.0015f, -0.142f, -0.016f);
+                    Vector3 qd = q1 - q0;
+                    Vector3 qn = qd / qd.magnitude;
+                    Vector3 side = Vector3.Cross(Vector3.right, qn);
+                    side /= side.magnitude;
+                    System.Func<float, float, Vector3> fp = (s, t) =>
+                    {
+                        float x = 2f * s - 1f;
+                        float w = Mathf.Max(0.0004f, 0.0105f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * (0.1f + 0.9f * t))), 0.6f));
+                        return q0 + qd * t + Vector3.right * (0.0018f * Mathf.Sin(Mathf.PI * t) + 0.0012f * x * x) + side * (x * w) + qn * (Mathf.Abs(x) * w * 0.45f);
+                    };
+                    var tanLight = new Color(0.80f, 0.66f, 0.46f, 0f);
+                    var tanDark = new Color(0.50f, 0.36f, 0.22f, 0f);
+                    var cream = new Color(0.92f, 0.86f, 0.72f, 0f);
+                    var blueA = new Color(0.22f, 0.52f, 0.92f, 0f);
+                    var blueB = new Color(0.12f, 0.32f, 0.72f, 0f);
+                    var navy = new Color(0.08f, 0.14f, 0.32f, 0f);
+                    ch.Append(CharAsaStaffSheet(fp, Vector3.right, 10, 30, 0.0008f, (s, t) =>
+                    {
+                        float x = Mathf.Abs(2f * s - 1f);
+                        Color c;
+                        if (t > 0.6f)
+                        {
+                            c = Color.Lerp(blueA, blueB, x);
+                            if (t > 0.9f) c = Color.Lerp(c, navy, 0.6f);
+                        }
+                        else
+                        {
+                            c = Color.Lerp(tanLight, tanDark, 0.5f + 0.5f * Mathf.Sin(t * 38f + x * 3f));
+                            if (t < 0.12f) c = Color.Lerp(c, cream, 0.6f);
+                        }
+                        if (x < 0.08f) c = cream;
+                        return c;
+                    }), Matrix4x4.identity, Color.white);
+                    ch.Append(CharRecolor(CharLimb(new[] { q0 - qn * 0.004f + Vector3.right * 0.0012f, (q0 + q1) * 0.5f + Vector3.right * 0.0028f, q1 + Vector3.right * 0.0012f },
+                        0.0011f, 0.0004f, Vector3.right, 0.1f, -1f, 16, 6), cream), Matrix4x4.identity, Color.white);
+                }
+
+                // Two red ribbons with gold knotwork and notched ends, leaning towards the head.
+                var red = new Color(0.70f, 0.12f, 0.10f, 0f);
+                var gold = new Color(0.92f, 0.72f, 0.32f, 0f);
+                Vector3 ra = new Vector3(0f, -0.031f, 0.004f);
+                ch.Append(CharAsaStaffRibbon(ra, new Vector3(0.15f, -1f, 0.22f), 0.125f, 0.0075f, 0.6f, 0, red, gold), Matrix4x4.identity, Color.white);
+                ch.Append(CharAsaStaffRibbon(ra + new Vector3(0f, 0f, 0.003f), new Vector3(-0.12f, -1f, 0.42f), 0.105f, 0.0068f, -0.5f, 1, red, gold), Matrix4x4.identity, Color.white);
+
+                // Sway weight by hanging depth, so every piece at one height moves together.
+                CharAsaStaffSway(ch, -0.028f, 0.11f);
+                CharObj("StaffCharms", pivot, CharAsaStaffFix(ch), charmMat, new Vector3(0f, -0.0262f, -0.009f), Quaternion.identity, false);
+            }
+        }
+
+        /// <summary>Centreline of one fork prong (sg = +1 / -1 for the +Y / -Y prong), in the pivot's Y-Z plane.</summary>
+        private static Vector3[] CharAsaStaffProng(float sg) => new[]
+        {
+            new Vector3(0f, sg * 0.004f, 0.791f), new Vector3(0f, sg * 0.024f, 0.804f), new Vector3(0f, sg * 0.042f, 0.823f),
+            new Vector3(0f, sg * 0.0525f, 0.853f), new Vector3(0f, sg * 0.0515f, 0.888f), new Vector3(0f, sg * 0.0495f, 0.922f),
+            new Vector3(0f, sg * 0.0545f, 0.950f), new Vector3(0f, sg * 0.066f, 0.971f)
+        };
+
+        /// <summary>A lathe along +Z (keys are (z, rx, ry)), in one colour.</summary>
+        private static B CharAsaStaffLathe(Vector3[] keys, Color c, int nu = 28, int nv = 44) =>
+            CharMoved(CharRecolor(CharLathe(keys, nu, nv), c), Vector3.zero, Quaternion.Euler(90f, 0f, 0f));
+
+        /// <summary>A surface map round the Z axis: s along Z from zc, a around (arc length) from angle th0, off outwards.</summary>
+        private static System.Func<float, float, float, Vector3> CharAsaStaffCylMap(float zc, float r, float th0) => (s, a, off) =>
+        {
+            float th = th0 + a / r, rr = r + off;
+            return new Vector3(Mathf.Cos(th) * rr, Mathf.Sin(th) * rr, zc + s);
+        };
+
+        private static Vector3 CharAsaStaffUp(System.Func<float, float, float, Vector3> M, float s, float a)
+        {
+            Vector3 d = M(s, a, 0.001f) - M(s, a, 0f);
+            float mag = d.magnitude;
+            return mag > 1e-9f ? d / mag : Vector3.up;
+        }
+
+        /// <summary>A raised round stroke laid on a surface map through 2D (s, a) points.</summary>
+        private static void CharAsaStaffStroke(B dst, System.Func<float, float, float, Vector3> M, Vector2[] p2, float r, float off, Color c, bool closed,
+            System.Func<int, float> offAt = null)
+        {
+            int n = p2.Length;
+            var pts = new Vector3[n];
+            var ups = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                float o = offAt != null ? offAt(i) : off;
+                pts[i] = M(p2[i].x, p2[i].y, o);
+                ups[i] = CharAsaStaffUp(M, p2[i].x, p2[i].y);
+            }
+            System.Func<float, float> w = closed ? (System.Func<float, float>)(v => r) : (v => r * CharCap(v, 0.12f));
+            int nv = Mathf.Clamp(n * 4, 8, 400);
+            dst.Append(CharTube(pts, ups, w, w, nv, 6, closed, (u, v) => c), Matrix4x4.identity, Color.white);
+        }
+
+        /// <summary>A note head: a small tilted oval half sunk into the surface at (s, a).</summary>
+        private static void CharAsaStaffHead(B dst, System.Func<float, float, float, Vector3> M, float s, float a, float h, Color c)
+        {
+            Vector3 p = M(s, a, 0.035f * h);
+            Vector3 n = CharAsaStaffUp(M, s, a);
+            Vector3 up = M(s, a + 0.001f, 0f) - M(s, a - 0.001f, 0f);
+            up -= n * Vector3.Dot(up, n);
+            float um = up.magnitude;
+            up = um > 1e-9f ? up / um : Vector3.Cross(n, Vector3.right).normalized;
+            var rot = Quaternion.LookRotation(n, up) * Quaternion.Euler(0f, 0f, 22f);
+            dst.Append(CharRecolor(CharEllipsoid(new Vector3(0.30f * h, 0.21f * h, 0.11f * h), 12, 8), c), Matrix4x4.TRS(p, rot, Vector3.one), Color.white);
+        }
+
+        /// <summary>A raised music note of height h with its head at (s, a): kind 0 crotchet, 1 quaver, 2 beamed pair.</summary>
+        private static void CharAsaStaffNote(B dst, System.Func<float, float, float, Vector3> M, float s, float a, float h, int kind, Color c)
+        {
+            float r = 0.055f * h, off = 0.035f * h;
+            CharAsaStaffHead(dst, M, s, a, h, c);
+            float ss = s + 0.27f * h;
+            CharAsaStaffStroke(dst, M, new[] { new Vector2(ss, a + 0.05f * h), new Vector2(ss, a + 0.55f * h), new Vector2(ss, a + h) }, r, off, c, false);
+            if (kind == 1)
+            {
+                CharAsaStaffStroke(dst, M, new[] { new Vector2(ss, a + h), new Vector2(ss + 0.2f * h, a + 0.8f * h), new Vector2(ss + 0.3f * h, a + 0.5f * h) },
+                    r * 1.1f, off, c, false);
+            }
+            else if (kind == 2)
+            {
+                float s2 = s + 0.8f * h, a2 = a + 0.15f * h, ss2 = s2 + 0.27f * h;
+                CharAsaStaffHead(dst, M, s2, a2, h, c);
+                CharAsaStaffStroke(dst, M, new[] { new Vector2(ss2, a2 + 0.05f * h), new Vector2(ss2, a + 0.6f * h), new Vector2(ss2, a + 1.1f * h) }, r, off, c, false);
+                CharAsaStaffStroke(dst, M, new[] { new Vector2(ss, a + h), new Vector2((ss + ss2) * 0.5f, a + 1.05f * h), new Vector2(ss2, a + 1.1f * h) },
+                    r * 1.5f, off, c, false);
+            }
+        }
+
+        /// <summary>A raised treble clef of height h centred on the map's origin (its long axis runs round the band).</summary>
+        private static void CharAsaStaffClef(B dst, System.Func<float, float, float, Vector3> M, float h, Color c)
+        {
+            Vector2[] unit =
+            {
+                new Vector2(-0.10f, -0.34f), new Vector2(-0.05f, -0.43f), new Vector2(0.03f, -0.40f), new Vector2(0.05f, -0.25f),
+                new Vector2(0.03f, 0.05f), new Vector2(0.02f, 0.30f), new Vector2(0.08f, 0.45f), new Vector2(0.05f, 0.55f),
+                new Vector2(-0.04f, 0.42f), new Vector2(-0.06f, 0.22f), new Vector2(0.02f, 0.05f), new Vector2(-0.12f, -0.02f),
+                new Vector2(-0.14f, -0.15f), new Vector2(-0.05f, -0.24f), new Vector2(0.10f, -0.22f), new Vector2(0.14f, -0.10f),
+                new Vector2(0.06f, -0.02f), new Vector2(-0.02f, -0.08f), new Vector2(0.0f, -0.14f)
+            };
+            var p2 = new Vector2[unit.Length];
+            for (int i = 0; i < unit.Length; i++) p2[i] = unit[i] * h;
+            CharAsaStaffStroke(dst, M, p2, 0.05f * h, 0.035f * h, c, false);
+            CharAsaStaffHead(dst, M, -0.10f * h, -0.36f * h, 0.35f * h, c); // the dot at the foot
+        }
+
+        /// <summary>Domed rivets round the Z axis at height z.</summary>
+        private static void CharAsaStaffRivets(B dst, float z, float r, int n, float phase, Color c)
+        {
+            var rivet = CharRecolor(CharEllipsoid(new Vector3(0.0022f, 0.0022f, 0.0015f), 10, 8), c);
+            for (int k = 0; k < n; k++)
+            {
+                float th = phase + k * Mathf.PI * 2f / n;
+                var dir = new Vector3(Mathf.Cos(th), Mathf.Sin(th), 0f);
+                dst.Append(rivet, Matrix4x4.TRS(dir * r + new Vector3(0f, 0f, z), Quaternion.LookRotation(dir, Vector3.forward), Vector3.one), Color.white);
+            }
+        }
+
+        /// <summary>One flat-shaded crystal facet, wound to face away from the centre.</summary>
+        private static void CharAsaStaffFacet(B dst, Vector3 a, Vector3 b, Vector3 c, Vector3 centre, Color col)
+        {
+            Vector3 n = Vector3.Cross(b - a, c - a);
+            float mag = n.magnitude;
+            if (mag < 1e-12f) return;
+            n /= mag;
+            if (Vector3.Dot(n, (a + b + c) / 3f - centre) < 0f) { var t = b; b = c; c = t; n = -n; }
+            int i = dst.Add(a, n, col);
+            dst.Add(b, n, col);
+            dst.Add(c, n, col);
+            dst.Tri(i, i + 1, i + 2);
+        }
+
+        /// <summary>
+        /// A two-sided cloth sheet for small charms. Built at 100x scale and scaled back down, because
+        /// Vector3.normalized returns zero below a magnitude of 1e-5, which tiny finite-difference normals hit
+        /// (the two layers would then collapse onto each other).
+        /// </summary>
+        private static B CharAsaStaffSheet(System.Func<float, float, Vector3> P, Vector3 frontDir, int ns, int nt, float thick, System.Func<float, float, Color> col)
+        {
+            const float k = 100f;
+            var big = CharClothSheet((s, t) => P(s, t) * k, (s, t) => (P(s, t) - frontDir * 0.01f) * k, ns, nt, thick * k, col, true, true);
+            var o = new B();
+            o.Append(big, Matrix4x4.Scale(Vector3.one / k), Color.white);
+            return o;
+        }
+
+        /// <summary>A hanging ribbon from a0 along dir: twisting a little, waving, with a V-notched end and a gold
+        /// knot border; its face points roughly along +X.</summary>
+        private static B CharAsaStaffRibbon(Vector3 a0, Vector3 dir, float len, float halfW, float twist, int seed, Color red, Color gold)
+        {
+            Vector3 d = dir.normalized;
+            Vector3 across0 = Vector3.Cross(Vector3.right, d).normalized;
+            Vector3 face = Vector3.Cross(d, across0).normalized;
+            System.Func<float, float, float> tAt = (s, t) => t * (1f - 0.11f * (1f - Mathf.Abs(2f * s - 1f)));
+            System.Func<float, float, Vector3> P = (s, t) =>
+            {
+                float x = 2f * s - 1f;
+                float tt = tAt(s, t);
+                float tw = twist * tt;
+                Vector3 ac = across0 * Mathf.Cos(tw) + face * Mathf.Sin(tw);
+                float w = halfW * (0.55f + 0.45f * CharSmooth(0f, 0.12f, tt));
+                return a0 + d * (tt * len) + ac * (x * w) + face * (0.004f * Mathf.Sin(tt * Mathf.PI * 1.3f + seed) * tt);
+            };
+            return CharAsaStaffSheet(P, face, 14, 36, 0.0011f, (s, t) =>
+            {
+                float x = 2f * s - 1f;
+                if (Mathf.Abs(x) > 0.76f) return gold;
+                float sn = Mathf.Sin(tAt(s, t) * len / 0.02f * Mathf.PI * 2f + seed);
+                bool line = Mathf.Abs(x - 0.5f * sn) < 0.17f || Mathf.Abs(x + 0.5f * sn) < 0.17f;
+                return line ? gold : red;
+            });
+        }
+
+        /// <summary>Sets every vertex's alpha (the toon shader's wind-sway weight) from how far it hangs below y0.</summary>
+        private static void CharAsaStaffSway(B b, float y0, float span)
+        {
+            for (int i = 0; i < b.V.Count; i++)
+            {
+                Color c = b.C[i];
+                c.a = Mathf.Clamp01((y0 - b.V[i].y) / span);
+                b.C[i] = c;
+            }
+        }
+
+        /// <summary>
+        /// Replaces zero normals with smooth ones from the triangles (normalised by hand). The kit's surfaces
+        /// normalise finite differences with Vector3.normalized, which returns zero for the tiny vectors that
+        /// centimetre-scale parts produce.
+        /// </summary>
+        private static B CharAsaStaffFix(B b)
+        {
+            int n = b.V.Count;
+            bool any = false;
+            for (int i = 0; i < n && !any; i++) any = b.N[i].sqrMagnitude < 0.25f;
+            if (!any) return b;
+            var acc = new Vector3[n];
+            for (int t = 0; t + 2 < b.T.Count; t += 3)
+            {
+                int i0 = b.T[t], i1 = b.T[t + 1], i2 = b.T[t + 2];
+                Vector3 fn = Vector3.Cross((b.V[i1] - b.V[i0]) * 1000f, (b.V[i2] - b.V[i0]) * 1000f);
+                acc[i0] += fn;
+                acc[i1] += fn;
+                acc[i2] += fn;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                if (b.N[i].sqrMagnitude >= 0.25f) continue;
+                float mag = acc[i].magnitude;
+                b.N[i] = mag > 1e-12f ? acc[i] / mag : Vector3.up;
+            }
+            return b;
         }
 
         // ================================================================== kit additions: cloth, curls, knotwork, helix
@@ -1480,7 +2016,7 @@ namespace GodsRhythm.EditorTools
                 Vector3 n = flip ? -nrm[k] : nrm[k];
                 if (n.sqrMagnitude < 1e-20f) n = fb[k];
                 if (n.sqrMagnitude < 1e-20f) n = Vector3.up;
-                nrm[k] = n.normalized;
+                nrm[k] = CharSafeUnit(n);
             }
             var b = new B();
             float half = thick * 0.5f;

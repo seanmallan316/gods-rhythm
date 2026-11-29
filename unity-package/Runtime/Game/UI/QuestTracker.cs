@@ -115,9 +115,11 @@ namespace GodsRhythm.Game
             // 6. The far island
             if (!_reachedFar && CheckReachedFar()) { _reachedFar = true; PlayerPrefs.SetInt(ReachedKey, 1); PlayerPrefs.Save(); }
             if (!_reachedFar) { text = "Sail to the far island"; return 5; }
+            var organ = SilentOrgan.Instance;
+            if (organ != null && !organ.HasBeenApproached) { text = "Sail east-south-east, towards the storm on the horizon"; return 6; }
 
             text = "";
-            return 6;
+            return 7;
         }
 
         private static bool CheckReachedFar()

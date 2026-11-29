@@ -274,6 +274,8 @@ namespace GodsRhythm.Game
             if (coveLadder != null) AddPoi("sea-stack-cove", "Hidden Cove", coveLadder.transform.position, new Color(0.55f, 0.75f, 0.85f), null);
             var dragon = Moralith.Instance;
             if (dragon != null && dragon.Met) AddPoi("moralith", "The Moralith", dragon.transform.position, new Color(0.35f, 0.85f, 0.95f), null);
+            var organ = SilentOrgan.Instance;
+            if (organ != null && organ.HasBeenApproached) AddPoi("silent-organ", "The Silent Organ", organ.transform.position, new Color(0.62f, 0.55f, 0.85f), null);
         }
 
         private void AddPoi(string id, string name, Vector3 pos, Color col, Transform follow)

@@ -37,6 +37,20 @@ namespace GodsRhythm.Game
         [Tooltip("Silent bells that finally swing (and ring) when the song is free.")]
         public Transform[] bells = new Transform[0];
 
+        [Header("Jar visuals (assigned by the builder; all optional)")]
+        [Tooltip("The padlock hanging from the lid's hasp (pivot at the top of its shackle). It springs open and falls off first.")]
+        public Transform padlock;
+        [Tooltip("Local height (in the jar's space) of the padlock's pivot once it lies on the plinth.")]
+        public float padlockLieY = 0.04f;
+        [Tooltip("Local height of the padlock's pivot when its body first touches the plinth.")]
+        public float padlockLandY = 0.28f;
+        [Tooltip("The swirling ribbons of coloured light inside the glass (they spin round the jar's up axis).")]
+        public Transform ribbons;
+        [Tooltip("The notes drifting inside the glass (they turn the other way).")]
+        public Transform ribbonNotes;
+        [Tooltip("Ribbon spin, degrees per second.")]
+        public float ribbonSpin = 45f;
+
         [Header("Look")]
         public Color silenceColour = new Color(0.55f, 0.56f, 0.64f);
         public Color restoredColour = new Color(1f, 0.82f, 0.5f);
@@ -56,10 +70,17 @@ namespace GodsRhythm.Game
         private Quaternion[] _bellRest = new Quaternion[0];
         private MaterialPropertyBlock _mpb;
         private Color _beaconShown;
+        private Vector3 _padRest, _ribbonRest, _ribbonScale = Vector3.one, _notesRest, _notesScale = Vector3.one;
+        private Quaternion _padRestRot = Quaternion.identity;
+        private bool _padFallen;
+        private float _spinBoost = 1f;
 
         private void Awake()
         {
             _mpb = new MaterialPropertyBlock();
+            if (padlock != null) { _padRest = padlock.localPosition; _padRestRot = padlock.localRotation; }
+            if (ribbons != null) { _ribbonRest = ribbons.localPosition; _ribbonScale = ribbons.localScale; }
+            if (ribbonNotes != null) { _notesRest = ribbonNotes.localPosition; _notesScale = ribbonNotes.localScale; }
             if (lid != null) { _lidRest = lid.localPosition; _lidRestRot = lid.localRotation; }
             if (songLight != null) { _songRest = songLight.localPosition; _songScale = songLight.localScale; }
             if (beacon != null) _beaconScale = beacon.localScale;
@@ -80,6 +101,9 @@ namespace GodsRhythm.Game
             if (lid != null) lid.gameObject.SetActive(false);
             if (songLight != null) songLight.gameObject.SetActive(false);
             if (glowLight != null) glowLight.enabled = false;
+            if (ribbons != null) ribbons.gameObject.SetActive(false);
+            if (ribbonNotes != null) ribbonNotes.gameObject.SetActive(false);
+            LayPadlockDown();
             _beaconShown = restoredColour;
             ApplyBeaconColour(restoredColour);
             if (beaconLight != null) beaconLight.color = restoredColour;
@@ -126,6 +150,25 @@ namespace GodsRhythm.Game
                 float t = Time.time;
                 songLight.localPosition = _songRest + new Vector3(Mathf.Sin(t * 1.7f) * 0.05f, Mathf.Sin(t * 2.3f) * 0.07f, Mathf.Cos(t * 1.3f) * 0.05f);
                 songLight.localScale = _songScale * (1f + 0.08f * Mathf.Sin(t * 5.1f));
+            }
+
+            // The ribbons of colour swirl round inside the glass, the notes drift the other way.
+            if (!Opened)
+            {
+                float t = Time.time;
+                if (ribbons != null && ribbons.gameObject.activeSelf)
+                {
+                    ribbons.Rotate(0f, ribbonSpin * _spinBoost * dt, 0f, Space.Self);
+                    if (!Busy) ribbons.localPosition = _ribbonRest + Vector3.up * (0.025f * Mathf.Sin(t * 1.9f));
+                }
+                if (ribbonNotes != null && ribbonNotes.gameObject.activeSelf)
+                {
+                    ribbonNotes.Rotate(0f, -ribbonSpin * 0.6f * _spinBoost * dt, 0f, Space.Self);
+                    if (!Busy) ribbonNotes.localPosition = _notesRest + Vector3.up * (0.03f * Mathf.Sin(t * 1.3f + 1f));
+                }
+                // The padlock sways a little on its hasp.
+                if (padlock != null && !_padFallen)
+                    padlock.localRotation = _padRestRot * Quaternion.Euler(Mathf.Sin(t * 1.3f) * 3f, 0f, Mathf.Sin(t * 0.9f + 0.5f) * 4f);
             }
 
             // The beacon breathes silence: a slow swell and a grey ring rolling out over the roof.
@@ -180,6 +223,13 @@ namespace GodsRhythm.Game
             ThirdPersonCamera.Instance?.PlayCinematic(transform, new Vector3(2.4f, 1.6f, -3.4f), new Vector3(1.3f, 2.6f, -4.6f), 1.2f, 6.5f);
             yield return new WaitForSeconds(0.5f);
 
+            // The padlock clicks open and drops off the hasp...
+            if (padlock != null && !_padFallen)
+            {
+                StartCoroutine(PadlockFall());
+                yield return new WaitForSeconds(0.45f);
+            }
+
             // The lid shivers...
             GameAudio.Play(GameAudio.Sfx.ChestOpen, transform.position, 0.8f, 1.2f);
             for (float t = 0f; t < 0.6f; t += Time.deltaTime)
@@ -222,6 +272,22 @@ namespace GodsRhythm.Game
                     songLight.localScale = _songScale * (1f + u * 1.4f);
                 }
                 if (glowLight != null) glowLight.intensity = Mathf.Lerp(glowFrom, glowFrom * 3f, t / 1.6f);
+                // The ribbons whirl faster, rise after the song and fade away.
+                {
+                    float k = t / 1.6f;
+                    _spinBoost = Mathf.Lerp(1f, 9f, k);
+                    float shrink = Mathf.Lerp(1f, 0.02f, k * k) * (1f + 0.35f * Mathf.Sin(k * Mathf.PI));
+                    if (ribbons != null)
+                    {
+                        ribbons.localScale = _ribbonScale * shrink;
+                        ribbons.localPosition = _ribbonRest + Vector3.up * (0.6f * k * k);
+                    }
+                    if (ribbonNotes != null)
+                    {
+                        ribbonNotes.localScale = _notesScale * shrink;
+                        ribbonNotes.localPosition = _notesRest + Vector3.up * (0.8f * k * k);
+                    }
+                }
                 // The beacon warms.
                 _beaconShown = Color.Lerp(silenceColour, restoredColour, t / 1.6f);
                 ApplyBeaconColour(_beaconShown);
@@ -229,6 +295,9 @@ namespace GodsRhythm.Game
                 yield return null;
             }
             if (lid != null) lid.gameObject.SetActive(false);
+            if (ribbons != null) ribbons.gameObject.SetActive(false);
+            if (ribbonNotes != null) ribbonNotes.gameObject.SetActive(false);
+            _spinBoost = 1f;
             Opened = true;
 
             // The bells that never rang swing at last.
@@ -268,6 +337,56 @@ namespace GodsRhythm.Game
             yield return new WaitForSeconds(1.2f);
             if (lockedHere && pc != null) pc.InputLocked = false;
             Busy = false;
+        }
+
+        /// <summary>The padlock's shackle springs, it jolts off the hasp, drops onto the plinth and topples over.</summary>
+        private IEnumerator PadlockFall()
+        {
+            if (padlock == null) yield break;
+            _padFallen = true;
+            GameAudio.Play(GameAudio.Sfx.ShieldBlock, padlock.position, 0.55f, 1.8f);
+            Vector3 gravity = transform.InverseTransformDirection(Physics.gravity);
+            Vector3 vel = new Vector3(0.15f, 0.9f, -0.35f);
+            Vector3 spin = new Vector3(-140f, 40f, 90f);
+            float landY = Mathf.Max(padlockLandY, padlockLieY);
+            for (float t = 0f; t < 2f; t += Time.deltaTime)
+            {
+                float dt = Time.deltaTime;
+                vel += gravity * dt;
+                padlock.localPosition += vel * dt;
+                padlock.localRotation *= Quaternion.Euler(spin * dt);
+                if (padlock.localPosition.y <= landY && vel.y < 0f) break;
+                yield return null;
+            }
+            GameAudio.Play(GameAudio.Sfx.Bonk, padlock.position, 0.45f, 1.5f);
+            ThirdPersonCamera.Instance?.Shake(0.04f);
+            // Topple onto its face beside the jar.
+            Vector3 fromPos = padlock.localPosition;
+            Quaternion fromRot = padlock.localRotation;
+            Vector3 toPos = LiePosition();
+            Quaternion toRot = LieRotation();
+            for (float t = 0f; t < 0.35f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.35f);
+                padlock.localPosition = Vector3.Lerp(fromPos, toPos, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.05f);
+                padlock.localRotation = Quaternion.Slerp(fromRot, toRot, k);
+                yield return null;
+            }
+            padlock.localPosition = toPos;
+            padlock.localRotation = toRot;
+        }
+
+        private Vector3 LiePosition() => new Vector3(_padRest.x + 0.12f, padlockLieY, _padRest.z + 0.02f);
+
+        // Body (local -Y) lying along the jar's +X, its face (local -Z) turned up.
+        private Quaternion LieRotation() => Quaternion.LookRotation(Vector3.down, Vector3.left) * Quaternion.Euler(0f, 0f, 8f);
+
+        private void LayPadlockDown()
+        {
+            if (padlock == null) return;
+            _padFallen = true;
+            padlock.localPosition = LiePosition();
+            padlock.localRotation = LieRotation();
         }
 
         private void OnDrawGizmosSelected()
