@@ -124,6 +124,14 @@ namespace GodsRhythm.Game
         /// <summary>Grey Wardens only walk after dark: by day they lie sunk in the earth, unseen and asleep.</summary>
         public static bool DarkEnough => DayNightCycle.Instance == null || DayNightCycle.Instance.NightAmount > 0.35f;
 
+        /// <summary>For a Warden whose script is switched off (the story keeps it asleep until its chapter): still
+        /// hide it by day and show it at night. Called every frame by whoever disabled it.</summary>
+        public void KeepSleepingByDay()
+        {
+            if (enabled) return;
+            SetDayHidden(Current != State.Freed && !DarkEnough);
+        }
+
         private Renderer[] _dayRenderers;
         private Collider[] _dayColliders;
         private bool _dayHidden;

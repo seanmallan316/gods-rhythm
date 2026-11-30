@@ -33,6 +33,7 @@ namespace GodsRhythm.EditorTools
         public float[] eyes;                   // per eye: x, y, half-width, half-height
         public float[] mouth;                  // x, y, half-width, half-height
         public Color lidColor = new Color(0.8f, 0.6f, 0.5f);
+        public int flankMode;                  // 0 = paint the flanks from the profile picture, 1 = "calm": a smooth colour band (busy characters)
         public bool sideFacesRight = true;     // which way the character faces in the profile picture
         public bool keepGround;                // pale hems reach the ground: do not filter neutral greys at the feet
         public float glow;                     // > 0: the brightest painted areas (glowing markings) also emit
@@ -124,7 +125,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "oyo", label = "Oyo", front = "accordionist_front.png", back = "accordionist_back.png", side = "accordionist_side_a.png",
-                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5,
+                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5, flankMode = 1,
                 eyes = new float[] { 523f, 217f, 40f, 38f, 708f, 230f, 24f, 36f }, mouth = new float[] { 613f, 380f, 85f, 42f }, lidColor = new Color(0.50f, 0.64f, 0.82f),
                 skin = new Color(0.6f, 0.7f, 0.85f),
             };
@@ -146,7 +147,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "spirit", label = "SongSpirit", front = "song_spirit_front.png", back = "song_spirit_back.png", side = "song_spirit_side_a.png",
-                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.7f, hair = 5, glow = 0.7f, keepGround = true,
+                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.7f, hair = 5, glow = 0.7f, keepGround = true, flankMode = 1,
                 eyes = new float[] { 490f, 140f, 10f, 5f, 536f, 140f, 10f, 5f }, mouth = new float[] { 512f, 184f, 10f, 4.5f }, lidColor = new Color(0.86f, 0.62f, 0.46f),
             };
         }
@@ -160,7 +161,7 @@ namespace GodsRhythm.EditorTools
                 headBoxHalfW = 140f, headEnlarge = 1.3f, headZ = 25f, hoodColor = new Color(0.30f, 0.38f, 0.52f), depthRatio = 0.8f,
                 skin = new Color(0.84f, 0.60f, 0.46f), hairMid = new Color(0.80f, 0.79f, 0.76f), hairLight = new Color(0.96f, 0.96f, 0.94f),
                 hairShadow = new Color(0.56f, 0.55f, 0.56f), iris = new Color(0.40f, 0.54f, 0.66f), brow = new Color(0.78f, 0.77f, 0.74f),
-                hair = 2, locks = 0, mouthClosed = 0, mouthOpen = 2, blush = 0.22f, paintBrightness = 1.2f,
+                hair = 2, locks = 0, mouthClosed = 0, mouthOpen = 2, blush = 0.22f, paintBrightness = 1.2f, flankMode = 1,
                 cheekFull = -0.07f, browDeep = 3f, cheekHollow = 2.5f, wrinkles = 1f,
             };
         }
@@ -253,8 +254,9 @@ namespace GodsRhythm.EditorTools
             for (int y = 0; y < H; y++)
             {
                 float s = 0f; int n = 0;
-                for (int q = -18; q <= 18; q++) { int k = y + q; if (k < 0 || k >= H || mainRaw[k] <= 0f) continue; s += mainRaw[k]; n++; }
-                mainD[y] = n > 0 ? s / n : 0f;
+                float ws = 0f;
+                for (int q = -44; q <= 44; q++) { int k = y + q; if (k < 0 || k >= H || mainRaw[k] <= 0f) continue; float g = Mathf.Exp(-q * q / (2f * 20f * 20f)); s += mainRaw[k] * g; ws += g; n++; }
+                mainD[y] = n > 0 ? s / ws : 0f;
             }
             for (int y = 0; y < H; y++)
             {
@@ -268,7 +270,7 @@ namespace GodsRhythm.EditorTools
                     float l = runs[i].x, r = runs[i].y, rr = (r - l + 1f) * 0.5f;
                     // the main run takes its depth from the profile picture (which also holds props carried in front or behind,
                     // so it is capped against the width); limbs beside it are round
-                    float d = i == main ? Mathf.Min(mainD[y], 1.1f * rr) : Mathf.Min(rr, 70f);
+                    float d = i == main ? Mathf.Min(mainD[y], 1.6f * rr) : Mathf.Min(rr, 70f); // the smoothed profile: no row-by-row ripple
                     for (int x = (int)l; x <= (int)r; x++)
                     {
                         float t = (x + 0.5f - l) / (2f * rr) * 2f - 1f;
@@ -335,40 +337,130 @@ namespace GodsRhythm.EditorTools
             return o;
         }
 
-        /// <summary>
-        /// The flank texture (bottom-up rows): the profile picture warped row by row onto the shell's depth range.
-        /// u = 0 at the back of the shell, 1 at the front; both flanks share it (the far one mirrored).
-        /// </summary>
-        public static Color32[] BuildSideAtlas(StylisedSpec sp, AsaRefView front, AsaRefView side, int SW, int SH)
+        /// <summary>True if picture b shows the figure facing the opposite way to picture a (its mask matches a's mirror image better than a itself).</summary>
+        public static bool FacesOpposite(AsaRefView a, AsaRefView b)
         {
-            var o = new Color32[SW * SH]; var valid = new bool[SW * SH];
-            float fh = Mathf.Max(1f, front.bottom - front.top), shh = side.bottom - side.top;
-            var l = new float[H]; var r = new float[H]; var has = new bool[H]; var sl = new float[H]; var sr = new float[H];
-            for (int y = 0; y < H; y++) has[y] = side.RowExtent(side.top + (y - front.top) * shh / fh, 0f, W - 1, out l[y], out r[y]);
+            int same = 0, mirrored = 0;
+            float aw = Mathf.Max(1f, a.right - a.left), ah = Mathf.Max(1f, a.bottom - a.top), bw = Mathf.Max(1f, b.right - b.left), bh = Mathf.Max(1f, b.bottom - b.top);
+            for (int j = 0; j < 96; j++)
+                for (int i = 0; i < 48; i++)
+                {
+                    float u = (i + 0.5f) / 48f, v = (j + 0.5f) / 96f;
+                    bool fa = a.Fg(a.left + u * aw, a.top + v * ah);
+                    if (fa == b.Fg(b.left + u * bw, b.top + v * bh)) same++;
+                    if (fa == b.Fg(b.left + (1f - u) * bw, b.top + v * bh)) mirrored++;
+                }
+            return mirrored > same + 40;
+        }
+
+        private static void SmoothRows(Vector3[] c, bool[] ok, int rad)
+        {
+            // fill gaps from the nearest row, then box-blur down the figure
+            int last = -1;
+            for (int y = 0; y < H; y++) { if (ok[y]) last = y; else if (last >= 0) c[y] = c[last]; }
+            last = -1;
+            for (int y = H - 1; y >= 0; y--) { if (ok[y]) last = y; else if (last >= 0) c[y] = c[last]; }
+            var o = new Vector3[H];
             for (int y = 0; y < H; y++)
             {
-                float a = 0f, b = 0f; int n = 0;
-                for (int q = -10; q <= 10; q++) { int k = y + q; if (k < 0 || k >= H || !has[k]) continue; a += l[k]; b += r[k]; n++; }
-                if (n > 0) { sl[y] = a / n + 2f; sr[y] = b / n - 2f; } else has[y] = false;
+                Vector3 s = new Vector3(0f, 0f, 0f); int n = 0;
+                for (int q = -rad; q <= rad; q++) { int k = y + q; if (k < 0 || k >= H) continue; s += c[k]; n++; }
+                o[y] = s / n;
             }
+            Array.Copy(o, c, H);
+        }
+
+        /// <summary>The colour just inside one edge of the figure on a row of a picture.</summary>
+        private static bool EdgeColour(AsaRefView v, float y, bool fromLeft, out Vector3 c)
+        {
+            c = new Vector3(0f, 0f, 0f);
+            if (!v.RowExtent(y, 0f, W - 1, out float l, out float r)) return false;
+            for (float inset = 16f; inset < 70f; inset += 6f)
+            {
+                float x = fromLeft ? l + inset : r - inset;
+                if (x <= l || x >= r) break;
+                if (v.Sample(x, y, out float cr, out float cg, out float cb)) { c = new Vector3(cr, cg, cb); return true; }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The flank texture (bottom-up rows). Left half = the flank facing picture-left in the front view (his right
+        /// side), right half = his left side; within each half u runs from the back of the shell (0) to the front (1).
+        /// "Profile" mode paints the profile picture warped row by row onto the shell's depth range (the second profile
+        /// picture for the far flank when it faces the other way, otherwise the first one mirrored). "Calm" mode (busy
+        /// characters) paints a smooth band between the colours at the back and front edges. Either way the chart
+        /// feathers into the front / back edge colours so there is no hard seam.
+        /// </summary>
+        public static Color32[] BuildSideAtlas(StylisedSpec sp, AsaRefView front, AsaRefView back, AsaRefView side, AsaRefView sideB, int SW, int SH)
+        {
+            var o = new Color32[SW * SH]; var valid = new bool[SW * SH];
+            float fh = Mathf.Max(1f, front.bottom - front.top), bh = back.bottom - back.top;
+            bool useB = sideB != null && FacesOpposite(side, sideB);
+            // profile extents per row, for both flank pictures
+            var views = new[] { side, useB ? sideB : side };
+            var faceRight = new[] { sp.sideFacesRight, useB ? !sp.sideFacesRight : sp.sideFacesRight };
+            var sl = new float[2][]; var sr = new float[2][]; var has = new bool[2][]; var vy = new float[2][];
+            for (int k = 0; k < 2; k++)
+            {
+                var v = views[k];
+                float vh = v.bottom - v.top;
+                var l = new float[H]; var r = new float[H]; var hs = new bool[H];
+                sl[k] = new float[H]; sr[k] = new float[H]; has[k] = hs; vy[k] = new float[H];
+                for (int y = 0; y < H; y++) { vy[k][y] = v.top + (y - front.top) * vh / fh; hs[y] = v.RowExtent(vy[k][y], 0f, W - 1, out l[y], out r[y]); }
+                for (int y = 0; y < H; y++)
+                {
+                    float a = 0f, b = 0f; int n = 0;
+                    for (int q = -10; q <= 10; q++) { int kk = y + q; if (kk < 0 || kk >= H || !hs[kk]) continue; a += l[kk]; b += r[kk]; n++; }
+                    if (n > 0) { sl[k][y] = a / n + 2f; sr[k][y] = b / n - 2f; }
+                }
+            }
+            // edge colours per row: [chart][0 = back edge, 1 = front edge]
+            bool calm = sp.flankMode == 1;
+            var edge = new Vector3[2][][];
+            for (int k = 0; k < 2; k++)
+            {
+                edge[k] = new Vector3[2][];
+                for (int e = 0; e < 2; e++)
+                {
+                    var col = new Vector3[H]; var ok = new bool[H];
+                    for (int y = 0; y < H; y++)
+                    {
+                        // his right side (chart 0) is picture-left in the front view and picture-right in the back view
+                        ok[y] = e == 1 ? EdgeColour(front, y, k == 0, out col[y]) : EdgeColour(back, back.top + (y - front.top) * bh / fh, k != 0, out col[y]);
+                    }
+                    SmoothRows(col, ok, calm ? 24 : 7);
+                    edge[k][e] = col;
+                }
+            }
+            int half = SW / 2;
             Parallel.For(0, SH, j =>
             {
                 float y = (1f - (j + 0.5f) / SH) * H;
                 int yi = Mathf.Clamp((int)y, 0, H - 1);
                 for (int i = 0; i < SW; i++)
                 {
-                    o[j * SW + i] = new Color32(0, 0, 0, 255);
-                    if (!has[yi]) continue;
-                    float t = (i + 0.5f) / SW;
-                    float xs = Mathf.Lerp(sl[yi], sr[yi], sp.sideFacesRight ? t : 1f - t);
-                    if (side.Sample(xs, side.top + (y - front.top) * shh / fh, out float pr, out float pg, out float pb))
-                    { o[j * SW + i] = new Color32((byte)pr, (byte)pg, (byte)pb, 255); valid[j * SW + i] = true; }
+                    int k = i < half ? 0 : 1;
+                    float t = ((i - k * half) + 0.5f) / half;
+                    Vector3 eb = edge[k][0][yi], ef = edge[k][1][yi];
+                    Vector3 band = Vector3.Lerp(eb, ef, AsaImg.Smooth(0.15f, 0.85f, t));
+                    Vector3 c = band;
+                    if (!calm && has[k][yi])
+                    {
+                        float xs = Mathf.Lerp(sl[k][yi], sr[k][yi], faceRight[k] ? t : 1f - t);
+                        if (views[k].Sample(xs, vy[k][yi], out float pr, out float pg, out float pb))
+                        {
+                            // feather into the neighbouring picture's edge colour at both ends of the chart
+                            float w = AsaImg.Smooth(0.04f, 0.22f, t) * (1f - AsaImg.Smooth(0.78f, 0.96f, t));
+                            c = Vector3.Lerp(band, new Vector3(pr, pg, pb), w);
+                        }
+                    }
+                    o[j * SW + i] = new Color32((byte)Mathf.Clamp(c.x, 0f, 255f), (byte)Mathf.Clamp(c.y, 0f, 255f), (byte)Mathf.Clamp(c.z, 0f, 255f), 255);
+                    valid[j * SW + i] = true;
                 }
             });
-            AsaImg.Inpaint(o, valid, SW, SH, false);
             return o;
         }
-
         /// <summary>
         /// The two-sided shell mesh (metres, soles at y = 0, facing +Z). Sub-mesh 0: the faces turned to the front or
         /// back (UV: left half = front picture, right half = back). Sub-mesh 1: the flanks, with their own chart
@@ -418,7 +510,7 @@ namespace GodsRhythm.EditorTools
 
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
             var vf = new int[nx * ny]; var vb = new int[nx * ny];
-            var flank = new float[nx * ny]; var nodeZ = new float[nx * ny];
+            var flank = new float[nx * ny]; var nodeZ = new float[nx * ny]; var sgn = new float[nx * ny];
             Func<int, int, float> Z = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0f : z[y * W + x];
             for (int n = 0; n < kind.Length; n++)
             {
@@ -440,6 +532,7 @@ namespace GodsRhythm.EditorTools
                 // streaks down the flank: sample a little inside the outline there instead (up to 16 px).
                 float gl = Mathf.Sqrt(fx * fx + fy * fy);
                 flank[n] = Mathf.Abs(fx) / Mathf.Sqrt(fx * fx + fy * fy + 1f);
+                sgn[n] = fx;
                 nodeZ[n] = zz;
                 float inset = 0f; // (the flanks are now painted from the profile picture in the atlas itself)
                 float ux = x, uy = y;
@@ -454,13 +547,14 @@ namespace GodsRhythm.EditorTools
                     int a = j * nx + i, b = a + 1, c = a + nx + 1, d = a + nx;
                     if (kind[a] == 0 || kind[b] == 0 || kind[c] == 0 || kind[d] == 0) continue;
                     if (kind[a] != 1 && kind[b] != 1 && kind[c] != 1 && kind[d] != 1) continue;
-                    if ((flank[a] + flank[b] + flank[c] + flank[d]) * 0.25f < 0.68f)
+                    if ((flank[a] + flank[b] + flank[c] + flank[d]) * 0.25f < (sp.flankMode == 1 ? 0.84f : 0.68f)) // calm bands stay out of the front view
                     {
                         AsaRig.Quad(tris, vs, ns, vf[a], vf[b], vf[c], vf[d]);
                         AsaRig.Quad(tris, vs, ns, vb[a], vb[b], vb[c], vb[d]);
                         continue;
                     }
-                    // a flank quad: its own vertices, mapped into the profile chart
+                    // a flank quad: its own vertices, mapped into the flank chart (left half: facing picture-left; right half: picture-right)
+                    float chartU = sgn[a] + sgn[b] + sgn[c] + sgn[d] >= 0f ? 0f : 0.5f;
                     for (int face = 0; face < 2; face++)
                     {
                         int b0 = vs.Count;
@@ -470,7 +564,7 @@ namespace GodsRhythm.EditorTools
                             float zs = face == 0 ? nodeZ[node] : -nodeZ[node];
                             float dm = rowD[Mathf.Clamp(py[node], 0, H - 1)];
                             vs.Add(vs[src]); ns.Add(ns[src]);
-                            uv.Add(new Vector2(Mathf.Clamp01((zs + dm) / (2f * dm)), 1f - py[node] / (float)H));
+                            uv.Add(new Vector2(chartU + 0.5f * Mathf.Clamp((zs + dm) / (2f * dm), 0.01f, 0.99f), 1f - py[node] / (float)H));
                         }
                         AsaRig.Quad(sideTris, vs, ns, b0, b0 + 1, b0 + 2, b0 + 3);
                     }

@@ -322,6 +322,8 @@ namespace GodsRhythm.Game
 
         private void Update()
         {
+            // The Warden sleeps (script off) until its chapter; it must still only be seen after dark.
+            if (_warden != null) _warden.KeepSleepingByDay();
             if (!_started)
             {
                 if (TitleScreen.Active || IntroCutscene.Playing) return;
