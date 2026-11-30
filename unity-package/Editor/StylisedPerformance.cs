@@ -42,6 +42,76 @@ namespace GodsRhythm.EditorTools
             catch (Exception e) { Debug.LogError("[God's Rhythm] Performance: outline pass culling failed (nothing lost, materials as before): " + e); }
             try { if (UseCharacterLods) SeBuildCharacterLods(); }
             catch (Exception e) { Debug.LogError("[God's Rhythm] Performance: character LODs failed part-way (characters keep LOD0): " + e); }
+            try { if (UseSceneryLods) SeBuildSceneryLods(); }
+            catch (Exception e) { Debug.LogError("[God's Rhythm] Performance: scenery LODs failed part-way (scenery keeps LOD0): " + e); }
+        }
+
+        // ------------------------------------------------------------------ 3) scenery LODs
+
+        private static readonly bool UseSceneryLods = true;
+        private const int SeSceneryMinTris = 6000;
+        private const float SeSceneryLod1Height = 0.12f;
+
+        /// <summary>
+        /// Cliff faces, vines, trees, ferns and big props: a long tail of 6-80k-triangle static meshes that make up
+        /// most of the island's ~6M triangles. Each gets a decimated child (about 30%) shown below 12% of screen
+        /// height, with the same materials and shadow setting, so the look holds. Nothing is LOD-culled: DistanceCull
+        /// (which scans renderers on Start, so it finds these children too) still culls by size. Skipped: terrain and
+        /// whole-island meshes (decimation would open seams), anything moving, and anything with a game script on it
+        /// or above it (scripts may hide just the renderer, which would leave the child showing).
+        /// </summary>
+        private static void SeBuildSceneryLods()
+        {
+            string dir = SeRoot + "/SceneryLODs";
+            SePrepare(dir);
+            var cache = new Dictionary<Mesh, Mesh>();
+            int made = 0; long t0 = 0, t1 = 0;
+            foreach (var mr in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (mr == null || !mr.gameObject.isStatic) continue;
+                var mf = mr.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                var src = mf.sharedMesh;
+                int tris = SeTriCount(src);
+                if (tris < SeSceneryMinTris) continue;
+                if (mr.bounds.size.magnitude > 120f) continue;
+                if (mr.GetComponentInParent<LODGroup>(true) != null) continue;
+                bool skip = false;
+                foreach (var m in mr.sharedMaterials)
+                {
+                    if (m == null) { skip = true; break; }
+                    string n = m.name;
+                    if (n.Contains("Island") || n.Contains("Terrain") || n.Contains("Ocean") || n.Contains("Water") || n.Contains("Sand") || n.Contains("Ground")) { skip = true; break; }
+                }
+                if (skip) continue;
+                for (var p = mr.transform; p != null && !skip; p = p.parent)
+                    foreach (var mb in p.GetComponents<MonoBehaviour>())
+                        if (mb != null && mb.GetType().Namespace != null && mb.GetType().Namespace.StartsWith("GodsRhythm", StringComparison.Ordinal)) { skip = true; break; }
+                if (skip) continue;
+                if (!cache.TryGetValue(src, out var dm))
+                {
+                    dm = SeDecimate(src, SeLodShare);
+                    if (dm != null) AssetDatabase.CreateAsset(dm, dir + "/Meshes/" + ScSafe(dm.name) + "_" + cache.Count + ".asset");
+                    cache[src] = dm;
+                }
+                if (dm == null) continue;
+                var go = new GameObject(mr.name + " LOD1");
+                go.transform.SetParent(mr.transform, false);
+                go.isStatic = true;
+                go.layer = mr.gameObject.layer;
+                go.AddComponent<MeshFilter>().sharedMesh = dm;
+                var nr = go.AddComponent<MeshRenderer>();
+                nr.sharedMaterials = mr.sharedMaterials;
+                nr.shadowCastingMode = mr.shadowCastingMode;
+                nr.receiveShadows = mr.receiveShadows;
+                var lg = mr.gameObject.AddComponent<LODGroup>();
+                lg.fadeMode = LODFadeMode.None;
+                lg.SetLODs(new[] { new LOD(SeSceneryLod1Height, new Renderer[] { mr }), new LOD(0f, new Renderer[] { nr }) });
+                lg.RecalculateBounds();
+                made++; t0 += tris; t1 += SeTriCount(dm);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log(string.Format("[God's Rhythm] Performance: scenery LODs on {0} meshes ({1} shared): {2} to {3} triangles beyond the switch.", made, cache.Count, t0, t1));
         }
 
         // ------------------------------------------------------------------ 1) outline passes
