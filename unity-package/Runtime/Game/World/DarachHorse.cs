@@ -1176,15 +1176,22 @@ namespace GodsRhythm.Game
             float lean = 5f + 6f * _wT + 13f * _wG - _slope * 0.5f + Mathf.Clamp(_vy * -1.2f, -8f, 8f) * _air;
             var want = Quaternion.Euler(lean, 0f, -_roll * 0.6f);
             _riderBody.localRotation = Quaternion.Slerp(_riderBody.localRotation, want, 1f - Mathf.Exp(-12f * dt));
-            _riderBody.localPosition = new Vector3(0f, _riderDip, 0f);
+            // The seat is where the short-legged cartoon Asa's feet go (his hips ride 0.34 m above it, legs splayed).
+            // A longer-legged body is lowered so its hips sit on the saddle instead of standing on it, and its legs
+            // hang down the flanks, thighs forward. tall = 0 for the cartoon rig (unchanged), 1 for hips at 0.55 m.
+            float hipY = _riderVis.hipPivotL.y;
+            float tall = Mathf.Clamp01(Mathf.InverseLerp(0.34f, 0.547f, hipY));
+            float sitDrop = Mathf.Max(0f, hipY - 0.34f) + 0.2f * tall;
+            _riderBody.localPosition = new Vector3(0f, _riderDip - sitDrop, 0f);
 
             if (!_riderVis.sculpted || _riderLimbs == null) return;
             float t = Time.time;
             float reach = -55f - 10f * s01 + Mathf.Sin(t * 1.3f) * 2f;
+            float legFwd = Mathf.Lerp(-24f, -34f, tall), legSplay = Mathf.Lerp(60f, 40f, tall);
             _limbTargets[0] = Quaternion.Euler(reach, 0f, -10f);
             _limbTargets[1] = Quaternion.Euler(reach + 3f, 0f, 10f);
-            _limbTargets[2] = Quaternion.Euler(-24f, 0f, -60f);
-            _limbTargets[3] = Quaternion.Euler(-24f, 0f, 60f);
+            _limbTargets[2] = Quaternion.Euler(legFwd, 0f, -legSplay);
+            _limbTargets[3] = Quaternion.Euler(legFwd, 0f, legSplay);
             float k = 1f - Mathf.Exp(-12f * dt);
             for (int i = 0; i < _riderLimbs.Length; i++)
             {

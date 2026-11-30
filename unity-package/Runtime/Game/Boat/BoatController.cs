@@ -82,6 +82,9 @@ namespace GodsRhythm.Game
         // Rider pose.
         private PlayerVisual _riderVisual;
         private Transform _riderBody, _tailA, _tailB;
+        private float _riderTall;
+        [Tooltip("A long-legged rider (the stylised Asa) sits in the boat with his legs out in front instead of standing. The short cartoon rig always stands.")]
+        public bool seatTallRider = true;
         private Transform[] _riderLimbs;
         private int[] _riderLimbGroup;
         private readonly Quaternion[] _limbTargets = new Quaternion[4];
@@ -366,7 +369,11 @@ namespace GodsRhythm.Game
             float leanZ = -(_roll + _bank) * 0.6f - Mathf.Clamp(_rollVel * 0.03f, -5f, 5f);
             var want = Quaternion.Euler(leanX, 0f, leanZ);
             _riderBody.localRotation = Quaternion.Slerp(_riderBody.localRotation, want, 1f - Mathf.Exp(-12f * dt));
-            _riderBody.localPosition = new Vector3(0f, _riderDip, 0f);
+            // The short cartoon Asa stands at the seat. A longer-legged body sits instead: hips lowered to thwart
+            // height, legs out in front (tall = 0 for the cartoon rig, so it is unchanged).
+            _riderTall = seatTallRider ? Mathf.Clamp01(Mathf.InverseLerp(0.34f, 0.547f, _riderVisual.hipPivotL.y)) : 0f;
+            float sitDrop = Mathf.Max(0f, _riderVisual.hipPivotL.y - 0.30f) * _riderTall;
+            _riderBody.localPosition = new Vector3(0f, _riderDip * (1f - 0.6f * _riderTall) - sitDrop, 0f);
 
             if (_riderVisual.sculpted)
             {
@@ -407,8 +414,8 @@ namespace GodsRhythm.Game
             var rot = _limbTargets;
             rot[0] = Quaternion.Euler(-10f + Mathf.Sin(t * 1.3f) * 3f, 0f, -(armOut - balance * 0.5f));
             rot[1] = Quaternion.Euler(-22f + Mathf.Sin(t * 1.1f + 1f) * 3f, 0f, armOut + balance * 0.5f);
-            rot[2] = Quaternion.Euler(-12f, 0f, -legSpread);
-            rot[3] = Quaternion.Euler(10f, 0f, legSpread);
+            rot[2] = Quaternion.Euler(Mathf.Lerp(-12f, -64f, _riderTall), 0f, -Mathf.Lerp(legSpread, 9f, _riderTall));
+            rot[3] = Quaternion.Euler(Mathf.Lerp(10f, -58f, _riderTall), 0f, Mathf.Lerp(legSpread, 9f, _riderTall));
             float k = 1f - Mathf.Exp(-10f * dt);
             for (int i = 0; i < _riderLimbs.Length; i++)
             {
