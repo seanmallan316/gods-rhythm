@@ -33,6 +33,11 @@ namespace GodsRhythm.EditorTools
         public float[] eyes;                   // per eye: x, y, half-width, half-height
         public float[] mouth;                  // x, y, half-width, half-height
         public Color lidColor = new Color(0.8f, 0.6f, 0.5f);
+        // A hand-drawn profile for characters whose profile picture is too ragged to use directly: triples of
+        // (row in the front picture, back limit, front limit), the limits in profile-picture pixels from the body
+        // axis (profileAxis = the axis' x in the profile picture). Smoothly interpolated between the keys.
+        public float[] profile;
+        public float profileAxis;
         public float hullSmooth = 5f;          // rows of smoothing of the profile outline (more for busy, ragged profiles)
         public bool hull = true;               // body = two-view hull (front x profile silhouettes); false = the inflated front shell
         public int flankMode;                  // 0 = paint the flanks from the profile picture, 1 = "calm": a smooth colour band (busy characters)
@@ -127,7 +132,8 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "oyo", label = "Oyo", front = "accordionist_front.png", back = "accordionist_back.png", side = "accordionist_side_a.png",
-                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5, flankMode = 1, hullSmooth = 16f, hull = false, // ragged profile: the hull comes out as stacked ledges, so this one keeps the inflated shell
+                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5, profileAxis = 450f,
+                profile = new float[] { 25,-60,70,  100,-250,320,  230,-300,410,  330,-315,380,  420,-320,260,  520,-305,330,  700,-280,380,  860,-250,370,  950,-220,215,  1100,-200,200,  1200,-165,170,  1300,-120,120,  1420,-110,285,  1505,-105,285 },
                 eyes = new float[] { 523f, 217f, 40f, 38f, 708f, 230f, 24f, 36f }, mouth = new float[] { 613f, 380f, 85f, 42f }, lidColor = new Color(0.50f, 0.64f, 0.82f),
                 skin = new Color(0.6f, 0.7f, 0.85f),
             };
@@ -149,7 +155,8 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "spirit", label = "SongSpirit", front = "song_spirit_front.png", back = "song_spirit_back.png", side = "song_spirit_side_a.png",
-                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.7f, hair = 5, glow = 0.7f, keepGround = true, flankMode = 1, hullSmooth = 16f, hull = false, // ragged profile: the hull comes out as stacked ledges, so this one keeps the inflated shell
+                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.7f, hair = 5, glow = 0.7f, keepGround = true, profileAxis = 250f,
+                profile = new float[] { 45,-45,45,  130,-100,60,  220,-110,50,  300,-150,70,  450,-170,90,  600,-180,100,  800,-170,100,  1000,-170,110,  1200,-200,120,  1400,-160,150,  1512,-170,150 },
                 eyes = new float[] { 490f, 140f, 10f, 5f, 536f, 140f, 10f, 5f }, mouth = new float[] { 512f, 184f, 10f, 4.5f }, lidColor = new Color(0.86f, 0.62f, 0.46f),
             };
         }
@@ -163,7 +170,8 @@ namespace GodsRhythm.EditorTools
                 headBoxHalfW = 140f, headEnlarge = 1.3f, headZ = 25f, hoodColor = new Color(0.30f, 0.38f, 0.52f), depthRatio = 0.8f,
                 skin = new Color(0.84f, 0.60f, 0.46f), hairMid = new Color(0.80f, 0.79f, 0.76f), hairLight = new Color(0.96f, 0.96f, 0.94f),
                 hairShadow = new Color(0.56f, 0.55f, 0.56f), iris = new Color(0.40f, 0.54f, 0.66f), brow = new Color(0.78f, 0.77f, 0.74f),
-                hair = 2, locks = 0, mouthClosed = 0, mouthOpen = 2, blush = 0.22f, paintBrightness = 1.2f, flankMode = 1, hullSmooth = 16f, hull = false, // ragged profile: the hull comes out as stacked ledges, so this one keeps the inflated shell
+                hair = 2, locks = 0, mouthClosed = 0, mouthOpen = 2, blush = 0.22f, paintBrightness = 1.2f, profileAxis = 420f,
+                profile = new float[] { 215,-110,50,  300,-170,60,  400,-200,50,  500,-270,60,  650,-275,60,  800,-235,80,  950,-230,80,  1050,-200,60,  1150,-170,50,  1250,-150,30,  1350,-130,-35,  1440,-160,55,  1512,-160,60 },
                 cheekFull = -0.07f, browDeep = 3f, cheekHollow = 2.5f, wrinkles = 1f,
             };
         }
@@ -394,8 +402,12 @@ namespace GodsRhythm.EditorTools
         /// characters) paints a smooth band between the colours at the back and front edges. Either way the chart
         /// feathers into the front / back edge colours so there is no hard seam.
         /// </summary>
-        public static Color32[] BuildSideAtlas(StylisedSpec sp, AsaRefView front, AsaRefView back, AsaRefView side, AsaRefView sideB, int SW, int SH)
+        public static Color32[] BuildSideAtlas(StylisedSpec sp, AsaRefView front, AsaRefView back, AsaRefView side, AsaRefView sideB, int SW, int SH,
+            float[] rowBack = null, float[] rowFront = null)
         {
+            // with a hand-drawn profile the profile picture is projected straight on (no row-by-row stretching)
+            bool ortho = sp.profile != null && sp.profileAxis > 0f && rowBack != null && rowFront != null;
+            float kSide = Mathf.Max(1f, front.bottom - front.top) / Mathf.Max(1f, side.bottom - side.top);
             var o = new Color32[SW * SH]; var valid = new bool[SW * SH];
             float fh = Mathf.Max(1f, front.bottom - front.top), bh = back.bottom - back.top;
             bool useB = sideB != null && FacesOpposite(side, sideB);
@@ -447,10 +459,16 @@ namespace GodsRhythm.EditorTools
                     Vector3 eb = edge[k][0][yi], ef = edge[k][1][yi];
                     Vector3 band = Vector3.Lerp(eb, ef, AsaImg.Smooth(0.15f, 0.85f, t));
                     Vector3 c = band;
-                    if (!calm && has[k][yi])
+                    if (!calm && (ortho || has[k][yi]))
                     {
                         float xs = Mathf.Lerp(sl[k][yi], sr[k][yi], faceRight[k] ? t : 1f - t);
-                        if (views[k].Sample(xs, vy[k][yi], out float pr, out float pg, out float pb))
+                        if (ortho)
+                        {
+                            float zz = Mathf.Lerp(rowBack[yi], rowFront[yi], t) / kSide;
+                            // the far flank shows the same picture mirrored
+                            xs = sp.profileAxis + (sp.sideFacesRight ? zz : -zz);
+                        }
+                        if ((ortho ? side : views[k]).Sample(xs, ortho ? side.top + (y - front.top) / kSide : vy[k][yi], out float pr, out float pg, out float pb))
                         {
                             // feather into the neighbouring picture's edge colour at both ends of the chart
                             float w = AsaImg.Smooth(0.04f, 0.22f, t) * (1f - AsaImg.Smooth(0.78f, 0.96f, t));
@@ -477,6 +495,16 @@ namespace GodsRhythm.EditorTools
             float fh = Mathf.Max(1f, front.bottom - front.top), shh = side.bottom - side.top;
             if (shh < 200f) return false;
             float k = fh / shh; // profile pixels -> front pixels
+            if (sp.profile != null && sp.profile.Length >= 6)
+            {
+                int nk = sp.profile.Length / 3;
+                var ky = new float[nk]; var kb = new float[nk]; var kf = new float[nk];
+                for (int i = 0; i < nk; i++) { ky[i] = sp.profile[i * 3]; kb[i] = sp.profile[i * 3 + 1] * k; kf[i] = sp.profile[i * 3 + 2] * k; }
+                rowBack = new float[H]; rowFront = new float[H];
+                for (int y = 0; y < H; y++) { rowBack[y] = AsaRig.Curve(ky, kb, y); rowFront[y] = Mathf.Max(rowBack[y] + 6f, AsaRig.Curve(ky, kf, y)); }
+                HullFill(sp, m, rowBack, rowFront, 0.4f, 12, out zF, out zB);
+                return true;
+            }
             var l = new float[H]; var r = new float[H]; var has = new bool[H];
             double sc = 0; int nc = 0;
             for (int y = 0; y < H; y++)
@@ -526,6 +554,13 @@ namespace GodsRhythm.EditorTools
                 rowBack[y] = a / ws; rowFront[y] = Mathf.Max(a / ws + 6f, b / ws);
             }
 
+            HullFill(sp, m, rowBack, rowFront, 0.6f, Mathf.Max(6, Mathf.RoundToInt(sp.hullSmooth * 1.4f)), out zF, out zB);
+            return true;
+        }
+
+        /// <summary>Rounds every run of the front silhouette between the profile's back and front limits.</summary>
+        private static void HullFill(StylisedSpec sp, bool[] m, float[] rowBack, float[] rowFront, float bodyShare, int blurPx, out float[] zF, out float[] zB)
+        {
             var cen = new float[W * H]; var hal = new float[W * H];
             const float p = 2.6f; // rounder than a box, squarer than an ellipse
             for (int y = 0; y < H; y++)
@@ -539,7 +574,7 @@ namespace GodsRhythm.EditorTools
                 for (int i = 0; i < runs.Count; i++)
                 {
                     float xl = runs[i].x, xr = runs[i].y, rr = (xr - xl + 1f) * 0.5f;
-                    bool body = xr - xl + 1f >= 0.6f * widest; // the trunk, or a pair of legs: they span the whole profile
+                    bool body = xr - xl + 1f >= bodyShare * widest; // the trunk, or a pair of legs: they span the whole profile
                     float h = body ? Mathf.Min(zh, 1.8f * rr) : Mathf.Min(zh, Mathf.Min(rr, 70f)); // a limb beside the body is round; nothing is far deeper than it is wide
                     float c = body ? zc : Mathf.Clamp(0f, rowBack[y] + h, Mathf.Max(rowBack[y] + h, rowFront[y] - h));
                     for (int x = (int)xl; x <= (int)xr; x++)
@@ -551,7 +586,7 @@ namespace GodsRhythm.EditorTools
                 }
             }
             // busy profiles get a wider blur, so ledges between rows melt into one rounded body
-            int blur = Mathf.Max(6, Mathf.RoundToInt(sp.hullSmooth * 1.4f));
+            int blur = blurPx;
             SmoothInMask(cen, m, blur, 2);
             SmoothInMask(hal, m, blur, 2);
             // round every edge off: thickness falls to zero at the outline
@@ -576,8 +611,8 @@ namespace GodsRhythm.EditorTools
                 float h = hal[i] * Mathf.Sqrt(Mathf.Min(1f, dt[i] / 9f));
                 zF[i] = cen[i] + h; zB[i] = cen[i] - h;
             }
-            return true;
         }
+
 
         private static void SmoothInMask(float[] a, bool[] m, int rad, int passes)
         {

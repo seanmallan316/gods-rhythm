@@ -73,7 +73,7 @@ namespace GodsRhythm.EditorTools
                 if (sp.liftSkin) AsaImg.LiftSkin(atlas, sp.skin, 0.18f, false);
                 AsaImg.Painterly(atlas, AW, AH, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
                 var jBody = Png(sp.label + "Body_Albedo", atlas, AW, AH, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
-                var sideAtlas = StylisedBody.BuildSideAtlas(sp, front, back, side, LoadSideB(sp, refDir), 1024, 2048);
+                var sideAtlas = StylisedBody.BuildSideAtlas(sp, front, back, side, LoadSideB(sp, refDir), 1024, 2048, rowB, rowF);
                 AsaImg.Delight(sideAtlas, 1024, 2048, 0.3f);
                 AsaImg.Painterly(sideAtlas, 1024, 2048, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
                 var jSide = Png(sp.label + "Flank_Albedo", sideAtlas, 1024, 2048, TextureWrapMode.Clamp, TextureWrapMode.Clamp);
@@ -288,7 +288,7 @@ namespace GodsRhythm.EditorTools
                 AsaImg.Delight(atlas, AW, AH, 0.3f);
                 AsaImg.Painterly(atlas, AW, AH, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
                 var jBody = Png(sp.label + "Body_Albedo", atlas, AW, AH, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
-                var sideAtlas = StylisedBody.BuildSideAtlas(sp, front, back, side, LoadSideB(sp, refDir), 1024, 2048);
+                var sideAtlas = StylisedBody.BuildSideAtlas(sp, front, back, side, LoadSideB(sp, refDir), 1024, 2048, rowB, rowF);
                 AsaImg.Delight(sideAtlas, 1024, 2048, 0.3f);
                 AsaImg.Painterly(sideAtlas, 1024, 2048, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
                 var jSide = Png(sp.label + "Flank_Albedo", sideAtlas, 1024, 2048, TextureWrapMode.Clamp, TextureWrapMode.Clamp);

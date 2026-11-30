@@ -319,6 +319,7 @@ namespace GodsRhythm.EditorTools
             BuildOptimize(gen, island.transform, m, systems); // merge static character parts, drop tiny shadows
             BuildLighting(gen, island.transform, m, systems);
             BuildSnowWorldLate(m); // snow / ice shading touch-ups that BuildLighting would otherwise overwrite
+            SeBuildPerformance(); // last material change: outline-less passes off, character LODs (StylisedPerformance.cs)
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings(ScenePath);
