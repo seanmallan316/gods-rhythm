@@ -73,9 +73,16 @@ namespace GodsRhythm.Core.Music
     public static class BeatJudge
     {
         // Windows in seconds (generous; off-beat play is never punished, on-beat play is rewarded).
-        public const double PerfectWindow = 0.05;
-        public const double GreatWindow = 0.09;
-        public const double GoodWindow = 0.14;
+        public const double BasePerfectWindow = 0.05;
+        public const double BaseGreatWindow = 0.09;
+        public const double BaseGoodWindow = 0.14;
+
+        /// <summary>Rhythm assist: every timing window is scaled by this (1 = normal). Set from the accessibility settings.</summary>
+        public static double Assist = 1.0;
+
+        public static double PerfectWindow => BasePerfectWindow * Assist;
+        public static double GreatWindow => BaseGreatWindow * Assist;
+        public static double GoodWindow => BaseGoodWindow * Assist;
 
         public static BeatGrade Grade(BeatClock clock, double time)
         {

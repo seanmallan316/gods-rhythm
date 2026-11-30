@@ -111,7 +111,7 @@ namespace GodsRhythm.Game
         {
             float w = Mathf.Min(820f * s, Screen.width - 40f * s);
             float rowH = 56f * s, gap = 8f * s;
-            int rows = 6;
+            int rows = 7;
             float previewH = 70f * s;
             float h = 120f * s + rows * (rowH + gap) + previewH + 30f * s;
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Mathf.Max(10f * s, Screen.height * 0.5f - h * 0.5f), w, h);
@@ -130,6 +130,12 @@ namespace GodsRhythm.Game
             if (step != 0)
             {
                 GameSettings.ShakeMode = ((GameSettings.ShakeMode + step) % 3 + 3) % 3;
+                changed = true;
+            }
+            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Rhythm assist (wider beat timing)", GameSettings.RhythmAssistName, s); y += rowH + gap;
+            if (step != 0)
+            {
+                GameSettings.RhythmAssist = ((GameSettings.RhythmAssist + step) % 3 + 3) % 3;
                 changed = true;
             }
 

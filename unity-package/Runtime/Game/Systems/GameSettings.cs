@@ -52,6 +52,11 @@ namespace GodsRhythm.Game
         public static float ShakeMultiplier => ShakeMode == 2 ? 0f : ShakeMode == 1 ? 0.3f : 1f;
         public static string ShakeModeName => ShakeMode == 2 ? "Off" : ShakeMode == 1 ? "Reduced" : "Full";
 
+        /// <summary>Rhythm assist: 0 = off, 1 = wide (timing windows x1.3), 2 = widest (x1.6).</summary>
+        public static int RhythmAssist;
+        public static double RhythmAssistScale => RhythmAssist == 2 ? 1.6 : RhythmAssist == 1 ? 1.3 : 1.0;
+        public static string RhythmAssistName => RhythmAssist == 2 ? "Widest" : RhythmAssist == 1 ? "Wide" : "Off";
+
         /// <summary>The display colour of a Helix note, honouring the colour-blind option.</summary>
         public static Color HelixColor(GodsRhythm.Core.Music.Base b)
         {
@@ -110,6 +115,7 @@ namespace GodsRhythm.Game
             Captions = PlayerPrefs.GetInt(Prefix + "Captions", 1) != 0;
             ColorblindHelix = PlayerPrefs.GetInt(Prefix + "CvdHelix", 0) != 0;
             ShakeMode = PlayerPrefs.GetInt(Prefix + "Shake", 0);
+            RhythmAssist = PlayerPrefs.GetInt(Prefix + "RhythmAssist", 0);
             Clamp();
             IsLoaded = true;
         }
@@ -130,6 +136,7 @@ namespace GodsRhythm.Game
             PlayerPrefs.SetInt(Prefix + "Captions", Captions ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "CvdHelix", ColorblindHelix ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "Shake", ShakeMode);
+            PlayerPrefs.SetInt(Prefix + "RhythmAssist", RhythmAssist);
             PlayerPrefs.Save();
         }
 
@@ -144,7 +151,7 @@ namespace GodsRhythm.Game
         /// <summary>Accessibility options back to the defaults (not saved until <see cref="Save"/>).</summary>
         public static void ResetAccessibility()
         {
-            TextScale = 1f; Captions = true; ColorblindHelix = false; ShakeMode = 0;
+            TextScale = 1f; Captions = true; ColorblindHelix = false; ShakeMode = 0; RhythmAssist = 0;
         }
 
         private static void Clamp()
@@ -155,6 +162,7 @@ namespace GodsRhythm.Game
             LookSensitivity = Mathf.Clamp(LookSensitivity, MinSensitivity, MaxSensitivity);
             TextScale = Mathf.Clamp(TextScale, MinTextScale, MaxTextScale);
             ShakeMode = Mathf.Clamp(ShakeMode, 0, 2);
+            RhythmAssist = Mathf.Clamp(RhythmAssist, 0, 2);
             PadLayout = Mathf.Clamp(PadLayout, 0, 3);
             int n = QualitySettings.names != null ? QualitySettings.names.Length : 0;
             if (QualityLevel >= n) QualityLevel = n - 1;
@@ -191,6 +199,9 @@ namespace GodsRhythm.Game
             GameInput.MouseSensitivity = _baseMouse * LookSensitivity;
             GameInput.StickLookSpeed = _baseStick * Mathf.Lerp(1f, LookSensitivity, 0.6f); // sticks stay a bit calmer
             GameInput.InvertY = InvertY;
+
+            // Rhythm
+            GodsRhythm.Core.Music.BeatJudge.Assist = RhythmAssistScale;
 
             // Display
             if (QualityLevel >= 0 && QualityLevel != QualitySettings.GetQualityLevel())
