@@ -90,7 +90,7 @@ namespace GodsRhythm.Game
                 GameSettings.RenderScale = ScaleSteps[ri];
                 changed = true;
             }
-            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Effects (shadows, ambient occlusion)", GameSettings.EffectsName, s); y += rowH + gap;
+            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Effects", GameSettings.EffectsName, s); y += rowH + gap;
             if (step != 0)
             {
                 GameSettings.Effects = ((GameSettings.Effects + 1 + step) % 4 + 4) % 4 - 1;
@@ -158,7 +158,7 @@ namespace GodsRhythm.Game
                 GameSettings.ShakeMode = ((GameSettings.ShakeMode + step) % 3 + 3) % 3;
                 changed = true;
             }
-            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Rhythm assist (wider beat timing)", GameSettings.RhythmAssistName, s); y += rowH + gap;
+            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Rhythm assist", GameSettings.RhythmAssistName, s); y += rowH + gap;
             if (step != 0)
             {
                 GameSettings.RhythmAssist = ((GameSettings.RhythmAssist + step) % 3 + 3) % 3;
