@@ -41,6 +41,7 @@ namespace GodsRhythm.EditorTools
         public float hullSmooth = 5f;          // rows of smoothing of the profile outline (more for busy, ragged profiles)
         public bool hull = true;               // body = two-view hull (front x profile silhouettes); false = the inflated front shell
         public int flankMode;                  // 0 = paint the flanks from the profile picture, 1 = "calm": a smooth colour band (busy characters)
+        public float flankFrontFade = 0.78f;   // where the profile picture starts fading into the front edge colour (raise for big snouts/faces near the front)
         public bool sideFacesRight = true;     // which way the character faces in the profile picture
         public bool keepGround;                // pale hems reach the ground: do not filter neutral greys at the feet
         public float glow;                     // > 0: the brightest painted areas (glowing markings) also emit
@@ -135,7 +136,7 @@ namespace GodsRhythm.EditorTools
                 lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5, profileAxis = 450f,
                 profile = new float[] { 25,-60,70,  100,-250,320,  230,-300,410,  330,-315,380,  420,-320,260,  520,-305,330,  700,-280,380,  860,-250,370,  950,-220,215,  1100,-200,200,  1200,-165,170,  1300,-120,120,  1420,-110,285,  1505,-105,285 },
                 eyes = new float[] { 523f, 217f, 40f, 38f, 708f, 230f, 24f, 36f }, mouth = new float[] { 613f, 380f, 85f, 42f }, lidColor = new Color(0.50f, 0.64f, 0.82f),
-                skin = new Color(0.6f, 0.7f, 0.85f),
+                skin = new Color(0.6f, 0.7f, 0.85f), flankFrontFade = 0.95f, // his face fills the front of the profile: keep it
             };
         }
 
@@ -471,7 +472,8 @@ namespace GodsRhythm.EditorTools
                         if ((ortho ? side : views[k]).Sample(xs, ortho ? side.top + (y - front.top) / kSide : vy[k][yi], out float pr, out float pg, out float pb))
                         {
                             // feather into the neighbouring picture's edge colour at both ends of the chart
-                            float w = AsaImg.Smooth(0.04f, 0.22f, t) * (1f - AsaImg.Smooth(0.78f, 0.96f, t));
+                            float ff = Mathf.Clamp(sp.flankFrontFade, 0.5f, 0.97f);
+                            float w = AsaImg.Smooth(0.04f, 0.22f, t) * (1f - AsaImg.Smooth(ff, Mathf.Max(ff + 0.02f, 0.96f + (ff - 0.78f) * 0.15f), t));
                             c = Vector3.Lerp(band, new Vector3(pr, pg, pb), w);
                         }
                     }
