@@ -130,6 +130,9 @@ namespace GodsRhythm.Game
             Write(data, ProgressSignature(data));
         }
 
+        /// <summary>Turns autosave (and the save on quit) off for the rest of this session, e.g. for the benchmark run.</summary>
+        public void SuppressSaves() => _suppressed = true;
+
         /// <summary>Removes the save. Nothing is saved again this session (restart to begin fresh).</summary>
         public void DeleteSave()
         {

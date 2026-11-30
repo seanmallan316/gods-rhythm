@@ -70,6 +70,9 @@ namespace GodsRhythm.Game
             Active = false;
         }
 
+        /// <summary>Start playing as if Continue (or the first New Game) was chosen: used by the benchmark mode.</summary>
+        public void RequestStart() => _startRequested = true;
+
         private void OnDestroy()
         {
             if (_vignette != null) Destroy(_vignette);

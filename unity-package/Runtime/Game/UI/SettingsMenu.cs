@@ -13,6 +13,8 @@ namespace GodsRhythm.Game
     public static class SettingsMenu
     {
         private static bool _dirty;
+        // Resolution scale choices; -1 = automatic.
+        private static readonly float[] ScaleSteps = { -1f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f };
         private static bool _access; // showing the Accessibility sub-page
 
         /// <summary>Call when the page opens (resets the keyboard/gamepad focus).</summary>
@@ -46,7 +48,7 @@ namespace GodsRhythm.Game
 
             float w = Mathf.Min(760f * s, Screen.width - 40f * s);
             float rowH = 56f * s, gap = 8f * s;
-            int rows = 12;
+            int rows = 14;
             float h = 120f * s + rows * (rowH + gap) + 20f * s;
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Mathf.Max(10f * s, Screen.height * 0.5f - h * 0.5f), w, h);
             MenuWidgets.Panel(panel, s);
@@ -75,6 +77,24 @@ namespace GodsRhythm.Game
             if (step != 0)
             {
                 GameSettings.QualityLevel = ((q + step) % qn + qn) % qn;
+                changed = true;
+            }
+            // Resolution scale: Auto, then fixed steps. Big win on integrated graphics; the UI stays sharp.
+            int ri = System.Array.IndexOf(ScaleSteps, GameSettings.RenderScale);
+            string rName = GameSettings.RenderScale <= 0f ? "Auto (" + Pct(GameSettings.EffectiveRenderScale) + ")" : Pct(GameSettings.RenderScale);
+            if (ri < 0) ri = 0;
+            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Resolution scale", rName, s); y += rowH + gap;
+            if (step != 0)
+            {
+                ri = ((ri + step) % ScaleSteps.Length + ScaleSteps.Length) % ScaleSteps.Length;
+                GameSettings.RenderScale = ScaleSteps[ri];
+                changed = true;
+            }
+            string aName = GameSettings.AntiAliasing < 0 ? "Auto (" + (GameSettings.EffectiveAntiAliasing ? "on" : "off") + ")" : GameSettings.AntiAliasing == 1 ? "On" : "Off";
+            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Anti-aliasing", aName, s); y += rowH + gap;
+            if (step != 0)
+            {
+                GameSettings.AntiAliasing = ((GameSettings.AntiAliasing + 1 + step) % 3 + 3) % 3 - 1;
                 changed = true;
             }
             changed |= MenuWidgets.Toggle(new Rect(x, y, rw, rowH), "V-sync", ref GameSettings.VSync, s); y += rowH + gap;

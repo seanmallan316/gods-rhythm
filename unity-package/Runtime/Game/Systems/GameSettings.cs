@@ -34,6 +34,25 @@ namespace GodsRhythm.Game
         public static int QualityLevel = -1;
         public static bool VSync = true;
         public static bool ShowFps;
+        /// <summary>3D render resolution as a fraction of the window (UI stays sharp). -1 = automatic: 0.75 on
+        /// integrated graphics, 1 otherwise.</summary>
+        public static float RenderScale = -1f;
+        /// <summary>Multisample anti-aliasing. -1 = automatic: off on integrated graphics, on otherwise.</summary>
+        public static int AntiAliasing = -1;
+        public const float MinRenderScale = 0.5f;
+
+        /// <summary>A guess at "integrated / low-power GPU" from the device name and its memory.</summary>
+        public static bool LowPowerGpu
+        {
+            get
+            {
+                string n = (SystemInfo.graphicsDeviceName ?? "").ToLowerInvariant();
+                return n.Contains("intel") || n.Contains("uhd") || n.Contains("iris") || n.Contains("vega") && !n.Contains("rx ") ||
+                       n.Contains("radeon(tm) graphics") || n.Contains("adreno") || n.Contains("mali") || SystemInfo.graphicsMemorySize > 0 && SystemInfo.graphicsMemorySize < 1500;
+            }
+        }
+        public static float EffectiveRenderScale => RenderScale > 0f ? RenderScale : LowPowerGpu ? 0.75f : 1f;
+        public static bool EffectiveAntiAliasing => AntiAliasing >= 0 ? AntiAliasing == 1 : !LowPowerGpu;
 
         // ---- Accessibility
         /// <summary>Text size for dialogue, HUD messages and captions (1 = default).</summary>
@@ -111,6 +130,8 @@ namespace GodsRhythm.Game
             QualityLevel = PlayerPrefs.GetInt(Prefix + "Quality", -1);
             VSync = PlayerPrefs.GetInt(Prefix + "VSync", 1) != 0;
             ShowFps = PlayerPrefs.GetInt(Prefix + "ShowFps", 0) != 0;
+            RenderScale = PlayerPrefs.GetFloat(Prefix + "RenderScale", -1f);
+            AntiAliasing = PlayerPrefs.GetInt(Prefix + "AA", -1);
             TextScale = PlayerPrefs.GetFloat(Prefix + "TextScale", 1f);
             Captions = PlayerPrefs.GetInt(Prefix + "Captions", 1) != 0;
             ColorblindHelix = PlayerPrefs.GetInt(Prefix + "CvdHelix", 0) != 0;
@@ -132,6 +153,8 @@ namespace GodsRhythm.Game
             PlayerPrefs.SetInt(Prefix + "Quality", QualityLevel);
             PlayerPrefs.SetInt(Prefix + "VSync", VSync ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "ShowFps", ShowFps ? 1 : 0);
+            PlayerPrefs.SetFloat(Prefix + "RenderScale", RenderScale);
+            PlayerPrefs.SetInt(Prefix + "AA", AntiAliasing);
             PlayerPrefs.SetFloat(Prefix + "TextScale", TextScale);
             PlayerPrefs.SetInt(Prefix + "Captions", Captions ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "CvdHelix", ColorblindHelix ? 1 : 0);
@@ -146,6 +169,7 @@ namespace GodsRhythm.Game
             MasterVolume = 1f; MusicVolume = 0.8f; SfxVolume = 1f;
             LookSensitivity = 1f; InvertY = false; PadLayout = 0;
             QualityLevel = -1; VSync = true; ShowFps = false;
+            RenderScale = -1f; AntiAliasing = -1;
         }
 
         /// <summary>Accessibility options back to the defaults (not saved until <see cref="Save"/>).</summary>
@@ -164,6 +188,8 @@ namespace GodsRhythm.Game
             ShakeMode = Mathf.Clamp(ShakeMode, 0, 2);
             RhythmAssist = Mathf.Clamp(RhythmAssist, 0, 2);
             PadLayout = Mathf.Clamp(PadLayout, 0, 3);
+            if (RenderScale > 0f) RenderScale = Mathf.Clamp(RenderScale, MinRenderScale, 1f);
+            AntiAliasing = Mathf.Clamp(AntiAliasing, -1, 1);
             int n = QualitySettings.names != null ? QualitySettings.names.Length : 0;
             if (QualityLevel >= n) QualityLevel = n - 1;
             if (QualityLevel < -1) QualityLevel = -1;
@@ -209,6 +235,7 @@ namespace GodsRhythm.Game
             if (QualityLevel >= 0) ApplyShadowDistance();
             QualitySettings.vSyncCount = VSync ? 1 : 0;
             if (!VSync) Application.targetFrameRate = -1;
+            ApplyResolution();
 
             Changed?.Invoke();
         }
@@ -219,6 +246,23 @@ namespace GodsRhythm.Game
             int n = Mathf.Max(1, QualitySettings.names.Length);
             float t = n <= 1 ? 1f : Mathf.Clamp01(level / (float)(n - 1));
             return Mathf.Lerp(40f, 160f, t);
+        }
+
+#if GR_URP
+        private static readonly Dictionary<UniversalRenderPipelineAsset, (float scale, int msaa)> OriginalRes = new Dictionary<UniversalRenderPipelineAsset, (float, int)>();
+#endif
+
+        /// <summary>Render scale and MSAA live on the URP asset; the editor restores them on quit.</summary>
+        private static void ApplyResolution()
+        {
+#if GR_URP
+            var urp = QualitySettings.renderPipeline as UniversalRenderPipelineAsset;
+            if (urp == null) urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp == null) return;
+            if (!OriginalRes.ContainsKey(urp)) OriginalRes[urp] = (urp.renderScale, urp.msaaSampleCount);
+            urp.renderScale = EffectiveRenderScale;
+            urp.msaaSampleCount = EffectiveAntiAliasing ? Mathf.Max(2, OriginalRes[urp].msaa) : 1;
+#endif
         }
 
         private static void ApplyShadowDistance()
@@ -243,6 +287,9 @@ namespace GodsRhythm.Game
             foreach (var kv in OriginalShadow)
                 if (kv.Key != null) kv.Key.shadowDistance = kv.Value;
             OriginalShadow.Clear();
+            foreach (var kv in OriginalRes)
+                if (kv.Key != null) { kv.Key.renderScale = kv.Value.scale; kv.Key.msaaSampleCount = kv.Value.msaa; }
+            OriginalRes.Clear();
 #endif
             _audioCaptured = null;
         }
