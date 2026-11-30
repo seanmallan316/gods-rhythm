@@ -263,6 +263,7 @@ namespace GodsRhythm.Game
         private struct UrpOriginal { public float Scale, ShadowDist; public int Msaa, Cascades, ShadowRes; }
         private static readonly Dictionary<UniversalRenderPipelineAsset, UrpOriginal> OriginalRes = new Dictionary<UniversalRenderPipelineAsset, UrpOriginal>();
         private static readonly Dictionary<ScriptableRendererFeature, bool> OriginalFeatures = new Dictionary<ScriptableRendererFeature, bool>();
+        private static readonly Dictionary<Bloom, (bool hq, BloomDownscaleMode down)> OriginalBloom = new Dictionary<Bloom, (bool, BloomDownscaleMode)>();
 #endif
 
         /// <summary>Render scale, MSAA, shadows and SSAO live on the URP assets; the editor restores them on quit.</summary>
@@ -287,6 +288,16 @@ namespace GodsRhythm.Game
             // Screen-space ambient occlusion is a renderer feature: off on Low, cheap (half resolution, fewer samples,
             // lighter blur) on Medium, as authored on High.
             int fx = EffectiveEffects;
+            // Bloom: plain filtering at quarter resolution on the lighter levels (high-quality filtering is costly on laptop GPUs).
+            foreach (var v in UnityEngine.Object.FindObjectsByType<Volume>(FindObjectsSortMode.None))
+            {
+                var prof = v.sharedProfile;
+                if (prof == null || !prof.TryGet(out Bloom bloom)) continue;
+                if (!OriginalBloom.ContainsKey(bloom)) OriginalBloom[bloom] = (bloom.highQualityFiltering.value, bloom.downscale.value);
+                var ob = OriginalBloom[bloom];
+                bloom.highQualityFiltering.value = fx < 2 ? false : ob.hq;
+                bloom.downscale.value = fx < 2 ? BloomDownscaleMode.Quarter : ob.down;
+            }
             // Grass: thinner and with fewer detailed blades on the lighter levels.
             GrassField.QualityDensity = fx == 0 ? 0.5f : fx == 1 ? 0.75f : 1f;
             GrassField.QualityDetail = fx == 2 ? 1f : 0.6f;
@@ -369,6 +380,9 @@ namespace GodsRhythm.Game
             OriginalAo.Clear();
             GrassField.QualityDensity = 1f;
             GrassField.QualityDetail = 1f;
+            foreach (var kv in OriginalBloom)
+                if (kv.Key != null) { kv.Key.highQualityFiltering.value = kv.Value.hq; kv.Key.downscale.value = kv.Value.down; }
+            OriginalBloom.Clear();
 #endif
             _audioCaptured = null;
         }

@@ -21,7 +21,7 @@ namespace GodsRhythm.Game
             new Spot("village", new Vector3(0f, 9f, -24f)),
             new Spot("cliffs", new Vector3(-13f, 10f, 8f)),
             new Spot("fortress", new Vector3(847f, 81f, -480f)),
-            new Spot("dock", new Vector3(258f, 2.5f, 216f)),
+            new Spot("dock", new Vector3(261.7f, 2.5f, 219.6f)), // on the planks
             new Spot("frostcrown", new Vector3(-12f, 0f, 1110f)), // the height comes from the ground (see Teleport)
         };
 
