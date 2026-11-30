@@ -82,6 +82,29 @@ Send Claude your specs if you're unsure. To find them, press `Windows key + R`, 
 6. **The boat:** at the dock on the east beach. Press E, then Space to raise the sail.
    - The boat is fastest with the wind behind you, slower with it from the side, and stops dead going into it.
 
+## Playing it as a real game (faster than inside Unity)
+1. Stop Play mode, then use the top menu **God's Rhythm → Build Windows Player**.
+   - The first build takes about 10 minutes; later ones take under a minute.
+   - The game appears in the Unity project folder at `Builds\Windows\GodsRhythm.exe`. Double-click it to play.
+2. The built game keeps its own save, separate from the one Unity uses in Play mode.
+3. **Graphics settings** (Pause → Settings):
+   - **Resolution scale:** Auto picks 75% on laptop graphics (Intel UHD/Iris and similar) and 100% elsewhere. 50% is the fastest; the menus and text stay sharp either way.
+   - **Effects:** shadows, ambient occlusion and grass density. Auto picks Medium on laptop graphics and High elsewhere. Low is the fastest.
+   - **Anti-aliasing:** smooths jagged edges. Auto turns it off on laptop graphics.
+4. On an i3 laptop with Intel UHD graphics, the automatic settings run the village at about 30 fps, up from 16 with everything at full.
+
+### Measuring speed (benchmark)
+Run the built game from a terminal with `-grbench`:
+```
+Builds\Windows\GodsRhythm.exe -grbench -screen-fullscreen 0
+```
+It flies over the island, then times the village, the cliffs and the Hush Fortress, and quits after about 40 seconds. Nothing is saved.
+The results are in `%USERPROFILE%\AppData\LocalLow\DefaultCompany\GodsRhythmGame\grbench.txt`.
+Optional extras: `-grscale 0.5` (resolution scale), `-greffects 0|1|2` (Low/Medium/High), `-graa 0|1`, and `-grshots NAME` (a screenshot of each spot, saved to the same folder).
+
+## Accessibility
+Pause → Settings → **Accessibility...** has text size, captions, colour-blind Helix colours, camera shake, and **Rhythm assist**: Wide or Widest makes the beat timing more forgiving for sword grades, parries, Helix notes and the Maestro's notes.
+
 ---
 
 ## Getting new versions
@@ -106,7 +129,7 @@ Then tell Claude in the chat. Claude can then read Unity's error log, fix proble
 | Red error about "Input System" or "UnityEngine.Input" | Go to **Edit → Project Settings → Player → Other Settings → Active Input Handling**, choose **Both**, and let Unity restart. |
 | No **God's Rhythm** menu | The package didn't load. Check Package Manager → **In Project** for "God's Rhythm". If it's missing, repeat Step 4. If it's there, look in the Console for red errors. |
 | "Enter Safe Mode?" when opening the project | Choose **Ignore**, then send Claude the Console errors. |
-| It runs slowly | Go to **Edit → Project Settings → Quality** and pick a lower level such as "Mobile" or "Balanced". Also make the Game view window smaller. |
+| It runs slowly | In the game: Pause → Settings → lower **Resolution scale** and set **Effects** to Low. Inside Unity, also make the Game view window smaller. The built game (God's Rhythm → Build Windows Player) runs faster than Play mode. |
 | Black cartoon outlines are missing | In the Project window, search `t:UniversalRendererData`, select the renderer, and set **Depth Priming Mode** to **Disabled**. |
 | Floating sign text shows through hills | Run **God's Rhythm → Build Prototype Island** again. Newer builds draw signs with their own shader, which hides them behind terrain and fades them with distance. |
 | The game runs slowly after rebuilding the island | The builder raises the active URP quality asset to 140 m shadows and 4x MSAA. Lower **Shadow Distance** or set **Anti Aliasing (MSAA)** to Disabled on that asset under **Edit → Project Settings → Quality**. |
