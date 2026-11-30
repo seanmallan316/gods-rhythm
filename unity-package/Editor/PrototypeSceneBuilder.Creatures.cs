@@ -60,6 +60,7 @@ namespace GodsRhythm.EditorTools
         /// </summary>
         private static void CreatureHuskVisual(Mats m, Transform body, bool shield)
         {
+            if (SeHuskVisual(body, shield)) return; // stylised husk from the concept sheet (StylisedEnemies.cs); falls through on failure
             var kit = CreatureGetHuskKit(shield);
             MeshObj("Torso", body, kit.Torso, m.Creature, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
             MeshObj("Rags", body, kit.Rags, CreatureFlutterMaterial(), Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
@@ -626,6 +627,7 @@ namespace GodsRhythm.EditorTools
             col.isTrigger = true; // the staff still finds it; it never blocks or lifts the player
             var body = new GameObject("Body").transform;
             body.SetParent(go.transform, false);
+            if (SeWisp(m, go, body, name)) return; // stylised wisp from the concept sheet (StylisedEnemies.cs); falls through on failure
 
             var kit = CreatureGetWispKit();
             var flutter = CreatureFlutterMaterial();
@@ -1060,6 +1062,7 @@ namespace GodsRhythm.EditorTools
             col.center = new Vector3(0f, 2.1f, 0f);
             var body = new GameObject("Body").transform;
             body.SetParent(go.transform, false);
+            if (SeWarden(m, go, body)) return; // stylised Warden from the concept sheet (StylisedEnemies.cs); falls through on failure
             var model = new GameObject("Model").transform;
             model.SetParent(body, false);
             model.localScale = Vector3.one * 2.4f;

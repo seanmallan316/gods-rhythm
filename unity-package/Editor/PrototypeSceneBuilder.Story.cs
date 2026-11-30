@@ -768,6 +768,8 @@ namespace GodsRhythm.EditorTools
             StoryRope(rb, "Oar", new Vector3(-0.3f, 0.45f, -0.6f), new Vector3(0.4f, 0.5f, 0.7f), 0.03f, m.Wood, false);
         }
 
+        private static readonly bool UseStylisedCaptain = true, UseStylisedTamsin = true, UseStylisedWick = true, UseStylisedOyo = true;
+
         private static Villager StoryBuildSailor(Transform parent, Vector3 pos, float yaw, Mats m, StorySailorLook L)
         {
             float capH = L.Height;
@@ -780,6 +782,9 @@ namespace GodsRhythm.EditorTools
                 case "wick": CrewBuildWick(body, v, m); break;
                 default: CrewBuildOyo(body, v, m); break;
             }
+            // Stylised crew built from the concept sheets (replaces the sculpted body above; kept if it fails).
+            bool stylisedCrew = L.Id == "captain" ? UseStylisedCaptain : L.Id == "tamsin" ? UseStylisedTamsin : L.Id == "wick" ? UseStylisedWick : UseStylisedOyo;
+            if (stylisedCrew) AsaRealisticTrial.BuildVillagerBody(L.Id, body, v);
 
             v.displayName = L.Name;
             v.nameColor = L.NameColor;

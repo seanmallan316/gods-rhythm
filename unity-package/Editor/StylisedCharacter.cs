@@ -25,10 +25,24 @@ namespace GodsRhythm.EditorTools
         public float depthRatio = 0.8f;        // body depth as a share of its width (bounded by the profile picture)
         public Color hoodColor = new Color(0.3f, 0.38f, 0.52f);
         public Color skin, hairMid, hairLight, hairShadow, iris, brow;
-        public int hair;                       // 0 = curls, 1 = curls + bun, 2 = hood + beard
+        // 0 = curls, 1 = curls + bun, 2 = hood + beard; 3 / 4 = the picture's own hat and hair stay part of the body shell and
+        // only the face is rebuilt in 3D (3 with a beard, 4 without); 5 = no human head at all (the whole picture is the body)
+        public int hair;
+        // Painted-face characters (hair mode 5): the picture's own face stays. Blinks are skin-coloured lids that pop out over
+        // each eye and talking is a dark mouth patch, both lying on the body shell. Front-picture pixels.
+        public float[] eyes;                   // per eye: x, y, half-width, half-height
+        public float[] mouth;                  // x, y, half-width, half-height
+        public Color lidColor = new Color(0.8f, 0.6f, 0.5f);
+        public bool keepGround;                // pale hems reach the ground: do not filter neutral greys at the feet
+        public float glow;                     // > 0: the brightest painted areas (glowing markings) also emit
+        /// <summary>For hair modes 3 and 4: rows above this stay in the body silhouette (hat, hair); the face box below it is cut out.</summary>
+        public float TopKeepY { get { return eyeY - 33f * HeadK; } }
         public int locks = 100;
         public int mouthClosed = 1, mouthOpen = 2; // indices into AsaFace.MouthNames
         public float blush = 0.4f, freckles = 0f, flour = 0f;
+        // head shape and hair style, relative to the shared head rig
+        public float cheekFull, jawWide, chinOut, cheekPuff, noseSmall, browDeep, cheekHollow, wrinkles;
+        public float hairCurl = 1f, hairLength = 1f, hairRadius = 1f, hairReach = 30f; public bool hairSpiky;
         public float paintBrightness = 1f;     // lift for dark sheets (1 = as painted)
         public bool liftSkin = false;          // even the body's skin out to the fair target (off for weathered skin)
 
@@ -47,7 +61,9 @@ namespace GodsRhythm.EditorTools
                 headBoxHalfW = 190f, headEnlarge = 1.18f, depthRatio = 0.72f,
                 skin = new Color(0.97f, 0.78f, 0.66f), hairMid = new Color(0.72f, 0.31f, 0.11f), hairLight = new Color(0.92f, 0.52f, 0.22f),
                 hairShadow = new Color(0.44f, 0.17f, 0.07f), iris = new Color(0.40f, 0.58f, 0.22f), brow = new Color(0.55f, 0.27f, 0.12f),
-                hair = 0, locks = 110, mouthClosed = 1, mouthOpen = 2, blush = 0.5f, freckles = 1f,
+                hair = 0, locks = 170, mouthClosed = 2, mouthOpen = 3, blush = 0.5f, freckles = 1f,
+                cheekFull = 0.10f, chinOut = -4f, cheekPuff = 4f, noseSmall = 4f,
+                hairCurl = 0.45f, hairLength = 1.0f, hairRadius = 1.05f, hairReach = 36f, hairSpiky = true,
             };
         }
 
@@ -60,7 +76,77 @@ namespace GodsRhythm.EditorTools
                 headBoxHalfW = 185f, headEnlarge = 1.22f, depthRatio = 0.85f,
                 skin = new Color(0.96f, 0.76f, 0.64f), hairMid = new Color(0.58f, 0.25f, 0.12f), hairLight = new Color(0.80f, 0.44f, 0.22f),
                 hairShadow = new Color(0.33f, 0.13f, 0.08f), iris = new Color(0.50f, 0.32f, 0.12f), brow = new Color(0.45f, 0.22f, 0.12f),
-                hair = 1, locks = 100, mouthClosed = 1, mouthOpen = 2, blush = 0.55f, freckles = 0.35f, flour = 1f,
+                hair = 1, locks = 140, mouthClosed = 1, mouthOpen = 2, blush = 0.62f, freckles = 0.35f, flour = 1f,
+                cheekFull = 0.16f, jawWide = 0.18f, cheekPuff = 5f, noseSmall = 2f, hairReach = 30f,
+            };
+        }
+
+        // ---- the Tidecallers. White sheets; the hats, bandana and beanie stay as painted (hair modes 3 / 4).
+        public static StylisedSpec Captain()
+        {
+            return new StylisedSpec
+            {
+                key = "captain", label = "Captain", front = "captain_front.png", back = "captain_back.png", side = "captain_side_a.png",
+                lumThr = 80f, height = 1.98f, sole = -1f, cx = 492f, eyeY = 147f, chinY = 203f, headBoxHalfW = 52f, headEnlarge = 1.1f, headZ = 18f, depthRatio = 0.7f,
+                skin = new Color(0.88f, 0.66f, 0.52f), hairMid = new Color(0.74f, 0.73f, 0.71f), hairLight = new Color(0.93f, 0.93f, 0.91f), hairShadow = new Color(0.50f, 0.49f, 0.50f),
+                iris = new Color(0.38f, 0.55f, 0.70f), brow = new Color(0.70f, 0.69f, 0.67f),
+                hair = 5, eyes = new float[] { 472f, 121f, 10f, 5.5f, 522f, 114f, 10f, 5.5f }, mouth = new float[] { 503f, 164f, 15f, 6f }, lidColor = new Color(0.72f, 0.45f, 0.30f),
+            };
+        }
+
+        public static StylisedSpec Tamsin()
+        {
+            return new StylisedSpec
+            {
+                key = "tamsin", label = "Tamsin", front = "drummer_front.png", back = "drummer_back.png", side = "drummer_side_a.png",
+                lumThr = 80f, height = 1.85f, sole = -1f, cx = 485f, eyeY = 139f, chinY = 200f, headBoxHalfW = 58f, headEnlarge = 1.1f, headZ = 20f, depthRatio = 0.8f,
+                skin = new Color(0.66f, 0.43f, 0.30f), hairMid = new Color(0.14f, 0.11f, 0.10f), hairLight = new Color(0.30f, 0.26f, 0.24f), hairShadow = new Color(0.05f, 0.04f, 0.04f),
+                iris = new Color(0.26f, 0.16f, 0.08f), brow = new Color(0.12f, 0.09f, 0.08f),
+                hair = 5, eyes = new float[] { 463f, 82f, 13f, 5f, 523f, 81f, 13f, 5f }, mouth = new float[] { 496f, 129f, 24f, 9f }, lidColor = new Color(0.52f, 0.30f, 0.19f),
+            };
+        }
+
+        public static StylisedSpec Wick()
+        {
+            return new StylisedSpec
+            {
+                key = "wick", label = "Wick", front = "lookout_front.png", back = "lookout_back.png", side = "lookout_side_a.png",
+                lumThr = 80f, height = 1.95f, sole = -1f, cx = 512f, eyeY = 123f, chinY = 219f, headBoxHalfW = 84f, headEnlarge = 1.02f, headZ = 10f, depthRatio = 0.7f,
+                skin = new Color(0.97f, 0.80f, 0.68f), hairMid = new Color(0.86f, 0.66f, 0.30f), hairLight = new Color(0.97f, 0.84f, 0.50f), hairShadow = new Color(0.60f, 0.42f, 0.16f),
+                iris = new Color(0.36f, 0.56f, 0.82f), brow = new Color(0.72f, 0.52f, 0.24f),
+                hair = 5, eyes = new float[] { 491f, 117f, 15f, 13f, 546f, 117f, 15f, 13f }, mouth = new float[] { 529f, 187f, 17f, 8f }, lidColor = new Color(0.90f, 0.62f, 0.45f),
+            };
+        }
+
+        public static StylisedSpec Oyo()
+        {
+            return new StylisedSpec
+            {
+                key = "oyo", label = "Oyo", front = "accordionist_front.png", back = "accordionist_back.png", side = "accordionist_side_a.png",
+                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 0.85f, hair = 5,
+                eyes = new float[] { 523f, 217f, 40f, 38f, 708f, 230f, 24f, 36f }, mouth = new float[] { 613f, 380f, 85f, 42f }, lidColor = new Color(0.50f, 0.64f, 0.82f),
+                skin = new Color(0.6f, 0.7f, 0.85f),
+            };
+        }
+
+        // ---- the cast (CastPresence). Painted figures like the crew, with their glowing markings emitting.
+        public static StylisedSpec SeaElder()
+        {
+            return new StylisedSpec
+            {
+                key = "elder", label = "SeaElder", front = "sea_elder_front.png", back = "sea_elder_back.png", side = "sea_elder_side_a.png",
+                lumThr = 60f, height = 3.5f, sole = -1f, cx = 512f, depthRatio = 0.8f, hair = 5, glow = 1f,
+                eyes = new float[] { 486f, 100f, 13f, 7f, 566f, 100f, 13f, 7f }, mouth = new float[] { 526f, 160f, 20f, 8f }, lidColor = new Color(0.20f, 0.36f, 0.70f),
+            };
+        }
+
+        public static StylisedSpec SongSpirit()
+        {
+            return new StylisedSpec
+            {
+                key = "spirit", label = "SongSpirit", front = "song_spirit_front.png", back = "song_spirit_back.png", side = "song_spirit_side_a.png",
+                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.6f, hair = 5, glow = 0.7f, keepGround = true,
+                eyes = new float[] { 490f, 140f, 10f, 5f, 536f, 140f, 10f, 5f }, mouth = new float[] { 512f, 184f, 10f, 4.5f }, lidColor = new Color(0.86f, 0.62f, 0.46f),
             };
         }
 
@@ -74,6 +160,7 @@ namespace GodsRhythm.EditorTools
                 skin = new Color(0.84f, 0.60f, 0.46f), hairMid = new Color(0.80f, 0.79f, 0.76f), hairLight = new Color(0.96f, 0.96f, 0.94f),
                 hairShadow = new Color(0.56f, 0.55f, 0.56f), iris = new Color(0.40f, 0.54f, 0.66f), brow = new Color(0.78f, 0.77f, 0.74f),
                 hair = 2, locks = 0, mouthClosed = 0, mouthOpen = 2, blush = 0.22f, paintBrightness = 1.2f,
+                cheekFull = -0.07f, browDeep = 3f, cheekHollow = 2.5f, wrinkles = 1f,
             };
         }
     }
@@ -121,7 +208,14 @@ namespace GodsRhythm.EditorTools
                 for (int x = 0; x < W; x++)
                 {
                     if (!front.Fg(x, y)) continue;
-                    if (y < cut && Mathf.Abs(x - sp.cx) < sp.headBoxHalfW) continue;
+                    if (sp.hair < 5 && y < cut && Mathf.Abs(x - sp.cx) < sp.headBoxHalfW && (sp.hair < 3 || y > sp.TopKeepY)) continue;
+                    if (!sp.keepGround && y > sp.sole - 80f)
+                    {
+                        // the picture's soft ground shadow is neutral grey: nothing of the character down here is
+                        Color32 c = front.px[Mathf.Min((int)(y * front.sy), front.h - 1) * front.w + Mathf.Min((int)(x * front.sx), front.w - 1)];
+                        int mx = Mathf.Max(c.r, Mathf.Max(c.g, c.b)), mn = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+                        if (mx - mn < 22 && mx > 85) continue;
+                    }
                     m[y * W + x] = true;
                 }
             }
@@ -280,6 +374,46 @@ namespace GodsRhythm.EditorTools
             return AsaRig.ListMesh(sp.label + "Body", vs, ns, uv, tris);
         }
 
+        /// <summary>
+        /// A small elliptical patch lying on the front of the body shell (a blink lid or a talking mouth), lifted by
+        /// <paramref name="lift"/> pixels. The mesh is relative to <paramref name="pivot"/>, the patch centre on the shell.
+        /// </summary>
+        public static Mesh Patch(StylisedSpec sp, float[] z, string name, float cxp, float cyp, float hw, float hh, float lift, out Vector3 pivot)
+        {
+            float cs = sp.MetresPerPx;
+            Func<float, float, Vector3> at = (x, y) =>
+            {
+                int xi = Mathf.Clamp((int)x, 0, W - 1), yi = Mathf.Clamp((int)y, 0, H - 1);
+                return new Vector3(-(x - sp.cx) * cs, (sp.sole - y) * cs, (z[yi * W + xi] + lift) * cs);
+            };
+            pivot = at(cxp, cyp);
+            pivot.z -= lift * cs;
+            var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
+            const int rings = 5, seg = 20;
+            vs.Add(at(cxp, cyp) - pivot); ns.Add(new Vector3(0f, 0f, 1f)); uv.Add(new Vector2(0.5f, 0.5f));
+            for (int r = 1; r <= rings; r++)
+                for (int k = 0; k < seg; k++)
+                {
+                    float a = k / (float)seg * 6.2831853f, rr = r / (float)rings;
+                    vs.Add(at(cxp + Mathf.Cos(a) * hw * rr, cyp + Mathf.Sin(a) * hh * rr) - pivot);
+                    ns.Add(new Vector3(-Mathf.Cos(a) * 0.3f * rr, -Mathf.Sin(a) * -0.3f * rr, 1f).normalized);
+                    uv.Add(new Vector2(0.5f + 0.5f * Mathf.Cos(a) * rr, 0.5f - 0.5f * Mathf.Sin(a) * rr));
+                }
+            for (int k = 0; k < seg; k++)
+            {
+                int a = 1 + k, b = 1 + (k + 1) % seg;
+                Vector3 n = Vector3.Cross(vs[a] - vs[0], vs[b] - vs[0]);
+                if (n.z >= 0f) { tris.Add(0); tris.Add(a); tris.Add(b); } else { tris.Add(0); tris.Add(b); tris.Add(a); }
+            }
+            for (int r = 1; r < rings; r++)
+                for (int k = 0; k < seg; k++)
+                {
+                    int a = 1 + (r - 1) * seg + k, b = 1 + (r - 1) * seg + (k + 1) % seg;
+                    AsaRig.Quad(tris, vs, ns, a, b, b + seg, a + seg);
+                }
+            return AsaRig.ListMesh(name, vs, ns, uv, tris);
+        }
+
         /// <summary>The body atlas (AW x AH, bottom-up rows): front picture on the left half, back picture warped onto the front outline on the right.</summary>
         public static Color32[] BuildAtlas(StylisedSpec sp, AsaRefView front, AsaRefView back, int AW, int AH)
         {
@@ -338,6 +472,78 @@ namespace GodsRhythm.EditorTools
         }
     }
 
+    /// <summary>The shared head rig reshaped for one character: fuller or leaner cheeks and jaw, chin, brow, nose.</summary>
+    internal sealed class StylisedFaceHead : AsaHead
+    {
+        private readonly StylisedSpec sp;
+
+        public StylisedFaceHead(StylisedSpec spec)
+        {
+            sp = spec;
+            for (int i = 0; i < KY.Length; i++)
+            {
+                if (KY[i] > 250f) continue; // the neck stays
+                float a = (KY[i] - 195f) / 38f, j = (KY[i] - 226f) / 18f, c = (KY[i] - 215f) / 15f;
+                KW[i] *= 1f + sp.cheekFull * Mathf.Exp(-0.5f * a * a) + sp.jawWide * Mathf.Exp(-0.5f * j * j);
+                KF[i] += sp.chinOut * Mathf.Exp(-0.5f * c * c);
+            }
+            Init();
+        }
+
+        protected override float Relief(float xo, float y, float d)
+        {
+            float r = base.Relief(xo, y, d);
+            float f = AsaImg.Smooth(0f, 0.4f, d);
+            if (f <= 0f) return r;
+            float ax = Mathf.Abs(xo);
+            r += f * (sp.cheekPuff * AsaImg.Gauss(ax - 40f, y - 172f, 20f, 18f)
+                      - sp.noseSmall * AsaImg.Gauss(xo, y - 150f, 11f, 16f)
+                      + sp.browDeep * (AsaImg.Gauss(ax - 30f, y - 113f, 26f, 8f) - 0.8f * AsaImg.Gauss(ax - 31.5f, y - 133f, 20f, 12f))
+                      - sp.cheekHollow * AsaImg.Gauss(ax - 40f, y - 186f, 14f, 16f));
+            return r;
+        }
+    }
+
+    /// <summary>
+    /// A soft cloth hood: a loose shell round the head that frames the face, hangs down over the neck onto the
+    /// shoulders (so there is no gap to the shawl), with draped folds and a ragged hem. Asa pixel space.
+    /// </summary>
+    internal sealed class StylisedHood : AsaHead
+    {
+        public StylisedHood()
+        {
+            KY = new float[] { 2, 6, 16, 32, 56, 84, 112, 142, 172, 202, 232, 262, 300, 345 };
+            KW = new float[] { 0.5f, 26, 52, 74, 90, 98, 102, 102, 100, 98, 100, 110, 128, 152 };
+            KF = new float[] { 0.5f, 26, 58, 90, 112, 121, 121, 114, 106, 96, 90, 92, 104, 122 };
+            KB = new float[] { 0.5f, 26, 58, 92, 112, 120, 124, 124, 120, 114, 110, 114, 128, 146 };
+            Init();
+        }
+
+        protected override float Relief(float xo, float y, float d) { return 0f; }
+        protected override bool HasEars { get { return false; } }
+
+        /// <summary>The hem: high over the forehead, sweeping down beside the cheeks to the shoulders; ragged.</summary>
+        public float Low(float u)
+        {
+            AsaTube.Lat(u, Expo, out float a, out float d);
+            float open = d > 0f ? AsaImg.Smooth(0.5f, 0.86f, Mathf.Abs(a)) : 1f;
+            return Mathf.Lerp(76f, 336f, open) + 7f * Mathf.Sin(u * 6.2832f * 11f) + 4f * Mathf.Sin(u * 6.2832f * 29f + 1f);
+        }
+
+        protected override float VScale(float u) { return InvYL(Low(u)); }
+
+        /// <summary>The hood surface with its draped folds (deeper toward the shoulders).</summary>
+        public Vector3 Folded(float u, float v)
+        {
+            Vector3 p = P(u, v), o = p - Centre(u, v);
+            o.y = 0f;
+            if (o.sqrMagnitude < 1e-6f) return p;
+            float yl = YLof(u, v);
+            float f = 5f * Mathf.Sin(u * 6.2832f * 9f + yl * 0.03f) * AsaImg.Smooth(40f, 170f, yl)
+                    + 4f * Mathf.Sin(u * 6.2832f * 17f + 1f - yl * 0.02f) * AsaImg.Smooth(150f, 320f, yl);
+            return p + o.normalized * f + new Vector3(0f, 0f, -8f * AsaImg.Smooth(60f, 200f, yl)); // sits back off the face a little
+        }
+    }
     /// <summary>Painted head texture and the extra hair pieces of the stylised villagers (the head itself is Asa's rig, in Asa's pixel space).</summary>
     internal static class StylisedHead
     {
@@ -365,6 +571,15 @@ namespace GodsRhythm.EditorTools
                             r = Mathf.Lerp(r, 196f, f); g = Mathf.Lerp(g, 112f, f); b = Mathf.Lerp(b, 70f, f);
                         }
                     }
+                    if (sp.wrinkles > 0f)
+                    {
+                        float w = 0f;
+                        foreach (float fy in new[] { 86f, 95f, 104f }) w += Mathf.Exp(-(y - fy - 0.02f * ax) * (y - fy - 0.02f * ax) / 2.2f) * (1f - AsaImg.Smooth(34f, 50f, ax));
+                        w += Seg(ax, y, 57f, 133f, 70f, 125f) + Seg(ax, y, 58f, 135f, 71f, 135f) + Seg(ax, y, 57f, 137f, 69f, 144f); // crow's feet
+                        w += 0.8f * Seg(ax, y, 14f, 147f, 44f, 149f) + Seg(ax, y, 15f, 160f, 27f, 188f);                           // under the eyes, beside the nose
+                        w = Mathf.Min(1f, w) * 0.3f * sp.wrinkles;
+                        r *= 1f - w * 0.7f; g *= 1f - w * 0.85f; b *= 1f - w * 0.9f;
+                    }
                     if (sp.flour > 0f)
                     {
                         float fl = sp.flour * 0.7f * (AsaImg.Gauss(xo + 46f, y - 182f, 9f, 13f) + 0.8f * AsaImg.Gauss(xo - 52f, y - 160f, 6f, 9f))
@@ -376,6 +591,13 @@ namespace GodsRhythm.EditorTools
             };
         }
 
+        private static float Seg(float px, float py, float ax, float ay, float bx, float by)
+        {
+            float vx = bx - ax, vy = by - ay, t = Mathf.Clamp01(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy));
+            float dx = px - (ax + vx * t), dy = py - (ay + vy * t);
+            return Mathf.Exp(-(dx * dx + dy * dy) / 2f);
+        }
+
         /// <summary>A flat-coloured atlas for a cloth hood (soft painted variation), from a colour sampled off the picture.</summary>
         public static Color32[] ClothTexture(Color c, int size)
         {
@@ -383,7 +605,9 @@ namespace GodsRhythm.EditorTools
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
-                    float k = 0.86f + 0.28f * AsaImg.Noise(x * 0.05f, y * 0.05f) + 0.06f * AsaImg.Noise(x * 0.4f, y * 0.4f);
+                    // soft painted blotches, a fine weave, darker in the folds (they follow u) and worn pale toward the hem (low v)
+                    float k = 0.84f + 0.3f * AsaImg.Noise(x * 0.05f, y * 0.05f) + 0.07f * AsaImg.Noise(x * 0.4f, y * 0.4f)
+                              + 0.05f * Mathf.Sin(x * 6.2832f * 9f / size) + 0.12f * (1f - AsaImg.Smooth(0f, 0.3f, y / (float)size));
                     o[y * size + x] = new Color32((byte)Mathf.Clamp(c.r * k * 255f, 0f, 255f), (byte)Mathf.Clamp(c.g * k * 255f, 0f, 255f), (byte)Mathf.Clamp(c.b * k * 255f, 0f, 255f), 255);
                 }
             return o;

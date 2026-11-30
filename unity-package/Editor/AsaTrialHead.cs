@@ -107,6 +107,8 @@ namespace GodsRhythm.EditorTools
         }
 
         public float HalfWidth(float yl) { return Herm(KY, KW, yl); }
+        /// <summary>The v (0..1 down the ring stack) at level height y.</summary>
+        public float VAt(float y) { return InvYL(y); }
         protected static float ShearAt(float yl) { return ShearK * (1f - AsaImg.Smooth(212f, 262f, yl)); }
 
         /// <summary>Facial relief in pixels of forward displacement at an offset from the face centre line.</summary>
@@ -326,7 +328,8 @@ namespace GodsRhythm.EditorTools
         /// each leaving the scalp cap in a gentle spiral and drooping. They overlap in layers and are sized so
         /// together they fill the hair silhouette of the front picture, with extra cover on the crown.
         /// </summary>
-        public static Mesh BuildLocks(AsaHairCap cap, float[] reach, Vector3 pivot, int locks, int segs, int sides)
+        public static Mesh BuildLocks(AsaHairCap cap, float[] reach, Vector3 pivot, int locks, int segs, int sides,
+            float curl = 1f, float lengthMul = 1f, float radiusMul = 1f, bool spiky = false)
         {
             var rng = new System.Random(4711);
             Func<float, float, float> R = (lo, hi) => lo + (hi - lo) * (float)rng.NextDouble();
@@ -351,7 +354,7 @@ namespace GodsRhythm.EditorTools
                 Vector3 nrm = AsaImg.SurfNormal(P, C, u, v, true);
                 Vector3 root = P(u, v) - nrm * 10f;
                 float rc = reach[Mathf.Clamp((int)root.y, 0, reach.Length - 1)];
-                float len = Mathf.Min(92f, (rc * 1.1f + 14f) / 0.55f * R(0.8f, 1.1f));
+                float len = Mathf.Min(92f, (rc * 1.1f + 14f) / 0.55f * R(0.8f, 1.1f)) * lengthMul;
                 if (crownLock) len = Mathf.Max(len, 52f);
                 len *= fringe ? 0.42f : (temple ? 0.5f : 1f);
                 Vector3 tang = Vector3.Cross(nrm, down);
@@ -365,9 +368,9 @@ namespace GodsRhythm.EditorTools
                 Vector3 e1 = Vector3.Cross(dir, tang);
                 e1 = e1.sqrMagnitude > 1e-4f ? e1.normalized : new Vector3(0f, 0f, 1f);
                 Vector3 e2 = Vector3.Cross(dir, e1).normalized;
-                float rad = R(8f, 14f) * (fringe ? 0.6f : 1f);
-                float turns = R(0.55f, 0.95f) * (rng.Next(2) == 0 ? 1f : -1f); // a gentle spiral, not a corkscrew
-                float phase = R(0f, 6.283f), radius = R(10.5f, 14.5f) * (fringe ? 0.8f : 1f);
+                float rad = R(8f, 14f) * (fringe ? 0.6f : 1f) * curl;
+                float turns = R(0.55f, 0.95f) * (rng.Next(2) == 0 ? 1f : -1f) * curl; // a gentle spiral, not a corkscrew
+                float phase = R(0f, 6.283f), radius = R(10.5f, 14.5f) * (fringe ? 0.8f : 1f) * radiusMul;
                 for (int s = 0; s <= segs; s++)
                 {
                     float t = s / (float)segs;
@@ -387,7 +390,7 @@ namespace GodsRhythm.EditorTools
                     Vector3 fn = Vector3.Cross(side, tan).normalized;
                     if (Vector3.Dot(fn, outw) < 0f) fn = -fn;
                     // a full round body that slims a little, then a hemispherical tip over the last fifth
-                    float body = Mathf.Lerp(1f, 0.72f, t) * Mathf.Min(1f, 0.6f + t * 3f);
+                    float body = Mathf.Lerp(1f, 0.72f, t) * Mathf.Min(1f, 0.6f + t * 3f) * (spiky ? 1f - 0.72f * t : 1f);
                     float tipT = Mathf.Clamp01((t - 0.8f) / 0.2f);
                     float rr = radius * body * Mathf.Sqrt(Mathf.Max(0.0004f, 1f - tipT * tipT));
                     for (int k = 0; k <= sides; k++)

@@ -119,6 +119,10 @@ namespace GodsRhythm.EditorTools
         // The Sea Elder
         // =====================================================================
 
+        // true = the painted figure built from the concept sheet (AsaRealisticTrial.BuildCastBody), false = the sculpted model.
+        // (The Maestro stays sculpted: MaestroBoss drives his mantle, pipes and baton part by part.)
+        private static readonly bool UseStylisedSeaElder = true, UseStylisedSongSpirit = true;
+
         private static GameObject CastBuildSeaElder(Mats m, Material fx)
         {
             var id = Quaternion.identity;
@@ -537,6 +541,7 @@ namespace GodsRhythm.EditorTools
             cp.glowSpeed = 1.3f;
             cp.lights = new[] { light };
             CastWireFace(cp, hr);
+            if (UseStylisedSeaElder) AsaRealisticTrial.BuildCastBody("elder", body, cp); // painted figure from the concept sheet
             return go;
         }
 
@@ -886,6 +891,7 @@ namespace GodsRhythm.EditorTools
             cp.glowSpeed = 1.1f;
             cp.lights = lights.ToArray();
             CastWireFace(cp, hr);
+            if (UseStylisedSongSpirit) AsaRealisticTrial.BuildCastBody("spirit", body, cp);
             return go;
         }
 

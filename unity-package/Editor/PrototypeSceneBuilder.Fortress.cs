@@ -1449,6 +1449,7 @@ namespace GodsRhythm.EditorTools
             body.SetParent(go.transform, false);
             body.localPosition = new Vector3(0f, 0.12f, 0f);
             var sp = k.Sentry;
+            if (SeSentry(go, body, sp.Smoke, patrol, pingPong, sight, halfAngle)) return; // stylised sentry from the concept sheet (StylisedEnemies.cs); falls through on failure
             MeshObj("Robe", body, sp.Body, sp.BodyMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
             MeshObj("Tatters", body, sp.Cloth, sp.ClothMat, Vector3.zero, Quaternion.identity, Vector3.one, isStatic: false);
             CreatureNoShadow(MeshObj("Void", body, sp.Void, sp.VoidMat, new Vector3(0f, 1.69f, 0.12f), Quaternion.identity, Vector3.one, isStatic: false));

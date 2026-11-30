@@ -23,6 +23,12 @@ namespace GodsRhythm.EditorTools
                 case "pip": return StylisedSpec.Pip();
                 case "marigold": return StylisedSpec.Marigold();
                 case "teodor": return StylisedSpec.Teodor();
+                case "captain": return StylisedSpec.Captain();
+                case "tamsin": return StylisedSpec.Tamsin();
+                case "wick": return StylisedSpec.Wick();
+                case "oyo": return StylisedSpec.Oyo();
+                case "elder": return StylisedSpec.SeaElder();
+                case "spirit": return StylisedSpec.SongSpirit();
                 default: return null;
             }
         }
@@ -53,6 +59,7 @@ namespace GodsRhythm.EditorTools
                 var back = AsaImg.Load(Path.Combine(refDir, sp.back), "back", sp.lumThr);
                 var side = AsaImg.Load(Path.Combine(refDir, sp.side), "side", sp.lumThr);
                 PrepareFolders();
+                if (sp.sole <= 0f) { sp.top = front.top; sp.sole = front.bottom - 3f; } // read off the silhouette
 
                 // ---- body: inflated silhouette
                 Step(sp.label + ": inflate the body silhouette", 0.1f);
@@ -67,26 +74,48 @@ namespace GodsRhythm.EditorTools
                 AsaImg.Painterly(atlas, AW, AH, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
                 var jBody = Png(sp.label + "Body_Albedo", atlas, AW, AH, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
 
+                if (sp.hair == 5)
+                {
+                    // No human head to rebuild (Oyo the fish-folk): the whole painted figure is the body. No blink or mouth flap.
+                    AssetDatabase.Refresh();
+                    jBody.tex = AsaImg.Import(jBody.path, false, false, false, jBody.wu, jBody.wv, 2048, jBody.hq);
+                    var matWhole = Toon(sp.label + "TintBody", Color.white, jBody.tex, new Color(0.78f, 0.78f, 0.88f), true, null, Color.black);
+                    Save(mBody);
+                    for (int i = body.childCount - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(body.GetChild(i).gameObject);
+                    Part("Torso", body, Vector3.zero, mBody, matWhole);
+                    v.head = null; v.eyes = new Transform[0]; v.lids = new Transform[0]; v.brows = new Transform[0];
+                    v.mouthClosed = null; v.mouthOpen = null; v.spinner = null;
+                    WirePaintedFace(sp, depth, body, out Transform[] paintedLids, out GameObject paintedMouth, out float lidPop);
+                    v.lids = paintedLids; v.lidDrop = 0f; v.lidForward = lidPop; v.mouthOpen = paintedMouth;
+                    EditorUtility.SetDirty(v);
+                    AssetDatabase.SaveAssets();
+                    Debug.Log(string.Format("[God's Rhythm] Stylised {0}: {1} triangles, 1 texture, {2:0.0}s (painted figure only, no face rig); assets in {3}", sp.label, _tris, clock.Elapsed.TotalSeconds, _dir));
+                    return true;
+                }
                 // ---- head: Asa's rig in Asa's pixel space, scaled to this face
                 Step(sp.label + ": build the head", 0.45f);
                 float cs = sp.MetresPerPx;
                 float headS = cs * sp.HeadK * sp.headEnlarge;                  // metres per Asa-head pixel
                 AsaRig.Height = headS * (AsaRig.SOLE - AsaRig.TOP);
-                var head = new AsaHead();
+                AsaHead head = new StylisedFaceHead(sp);
                 var cap = new AsaHairCap();
                 Vector3 pvHead = Wp(AsaHead.CXH, AsaHead.NeckY, AsaHead.ZH);
-                Mesh mHead = AsaRig.SurfaceMesh(sp.label + "Head", head.P, head.Centre, 90, 90, true, pvHead);
-                Mesh mCap = AsaRig.SurfaceMesh(sp.label + "HairCap", cap.P, cap.Centre, 64, 40, true, pvHead);
+                bool faceOnly = sp.hair >= 3; // the hat and hair stay painted on the body shell: only the face, from the brow down
+                Mesh mHead = AsaRig.SurfaceMesh(sp.label + "Head", head.P, head.Centre, 90, faceOnly ? 70 : 90, true, pvHead, faceOnly ? head.VAt(100f) : 0f, 1f);
+                var hoodShape = new StylisedHood();
+                Mesh mCap = faceOnly ? null : sp.hair == 2
+                    ? AsaRig.SurfaceMesh(sp.label + "Hood", hoodShape.Folded, hoodShape.Centre, 108, 56, true, pvHead)
+                    : AsaRig.SurfaceMesh(sp.label + "HairCap", cap.P, cap.Centre, 64, 40, true, pvHead);
                 Mesh mLocks = null, mExtra = null;
-                if (sp.hair != 2 && sp.locks > 0)
+                if (sp.hair < 2 && sp.locks > 0)
                 {
                     var reach = new float[260];
-                    for (int i = 0; i < reach.Length; i++) reach[i] = sp.hair == 0 ? 34f : 28f;
-                    mLocks = AsaHairWork.BuildLocks(cap, reach, pvHead, sp.locks, 10, 6);
+                    for (int i = 0; i < reach.Length; i++) reach[i] = sp.hairReach;
+                    mLocks = AsaHairWork.BuildLocks(cap, reach, pvHead, sp.locks, 8, 5, sp.hairCurl, sp.hairLength, sp.hairRadius, sp.hairSpiky);
                     mLocks.name = sp.label + "HairLocks";
                 }
                 if (sp.hair == 1) mExtra = StylisedHead.BuildBun(pvHead);
-                if (sp.hair == 2) mExtra = StylisedHead.BuildBeard(head, pvHead);
+                if (sp.hair == 2 || sp.hair == 3) mExtra = StylisedHead.BuildBeard(head, pvHead);
                 if (mExtra != null) mExtra.name = sp.label + mExtra.name;
 
                 var headAtlas = AsaImg.Bake(512, 512, head.P, head.Centre, true, StylisedHead.FacePaint(sp));
@@ -96,7 +125,8 @@ namespace GodsRhythm.EditorTools
                 TexJob jHood = null;
                 if (sp.hair == 2)
                 {
-                    jHood = Png(sp.label + "Hood_Albedo", StylisedHead.ClothTexture(sp.hoodColor, 256), 256, 256, TextureWrapMode.Repeat, TextureWrapMode.Repeat);
+                    Color shawl = AsaImg.MeanColor(front, sp.cx - 150f, sp.CutY + 50f, sp.cx - 60f, sp.CutY + 110f, sp.hoodColor);
+                    jHood = Png(sp.label + "Hood_Albedo", StylisedHead.ClothTexture(Color.Lerp(shawl, sp.hoodColor, 0.75f), 256), 256, 256, TextureWrapMode.Repeat, TextureWrapMode.Repeat);
                 }
 
                 Step(sp.label + ": import the textures", 0.6f);
@@ -139,10 +169,9 @@ namespace GodsRhythm.EditorTools
                 Vector3 headAt = new Vector3(0f, (sp.sole - sp.NeckY) * cs, sp.headZ * cs);
                 var goHead = Part("Head", tt, headAt, Save(mHead), matHead);
                 var ht = goHead.transform;
-                var goHair = Part("Hair", ht, Vector3.zero, Save(mCap), matCap);
-                if (sp.hair == 2) goHair.transform.localScale = Vector3.one * 1.14f; // a hood sits outside the hair
+                var goHair = Part("Hair", ht, Vector3.zero, mCap != null ? Save(mCap) : null, matCap);
                 if (mLocks != null) NoShadow(Part("Strands", goHair.transform, Vector3.zero, Save(mLocks), matLocks));
-                if (mExtra != null) Part(sp.hair == 2 ? "Beard" : "Bun", ht, Vector3.zero, Save(mExtra), sp.hair == 2 ? matLocks : matCap);
+                if (mExtra != null) Part(sp.hair == 1 ? "Bun" : "Beard", ht, Vector3.zero, Save(mExtra), sp.hair == 1 ? matCap : matLocks);
 
                 AsaFace.Prepare(head);
                 NoShadow(Part("FaceMask", ht, Vector3.zero, Save(AsaFace.BuildMask(head, pvHead)), matFace));
@@ -211,6 +240,124 @@ namespace GodsRhythm.EditorTools
                 AsaRig.Height = oldHeight;
                 _dir = oldDir;
             }
+        }
+
+        /// <summary>
+        /// A cast member (CastPresence: the Sea Elder, the Song Spirit) as a painted figure. The sculpted model's
+        /// renderers are removed but every transform, light and effect anchor stays, so everything the runtime
+        /// animates still exists; blink lids and a talking mouth patch are wired like the crew's, and the brightest
+        /// painted markings emit so they glow. On failure the sculpted model is left untouched.
+        /// </summary>
+        public static bool BuildCastBody(string key, Transform body, CastPresence cp)
+        {
+            var sp = VillagerSpec(key);
+            if (sp == null || body == null || cp == null) return false;
+            string oldDir = _dir;
+            _step = "start";
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                _dir = "Assets/GodsRhythm/Trials/Cast" + sp.label;
+                _tris = 0;
+                Jobs.Clear();
+                Step(sp.label + ": load the pictures", 0.05f);
+                string refDir = FindVillagerRefDir(sp);
+                var front = AsaImg.Load(Path.Combine(refDir, sp.front), "front", sp.lumThr);
+                var back = AsaImg.Load(Path.Combine(refDir, sp.back), "back", sp.lumThr);
+                var side = AsaImg.Load(Path.Combine(refDir, sp.side), "side", sp.lumThr);
+                PrepareFolders();
+                if (sp.sole <= 0f) { sp.top = front.top; sp.sole = front.bottom - 3f; }
+
+                Step(sp.label + ": inflate the silhouette", 0.2f);
+                var mask = StylisedBody.BodyMask(sp, front);
+                var depth = StylisedBody.Inflate(sp, mask, front, side);
+                Mesh mBody = StylisedBody.BuildMesh(sp, mask, depth, StylisedBody.GridStep(mask));
+                Step(sp.label + ": paint", 0.4f);
+                const int AW = 2048, AH = 2048;
+                var atlas = StylisedBody.BuildAtlas(sp, front, back, AW, AH);
+                AsaImg.Delight(atlas, AW, AH, 0.3f);
+                AsaImg.Painterly(atlas, AW, AH, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
+                var jBody = Png(sp.label + "Body_Albedo", atlas, AW, AH, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
+                TexJob jGlow = null;
+                if (sp.glow > 0f)
+                {
+                    var em = new Color32[atlas.Length];
+                    for (int i = 0; i < em.Length; i++)
+                    {
+                        Color32 s = atlas[i];
+                        int mx = Mathf.Max(s.r, Mathf.Max(s.g, s.b)), mn = Mathf.Min(s.r, Mathf.Min(s.g, s.b));
+                        float e = AsaImg.Smooth(195f, 250f, mx) * AsaImg.Smooth(20f, 70f, mx - mn); // bright and coloured
+                        em[i] = new Color32((byte)(s.r * e), (byte)(s.g * e), (byte)(s.b * e), 255);
+                    }
+                    jGlow = Png(sp.label + "Body_Emission", em, AW, AH, TextureWrapMode.Clamp, TextureWrapMode.Clamp);
+                }
+                Step(sp.label + ": import", 0.7f);
+                AssetDatabase.Refresh();
+                foreach (var j in Jobs) { _step = "import texture " + j.path; j.tex = AsaImg.Import(j.path, false, false, false, j.wu, j.wv, 2048, j.hq); }
+                var mat = Toon(sp.label + "TintBody", Color.white, jBody.tex, new Color(0.78f, 0.78f, 0.88f), true, jGlow != null ? jGlow.tex : null,
+                    jGlow != null ? new Color(1.4f * sp.glow, 1.4f * sp.glow, 1.4f * sp.glow, 1f) : Color.black);
+                Save(mBody);
+
+                // Take the sculpted model's visuals away (components only: transforms, lights and anchors stay).
+                Step(sp.label + ": assemble", 0.9f);
+                foreach (var mr in body.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (mr == null) continue;
+                    var mf = mr.GetComponent<MeshFilter>();
+                    UnityEngine.Object.DestroyImmediate(mr);
+                    if (mf != null) UnityEngine.Object.DestroyImmediate(mf);
+                }
+                Part("Torso", body, Vector3.zero, mBody, mat);
+                WirePaintedFace(sp, depth, body, out Transform[] lids, out GameObject mouth, out float lidPop);
+                cp.eyes = new Transform[0];
+                cp.lids = lids; cp.lidDrop = 0f; cp.lidForward = lidPop;
+                cp.mouthClosed = null; cp.mouthOpen = mouth;
+                cp.glows = new Renderer[0]; // the painted glow is steady (emission map)
+                EditorUtility.SetDirty(cp);
+                AssetDatabase.SaveAssets();
+                Debug.Log(string.Format("[God's Rhythm] Stylised {0}: {1} triangles, {2} textures, {3:0.0}s; height {4:0.00} m; assets in {5}", sp.label, _tris, Jobs.Count, clock.Elapsed.TotalSeconds, sp.height, _dir));
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[God's Rhythm] Stylised " + sp.label + " FAILED at step \"" + _step + "\"; keeping the sculpted model: " + e);
+                return false;
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+                Jobs.Clear();
+                _dir = oldDir;
+            }
+        }
+
+        /// <summary>
+        /// Life for a painted face: a skin-coloured lid hidden just inside the shell behind each eye (the runtime's
+        /// blink pushes it forward and squashes it to 35 %, so it is built tall) and a dark mouth patch shown while talking.
+        /// </summary>
+        private static void WirePaintedFace(StylisedSpec sp, float[] depth, Transform body, out Transform[] lids, out GameObject mouth, out float lidPop)
+        {
+            const float hide = 5f, show = 4f; // pixels behind / in front of the shell
+            lidPop = (hide + show) * sp.MetresPerPx;
+            mouth = null;
+            var list = new List<Transform>();
+            if (sp.eyes != null)
+            {
+                var matLid = Toon(sp.label + "TintLid", sp.lidColor, null, new Color(0.9f, 0.8f, 0.8f), false, null, Color.black, 0.36f, 0f);
+                for (int e = 0; e + 3 < sp.eyes.Length; e += 4)
+                {
+                    var mesh = StylisedBody.Patch(sp, depth, sp.label + "Lid" + (e / 4), sp.eyes[e], sp.eyes[e + 1], sp.eyes[e + 2] * 1.25f, sp.eyes[e + 3] * 1.25f / 0.35f, -hide, out Vector3 pivot);
+                    list.Add(NoShadow(Part(e == 0 ? "LidR" : "LidL", body, pivot, Save(mesh), matLid)).transform);
+                }
+            }
+            if (sp.mouth != null)
+            {
+                var matMouth = Toon(sp.label + "TintMouthInside", new Color(0.24f, 0.08f, 0.09f, 1f), null, new Color(0.85f, 0.8f, 0.82f), false, null, Color.black);
+                var mesh = StylisedBody.Patch(sp, depth, sp.label + "MouthOpen", sp.mouth[0], sp.mouth[1], sp.mouth[2], sp.mouth[3], 3f, out Vector3 pivot);
+                mouth = NoShadow(Part("MouthOpen", body, pivot, Save(mesh), matMouth));
+                mouth.SetActive(false);
+            }
+            lids = list.ToArray();
         }
 
         /// <summary>The concept-art folder holding this villager's pictures (the repo's docs folder, found from the package).</summary>
