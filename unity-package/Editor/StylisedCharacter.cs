@@ -33,6 +33,7 @@ namespace GodsRhythm.EditorTools
         public float[] eyes;                   // per eye: x, y, half-width, half-height
         public float[] mouth;                  // x, y, half-width, half-height
         public Color lidColor = new Color(0.8f, 0.6f, 0.5f);
+        public bool sideFacesRight = true;     // which way the character faces in the profile picture
         public bool keepGround;                // pale hems reach the ground: do not filter neutral greys at the feet
         public float glow;                     // > 0: the brightest painted areas (glowing markings) also emit
         /// <summary>For hair modes 3 and 4: rows above this stay in the body silhouette (hat, hair); the face box below it is cut out.</summary>
@@ -86,8 +87,8 @@ namespace GodsRhythm.EditorTools
         {
             return new StylisedSpec
             {
-                key = "captain", label = "Captain", front = "captain_front.png", back = "captain_back.png", side = "captain_side_a.png",
-                lumThr = 80f, height = 1.98f, sole = -1f, cx = 492f, eyeY = 147f, chinY = 203f, headBoxHalfW = 52f, headEnlarge = 1.1f, headZ = 18f, depthRatio = 0.7f,
+                key = "captain", label = "Captain", front = "captain_front.png", back = "captain_back.png", side = "captain_side_a.png", sideFacesRight = false,
+                lumThr = 80f, height = 1.98f, sole = -1f, cx = 492f, eyeY = 147f, chinY = 203f, headBoxHalfW = 52f, headEnlarge = 1.1f, headZ = 18f, depthRatio = 0.85f,
                 skin = new Color(0.88f, 0.66f, 0.52f), hairMid = new Color(0.74f, 0.73f, 0.71f), hairLight = new Color(0.93f, 0.93f, 0.91f), hairShadow = new Color(0.50f, 0.49f, 0.50f),
                 iris = new Color(0.38f, 0.55f, 0.70f), brow = new Color(0.70f, 0.69f, 0.67f),
                 hair = 5, eyes = new float[] { 472f, 121f, 10f, 5.5f, 522f, 114f, 10f, 5.5f }, mouth = new float[] { 503f, 164f, 15f, 6f }, lidColor = new Color(0.72f, 0.45f, 0.30f),
@@ -99,7 +100,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "tamsin", label = "Tamsin", front = "drummer_front.png", back = "drummer_back.png", side = "drummer_side_a.png",
-                lumThr = 80f, height = 1.85f, sole = -1f, cx = 485f, eyeY = 139f, chinY = 200f, headBoxHalfW = 58f, headEnlarge = 1.1f, headZ = 20f, depthRatio = 0.8f,
+                lumThr = 80f, height = 1.85f, sole = -1f, cx = 485f, eyeY = 139f, chinY = 200f, headBoxHalfW = 58f, headEnlarge = 1.1f, headZ = 20f, depthRatio = 0.95f,
                 skin = new Color(0.66f, 0.43f, 0.30f), hairMid = new Color(0.14f, 0.11f, 0.10f), hairLight = new Color(0.30f, 0.26f, 0.24f), hairShadow = new Color(0.05f, 0.04f, 0.04f),
                 iris = new Color(0.26f, 0.16f, 0.08f), brow = new Color(0.12f, 0.09f, 0.08f),
                 hair = 5, eyes = new float[] { 463f, 82f, 13f, 5f, 523f, 81f, 13f, 5f }, mouth = new float[] { 496f, 129f, 24f, 9f }, lidColor = new Color(0.52f, 0.30f, 0.19f),
@@ -111,7 +112,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "wick", label = "Wick", front = "lookout_front.png", back = "lookout_back.png", side = "lookout_side_a.png",
-                lumThr = 80f, height = 1.95f, sole = -1f, cx = 512f, eyeY = 123f, chinY = 219f, headBoxHalfW = 84f, headEnlarge = 1.02f, headZ = 10f, depthRatio = 0.7f,
+                lumThr = 80f, height = 1.95f, sole = -1f, cx = 512f, eyeY = 123f, chinY = 219f, headBoxHalfW = 84f, headEnlarge = 1.02f, headZ = 10f, depthRatio = 0.85f,
                 skin = new Color(0.97f, 0.80f, 0.68f), hairMid = new Color(0.86f, 0.66f, 0.30f), hairLight = new Color(0.97f, 0.84f, 0.50f), hairShadow = new Color(0.60f, 0.42f, 0.16f),
                 iris = new Color(0.36f, 0.56f, 0.82f), brow = new Color(0.72f, 0.52f, 0.24f),
                 hair = 5, eyes = new float[] { 491f, 117f, 15f, 13f, 546f, 117f, 15f, 13f }, mouth = new float[] { 529f, 187f, 17f, 8f }, lidColor = new Color(0.90f, 0.62f, 0.45f),
@@ -123,7 +124,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "oyo", label = "Oyo", front = "accordionist_front.png", back = "accordionist_back.png", side = "accordionist_side_a.png",
-                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 0.85f, hair = 5,
+                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5,
                 eyes = new float[] { 523f, 217f, 40f, 38f, 708f, 230f, 24f, 36f }, mouth = new float[] { 613f, 380f, 85f, 42f }, lidColor = new Color(0.50f, 0.64f, 0.82f),
                 skin = new Color(0.6f, 0.7f, 0.85f),
             };
@@ -135,7 +136,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "elder", label = "SeaElder", front = "sea_elder_front.png", back = "sea_elder_back.png", side = "sea_elder_side_a.png",
-                lumThr = 60f, height = 3.5f, sole = -1f, cx = 512f, depthRatio = 0.8f, hair = 5, glow = 1f,
+                lumThr = 60f, height = 3.5f, sole = -1f, cx = 512f, depthRatio = 0.95f, hair = 5, glow = 1f,
                 eyes = new float[] { 486f, 100f, 13f, 7f, 566f, 100f, 13f, 7f }, mouth = new float[] { 526f, 160f, 20f, 8f }, lidColor = new Color(0.20f, 0.36f, 0.70f),
             };
         }
@@ -145,7 +146,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "spirit", label = "SongSpirit", front = "song_spirit_front.png", back = "song_spirit_back.png", side = "song_spirit_side_a.png",
-                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.6f, hair = 5, glow = 0.7f, keepGround = true,
+                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.7f, hair = 5, glow = 0.7f, keepGround = true,
                 eyes = new float[] { 490f, 140f, 10f, 5f, 536f, 140f, 10f, 5f }, mouth = new float[] { 512f, 184f, 10f, 4.5f }, lidColor = new Color(0.86f, 0.62f, 0.46f),
             };
         }
@@ -227,6 +228,34 @@ namespace GodsRhythm.EditorTools
         {
             var z = new float[W * H];
             float fh = Mathf.Max(1f, front.bottom - front.top), shh = side != null ? side.bottom - side.top : fh;
+            // the profile's half-depth per row, smoothed down the figure (props and folds must not ripple the whole shell)
+            var sideRaw = new float[H]; var sideSm = new float[H];
+            for (int y = 0; y < H; y++)
+                sideRaw[y] = side != null && side.RowExtent(side.top + (y - front.top) * shh / fh, 0f, W - 1, out float l0, out float r0) ? (r0 - l0) * 0.5f : -1f;
+            for (int y = 0; y < H; y++)
+            {
+                float s = 0f; int n = 0;
+                for (int q = -28; q <= 28; q++) { int k = y + q; if (k < 0 || k >= H || sideRaw[k] <= 0f) continue; s += sideRaw[k]; n++; }
+                sideSm[y] = n > 0 ? s / n : -1f;
+            }
+            // the main run's depth per row, then smoothed down the figure so a ragged outline does not ripple the profile
+            var mainRaw = new float[H]; var mainD = new float[H];
+            for (int y = 0; y < H; y++)
+            {
+                int yy = y;
+                var runs = RowRuns(x => m[yy * W + x], 2, 1);
+                mainRaw[y] = -1f;
+                if (runs.Count == 0) continue;
+                float rr = 0f;
+                for (int i = 0; i < runs.Count; i++) rr = Mathf.Max(rr, (runs[i].y - runs[i].x + 1f) * 0.5f);
+                mainRaw[y] = Mathf.Clamp(sideSm[y] > 0f ? sideSm[y] * 0.94f : rr, 0.5f * rr, sp.depthRatio * rr);
+            }
+            for (int y = 0; y < H; y++)
+            {
+                float s = 0f; int n = 0;
+                for (int q = -18; q <= 18; q++) { int k = y + q; if (k < 0 || k >= H || mainRaw[k] <= 0f) continue; s += mainRaw[k]; n++; }
+                mainD[y] = n > 0 ? s / n : 0f;
+            }
             for (int y = 0; y < H; y++)
             {
                 int yy = y;
@@ -234,12 +263,12 @@ namespace GodsRhythm.EditorTools
                 if (runs.Count == 0) continue;
                 int main = 0;
                 for (int i = 1; i < runs.Count; i++) if (runs[i].y - runs[i].x > runs[main].y - runs[main].x) main = i;
-                float sideHalf = -1f;
-                if (side != null && side.RowExtent(side.top + (y - front.top) * shh / fh, 0f, W - 1, out float sl, out float sr)) sideHalf = (sr - sl) * 0.5f;
                 for (int i = 0; i < runs.Count; i++)
                 {
                     float l = runs[i].x, r = runs[i].y, rr = (r - l + 1f) * 0.5f;
-                    float d = i == main ? Mathf.Clamp(sideHalf > 0f ? sideHalf : rr, 0.5f * rr, sp.depthRatio * rr) : Mathf.Min(rr, 70f);
+                    // the main run takes its depth from the profile picture (which also holds props carried in front or behind,
+                    // so it is capped against the width); limbs beside it are round
+                    float d = i == main ? Mathf.Min(mainD[y], 1.1f * rr) : Mathf.Min(rr, 70f);
                     for (int x = (int)l; x <= (int)r; x++)
                     {
                         float t = (x + 0.5f - l) / (2f * rr) * 2f - 1f;
@@ -292,9 +321,63 @@ namespace GodsRhythm.EditorTools
             return z;
         }
 
-        /// <summary>The two-sided shell mesh (metres, soles at y = 0, facing +Z). UV: left half = front, right half = back.</summary>
+        /// <summary>The shell's half-depth per picture row (its deepest point, smoothed down the figure): the flank chart's scale.</summary>
+        public static float[] RowDepth(float[] z)
+        {
+            var raw = new float[H]; var o = new float[H];
+            for (int y = 0; y < H; y++) { float mx = 0f; for (int x = 0; x < W; x++) if (z[y * W + x] > mx) mx = z[y * W + x]; raw[y] = mx; }
+            for (int y = 0; y < H; y++)
+            {
+                float s = 0f; int n = 0;
+                for (int q = -22; q <= 22; q++) { int k = y + q; if (k < 0 || k >= H) continue; s += raw[k]; n++; }
+                o[y] = Mathf.Max(1f, s / n);
+            }
+            return o;
+        }
+
+        /// <summary>
+        /// The flank texture (bottom-up rows): the profile picture warped row by row onto the shell's depth range.
+        /// u = 0 at the back of the shell, 1 at the front; both flanks share it (the far one mirrored).
+        /// </summary>
+        public static Color32[] BuildSideAtlas(StylisedSpec sp, AsaRefView front, AsaRefView side, int SW, int SH)
+        {
+            var o = new Color32[SW * SH]; var valid = new bool[SW * SH];
+            float fh = Mathf.Max(1f, front.bottom - front.top), shh = side.bottom - side.top;
+            var l = new float[H]; var r = new float[H]; var has = new bool[H]; var sl = new float[H]; var sr = new float[H];
+            for (int y = 0; y < H; y++) has[y] = side.RowExtent(side.top + (y - front.top) * shh / fh, 0f, W - 1, out l[y], out r[y]);
+            for (int y = 0; y < H; y++)
+            {
+                float a = 0f, b = 0f; int n = 0;
+                for (int q = -10; q <= 10; q++) { int k = y + q; if (k < 0 || k >= H || !has[k]) continue; a += l[k]; b += r[k]; n++; }
+                if (n > 0) { sl[y] = a / n + 2f; sr[y] = b / n - 2f; } else has[y] = false;
+            }
+            Parallel.For(0, SH, j =>
+            {
+                float y = (1f - (j + 0.5f) / SH) * H;
+                int yi = Mathf.Clamp((int)y, 0, H - 1);
+                for (int i = 0; i < SW; i++)
+                {
+                    o[j * SW + i] = new Color32(0, 0, 0, 255);
+                    if (!has[yi]) continue;
+                    float t = (i + 0.5f) / SW;
+                    float xs = Mathf.Lerp(sl[yi], sr[yi], sp.sideFacesRight ? t : 1f - t);
+                    if (side.Sample(xs, side.top + (y - front.top) * shh / fh, out float pr, out float pg, out float pb))
+                    { o[j * SW + i] = new Color32((byte)pr, (byte)pg, (byte)pb, 255); valid[j * SW + i] = true; }
+                }
+            });
+            AsaImg.Inpaint(o, valid, SW, SH, false);
+            return o;
+        }
+
+        /// <summary>
+        /// The two-sided shell mesh (metres, soles at y = 0, facing +Z). Sub-mesh 0: the faces turned to the front or
+        /// back (UV: left half = front picture, right half = back). Sub-mesh 1: the flanks, with their own chart
+        /// (u across the depth, v down the figure) so the profile picture can cover them at full texel density.
+        /// </summary>
         public static Mesh BuildMesh(StylisedSpec sp, bool[] m, float[] z, int g)
         {
+            float[] rowD = RowDepth(z);
+            var sideTris = new List<int>();
             float cs = sp.MetresPerPx;
             int nx = W / g + 1, ny = H / g + 1;
             var kind = new byte[nx * ny];
@@ -335,6 +418,7 @@ namespace GodsRhythm.EditorTools
 
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
             var vf = new int[nx * ny]; var vb = new int[nx * ny];
+            var flank = new float[nx * ny]; var nodeZ = new float[nx * ny];
             Func<int, int, float> Z = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0f : z[y * W + x];
             for (int n = 0; n < kind.Length; n++)
             {
@@ -355,7 +439,9 @@ namespace GodsRhythm.EditorTools
                 // Where the shell turns edge-on the picture has only its outline pixel to offer, which smears into
                 // streaks down the flank: sample a little inside the outline there instead (up to 16 px).
                 float gl = Mathf.Sqrt(fx * fx + fy * fy);
-                float inset = 16f * (kind[n] == 2 ? 1f : 1f - 1f / Mathf.Sqrt(gl * gl + 1f));
+                flank[n] = Mathf.Abs(fx) / Mathf.Sqrt(fx * fx + fy * fy + 1f);
+                nodeZ[n] = zz;
+                float inset = 0f; // (the flanks are now painted from the profile picture in the atlas itself)
                 float ux = x, uy = y;
                 if (gl > 1e-4f) { ux += fx / gl * inset; uy += fy / gl * inset; } // (fx, fy) points uphill = into the body
                 ux = Mathf.Clamp(ux, 0f, W - 1f); uy = Mathf.Clamp(uy, 0f, H - 1f);
@@ -368,10 +454,28 @@ namespace GodsRhythm.EditorTools
                     int a = j * nx + i, b = a + 1, c = a + nx + 1, d = a + nx;
                     if (kind[a] == 0 || kind[b] == 0 || kind[c] == 0 || kind[d] == 0) continue;
                     if (kind[a] != 1 && kind[b] != 1 && kind[c] != 1 && kind[d] != 1) continue;
-                    AsaRig.Quad(tris, vs, ns, vf[a], vf[b], vf[c], vf[d]);
-                    AsaRig.Quad(tris, vs, ns, vb[a], vb[b], vb[c], vb[d]);
+                    if ((flank[a] + flank[b] + flank[c] + flank[d]) * 0.25f < 0.68f)
+                    {
+                        AsaRig.Quad(tris, vs, ns, vf[a], vf[b], vf[c], vf[d]);
+                        AsaRig.Quad(tris, vs, ns, vb[a], vb[b], vb[c], vb[d]);
+                        continue;
+                    }
+                    // a flank quad: its own vertices, mapped into the profile chart
+                    for (int face = 0; face < 2; face++)
+                    {
+                        int b0 = vs.Count;
+                        foreach (int node in new[] { a, b, c, d })
+                        {
+                            int src = face == 0 ? vf[node] : vb[node];
+                            float zs = face == 0 ? nodeZ[node] : -nodeZ[node];
+                            float dm = rowD[Mathf.Clamp(py[node], 0, H - 1)];
+                            vs.Add(vs[src]); ns.Add(ns[src]);
+                            uv.Add(new Vector2(Mathf.Clamp01((zs + dm) / (2f * dm)), 1f - py[node] / (float)H));
+                        }
+                        AsaRig.Quad(sideTris, vs, ns, b0, b0 + 1, b0 + 2, b0 + 3);
+                    }
                 }
-            return AsaRig.ListMesh(sp.label + "Body", vs, ns, uv, tris);
+            return AsaRig.ListMesh(sp.label + "Body", vs, ns, uv, tris, sideTris);
         }
 
         /// <summary>
@@ -415,8 +519,38 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>The body atlas (AW x AH, bottom-up rows): front picture on the left half, back picture warped onto the front outline on the right.</summary>
-        public static Color32[] BuildAtlas(StylisedSpec sp, AsaRefView front, AsaRefView back, int AW, int AH)
+        public static Color32[] BuildAtlas(StylisedSpec sp, AsaRefView front, AsaRefView back, int AW, int AH,
+            bool[] mk = null, float[] zf = null, AsaRefView side = null)
         {
+            // Flanks: where the shell turns sideways the front / back pictures have nothing to offer, so the profile
+            // picture is projected there: per row, the shell's depth range maps onto the profile's silhouette.
+            float[] dmax = null, sL = null, sR = null, sY = null; bool[] sHas = null;
+            if (mk != null && zf != null && side != null)
+            {
+                dmax = new float[H]; sL = new float[H]; sR = new float[H]; sY = new float[H]; sHas = new bool[H];
+                var rawL = new float[H]; var rawR = new float[H]; var rawD = new float[H];
+                float fh0 = Mathf.Max(1f, front.bottom - front.top), sh0 = side.bottom - side.top;
+                for (int y = 0; y < H; y++)
+                {
+                    float mxz = 0f;
+                    for (int x = 0; x < W; x++) if (zf[y * W + x] > mxz) mxz = zf[y * W + x];
+                    rawD[y] = mxz;
+                    sY[y] = side.top + (y - front.top) * sh0 / fh0;
+                    sHas[y] = side.RowExtent(sY[y], 0f, W - 1, out rawL[y], out rawR[y]);
+                }
+                for (int y = 0; y < H; y++)
+                {
+                    float a = 0f, b = 0f, dsum = 0f; int n = 0, nd = 0;
+                    for (int q = -22; q <= 22; q++)
+                    {
+                        int yy = y + q; if (yy < 0 || yy >= H) continue;
+                        dsum += rawD[yy]; nd++;
+                        if (sHas[yy]) { a += rawL[yy]; b += rawR[yy]; n++; }
+                    }
+                    dmax[y] = dsum / nd;
+                    if (n > 0) { sL[y] = a / n + 3f; sR[y] = b / n - 3f; } else sHas[y] = false;
+                }
+            }
             // Per row: the outline extents of the figure in both pictures, smoothed down the figure so the warp never jitters.
             var ext = new float[4][];
             for (int k = 0; k < 4; k++) ext[k] = new float[H];
@@ -461,6 +595,33 @@ namespace GodsRhythm.EditorTools
                             float t = Mathf.Clamp01((x - fl) / Mathf.Max(1f, fr - fl));
                             float yb = back.top + (y - front.top) * bh / fh;
                             ok = back.Sample(br - t * (br - bl), yb, out r, out g, out b);
+                        }
+                    }
+                    if (dmax != null)
+                    {
+                        int xq = Mathf.Clamp((int)x, 3, W - 4), yq = Mathf.Clamp(yi, 3, H - 4), qi = yq * W + xq;
+                        if (mk[qi] && sHas[yq] && dmax[yq] > 4f)
+                        {
+                            float fx = (zf[qi + 3] - zf[qi - 3]) / 6f, fy = (zf[qi + 3 * W] - zf[qi - 3 * W]) / 6f;
+                            float nx3 = Mathf.Abs(fx) / Mathf.Sqrt(fx * fx + fy * fy + 1f);   // how squarely this bit of shell faces sideways
+                            float ws = AsaImg.Smooth(0.80f, 0.95f, nx3); // only where the shell is nearly edge-on: the front view stays as painted
+                            if (ws > 0f)
+                            {
+                                float zc = isBack ? -zf[qi] : zf[qi];
+                                float t = Mathf.Clamp01((zc + dmax[yq]) / (2f * dmax[yq]));
+                                float xs = Mathf.Lerp(sL[yq], sR[yq], sp.sideFacesRight ? t : 1f - t);
+                                if (side.Sample(xs, sY[yq], out float pr, out float pg, out float pb))
+                                {
+                                    if (ok)
+                                    {
+                                        // where the views disagree badly (a prop held differently), keep the front / back colour
+                                        float dist = Mathf.Abs(pr - r) + Mathf.Abs(pg - g) + Mathf.Abs(pb - b);
+                                        ws *= 1f - 0.75f * AsaImg.Smooth(200f, 380f, dist);
+                                        r = Mathf.Lerp(r, pr, ws); g = Mathf.Lerp(g, pg, ws); b = Mathf.Lerp(b, pb, ws);
+                                    }
+                                    else { r = pr; g = pg; b = pb; ok = true; }
+                                }
+                            }
                         }
                     }
                     if (ok) { atlas[j * AW + i] = new Color32((byte)r, (byte)g, (byte)b, 255); valid[j * AW + i] = true; }

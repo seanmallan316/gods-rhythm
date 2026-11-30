@@ -90,7 +90,7 @@ namespace GodsRhythm.EditorTools
             }
         }
 
-        private static SeView SeLoad(string file, RectInt crop, bool flip, int maxY, RectInt[] protect)
+        private static SeView SeLoad(string file, RectInt crop, bool flip, int maxY, RectInt[] protect, Func<int, int, Color32, bool> extraBg = null)
         {
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
@@ -107,7 +107,7 @@ namespace GodsRhythm.EditorTools
                     int sr = (ih - 1 - (y0 + y)) * iw; // texture rows are bottom-up
                     for (int x = 0; x < w; x++) v.px[y * w + x] = src[sr + x0 + (flip ? w - 1 - x : x)];
                 }
-                SeMask(v, maxY, protect);
+                SeMask(v, maxY, protect, extraBg);
                 return v;
             }
             finally { UnityEngine.Object.DestroyImmediate(tex); }
@@ -133,7 +133,7 @@ namespace GodsRhythm.EditorTools
         /// backdrop pockets (between the legs, inside a staff's crook) are backdrop too unless they touch a protected
         /// rectangle (pure-white eye highlights); rows below maxY (ground shadows) are dropped; specks are opened away.
         /// </summary>
-        private static void SeMask(SeView v, int maxY, RectInt[] protect)
+        private static void SeMask(SeView v, int maxY, RectInt[] protect, Func<int, int, Color32, bool> extraBg = null)
         {
             int w = v.W, h = v.H, n = w * h;
             var cand = new bool[n];
@@ -141,7 +141,7 @@ namespace GodsRhythm.EditorTools
             {
                 Color32 c = v.px[i];
                 int mn = Math.Min(c.r, Math.Min(c.g, c.b)), mx = Math.Max(c.r, Math.Max(c.g, c.b));
-                cand[i] = (mn > 222 && mx - mn < 22) || i / w > maxY;
+                cand[i] = (mn > 222 && mx - mn < 22) || i / w > maxY || (extraBg != null && extraBg(i % w, i / w, c));
             }
             var bg = new bool[n];
             var st = new Stack<int>(1 << 16);
@@ -227,6 +227,8 @@ namespace GodsRhythm.EditorTools
             public bool hasPivot; public Vector2 pivot;      // front pixels; the part's transform sits here
             public bool shadow, glow = true, backFromFront, unit;
             public string glowName = "Glow";
+            public bool lead;                         // an empty first submesh with the kit's plain "lead" material (what runtime shards copy)
+            public bool tops;                         // record the part's top points (pipe mouths)
             public Func<float, float, float> zc;      // own mid-plane offset (mode 0 parts); null = the spec's
             public float thin;                        // > 0: only pixels of structures thinner than 2 x thin (coral branches), so cuts fall at their narrow roots
         }
@@ -258,6 +260,11 @@ namespace GodsRhythm.EditorTools
             public Vector3 eyeScale = Vector3.one;
             public Color eyeColor = Color.white;
             public float smoothRad = 9f, edgeRad = 9f;
+            public Func<int, int, Color32, bool> bgKey; // extra backdrop pixels (painted fog), keyed out with the white
+            public Vector2[] points;                   // anchor pixels placed on the front surface (lights)
+            public Func<float, float, bool> drop;      // front pixels removed from the figure (a painted prop rebuilt in 3D)
+            public float warpPct = 0f, warpSmooth = 8f; // back warp: row extents at these percentiles (0 = outermost) and smoothing (rows)
+            public Color leadColor = new Color(0.62f, 0.62f, 0.66f);
             public Func<float, float, bool> backFront; // front pixels whose back is painted from the front picture (props the back picture lacks)
         }
 
@@ -266,14 +273,16 @@ namespace GodsRhythm.EditorTools
             public string name, glowName;
             public Mesh mesh, glowMesh;
             public Vector3 pos, scale = Vector3.one;
-            public bool shadow, plate, under;
+            public bool shadow, plate, under, lead;
         }
 
         private sealed class SeKit
         {
             public string label;
             public readonly List<SePartOut> parts = new List<SePartOut>();
-            public Material body, under, glow, glint;
+            public Material body, under, glow, glint, lead;
+            public Vector3[] points = new Vector3[0];
+            public readonly Dictionary<string, List<Vector3>> tops = new Dictionary<string, List<Vector3>>();
             public Mesh glintMesh;
             public Vector3[] eyes = new Vector3[0];
             public Vector3 eyeScale = Vector3.one;
@@ -283,7 +292,7 @@ namespace GodsRhythm.EditorTools
             public bool Alive()
             {
                 if (body == null || glow == null) return false;
-                foreach (var p in parts) if (p.mesh == null || (p.under && under == null)) return false;
+                foreach (var p in parts) if (p.mesh == null || (p.under && under == null) || (p.lead && lead == null)) return false;
                 if (eyes.Length > 0 && (glintMesh == null || glint == null)) return false;
                 return true;
             }
@@ -681,7 +690,7 @@ namespace GodsRhythm.EditorTools
             plates = new List<Transform>();
             foreach (var p in kit.parts)
             {
-                var mats = p.under ? new[] { kit.body, kit.under } : new[] { kit.body };
+                var mats = p.under ? new[] { kit.body, kit.under } : p.lead ? new[] { kit.lead, kit.body } : new[] { kit.body };
                 var go = SeObj(p.name, body, p.pos, p.mesh, mats, p.shadow);
                 made.Add(go);
                 go.transform.localScale = p.scale;
@@ -729,7 +738,7 @@ namespace GodsRhythm.EditorTools
         private sealed class SeGeoPart
         {
             public string name, glowName;
-            public bool shadow, plate, under;
+            public bool shadow, plate, under, lead;
             public Vector3 pos, scale = Vector3.one;
             public SeGeo geo;
         }
@@ -737,7 +746,8 @@ namespace GodsRhythm.EditorTools
         private sealed class SeGeoResult
         {
             public readonly List<SeGeoPart> parts = new List<SeGeoPart>();
-            public Vector3[] eyes = new Vector3[0];
+            public Vector3[] eyes = new Vector3[0], points = new Vector3[0];
+            public readonly Dictionary<string, List<Vector3>> tops = new Dictionary<string, List<Vector3>>();
             public readonly Dictionary<string, Vector3> centre = new Dictionary<string, Vector3>();
             public Color32[] albedo, glow;
             public int AW, AH, GW, GH;
@@ -753,8 +763,8 @@ namespace GodsRhythm.EditorTools
 
             SeStep(title, sp.label + ": load the pictures", 0.02f);
             string refDir = SeRefDir(sp.front, sp.back);
-            var fv = SeLoad(Path.Combine(refDir, sp.front), sp.frontCrop, sp.flipFront, sp.maxY, sp.protect);
-            SeView bv = sp.back != null ? SeLoad(Path.Combine(refDir, sp.back), sp.backCrop, sp.flipBack, sp.maxY, null) : null;
+            var fv = SeLoad(Path.Combine(refDir, sp.front), sp.frontCrop, sp.flipFront, sp.maxY, sp.protect, sp.bgKey);
+            SeView bv = sp.back != null ? SeLoad(Path.Combine(refDir, sp.back), sp.backCrop, sp.flipBack, sp.maxY, null, sp.bgKey) : null;
             SeStep(title, sp.label + ": shape, project and repaint", 0.1f);
             var res = SeMakeGeometry(sp, fv, bv);
             foreach (var n in res.notes) Debug.LogWarning("[God's Rhythm] Stylised " + sp.label + ": " + n);
@@ -762,14 +772,15 @@ namespace GodsRhythm.EditorTools
 
             // ---- meshes
             SeStep(title, sp.label + ": build the meshes", 0.6f);
-            var kit = new SeKit { label = sp.label, eyeScale = sp.eyeScale, eyes = res.eyes };
+            var kit = new SeKit { label = sp.label, eyeScale = sp.eyeScale, eyes = res.eyes, points = res.points };
             foreach (var kv in res.centre) kit.centre[kv.Key] = kv.Value;
+            foreach (var kv in res.tops) kit.tops[kv.Key] = kv.Value;
             var meshes = new List<Mesh>();
             foreach (var gp in res.parts)
             {
-                var po = new SePartOut { name = gp.name, glowName = gp.glowName, shadow = gp.shadow, plate = gp.plate, under = gp.under, pos = gp.pos, scale = gp.scale };
+                var po = new SePartOut { name = gp.name, glowName = gp.glowName, shadow = gp.shadow, plate = gp.plate, under = gp.under, lead = gp.lead, pos = gp.pos, scale = gp.scale };
                 string mname = sp.label + gp.name.Replace(" ", "");
-                po.mesh = SeMesh(mname, gp.geo.v, gp.geo.n, gp.geo.uv, false, gp.under ? new[] { gp.geo.t0, gp.geo.t1 } : new[] { gp.geo.t0 });
+                po.mesh = SeMesh(mname, gp.geo.v, gp.geo.n, gp.geo.uv, false, gp.under ? new[] { gp.geo.t0, gp.geo.t1 } : gp.lead ? new[] { new List<int>(), gp.geo.t0 } : new[] { gp.geo.t0 });
                 meshes.Add(po.mesh);
                 if (gp.geo.gt.Count > 0)
                 {
@@ -802,6 +813,7 @@ namespace GodsRhythm.EditorTools
             string md = dir + "/Materials";
             kit.body = SeToon(md, sp.label + "TintBody", Color.white, tAlb, sp.shade, true);
             if (res.anyPlate) kit.under = SeToon(md, sp.label + "TintUnder", sp.underColor, tAlb, sp.shade, true);
+            foreach (var gp in res.parts) if (gp.lead && kit.lead == null) kit.lead = SeToon(md, sp.label + "TintLead", sp.leadColor, null, sp.shade, true);
             kit.glow = SeGlowMat(md, sp.label + "TintGlow", tGlow, sp.glowTint, sp.glowIntensity, 0.2f, 2f);
             if (kit.glintMesh != null) kit.glint = SeGlowMat(md, sp.label + "TintGlint", tDot, sp.eyeColor, sp.eyeIntensity, 0.1f, 0f);
 
@@ -831,6 +843,9 @@ namespace GodsRhythm.EditorTools
             if (fv.bottom - fv.top < 200 || fv.right - fv.left < 100)
                 throw new InvalidOperationException(sp.label + ": the front picture's mask looks wrong (x" + fv.left + "-" + fv.right + " y" + fv.top + "-" + fv.bottom + ")");
             int W = fv.W, H = fv.H, N = W * H, P = sp.parts.Length;
+            if (sp.drop != null)
+                for (int i = 0; i < N; i++)
+                    if (fv.mask[i] && sp.drop(i % W, i / W)) { fv.mask[i] = false; fv.safe[i] = false; }
 
             // ---- part ownership, then mid-plane offsets (a part may carry its own)
             var zcF = new float[N];
@@ -961,7 +976,7 @@ namespace GodsRhythm.EditorTools
             // ---- textures: projected pictures, repainted soft; glow picked out of the pictures
             int AW = sp.atlasW, AH = sp.atlasH, GW = AW / 2, GH = AH / 2;
             res.AW = AW; res.AH = AH; res.GW = GW; res.GH = GH;
-            var raw = SeAtlas(fv, bv, AW, AH, sp.backFront);
+            var raw = SeAtlas(fv, bv, AW, AH, sp.backFront, sp.warpPct, sp.warpSmooth);
             var glowW = new float[GW * GH];
             var glowC = new Color32[GW * GH];
             if (sp.glow != null)
@@ -1014,11 +1029,26 @@ namespace GodsRhythm.EditorTools
                     int pi = Mathf.Clamp((int)part.pivot.y, 0, H - 1) * W + Mathf.Clamp((int)part.pivot.x, 0, W - 1);
                     pivot = SeModel(sp, part.pivot.x, part.pivot.y, bz[p][pi]);
                 }
-                bool hasUnder = part.mode == 0 && res.anyPlate && p == 0;
+                bool hasUnder = part.mode == 0 && res.anyPlate && part.region == null; // the catch-all body under the plates
                 var geo = SeShell(sp, W, H, pm[p], bz[p], tf[p], tb[p], g, pivot, hasUnder ? under : null, part.backFromFront || part.mode == 1,
                     part.glow && sp.glow != null ? glowAt : null, glowOff);
                 if (geo.t0.Count + geo.t1.Count == 0) { res.notes.Add("part " + part.name + " made no triangles"); continue; }
-                var gp = new SeGeoPart { name = part.name, glowName = part.glowName, shadow = part.shadow, plate = part.mode == 1, under = hasUnder, pos = pivot, geo = geo };
+                var gp = new SeGeoPart { name = part.name, glowName = part.glowName, shadow = part.shadow, plate = part.mode == 1, under = hasUnder, lead = part.lead, pos = pivot, geo = geo };
+                if (part.tops)
+                {
+                    // the top of each 16-pixel column of the part (a pipe's mouth), on its mid-plane, in model space
+                    var list = new List<Vector3>();
+                    for (int x0 = 0; x0 < W; x0 += 16)
+                    {
+                        int bx = -1, by = H;
+                        for (int x = x0; x < Mathf.Min(W, x0 + 16); x++)
+                            for (int y = 0; y < by; y++) if (pm[p][y * W + x]) { by = y; bx = x; break; }
+                        if (bx < 0) continue;
+                        int yy = Mathf.Min(H - 1, by + 2);
+                        list.Add(SeModel(sp, bx, yy, bz[p][yy * W + bx]));
+                    }
+                    res.tops[part.name] = list;
+                }
                 if (part.unit)
                 {
                     Vector3 lo = Vector3.one * 1e9f, hi = -lo;
@@ -1040,6 +1070,16 @@ namespace GodsRhythm.EditorTools
                 }
             }
             if (res.parts.Count == 0) throw new InvalidOperationException(sp.label + ": no part came out");
+
+            if (sp.points != null)
+            {
+                res.points = new Vector3[sp.points.Length];
+                for (int e = 0; e < sp.points.Length; e++)
+                {
+                    int ei = Mathf.Clamp((int)sp.points[e].y, 0, H - 1) * W + Mathf.Clamp((int)sp.points[e].x, 0, W - 1);
+                    res.points[e] = SeModel(sp, sp.points[e].x, sp.points[e].y, zcF[ei] + mainT[ei]);
+                }
+            }
 
             // ---- eyes: on the front surface (a hair in front of it)
             if (sp.eyes != null && sp.eyes.Length > 0)
@@ -1396,7 +1436,7 @@ namespace GodsRhythm.EditorTools
         // ================================================================== atlas
 
         /// <summary>The atlas (AW x AH, bottom-up rows): front picture on the left half, the back picture warped row by row onto the front outline on the right.</summary>
-        private static Color32[] SeAtlas(SeView f, SeView b, int AW, int AH, Func<float, float, bool> backFront)
+        private static Color32[] SeAtlas(SeView f, SeView b, int AW, int AH, Func<float, float, bool> backFront, float warpPct = 0f, float warpSmooth = 8f)
         {
             int W = f.W, H = f.H, half = AW / 2;
             var ext = new float[4][];
@@ -1418,6 +1458,12 @@ namespace GodsRhythm.EditorTools
                 {
                     int yb = Mathf.RoundToInt(b.top + (y - f.top) * bh / fh);
                     has[y] = b.RowExtent(yb, out ext[2][y], out ext[3][y]);
+                    if (has[y] && warpPct > 0f)
+                    {
+                        // robust extents: ignore the outermost scraps (tatter tips, a baton) on both pictures
+                        SePctExtent(f.mask, W, y, warpPct, backFront, ref ext[0][y], ref ext[1][y]);
+                        if (yb >= 0 && yb < b.H) SePctExtent(b.mask, b.W, yb, warpPct, null, ref ext[2][y], ref ext[3][y]);
+                    }
                 }
             }
             var sm = new float[4][];
@@ -1427,7 +1473,8 @@ namespace GodsRhythm.EditorTools
                 for (int y = 0; y < H; y++)
                 {
                     float s = 0f; int c = 0;
-                    for (int q = -8; q <= 8; q++) { int yy = y + q; if (yy < 0 || yy >= H || !has[yy]) continue; s += ext[k][yy]; c++; }
+                    int sr = Mathf.Max(1, Mathf.RoundToInt(warpSmooth));
+                    for (int q = -sr; q <= sr; q++) { int yy = y + q; if (yy < 0 || yy >= H || !has[yy]) continue; s += ext[k][yy]; c++; }
                     sm[k][y] = c > 0 ? s / c : ext[k][y];
                 }
             }
@@ -1460,6 +1507,21 @@ namespace GodsRhythm.EditorTools
             });
             AsaImg.Inpaint(atlas, valid, AW, AH, false);
             return atlas;
+        }
+
+        private static void SePctExtent(bool[] mask, int W, int y, float pct, Func<float, float, bool> skip, ref float l, ref float r)
+        {
+            int cnt = 0;
+            for (int x = 0; x < W; x++) if (mask[y * W + x] && (skip == null || !skip(x, y))) cnt++;
+            if (cnt < 8) return;
+            int k0 = Mathf.FloorToInt(cnt * pct), k1 = Mathf.Max(k0, cnt - 1 - Mathf.FloorToInt(cnt * pct)), k = 0;
+            for (int x = 0; x < W; x++)
+            {
+                if (!mask[y * W + x] || (skip != null && skip(x, y))) continue;
+                if (k == k0) l = x;
+                if (k == k1) { r = x; break; }
+                k++;
+            }
         }
 
         // ================================================================== assets

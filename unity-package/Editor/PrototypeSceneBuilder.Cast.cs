@@ -1279,6 +1279,7 @@ namespace GodsRhythm.EditorTools
             cp.fogRate = 8f;
             cp.fogSize = new Vector2(1f, 2.2f);
             CastWireFace(cp, hr);
+            SeMaestro(body, cp); // stylised Maestro from the concept sheets (StylisedMaestro.cs); keeps the sculpted one on failure
             return go;
         }
 

@@ -73,16 +73,22 @@ namespace GodsRhythm.EditorTools
                 if (sp.liftSkin) AsaImg.LiftSkin(atlas, sp.skin, 0.18f, false);
                 AsaImg.Painterly(atlas, AW, AH, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
                 var jBody = Png(sp.label + "Body_Albedo", atlas, AW, AH, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
+                var sideAtlas = StylisedBody.BuildSideAtlas(sp, front, side, 1024, 2048);
+                AsaImg.Delight(sideAtlas, 1024, 2048, 0.3f);
+                AsaImg.Painterly(sideAtlas, 1024, 2048, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
+                var jSide = Png(sp.label + "Flank_Albedo", sideAtlas, 1024, 2048, TextureWrapMode.Clamp, TextureWrapMode.Clamp);
 
                 if (sp.hair == 5)
                 {
                     // No human head to rebuild (Oyo the fish-folk): the whole painted figure is the body. No blink or mouth flap.
                     AssetDatabase.Refresh();
                     jBody.tex = AsaImg.Import(jBody.path, false, false, false, jBody.wu, jBody.wv, 2048, jBody.hq);
+                    jSide.tex = AsaImg.Import(jSide.path, false, false, false, jSide.wu, jSide.wv, 2048, jSide.hq);
                     var matWhole = Toon(sp.label + "TintBody", Color.white, jBody.tex, new Color(0.78f, 0.78f, 0.88f), true, null, Color.black);
+                    var matFlank5 = Toon(sp.label + "TintFlank", Color.white, jSide.tex, new Color(0.78f, 0.78f, 0.88f), true, null, Color.black);
                     Save(mBody);
                     for (int i = body.childCount - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(body.GetChild(i).gameObject);
-                    Part("Torso", body, Vector3.zero, mBody, matWhole);
+                    Part("Torso", body, Vector3.zero, mBody, matWhole, matFlank5);
                     v.head = null; v.eyes = new Transform[0]; v.lids = new Transform[0]; v.brows = new Transform[0];
                     v.mouthClosed = null; v.mouthOpen = null; v.spinner = null;
                     WirePaintedFace(sp, depth, body, out Transform[] paintedLids, out GameObject paintedMouth, out float lidPop);
@@ -145,6 +151,7 @@ namespace GodsRhythm.EditorTools
                 Color white = Color.white, black = Color.black;
                 Color skinShade = new Color(0.90f, 0.78f, 0.78f), clothShade = new Color(0.78f, 0.78f, 0.88f), hairShade = new Color(0.80f, 0.70f, 0.70f);
                 var matBody = Toon(n + "Body", white, jBody.tex, clothShade, true, null, black);
+                var matFlank = Toon(n + "Flank", white, jSide.tex, clothShade, true, null, black);
                 var matHead = Toon(n + "Skin", white, jHead.tex, skinShade, true, null, black, 0.36f, 0.08f, 0.5f);
                 var matFace = Toon(n + "Face", white, jHead.tex, skinShade, false, null, black, 0.36f, 0.08f);
                 var matCap = sp.hair == 2
@@ -165,7 +172,7 @@ namespace GodsRhythm.EditorTools
                 tmp = new GameObject("StylisedTemp");
                 tmp.transform.SetParent(body, false);
                 var tt = tmp.transform;
-                Part("Torso", tt, Vector3.zero, Save(mBody), matBody);
+                Part("Torso", tt, Vector3.zero, Save(mBody), matBody, matFlank);
                 Vector3 headAt = new Vector3(0f, (sp.sole - sp.NeckY) * cs, sp.headZ * cs);
                 var goHead = Part("Head", tt, headAt, Save(mHead), matHead);
                 var ht = goHead.transform;
@@ -278,6 +285,10 @@ namespace GodsRhythm.EditorTools
                 AsaImg.Delight(atlas, AW, AH, 0.3f);
                 AsaImg.Painterly(atlas, AW, AH, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
                 var jBody = Png(sp.label + "Body_Albedo", atlas, AW, AH, TextureWrapMode.Clamp, TextureWrapMode.Clamp, true);
+                var sideAtlas = StylisedBody.BuildSideAtlas(sp, front, side, 1024, 2048);
+                AsaImg.Delight(sideAtlas, 1024, 2048, 0.3f);
+                AsaImg.Painterly(sideAtlas, 1024, 2048, 3, 2, 22f, 8f, 0f, 1.05f, sp.paintBrightness, false);
+                var jSide = Png(sp.label + "Flank_Albedo", sideAtlas, 1024, 2048, TextureWrapMode.Clamp, TextureWrapMode.Clamp);
                 TexJob jGlow = null;
                 if (sp.glow > 0f)
                 {
@@ -296,6 +307,7 @@ namespace GodsRhythm.EditorTools
                 foreach (var j in Jobs) { _step = "import texture " + j.path; j.tex = AsaImg.Import(j.path, false, false, false, j.wu, j.wv, 2048, j.hq); }
                 var mat = Toon(sp.label + "TintBody", Color.white, jBody.tex, new Color(0.78f, 0.78f, 0.88f), true, jGlow != null ? jGlow.tex : null,
                     jGlow != null ? new Color(1.4f * sp.glow, 1.4f * sp.glow, 1.4f * sp.glow, 1f) : Color.black);
+                var matCastFlank = Toon(sp.label + "TintFlank", Color.white, jSide.tex, new Color(0.78f, 0.78f, 0.88f), true, null, Color.black);
                 Save(mBody);
 
                 // Take the sculpted model's visuals away (components only: transforms, lights and anchors stay).
@@ -307,7 +319,7 @@ namespace GodsRhythm.EditorTools
                     UnityEngine.Object.DestroyImmediate(mr);
                     if (mf != null) UnityEngine.Object.DestroyImmediate(mf);
                 }
-                Part("Torso", body, Vector3.zero, mBody, mat);
+                Part("Torso", body, Vector3.zero, mBody, mat, matCastFlank);
                 WirePaintedFace(sp, depth, body, out Transform[] lids, out GameObject mouth, out float lidPop);
                 cp.eyes = new Transform[0];
                 cp.lids = lids; cp.lidDrop = 0f; cp.lidForward = lidPop;
