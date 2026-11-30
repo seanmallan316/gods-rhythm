@@ -21,6 +21,8 @@ namespace GodsRhythm.Game
             new Spot("village", new Vector3(0f, 9f, -24f)),
             new Spot("cliffs", new Vector3(-13f, 10f, 8f)),
             new Spot("fortress", new Vector3(847f, 81f, -480f)),
+            new Spot("dock", new Vector3(258f, 2.5f, 216f)),
+            new Spot("frostcrown", new Vector3(-12f, 0f, 1110f)), // the height comes from the ground (see Teleport)
         };
 
         public const float SettleSeconds = 2.5f, MeasureSeconds = 6f;
@@ -159,7 +161,13 @@ namespace GodsRhythm.Game
         {
             var p = PlayerController.Instance;
             if (p == null) return;
+            // Stand on the ground: a spot with a height looks just below it (so roofs above don't catch it);
+            // a spot at height 0 takes the highest ground there.
             var cc = p.GetComponent<CharacterController>();
+            if (cc != null) cc.enabled = false;
+            Vector3 from = pos.y > 0f ? pos + Vector3.up * 3f : new Vector3(pos.x, 400f, pos.z);
+            if (Physics.Raycast(from, Vector3.down, out RaycastHit hit, 800f, ~0, QueryTriggerInteraction.Ignore))
+                pos.y = hit.point.y + 0.3f;
             if (cc != null) cc.enabled = false;
             p.transform.position = pos;
             var rb = p.GetComponent<Rigidbody>();
