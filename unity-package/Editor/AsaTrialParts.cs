@@ -101,7 +101,8 @@ namespace GodsRhythm.EditorTools
         }
 
         /// <summary>Dense grid mesh of a parametric surface given in reference pixels; UV = (u, v); smooth analytic normals.</summary>
-        public static Mesh SurfaceMesh(string name, Func<float, float, Vector3> P, Func<float, float, Vector3> centre, int nu, int nv, bool wrapU, Vector3 pivot)
+        public static Mesh SurfaceMesh(string name, Func<float, float, Vector3> P, Func<float, float, Vector3> centre, int nu, int nv, bool wrapU, Vector3 pivot,
+            float vMin = 0f, float vMax = 1f)
         {
             int cols = nu + 1, rows = nv + 1;
             var vs = new Vector3[cols * rows];
@@ -109,7 +110,7 @@ namespace GodsRhythm.EditorTools
             var uv = new Vector2[cols * rows];
             for (int j = 0; j < rows; j++)
             {
-                float v = j / (float)nv;
+                float v = Mathf.Lerp(vMin, vMax, j / (float)nv); // a band of the surface keeps the whole surface's UVs
                 for (int i = 0; i < cols; i++)
                 {
                     float u = i / (float)nu;

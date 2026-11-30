@@ -42,6 +42,8 @@ namespace GodsRhythm.Game
         public Vector3 swimPivot = new Vector3(0f, 0.6f, 0f);
         [Tooltip("Scales how far ScarfTail / ScarfTailB swing (1 = light scarf tails, lower for a heavy cape).")]
         public float scarfSwing = 1f;
+        [Tooltip("Rest position of the right hand (Body space). When set (non-zero), the right arm aims this hand at the staff grip (SwordPivot) whenever the staff is in his hand, so the staff never leaves his grip.")]
+        public Vector3 staffHandRest = Vector3.zero;
 
         public Material skinMaterial;
         public Material tunicMaterial;
@@ -117,6 +119,7 @@ namespace GodsRhythm.Game
         private Vector3 _mouthScale = Vector3.one;
         private GameObject[] _mouths = new GameObject[0];
         private Transform _scarfTailB;
+        private Transform _swordPivot;
         private float _blinkOpen = 1f;
 
         // ---- Expression state ----
@@ -172,6 +175,9 @@ namespace GodsRhythm.Game
 
         private static float Smooth(float rate, float dt) => 1f - Mathf.Exp(-rate * dt);
 
+        private static readonly int SwimmerPosId = Shader.PropertyToID("_GR_SwimmerPos");
+        private void OnDisable() { Shader.SetGlobalVector(SwimmerPosId, Vector4.zero); }
+
         // The feather and ribbons hanging from the staff pommel swing like a pendulum (on top of the wind sway).
         private Transform _staffCharms;
         private Vector3 _charmTip, _charmTipPrev;
@@ -208,6 +214,9 @@ namespace GodsRhythm.Game
             _body = transform.Find("Body");
             _scarfTail = _body != null ? _body.Find("ScarfTail") : null;
             _scarfTailB = _body != null ? _body.Find("ScarfTailB") : null;
+            // A two-piece cape hangs its lower half from the upper one.
+            if (_scarfTailB == null && _scarfTail != null) _scarfTailB = _scarfTail.Find("ScarfTailB");
+            _swordPivot = transform.Find("SwordPivot");
             // Include inactive parts (the spare mouth shapes) so the hurt flash covers whichever one shows.
             _renderers = GetComponentsInChildren<Renderer>(true);
             _pc = GetComponentInParent<PlayerController>();
@@ -731,6 +740,11 @@ namespace GodsRhythm.Game
             else if (_scarfTail != null)
                 _scarfTail.localRotation = Quaternion.Euler(20f - 35f * speed01 + Mathf.Sin(Time.time * 9f) * 6f * (0.3f + speed01), 10f, 0f);
 
+            // Tell the ocean where a swimmer is, so it does not paint shoreline foam over his submerged body.
+            Shader.SetGlobalVector(SwimmerPosId, _swim > 0.02f
+                ? new Vector4(transform.position.x, transform.position.y, transform.position.z, 1.7f * Mathf.Clamp01(_swim * 2f))
+                : Vector4.zero);
+
             // Hurt flash: blink the renderers during invincibility.
             if (_flashTimer > 0f)
             {
@@ -793,6 +807,19 @@ namespace GodsRhythm.Game
             if (_movePoseW > 0.001f && _movePose != MovePose.None && _tuck < 0.5f)
                 for (int g = 0; g < 4; g++)
                     _groupRot[g] = Quaternion.Slerp(_groupRot[g], MovePoseLimb(g), _movePoseW);
+
+            // The staff hand: aim the right arm so its hand sits on the staff grip (whatever the swing, run or lean does).
+            if (staffHandRest.sqrMagnitude > 1e-6f && _swordPivot != null && _body != null)
+            {
+                float held = (_sword != null ? 1f - Mathf.Clamp01(_sword.StowAmount) : 1f) * (1f - _swim) * (1f - _treeClimb) * (1f - _tuck);
+                if (held > 0.001f)
+                {
+                    Vector3 rest = staffHandRest - _groupPivot[1];
+                    Vector3 want = _body.InverseTransformPoint(_swordPivot.position) - _groupPivot[1];
+                    if (rest.sqrMagnitude > 1e-6f && want.sqrMagnitude > 1e-6f)
+                        _groupRot[1] = Quaternion.Slerp(_groupRot[1], Quaternion.FromToRotation(rest, want), held);
+                }
+            }
 
             for (int i = 0; i < _limbs.Length; i++)
             {

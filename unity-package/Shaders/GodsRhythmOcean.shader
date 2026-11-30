@@ -111,6 +111,10 @@ Shader "GodsRhythm/Ocean"
         #include "GodsRhythmCommon.hlsl"
         #include "GodsRhythmWaves.hlsl"
 
+        // Global set by PlayerVisual while Asa swims: xyz = his position, w = radius (0 = off). Not a material
+        // property (like _GR_Silence in GodsRhythmCommon.hlsl), so it stays outside UnityPerMaterial.
+        float4 _GR_SwimmerPos;
+
         CBUFFER_START(UnityPerMaterial)
             half4 _ShallowColor;
             half4 _DeepColor;
@@ -481,6 +485,13 @@ Shader "GodsRhythm/Ocean"
                     color = lerp(color, _SurfFaceColor.rgb * lerp(_ShadowTint.rgb, mainLight.color, max(band, 0.5h)), faceAmt);
                 }
 
+                // A swimmer's body just under the surface is not a shoreline: no shore foam / surf painted over him.
+                if (_GR_SwimmerPos.w > 0.001)
+                {
+                    float swimFade = smoothstep(_GR_SwimmerPos.w * 0.55, _GR_SwimmerPos.w, distance(positionWS.xz, _GR_SwimmerPos.xz));
+                    shoreFoam *= swimFade;
+                    surfFoam *= swimFade;
+                }
                 float foam = max(max(shoreFoam, crestFoam) * distFade, caps);
                 foam = max(foam, surfFoam);
                 half3 foamCol = _FoamColor.rgb * lerp(_ShadowTint.rgb, mainLight.color, max(band, 0.5h));

@@ -32,6 +32,17 @@ namespace GodsRhythm.Game
     {
         [SerializeField] private CombatTuning tuning = new CombatTuning();
         public Transform swordVisual;
+        [Header("Rig fit (defaults are the cartoon Asa; the scene builder sets them for other bodies)")]
+        [Tooltip("Where the middle of the slung staff rests on his back, in Body space.")]
+        public Vector3 slingCentre = StaffSling.Centre;
+        [Tooltip("Direction of the slung staff (pommel to crystal), in Body space.")]
+        public Vector3 slingAxis = StaffSling.Axis;
+        [Tooltip("Distance along the staff (from the grip) that sits at the sling centre.")]
+        public float slingCentreAlong = StaffSling.CentreAlongStaff;
+        [Tooltip("Walking-staff grip: while idle the staff slides down through his hand by this much (m), so its foot rests by the ground; it slides back to the fighting grip for swings. 0 = off.")]
+        public float restSlide = 0f;
+        [Tooltip("The staff model that slides (a child of the sword pivot); the tip slides with it.")]
+        public Transform staffModel;
         [Tooltip("Glowing trail on the staff tip, shown only during a swing.")]
         public TrailRenderer trail;
         public float reach = 1.7f;
@@ -98,6 +109,9 @@ namespace GodsRhythm.Game
         private Transform _body;
         private bool _sheathed;
         private float _stow; // 0 = in his hand, 1 = on his back
+        private Vector3 _trailTipPrev;
+        /// <summary>0 = the staff is in his hand, 1 = slung on his back (in between while he puts it away or draws it).</summary>
+        public float StowAmount => _stow;
         /// <summary>True while the staff is put away on Asa's back (or on its way there).</summary>
         public bool Stowed => _sheathed;
         private Vector3 _swingFromPos;
@@ -658,11 +672,13 @@ namespace GodsRhythm.Game
                 return;
             }
             if (trail != null) trail.emitting = false;
+            ApplySlide(0f, 12f, dt); // slung: measured from the fighting grip
 
             Transform parent = swordVisual.parent;
             Transform body = _body != null ? _body : parent;
-            Vector3 backPos = parent.InverseTransformPoint(body.TransformPoint(StaffSling.Position));
-            Quaternion backRot = Quaternion.Inverse(parent.rotation) * (body.rotation * StaffSling.Rotation);
+            Vector3 axis = slingAxis.sqrMagnitude > 1e-6f ? slingAxis.normalized : StaffSling.Axis;
+            Vector3 backPos = parent.InverseTransformPoint(body.TransformPoint(slingCentre - axis * slingCentreAlong));
+            Quaternion backRot = Quaternion.Inverse(parent.rotation) * (body.rotation * Quaternion.LookRotation(axis, Vector3.back));
             float e = EaseInOut(_stow);
             swordVisual.localPosition = Vector3.Lerp(_animPos, backPos, e) + StowArc * Mathf.Sin(e * Mathf.PI);
             swordVisual.localRotation = Quaternion.Slerp(_animRot, backRot, e);
@@ -766,8 +782,40 @@ namespace GodsRhythm.Game
             swordVisual.localPosition = pos;
             _animRot = rot;
             _animPos = pos;
+            // Walking-staff grip when idle, fighting grip (hand near the foot of the staff) for every move.
+            bool fighting = (Combo != null && Combo.Swinging) || _plunge != PlungePhase.None || _charging || trailOn;
+            ApplySlide(fighting ? 0f : restSlide, fighting ? 30f : 7f, dt);
             // The trail (the smear) draws only through the fast part of each move.
-            if (trail != null) trail.emitting = trailOn;
+            if (trail != null)
+            {
+                // Never let the smear bridge a jump: start each one clean, and drop it if the tip teleports
+                // (respawns, cutscene moves, mounting) so it cannot stretch into a metres-long slab.
+                Vector3 tipNow = trail.transform.position;
+                if (trailOn && (!trail.emitting || (tipNow - _trailTipPrev).sqrMagnitude > 1.5f * 1.5f)) trail.Clear();
+                _trailTipPrev = tipNow;
+                trail.emitting = trailOn;
+            }
+        }
+
+        private float _slide;
+        private bool _slideInit;
+        private Vector3 _modelRest, _tipRest;
+
+        /// <summary>Slides the staff model (and the tip) back along the staff through his hand.</summary>
+        private void ApplySlide(float target, float rate, float dt)
+        {
+            if (staffModel == null || (restSlide <= 0f && _slide <= 0f)) return;
+            if (!_slideInit)
+            {
+                _slideInit = true;
+                _modelRest = staffModel.localPosition;
+                if (_tip != null) _tipRest = _tip.localPosition;
+            }
+            _slide = Mathf.Lerp(_slide, target, 1f - Mathf.Exp(-rate * dt));
+            if (target <= 0f && _slide < 0.002f) _slide = 0f;
+            Vector3 off = new Vector3(0f, 0f, -_slide);
+            staffModel.localPosition = _modelRest + off;
+            if (_tip != null) _tip.localPosition = _tipRest + off;
         }
 
         /// <summary>The staff tip glows as a spin charges, and pulses gold while a perfect-dodge bonus waits.</summary>

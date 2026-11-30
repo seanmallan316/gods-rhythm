@@ -30,6 +30,42 @@ namespace GodsRhythm.EditorTools
         public static readonly Vector2 EyeL = new Vector2(540f, 133f);
         public const float NoseTipY = 158f, MouthY = 187.5f, ChinY = 228f;
 
+        /// <summary>Playable face: only fair skin and a few scale marks (cheekbones, throat) are taken from the pictures; shadows, halos, painted eyes and brows are dropped.</summary>
+        public bool cleanSkin;
+        /// <summary>The picture's lit skin colour: what rejected face pixels are replaced with.</summary>
+        public Color skinRef = new Color(0.77f, 0.55f, 0.44f, 1f);
+
+        /// <summary>Whether a front-picture pixel inside the face may go into the cleaned head texture.</summary>
+        private bool KeepFacePixel(float xo, float y, float r, float g, float b)
+        {
+            float ax = Mathf.Abs(xo);
+            // outside the face proper (hair, ears, lower neck): keep everything
+            bool inFace = y > 98f && y < 300f && ax < Herm(KY, KW, y) + 4f;
+            if (!inFace) return true;
+            // fair, lit skin
+            if (r > g && g > b && r > 158f && g > r * 0.62f && b > r * 0.42f) return true;
+            return false; // shadows, halos, the picture's own scale clusters, painted eyes and brows
+        }
+
+        // (offset from the centre line, y, radius) of the painted scale marks: cheekbones (mirrored) and throat
+        private static readonly float[] Marks =
+        {
+            40f, 154f, 3.0f,  47f, 158.5f, 3.4f,  54f, 155f, 2.8f,  44f, 164f, 2.6f,  51.5f, 165.5f, 2.3f,  58f, 162f, 2.0f,
+            0f, 246f, 3.2f,   6.5f, 252f, 2.7f,   0f, 258.5f, 2.4f,
+        };
+
+        private static float ScaleMark(float ax, float y)
+        {
+            float m = 0f;
+            for (int i = 0; i < Marks.Length; i += 3)
+            {
+                float dx = ax - Marks[i], dy = y - Marks[i + 1], r = Marks[i + 2];
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                if (d < r) m = Mathf.Max(m, 1f - AsaImg.Smooth(r * 0.45f, r, d));
+            }
+            return m * 0.95f;
+        }
+
         /// <summary>Playable face: the painted lips are painted out to skin (rigged mouth shapes sit there instead).</summary>
         public bool paintOutMouth;
 
@@ -171,6 +207,20 @@ namespace GodsRhythm.EditorTools
                 // The picture has a row of pale scale dots across the forehead; the stylised face keeps marks only on
                 // the cheekbones and throat, so cool / white specks above the brows are dropped (skin fills in).
                 bool foreheadDot = emit && p.y < 124f && p.y > 70f && fr - fb < 40f && fr + fg + fb > 330f;
+                if (emit && cleanSkin && !KeepFacePixel(p.x - CXH, p.y, fr, fg, fb)) { fr = skinRef.r * 255f; fg = skinRef.g * 255f; fb = skinRef.b * 255f; foreheadDot = false; }
+                if (emit && cleanSkin)
+                {
+                    // painted shading the toon light cannot give: a soft blush and gentle nose shadows
+                    float axp = Mathf.Abs(p.x - CXH);
+                    float blush = 0.38f * AsaImg.Gauss(axp - 41f, p.y - 169f, 17f, 11f);
+                    fr = Mathf.Lerp(fr, 238f, blush); fg = Mathf.Lerp(fg, 140f, blush); fb = Mathf.Lerp(fb, 132f, blush);
+                    float noseSh = 0.24f * AsaImg.Gauss(axp, p.y - 165f, 9f, 3.2f)                                        // under the tip
+                                 + 0.12f * AsaImg.Gauss(axp - 10.5f, p.y - 150f, 3.2f, 11f);                              // down each side
+                    fr *= 1f - noseSh * 0.8f; fg *= 1f - noseSh; fb *= 1f - noseSh;
+                    // a few small, soft blue-teal scale marks, painted where the picture has its clusters
+                    float mk = ScaleMark(Mathf.Abs(p.x - CXH), p.y);
+                    if (mk > 0f) { fr = Mathf.Lerp(fr, 84f, mk); fg = Mathf.Lerp(fg, 196f, mk); fb = Mathf.Lerp(fb, 226f, mk); foreheadDot = false; }
+                }
                 if (emit && paintOutMouth)
                 {
                     // lips -> skin: clone the smooth skin just below the mouth over the painted lips, feathered at the edge
@@ -189,8 +239,15 @@ namespace GodsRhythm.EditorTools
                 }
             }
             float sx = Mathf.Abs(n.x), ws = sx * sx * sx * sx * sx;
-            if (n.x > 0f) AsaRig.Acc(ref o, AsaRig.SideL, 535f - zr, yl - 15f, ws);        // his left side: profile facing picture-left
-            else if (n.x < 0f) AsaRig.Acc(ref o, AsaRig.SideR, 470f + zr, yl - 3f, ws);    // his right side: profile facing picture-right
+            AsaRefView sv = n.x > 0f ? AsaRig.SideL : AsaRig.SideR;                         // left side: profile facing picture-left
+            float svx = n.x > 0f ? 535f - zr : 470f + zr, svy = n.x > 0f ? yl - 15f : yl - 3f;
+            if (ws > 0f && sv != null && sv.Sample(svx, svy, out float sr, out float sg, out float sb))
+            {
+                // clean face: in front of the ear only fair skin is taken from the profiles (no marks, no shadows)
+                bool keep = !(emit && cleanSkin) || zr < -30f || yl < 100f || yl > 262f || (sr > sg && sg > sb && sr > 160f && sg > sr * 0.62f && sb > sr * 0.42f);
+                if (!keep) { sr = skinRef.r * 255f; sg = skinRef.g * 255f; sb = skinRef.b * 255f; }
+                o.r += sr * ws; o.g += sg * ws; o.b += sb * ws; o.w += ws;
+            }
             if (n.z < 0f) AsaRig.Acc(ref o, AsaRig.Back, 477f - (p.x - CXH) * 0.963f, 13f + (yl - 10f) * 0.963f, n.z * n.z);
         }
 

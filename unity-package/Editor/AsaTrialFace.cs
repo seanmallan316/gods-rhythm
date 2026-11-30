@@ -16,13 +16,49 @@ namespace GodsRhythm.EditorTools
     internal static class AsaFace
     {
         // Eye opening (picture pixels): slightly larger than the picture's, as in the approved stylised look.
-        public const float EyeHW = 18.5f;         // half-width
-        public const float EyeUp = 7.2f;          // opening above the eye centre
-        public const float EyeDown = 6.3f;        // opening below it (lower lid raised a touch: friendly)
-        public const float IrisR = 7.6f;
-        public const float LidHalfH = 24f;        // the lid is tall and squashes to 35 % as it closes (PlayerVisual)
-        public const float LidDropPx = 33f;       // how far it slides down to close
-        private const float LiftWhite = 0.6f, LiftIris = 1.5f, LiftLid = 2.3f, LiftMask = 3.2f, LiftBrow = 4f, LiftMouth = 1.2f;
+        public const float EyeHW = 23f;         // half-width
+        public const float EyeUp = 9.6f;          // opening above the eye centre
+        public const float EyeDown = 8.2f;        // opening below it (lower lid raised a touch: friendly)
+        public const float IrisR = 9.6f;
+        public const float LidHalfH = 29f;        // the lid is tall and squashes to 35 % as it closes (PlayerVisual)
+        public const float LidDropPx = 39.5f;       // how far it slides down to close
+        private const float LiftWhite = 0.8f, LiftMouth = 1.2f;
+        // set by Prepare: the iris plane clears the white everywhere it can slide; lid, mask and brows stack above it
+        private static float LiftIris = 4.6f, LiftLid = 6.2f, LiftMask = 7.4f, LiftBrow = 8.2f;
+
+        /// <summary>Depth (picture z) of the eye white on the column at picture x: the highest skin inside the opening there.</summary>
+        private static float WhiteZ(AsaHead head, Vector2 c, float wx)
+        {
+            float top = Almond(Mathf.Clamp((wx - c.x) / EyeHW, -1f, 1f), true) + 1f, zmax = float.MinValue;
+            for (int q = -4; q <= 4; q++) zmax = Mathf.Max(zmax, head.FrontPoint(wx, c.y + q / 4f * top, LiftWhite).z);
+            return zmax;
+        }
+
+        /// <summary>Works out the layer heights for this head. Call once before building the face parts.</summary>
+        public static void Prepare(AsaHead head)
+        {
+            float need = 0f;
+            for (int side = 0; side < 2; side++)
+            {
+                Vector2 c = EyeCentre(side);
+                Vector2 huv = head.FrontUV(c.x, c.y);
+                Vector3 n = AsaImg.SurfNormal(head.P, head.Centre, huv.x, huv.y, true);
+                if (n.z < 0.3f) n = new Vector3(0f, 0f, 1f);
+                float zc = head.FrontPoint(c.x, c.y, 0f).z;
+                float reachX = Mathf.Min(EyeHW, IrisR + EyeHW * 0.34f);
+                for (int i = -8; i <= 8; i++)
+                    for (int j = -4; j <= 4; j++)
+                    {
+                        float dx = i / 8f * reachX, dy = j / 4f * IrisR;
+                        float plane = zc - (n.x * dx + n.y * dy) / n.z;
+                        need = Mathf.Max(need, WhiteZ(head, c, c.x + dx) - plane);
+                    }
+            }
+            LiftIris = need + 0.8f;
+            LiftLid = LiftIris + 2f;
+            LiftMask = LiftLid + 4f;
+            LiftBrow = LiftMask + 0.8f;
+        }
 
         public static Vector2 EyeCentre(int side) { return side == 0 ? AsaHead.EyeL : AsaHead.EyeR; } // 0 = his left
 
@@ -55,12 +91,12 @@ namespace GodsRhythm.EditorTools
             {
                 Vector2 c = EyeCentre(side);
                 // outer boundary: a rounded box that covers the resting lids above the eye
-                float left = -EyeHW - 9f, right = EyeHW + 9f, top = -(EyeUp + 2f * LidHalfH + 6f), bottom = EyeDown + 9f;
+                float left = -EyeHW - 6f, right = EyeHW + 6f, top = -(EyeUp + 2f * LidHalfH + 6f), bottom = EyeDown + 9f;
                 int b0 = vs.Count;
                 for (int r = 0; r <= rings; r++)
                 {
                     float t = r / (float)rings;
-                    float lift = Mathf.Lerp(LiftMask, 0.25f, t * t); // sinks back onto the skin at the rim
+                    float lift = Mathf.Lerp(LiftMask, 0.25f, AsaImg.Smooth(0.72f, 1f, t)); // full height over the lids, sinking onto the skin only at the rim
                     for (int k = 0; k <= around; k++)
                     {
                         float ang = k / (float)around * 6.2831853f;
@@ -97,12 +133,22 @@ namespace GodsRhythm.EditorTools
         {
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
             Vector2 c = EyeCentre(side);
+            EyeBasis(head, side, out Vector3 bt1, out Vector3 bt2, out Vector3 bn);
             const int nx = 12, ny = 8;
             for (int j = 0; j <= ny; j++)
                 for (int i = 0; i <= nx; i++)
                 {
                     float ex = i / (float)nx * 2f - 1f, ey = j / (float)ny * 2f - 1f;
-                    vs.Add(Local(head, c.x + ex * (EyeHW + 4f), c.y + ey * (EyeUp + 4f), LiftWhite, pivot));
+                    // a rounded patch (no corners to poke out from under the mask), a little larger than the opening
+                    float hh = (EyeUp + 3f) * Mathf.Sqrt(1f - 0.75f * ex * ex * ex * ex);
+                    // every column sits at the depth of the eye's mid-line: PlayerVisual squashes the white flat to blink, and
+                    // a patch that followed the socket would then leave its raised rim showing through the lid
+                    float wx = c.x + ex * (EyeHW + 2.5f);
+                    Vector3 wp = head.FrontPoint(wx, c.y + ey * hh, 0f);
+                    // (the highest skin inside the opening on that column, so the skin never pokes through the white)
+                    wp.z = WhiteZ(head, c, wx);
+                    Vector3 mv = AsaRig.W(wp) - pivot;                                   // model space, then into the eye frame
+                    vs.Add(new Vector3(Vector3.Dot(mv, bt1), Vector3.Dot(mv, bt2), Vector3.Dot(mv, bn)));
                     ns.Add(new Vector3(-ex * 0.2f, -ey * 0.15f, 1f).normalized);
                     uv.Add(new Vector2(ex * 0.5f + 0.5f, 0.5f - ey * 0.5f));
                 }
@@ -115,34 +161,50 @@ namespace GodsRhythm.EditorTools
             return AsaRig.ListMesh(side == 0 ? "AsaEyeWhiteL" : "AsaEyeWhiteR", vs, ns, uv, tris);
         }
 
-        /// <summary>The iris: a flat disc (one mesh shared by both eyes), pivot at its centre, UV 0..1 across it.</summary>
+        /// <summary>
+        /// The eye's own frame (model space): n = out of the face at the eye centre, t1 = across the eye, t2 = up it.
+        /// The eye white's transform is turned to this frame, so the iris (its child) slides in the plane of the face
+        /// when PlayerVisual moves it for a glance, instead of sinking into the curved white.
+        /// </summary>
+        public static void EyeBasis(AsaHead head, int side, out Vector3 t1, out Vector3 t2, out Vector3 n)
+        {
+            Vector2 ec = EyeCentre(side);
+            Vector2 huv = head.FrontUV(ec.x, ec.y);
+            n = AsaRig.WN(AsaImg.SurfNormal(head.P, head.Centre, huv.x, huv.y, true)).normalized;
+            if (n.z < 0.3f) n = new Vector3(0f, 0f, 1f);
+            t1 = Vector3.Cross(new Vector3(0f, 1f, 0f), n).normalized;
+            t2 = Vector3.Cross(n, t1).normalized;
+        }
+
+        /// <summary>The iris: a flat disc in the eye frame's XY plane, pivot at its centre, UV 0..1 across it.</summary>
         public static Mesh BuildIris()
         {
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
             const int seg = 28;
             float r = IrisR * AsaRig.S;
-            vs.Add(Vector3.zero); ns.Add(Vector3.forward); uv.Add(new Vector2(0.5f, 0.5f));
+            Vector3 fwd = new Vector3(0f, 0f, 1f);
+            vs.Add(new Vector3(0f, 0f, 0f)); ns.Add(fwd); uv.Add(new Vector2(0.5f, 0.5f));
             for (int k = 0; k <= seg; k++)
             {
                 float a = k / (float)seg * 6.2831853f;
-                vs.Add(new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0f)); ns.Add(Vector3.forward);
-                uv.Add(new Vector2(0.5f + 0.5f * Mathf.Cos(a), 0.5f + 0.5f * Mathf.Sin(a)));
+                // +X is his left (the picture's left), so the texture's u runs against it to read the right way round
+                vs.Add(new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0f)); ns.Add(fwd);
+                uv.Add(new Vector2(0.5f - 0.5f * Mathf.Cos(a), 0.5f + 0.5f * Mathf.Sin(a)));
             }
             for (int k = 0; k < seg; k++)
             {
-                // facing +Z: counter-clockwise seen from +Z means cross(b - a, c - a) points to +Z
                 tris.Add(0); tris.Add(1 + k); tris.Add(2 + k);
-                Vector3 n = Vector3.Cross(vs[1 + k] - vs[0], vs[2 + k] - vs[0]);
-                if (n.z < 0f) { int last = tris.Count - 1; int tmp = tris[last]; tris[last] = tris[last - 1]; tris[last - 1] = tmp; }
+                Vector3 nn = Vector3.Cross(vs[1 + k] - vs[0], vs[2 + k] - vs[0]);
+                if (nn.z < 0f) { int last = tris.Count - 1; int tmp = tris[last]; tris[last] = tris[last - 1]; tris[last - 1] = tmp; }
             }
             return AsaRig.ListMesh("AsaIris", vs, ns, uv, tris);
         }
-
         /// <summary>How far in front of the white's pivot the iris sits (model metres).</summary>
         public static float IrisForward(AsaHead head, int side)
         {
             Vector2 c = EyeCentre(side);
-            return (head.FrontPoint(c.x, c.y, LiftIris).z - head.FrontPoint(c.x, c.y, 0f).z) * AsaRig.S;
+            EyeBasis(head, side, out Vector3 t1, out Vector3 t2, out Vector3 n);
+            return LiftIris * AsaRig.S * n.z; // LiftIris is measured along picture z; the iris moves along the eye normal
         }
 
         /// <summary>Painted iris: soft blue gradient (lighter below), soft darker rim, soft-edged pupil, two catchlights.</summary>
@@ -157,11 +219,11 @@ namespace GodsRhythm.EditorTools
                     float k = Mathf.Lerp(0.7f, 1.25f, AsaImg.Smooth(-IrisR, IrisR, py));
                     Vector3 ic = new Vector3(iris.r, iris.g, iris.b) * k;
                     ic = Vector3.Lerp(ic, ic * 0.5f, AsaImg.Smooth(IrisR - 2.2f, IrisR, ir));
-                    ic = Vector3.Lerp(new Vector3(0.06f, 0.06f, 0.1f), ic, AsaImg.Smooth(2.3f, 3.1f, ir));
-                    float c1 = Mathf.Sqrt((px + 2.2f) * (px + 2.2f) + (py + 2.5f) * (py + 2.5f));
-                    float c2 = Mathf.Sqrt((px - 2.3f) * (px - 2.3f) + (py - 2.2f) * (py - 2.2f));
-                    ic = Vector3.Lerp(ic, new Vector3(1f, 1f, 1f), 1f - AsaImg.Smooth(1.2f, 1.7f, c1));
-                    ic = Vector3.Lerp(ic, new Vector3(0.9f, 0.96f, 1f), (1f - AsaImg.Smooth(0.6f, 1f, c2)) * 0.8f);
+                    ic = Vector3.Lerp(new Vector3(0.06f, 0.06f, 0.1f), ic, AsaImg.Smooth(2.9f, 3.9f, ir));
+                    float c1 = Mathf.Sqrt((px + 2.8f) * (px + 2.8f) + (py + 3.1f) * (py + 3.1f));
+                    float c2 = Mathf.Sqrt((px - 2.9f) * (px - 2.9f) + (py - 2.8f) * (py - 2.8f));
+                    ic = Vector3.Lerp(ic, new Vector3(1f, 1f, 1f), 1f - AsaImg.Smooth(1.6f, 2.2f, c1));
+                    ic = Vector3.Lerp(ic, new Vector3(0.9f, 0.96f, 1f), (1f - AsaImg.Smooth(0.8f, 1.3f, c2)) * 0.8f);
                     o[y * size + x] = new Color32((byte)Mathf.Clamp(ic.x * 255f, 0f, 255f), (byte)Mathf.Clamp(ic.y * 255f, 0f, 255f), (byte)Mathf.Clamp(ic.z * 255f, 0f, 255f), 255);
                 }
             return o;
@@ -188,7 +250,9 @@ namespace GodsRhythm.EditorTools
                     float x = c.x + ex * (EyeHW + 3f);
                     // depth of the socket where this lid point lands when shut
                     Vector3 shut = head.FrontPoint(x, closedY + ey * closedHalf, LiftLid);
-                    Vector3 rest = new Vector3(x, restY + ey * LidHalfH, shut.z);
+                    // ...but never proud of the mask where it waits at rest (near the nose the brow is shallower than the eye)
+                    float underMask = head.FrontPoint(x, restY + ey * LidHalfH, LiftMask - 1f).z;
+                    Vector3 rest = new Vector3(x, restY + ey * LidHalfH, Mathf.Max(Mathf.Min(shut.z, underMask), shut.z - (LiftLid - LiftIris - 0.4f)));
                     vs.Add(AsaRig.W(rest) - pivot);
                     ns.Add(new Vector3(-ex * 0.2f, 0.25f, 1f).normalized);
                     uv.Add(new Vector2(ex * 0.5f + 0.5f, 0.5f - ey * 0.5f));

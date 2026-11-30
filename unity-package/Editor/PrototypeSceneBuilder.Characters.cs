@@ -818,6 +818,7 @@ namespace GodsRhythm.EditorTools
             var sword = go.AddComponent<SwordController>();
             sword.swordVisual = pivot;
             sword.trail = trail;
+            if (stylised) AsaRealisticTrial.ConfigureSword(sword);
             var helix = go.AddComponent<HelixController>();
             helix.visual = hv;
             return go;

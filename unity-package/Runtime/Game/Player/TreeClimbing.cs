@@ -72,6 +72,8 @@ namespace GodsRhythm.Game
         private FoliageInteraction _hintTree;
         private bool _climbHintShown, _perchHintShown;
         private bool _subscribed;
+        private Vector3 _lastPos;                // where Tick left him last frame (to notice being moved)
+        private bool _hasLast;
 
         private void Awake()
         {
@@ -239,6 +241,15 @@ namespace GodsRhythm.Game
                 Vector3 expect = _phase == Phase.Perch ? tree.PerchPosition : ClimbPosition();
                 if ((transform.position - expect).sqrMagnitude > 2.5f * 2.5f) { Abort(); return; }
             }
+            // Something moved Asa since the last frame here (a teleport, respawn or cutscene), in any phase,
+            // including the short mount / pull-up / climb-down moves that would otherwise drag him back.
+            if (_hasLast && (transform.position - _lastPos).sqrMagnitude > 2.5f * 2.5f) { Abort(); return; }
+            // Letting go or leaping off also works during the first moments of a grab.
+            if (_phase == Phase.Mount)
+            {
+                if (raw.JumpPressed) { LeapOffTrunk(); return; }
+                if (raw.RollPressed) { Release(_out * 0.8f, 0f); return; }
+            }
 
             switch (_phase)
             {
@@ -256,6 +267,8 @@ namespace GodsRhythm.Game
             }
             if (_phase == Phase.None) return; // let go this frame: PlayerController's normal path takes over
             UpdatePose(dt);
+            _lastPos = transform.position;
+            _hasLast = true;
         }
 
         private void UpdateClimb(InputFrame raw, float dt)
@@ -470,7 +483,11 @@ namespace GodsRhythm.Game
         {
             End();
             _cooldown = 0.5f;
-            if (_pc != null && !_pc.IsOnBoat) _pc.Controller.enabled = true;
+            if (_pc == null || _pc.IsOnBoat) return;
+            _pc.Controller.enabled = true;
+            // If the motor is still in the hold (he was moved, the tree vanished), hand it back falling: otherwise
+            // he would hang in the air "climbing" nothing, unable to act.
+            if (_pc.Motor != null && _pc.Motor.State == MoveState.Climbing) _pc.Motor.ReleaseHold(new Float2(0f, 0f), 0f);
         }
 
         private void End()
@@ -478,6 +495,7 @@ namespace GodsRhythm.Game
             _phase = Phase.None;
             _tree = null;
             _pending = null;
+            _hasLast = false;
         }
 
         // =====================================================================

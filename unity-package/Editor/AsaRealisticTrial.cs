@@ -154,7 +154,7 @@ namespace GodsRhythm.EditorTools
             int big = w >= 2048 ? 1 : 0;
             if (kind == Face) AsaImg.Painterly(atlas.albedo, w, h, 1 + big, 3, 30f, 8f, 0f, 0.95f, 1.1f, true);
             else if (kind == ArmSkin) AsaImg.Painterly(atlas.albedo, w, h, 2 + big, 3, 26f, 8f, 0f, 1f, 1.15f, true);
-            else if (kind == HairPaint) AsaImg.Painterly(atlas.albedo, w, h, 3, 3, 30f, 8f, 0f, 0.9f, 1f, true);
+            else if (kind == HairPaint) AsaImg.Painterly(atlas.albedo, w, h, 3, 3, 30f, 8f, 0f, 1f, 1f, true);
             else if (kind == SoftCloth) AsaImg.Painterly(atlas.albedo, w, h, 3, 4, 36f, 8f, 0f, 1.08f, 1.25f, true); // the cowl: big soft folds, no patches
             else AsaImg.Painterly(atlas.albedo, w, h, 2 + big, 2, 22f, 8f, 0.1f, 1.08f, 1.25f, true);
             var t = new PartTex();
@@ -240,6 +240,7 @@ namespace GodsRhythm.EditorTools
         private sealed class Model
         {
             public AsaHead head;
+            public Vector3 pvCapeB; public Mesh capeB;
             public Vector3 pvHead, pvTorso, pvCowl, pvCape, pvArmL, pvArmR, pvLegL, pvLegR, pvStaff;
             public Mesh torso, cowl, cape, armL, armR, legL, legR, headMesh, capMesh, locks, brows, eyes, staff;
             public Material matHead, matTorso, matCowl, matCape, matArmL, matArmR, matLegL, matLegR, matCap, matLocks, matBrow, matEyes;
@@ -287,7 +288,7 @@ namespace GodsRhythm.EditorTools
             var armL = AsaBody.ArmL();
             var armR = AsaBody.ArmR();
             var cape = new AsaCape();
-            var head = new AsaHead { paintOutMouth = player };
+            var head = new AsaHead { paintOutMouth = player, cleanSkin = player };
             var cap = new AsaHairCap();
             mdl.head = head;
             mdl.snapped = legL.front.SnapToMask(front, 1000f, 1508f, 12) + legR.front.SnapToMask(front, 1000f, 1508f, 12);
@@ -317,7 +318,10 @@ namespace GodsRhythm.EditorTools
             {
                 mdl.torso = AsaRig.SurfaceMesh("AsaTorso", torso.P, torso.Centre, 88, 100, true, mdl.pvTorso);
                 mdl.cowl = AsaRig.SurfaceMesh("AsaCowl", cowl.P, cowl.Centre, 80, 32, true, mdl.pvCowl);
-                mdl.cape = AsaRig.SurfaceMesh("AsaCape", cape.P, cape.Centre, 96, 56, true, mdl.pvCape);
+                // the cape in two hinged pieces (upper from the shoulders, lower from its middle), overlapping a little
+                mdl.pvCapeB = Wp(430f, 690f, -150f);
+                mdl.cape = AsaRig.SurfaceMesh("AsaCape", cape.P, cape.Centre, 96, 30, true, mdl.pvCape, 0f, 0.5f);
+                mdl.capeB = AsaRig.SurfaceMesh("AsaCapeLower", cape.P, cape.Centre, 96, 32, true, mdl.pvCapeB, 0.44f, 1f);
                 mdl.armL = AsaRig.SurfaceMesh("AsaArmL", armL.P, armL.Centre, 40, 72, true, mdl.pvArmL);
                 mdl.armR = AsaRig.SurfaceMesh("AsaArmR", armRP, armRC, 40, 72, true, mdl.pvArmR);
                 mdl.legL = AsaRig.SurfaceMesh("AsaLegL", legL.P, legL.Centre, 48, 96, true, mdl.pvLegL);
@@ -354,8 +358,9 @@ namespace GodsRhythm.EditorTools
                 Mathf.Clamp01(Mathf.Lerp(skinPic.g * 1.15f, 0.80f, 0.6f)),
                 Mathf.Clamp01(Mathf.Lerp(skinPic.b * 1.15f, 0.70f, 0.6f)), 1f);
             mdl.skin = skin;
+            head.skinRef = skinPic;
             // Hair palette: a deep auburn / chestnut (the brighter round-4 palette went orange under the game's grade).
-            Color hairMid = new Color(0.41f, 0.25f, 0.16f, 1f), hairLight = new Color(0.59f, 0.41f, 0.27f, 1f), hairShadow = new Color(0.25f, 0.14f, 0.10f, 1f);
+            Color hairMid = new Color(0.50f, 0.27f, 0.15f, 1f), hairLight = new Color(0.70f, 0.45f, 0.26f, 1f), hairShadow = new Color(0.29f, 0.15f, 0.09f, 1f);
             Step("project and repaint: head", 0.24f);
             var tHead = BakePart("AsaHead", 2048, 2048, head.P, head.Centre, head.Shade, Face, skin, hairMid, true, true);
             Step("project and repaint: torso", 0.34f);
@@ -443,7 +448,7 @@ namespace GodsRhythm.EditorTools
             }
 
             Step("save the meshes", 0.93f);
-            foreach (var m in new[] { mdl.torso, mdl.cowl, mdl.cape, mdl.armL, mdl.armR, mdl.legL, mdl.legR, mdl.headMesh, mdl.capMesh, mdl.locks, mdl.brows, mdl.eyes, mdl.staff })
+            foreach (var m in new[] { mdl.torso, mdl.cowl, mdl.cape, mdl.armL, mdl.armR, mdl.legL, mdl.legR, mdl.headMesh, mdl.capMesh, mdl.locks, mdl.brows, mdl.eyes, mdl.staff, mdl.capeB })
                 if (m != null) Save(m);
             return mdl;
         }
@@ -514,7 +519,8 @@ namespace GodsRhythm.EditorTools
         // ------------------------------------------------------------------ the playable body (called by the scene builder)
 
         // Where along the staff (picture row) the sword pivot's origin sits: a hand's width above its foot.
-        private const float PlayerStaffPivotY = 1348f;
+        private const float PlayerStaffPivotY = 1064f;   // fighting grip: the crystal is 0.92 m beyond it once the staff is scaled up to be taller than him
+        private const float PlayerStaffRestSlide = 0.32f; // idle: the staff slides down through his hand so its foot is by the ground
         private const float PlayerStaffTipZ = 0.92f; // StaffTip (trail, glow, combat reach) sits here on the sword pivot
         private static Model _player;
 
@@ -557,7 +563,8 @@ namespace GodsRhythm.EditorTools
                 Step("assemble the playable rig", 0.96f);
                 Part("Torso", body, mdl.pvTorso, mdl.torso, mdl.matTorso);
                 Part("Cowl", body, mdl.pvCowl, mdl.cowl, mdl.matCowl);
-                Part("ScarfTail", body, mdl.pvCape, mdl.cape, mdl.matCape);
+                var capeTop = Part("ScarfTail", body, mdl.pvCape, mdl.cape, mdl.matCape);
+                Part("ScarfTailB", capeTop.transform, mdl.pvCapeB - mdl.pvCape, mdl.capeB, mdl.matCape);
                 Part("ArmL", body, mdl.pvArmL, mdl.armL, mdl.matArmL);
                 Part("ArmR", body, mdl.pvArmR, mdl.armR, mdl.matArmR);
                 Part("LegL", body, mdl.pvLegL, mdl.legL, mdl.matLegL);
@@ -566,14 +573,17 @@ namespace GodsRhythm.EditorTools
                 var goHead = Part("Head", body, mdl.pvHead, mdl.headMesh, mdl.matHead);
                 goHead.transform.localScale = Vector3.one * HeadScale;
                 var ht = goHead.transform;
+                AsaFace.Prepare(head);
+                var irisMesh = Save(AsaFace.BuildIris());
                 NoShadow(Part("FaceMask", ht, Vector3.zero, Save(AsaFace.BuildMask(head, mdl.pvHead)), mdl.matFace));
                 string[] sideName = { "L", "R" }; // index 0 = his left (PlayerVisual's order)
-                var irisMesh = Save(AsaFace.BuildIris());
                 for (int side = 0; side < 2; side++)
                 {
                     Vector2 ec = AsaFace.EyeCentre(side);
                     Vector3 whitePivot = AsaFace.Point(head, ec.x, ec.y, 0f);
                     var white = NoShadow(Part("EyeWhite" + sideName[side], ht, whitePivot - mdl.pvHead, Save(AsaFace.BuildWhite(head, side, whitePivot)), mdl.matWhite));
+                    AsaFace.EyeBasis(head, side, out Vector3 et1, out Vector3 et2, out Vector3 en);
+                    white.transform.localRotation = Quaternion.LookRotation(en, et2); // the eye frame: the iris slides in the plane of the face
                     NoShadow(Part("Eye" + sideName[side], white.transform, new Vector3(0f, 0f, AsaFace.IrisForward(head, side)), irisMesh, mdl.matIris));
                     Vector3 lidPivot = AsaFace.LidPivot(head, side);
                     NoShadow(Part("Lid" + sideName[side], ht, lidPivot - mdl.pvHead, Save(AsaFace.BuildLid(head, side, lidPivot)), mdl.matLid, mdl.matLash));
@@ -607,11 +617,15 @@ namespace GodsRhythm.EditorTools
                 // head parts = Head and Hair only: the line sits between the neck and the highest other part (shoulders / cape hinge)
                 visual.headPartMinY = (mdl.pvHead.y + Mathf.Max(mdl.pvArmL.y, mdl.pvCape.y)) * 0.5f;
                 visual.swimPivot = new Vector3(0f, 0.48f * (PlayerHeight + 0.03f), 0f);
-                visual.scarfSwing = 0.3f; // a heavy cape, not a ribbon
+                visual.scarfSwing = 0.32f; // a heavy cape, not a ribbon (the lower half adds its own bend on top)
                 EditorUtility.SetDirty(visual);
 
                 // the staff hand: the hanging right hand (the left hand's place mirrored)
-                handPivot = AsaRig.W(Mirror(new Vector3(701f, 812f, 30f)));
+                Vector3 handRest = AsaRig.W(Mirror(new Vector3(701f, 812f, 30f)));
+                visual.staffHandRest = handRest; // the right arm keeps this hand on the staff grip
+                // He holds it like a walking staff: forearm forward and a little out, the hand raised from his side.
+                Vector3 reach = new Vector3(0.07f, -0.25f, 0.26f).normalized * (handRest - mdl.pvArmR).magnitude;
+                handPivot = mdl.pvArmR + reach;
 
                 AssetDatabase.SaveAssets();
                 _player = mdl;
@@ -642,6 +656,19 @@ namespace GodsRhythm.EditorTools
         /// Puts the stylised staff on the sword pivot in the game's convention: grip at the pivot origin, shaft along
         /// +Z, crystal centre at z = 0.92 where StaffTip sits. Call after <see cref="BuildPlayerBody"/> succeeded.
         /// </summary>
+        /// <summary>Fits the sling and the walking-staff grip to this body (call once the SwordController exists).</summary>
+        public static void ConfigureSword(SwordController sword)
+        {
+            if (sword == null || _player == null) return;
+            // slung diagonally across the upper back, outside the cape
+            sword.slingCentre = new Vector3(0f, _player.pvTorso.y + 0.06f, -0.185f);
+            sword.slingAxis = new Vector3(0.44f, 0.88f, -0.10f).normalized;
+            sword.slingCentreAlong = 0.42f;
+            sword.restSlide = PlayerStaffRestSlide;
+            sword.staffModel = sword.swordVisual != null ? sword.swordVisual.Find("StaffModel") : null;
+            EditorUtility.SetDirty(sword);
+        }
+
         public static bool BuildPlayerStaff(Transform swordPivot)
         {
             var mdl = _player;
