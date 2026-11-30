@@ -686,7 +686,8 @@ namespace GodsRhythm.EditorTools
             var em = ps.emission; em.rateOverTime = 2.2f;
             var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 8f; shape.radius = 0.08f;
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = new ParticleSystem.MinMaxCurve(0.35f, 0.6f); vel.y = new ParticleSystem.MinMaxCurve(0.1f); vel.z = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
+            // All three axes in the same mode (two constants): mixing modes disables the module and logs a warning every frame.
+            vel.x = new ParticleSystem.MinMaxCurve(0.35f, 0.6f); vel.y = new ParticleSystem.MinMaxCurve(0.1f, 0.1f); vel.z = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
             var sol = ps.sizeOverLifetime; sol.enabled = true;
             sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.35f, 1f), new Keyframe(0.8f, 1.15f), new Keyframe(1f, 0f)));
             var noise = ps.noise; noise.enabled = true; noise.strength = 0.25f; noise.frequency = 0.5f;
@@ -1340,7 +1341,7 @@ namespace GodsRhythm.EditorTools
             var pe = petals.emission; pe.rateOverTime = 4f;
             var ps = petals.shape; ps.shapeType = ParticleSystemShapeType.Sphere; ps.radius = 3.6f;
             var pv = petals.velocityOverLifetime; pv.enabled = true; pv.space = ParticleSystemSimulationSpace.World;
-            pv.x = new ParticleSystem.MinMaxCurve(0.45f, 0.8f); pv.y = new ParticleSystem.MinMaxCurve(0f); pv.z = new ParticleSystem.MinMaxCurve(-0.1f, 0.25f);
+            pv.x = new ParticleSystem.MinMaxCurve(0.45f, 0.8f); pv.y = new ParticleSystem.MinMaxCurve(0f, 0f); pv.z = new ParticleSystem.MinMaxCurve(-0.1f, 0.25f); // same mode on every axis
             var prot = petals.rotationOverLifetime; prot.enabled = true; prot.separateAxes = true;
             prot.x = new ParticleSystem.MinMaxCurve(-2f, 2f); prot.y = new ParticleSystem.MinMaxCurve(-1.5f, 1.5f); prot.z = new ParticleSystem.MinMaxCurve(-2f, 2f);
             var pn = petals.noise; pn.enabled = true; pn.strength = 0.4f; pn.frequency = 0.4f;
