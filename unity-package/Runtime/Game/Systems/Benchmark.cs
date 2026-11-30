@@ -50,13 +50,45 @@ namespace GodsRhythm.Game
             if (si >= 0 && si + 1 < args.Length && float.TryParse(args[si + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sc)) GameSettings.RenderScale = sc;
             int ai = Array.IndexOf(args, "-graa");
             if (ai >= 0 && ai + 1 < args.Length && int.TryParse(args[ai + 1], out int aa)) GameSettings.AntiAliasing = aa;
+            // -greffects 0|1|2: effects Low/Medium/High (default: the automatic choice).
+            int ei = Array.IndexOf(args, "-greffects");
+            if (ei >= 0 && ei + 1 < args.Length && int.TryParse(args[ei + 1], out int ef)) GameSettings.Effects = ef;
             GameSettings.Apply();
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             if (SaveSystem.Instance != null) SaveSystem.Instance.SuppressSaves();
             Line("[GR Bench] " + SystemInfo.graphicsDeviceName + ", " + SystemInfo.processorType + ", " + Screen.width + "x" + Screen.height +
                  ", quality " + QualitySettings.names[QualitySettings.GetQualityLevel()] + ", render scale " + GameSettings.EffectiveRenderScale.ToString("0.00") +
-                 ", AA " + (GameSettings.EffectiveAntiAliasing ? "on" : "off") + (GameSettings.LowPowerGpu ? " (low-power GPU detected)" : ""));
+                 ", AA " + (GameSettings.EffectiveAntiAliasing ? "on" : "off") + ", effects " + GameSettings.EffectsName + (GameSettings.LowPowerGpu ? " (low-power GPU detected)" : ""));
+
+            // Cost probes: -grnopost (camera post-processing off), -grnoshadows (main light shadows off),
+            // -grnograss (grass renderers off). One at a time shows what each costs.
+            string probes = "";
+            if (Array.IndexOf(args, "-grnopost") >= 0)
+            {
+                probes += " nopost";
+#if GR_URP
+                foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                {
+                    var data = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                    if (data != null) data.renderPostProcessing = false;
+                }
+#endif
+            }
+            if (Array.IndexOf(args, "-grnoshadows") >= 0)
+            {
+                probes += " noshadows";
+                foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.shadows = LightShadows.None;
+            }
+            if (Array.IndexOf(args, "-grnograss") >= 0)
+            {
+                probes += " nograss";
+                int n = 0;
+                foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                    if (r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name.Contains("Grass")) { r.enabled = false; n++; }
+                probes += "(" + n + ")";
+            }
+            if (probes.Length > 0) Line("[GR Bench] probes:" + probes);
 
             yield return new WaitForSecondsRealtime(SettleSeconds);
             yield return Measure("title flyover");
@@ -70,6 +102,14 @@ namespace GodsRhythm.Game
                 Teleport(s.Pos);
                 yield return new WaitForSecondsRealtime(SettleSeconds);
                 yield return Measure(s.Name);
+                // -grshots TAG: a screenshot per spot (persistentDataPath/bench_TAG_spot.png) to compare settings by eye.
+                int shi = Array.IndexOf(args, "-grshots");
+                if (shi >= 0 && shi + 1 < args.Length)
+                {
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "bench_" + args[shi + 1] + "_" + s.Name + ".png"));
+                    yield return null;
+                    yield return null;
+                }
             }
 
             try { System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath, "grbench.txt"), _report.ToString()); }

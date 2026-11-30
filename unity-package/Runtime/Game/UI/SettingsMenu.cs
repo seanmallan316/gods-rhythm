@@ -47,8 +47,8 @@ namespace GodsRhythm.Game
             }
 
             float w = Mathf.Min(760f * s, Screen.width - 40f * s);
-            float rowH = 56f * s, gap = 8f * s;
-            int rows = 14;
+            float rowH = 52f * s, gap = 6f * s;
+            int rows = 15;
             float h = 120f * s + rows * (rowH + gap) + 20f * s;
             var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Mathf.Max(10f * s, Screen.height * 0.5f - h * 0.5f), w, h);
             MenuWidgets.Panel(panel, s);
@@ -88,6 +88,12 @@ namespace GodsRhythm.Game
             {
                 ri = ((ri + step) % ScaleSteps.Length + ScaleSteps.Length) % ScaleSteps.Length;
                 GameSettings.RenderScale = ScaleSteps[ri];
+                changed = true;
+            }
+            step = MenuWidgets.Cycle(new Rect(x, y, rw, rowH), "Effects (shadows, ambient occlusion)", GameSettings.EffectsName, s); y += rowH + gap;
+            if (step != 0)
+            {
+                GameSettings.Effects = ((GameSettings.Effects + 1 + step) % 4 + 4) % 4 - 1;
                 changed = true;
             }
             string aName = GameSettings.AntiAliasing < 0 ? "Auto (" + (GameSettings.EffectiveAntiAliasing ? "on" : "off") + ")" : GameSettings.AntiAliasing == 1 ? "On" : "Off";

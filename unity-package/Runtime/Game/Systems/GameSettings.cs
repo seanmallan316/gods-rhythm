@@ -51,6 +51,14 @@ namespace GodsRhythm.Game
                        n.Contains("radeon(tm) graphics") || n.Contains("adreno") || n.Contains("mali") || SystemInfo.graphicsMemorySize > 0 && SystemInfo.graphicsMemorySize < 1500;
             }
         }
+        /// <summary>Effects quality: -1 = automatic (Medium on integrated graphics, High otherwise), 0 = Low (one 1024 px
+        /// shadow cascade to 45 m, no ambient occlusion), 1 = Medium (those shadows, half-resolution ambient occlusion),
+        /// 2 = High (the render pipeline's own settings).</summary>
+        public static int Effects = -1;
+        public static int EffectiveEffects => Effects >= 0 ? Effects : LowPowerGpu ? 1 : 2;
+        public static bool EffectsLow => EffectiveEffects < 2;
+        private static readonly string[] EffectsNames = { "Low", "Medium", "High" };
+        public static string EffectsName => Effects < 0 ? "Auto (" + EffectsNames[EffectiveEffects].ToLowerInvariant() + ")" : EffectsNames[Effects];
         public static float EffectiveRenderScale => RenderScale > 0f ? RenderScale : LowPowerGpu ? 0.75f : 1f;
         public static bool EffectiveAntiAliasing => AntiAliasing >= 0 ? AntiAliasing == 1 : !LowPowerGpu;
 
@@ -132,6 +140,7 @@ namespace GodsRhythm.Game
             ShowFps = PlayerPrefs.GetInt(Prefix + "ShowFps", 0) != 0;
             RenderScale = PlayerPrefs.GetFloat(Prefix + "RenderScale", -1f);
             AntiAliasing = PlayerPrefs.GetInt(Prefix + "AA", -1);
+            Effects = PlayerPrefs.GetInt(Prefix + "Effects", -1);
             TextScale = PlayerPrefs.GetFloat(Prefix + "TextScale", 1f);
             Captions = PlayerPrefs.GetInt(Prefix + "Captions", 1) != 0;
             ColorblindHelix = PlayerPrefs.GetInt(Prefix + "CvdHelix", 0) != 0;
@@ -155,6 +164,7 @@ namespace GodsRhythm.Game
             PlayerPrefs.SetInt(Prefix + "ShowFps", ShowFps ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "RenderScale", RenderScale);
             PlayerPrefs.SetInt(Prefix + "AA", AntiAliasing);
+            PlayerPrefs.SetInt(Prefix + "Effects", Effects);
             PlayerPrefs.SetFloat(Prefix + "TextScale", TextScale);
             PlayerPrefs.SetInt(Prefix + "Captions", Captions ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "CvdHelix", ColorblindHelix ? 1 : 0);
@@ -169,7 +179,7 @@ namespace GodsRhythm.Game
             MasterVolume = 1f; MusicVolume = 0.8f; SfxVolume = 1f;
             LookSensitivity = 1f; InvertY = false; PadLayout = 0;
             QualityLevel = -1; VSync = true; ShowFps = false;
-            RenderScale = -1f; AntiAliasing = -1;
+            RenderScale = -1f; AntiAliasing = -1; Effects = -1;
         }
 
         /// <summary>Accessibility options back to the defaults (not saved until <see cref="Save"/>).</summary>
@@ -190,6 +200,7 @@ namespace GodsRhythm.Game
             PadLayout = Mathf.Clamp(PadLayout, 0, 3);
             if (RenderScale > 0f) RenderScale = Mathf.Clamp(RenderScale, MinRenderScale, 1f);
             AntiAliasing = Mathf.Clamp(AntiAliasing, -1, 1);
+            Effects = Mathf.Clamp(Effects, -1, 2);
             int n = QualitySettings.names != null ? QualitySettings.names.Length : 0;
             if (QualityLevel >= n) QualityLevel = n - 1;
             if (QualityLevel < -1) QualityLevel = -1;
@@ -249,21 +260,75 @@ namespace GodsRhythm.Game
         }
 
 #if GR_URP
-        private static readonly Dictionary<UniversalRenderPipelineAsset, (float scale, int msaa)> OriginalRes = new Dictionary<UniversalRenderPipelineAsset, (float, int)>();
+        private struct UrpOriginal { public float Scale, ShadowDist; public int Msaa, Cascades, ShadowRes; }
+        private static readonly Dictionary<UniversalRenderPipelineAsset, UrpOriginal> OriginalRes = new Dictionary<UniversalRenderPipelineAsset, UrpOriginal>();
+        private static readonly Dictionary<ScriptableRendererFeature, bool> OriginalFeatures = new Dictionary<ScriptableRendererFeature, bool>();
 #endif
 
-        /// <summary>Render scale and MSAA live on the URP asset; the editor restores them on quit.</summary>
+        /// <summary>Render scale, MSAA, shadows and SSAO live on the URP assets; the editor restores them on quit.</summary>
         private static void ApplyResolution()
         {
 #if GR_URP
             var urp = QualitySettings.renderPipeline as UniversalRenderPipelineAsset;
             if (urp == null) urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp == null) return;
-            if (!OriginalRes.ContainsKey(urp)) OriginalRes[urp] = (urp.renderScale, urp.msaaSampleCount);
+            if (!OriginalRes.ContainsKey(urp))
+                OriginalRes[urp] = new UrpOriginal { Scale = urp.renderScale, Msaa = urp.msaaSampleCount, ShadowDist = urp.shadowDistance, Cascades = urp.shadowCascadeCount, ShadowRes = urp.mainLightShadowmapResolution };
+            var o = OriginalRes[urp];
             urp.renderScale = EffectiveRenderScale;
-            urp.msaaSampleCount = EffectiveAntiAliasing ? Mathf.Max(2, OriginalRes[urp].msaa) : 1;
+            urp.msaaSampleCount = EffectiveAntiAliasing ? Mathf.Max(2, o.Msaa) : 1;
+
+            bool low = EffectsLow;
+            urp.shadowCascadeCount = low ? 1 : o.Cascades;
+            urp.mainLightShadowmapResolution = low ? Mathf.Min(1024, o.ShadowRes) : o.ShadowRes;
+            if (low) urp.shadowDistance = Mathf.Min(45f, urp.shadowDistance);
+            else if (QualityLevel < 0) urp.shadowDistance = o.ShadowDist;
+
+            // Screen-space ambient occlusion is a renderer feature: off on Low, cheap (half resolution, fewer samples,
+            // lighter blur) on Medium, as authored on High.
+            int fx = EffectiveEffects;
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            var list = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", flags)?.GetValue(urp) as ScriptableRendererData[];
+            if (list != null)
+                foreach (var data in list)
+                {
+                    if (data == null) continue;
+                    foreach (var f in data.rendererFeatures)
+                    {
+                        if (f == null || f.GetType().Name != "ScreenSpaceAmbientOcclusion") continue;
+                        if (!OriginalFeatures.ContainsKey(f)) OriginalFeatures[f] = f.isActive;
+                        f.SetActive(fx == 0 ? false : OriginalFeatures[f]);
+                        SetAoCheap(f, fx == 1, flags);
+                    }
+                }
 #endif
         }
+
+#if GR_URP
+        // The SSAO settings object is internal: reach its Downsample / Samples / BlurQuality fields by name, keeping the originals.
+        private static readonly Dictionary<object, (object down, object samples, object blur)> OriginalAo = new Dictionary<object, (object, object, object)>();
+
+        private static void SetAoCheap(ScriptableRendererFeature f, bool cheap, System.Reflection.BindingFlags flags)
+        {
+            try
+            {
+                var settings = f.GetType().GetField("m_Settings", flags)?.GetValue(f);
+                if (settings == null) return;
+                var t = settings.GetType();
+                var down = t.GetField("Downsample", flags);
+                var samples = t.GetField("Samples", flags);
+                var blur = t.GetField("BlurQuality", flags);
+                if (!OriginalAo.ContainsKey(f)) OriginalAo[f] = (down?.GetValue(settings), samples?.GetValue(settings), blur?.GetValue(settings));
+                var o = OriginalAo[f];
+                if (down != null) down.SetValue(settings, cheap ? (object)true : o.down);
+                // Enum order in URP: Samples High, Medium, Low. Medium samples at half resolution, with the authored
+                // blur kept: the low sample count speckled the grass and signposts.
+                if (samples != null && samples.FieldType.IsEnum) samples.SetValue(settings, cheap ? System.Enum.ToObject(samples.FieldType, 1) : o.samples);
+                if (blur != null) blur.SetValue(settings, o.blur);
+            }
+            catch (Exception e) { Debug.LogWarning("[God's Rhythm] Could not adjust ambient occlusion quality: " + e.Message); }
+        }
+#endif
 
         private static void ApplyShadowDistance()
         {
@@ -288,8 +353,17 @@ namespace GodsRhythm.Game
                 if (kv.Key != null) kv.Key.shadowDistance = kv.Value;
             OriginalShadow.Clear();
             foreach (var kv in OriginalRes)
-                if (kv.Key != null) { kv.Key.renderScale = kv.Value.scale; kv.Key.msaaSampleCount = kv.Value.msaa; }
+                if (kv.Key != null)
+                {
+                    kv.Key.renderScale = kv.Value.Scale; kv.Key.msaaSampleCount = kv.Value.Msaa;
+                    kv.Key.shadowCascadeCount = kv.Value.Cascades; kv.Key.mainLightShadowmapResolution = kv.Value.ShadowRes;
+                    kv.Key.shadowDistance = kv.Value.ShadowDist;
+                }
             OriginalRes.Clear();
+            foreach (var kv in OriginalFeatures)
+                if (kv.Key != null) { kv.Key.SetActive(kv.Value); SetAoCheap(kv.Key, false, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public); }
+            OriginalFeatures.Clear();
+            OriginalAo.Clear();
 #endif
             _audioCaptured = null;
         }
