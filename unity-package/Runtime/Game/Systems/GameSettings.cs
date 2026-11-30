@@ -287,6 +287,9 @@ namespace GodsRhythm.Game
             // Screen-space ambient occlusion is a renderer feature: off on Low, cheap (half resolution, fewer samples,
             // lighter blur) on Medium, as authored on High.
             int fx = EffectiveEffects;
+            // Grass: thinner and with fewer detailed blades on the lighter levels.
+            GrassField.QualityDensity = fx == 0 ? 0.5f : fx == 1 ? 0.75f : 1f;
+            GrassField.QualityDetail = fx == 2 ? 1f : 0.6f;
             var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
             var list = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", flags)?.GetValue(urp) as ScriptableRendererData[];
             if (list != null)
@@ -364,6 +367,8 @@ namespace GodsRhythm.Game
                 if (kv.Key != null) { kv.Key.SetActive(kv.Value); SetAoCheap(kv.Key, false, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public); }
             OriginalFeatures.Clear();
             OriginalAo.Clear();
+            GrassField.QualityDensity = 1f;
+            GrassField.QualityDetail = 1f;
 #endif
             _audioCaptured = null;
         }

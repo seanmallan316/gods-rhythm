@@ -64,6 +64,12 @@ namespace GodsRhythm.Game
         [Tooltip("Blades within this radius of Asa bend away from her.")]
         public float playerPushRadius = 1.15f;
 
+        /// <summary>Settings-driven thinning for every field (1 = as authored; the Effects setting lowers it on weaker GPUs).
+        /// Applied through the same density scale as the budget cap, so the meadow thins evenly with no popping.</summary>
+        public static float QualityDensity = 1f;
+        /// <summary>Scales <see cref="detailedBladeDistance"/> (fewer 3-segment blades when lowered).</summary>
+        public static float QualityDetail = 1f;
+
         /// <summary>Blades generated (after the last rebuild).</summary>
         public int BladeCount { get; private set; }
         /// <summary>Blades drawn for the last camera rendered.</summary>
@@ -394,6 +400,8 @@ namespace GodsRhythm.Game
 
             // Over budget: thin every chunk by the same factor (the shader applies it to its shrink threshold).
             float scale = wanted > maxVisibleBlades ? maxVisibleBlades / (float)wanted : 1f;
+            scale *= Mathf.Clamp(QualityDensity, 0.1f, 1f);
+            float detailed = detailedBladeDistance * Mathf.Clamp(QualityDetail, 0.1f, 1f);
             var rp = new RenderParams(_runtimeMat)
             {
                 layer = gameObject.layer,
@@ -412,7 +420,7 @@ namespace GodsRhythm.Game
                 c.props.SetFloat(DensityScaleId, scale);
                 rp.matProps = c.props;
                 rp.worldBounds = c.bounds;
-                Graphics.RenderMeshPrimitives(rp, c.distance < detailedBladeDistance ? _bladeNear : _bladeFar, 0, n);
+                Graphics.RenderMeshPrimitives(rp, c.distance < detailed ? _bladeNear : _bladeFar, 0, n);
                 drawn += n;
             }
             LastDrawnBlades = drawn;

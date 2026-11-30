@@ -84,8 +84,7 @@ namespace GodsRhythm.Game
             {
                 probes += " nograss";
                 int n = 0;
-                foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                    if (r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name.Contains("Grass")) { r.enabled = false; n++; }
+                foreach (var g in FindObjectsByType<GrassField>(FindObjectsSortMode.None)) { g.enabled = false; n++; }
                 probes += "(" + n + ")";
             }
             if (probes.Length > 0) Line("[GR Bench] probes:" + probes);
