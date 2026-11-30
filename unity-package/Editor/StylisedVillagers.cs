@@ -64,8 +64,8 @@ namespace GodsRhythm.EditorTools
                 // ---- body: inflated silhouette
                 Step(sp.label + ": inflate the body silhouette", 0.1f);
                 var mask = StylisedBody.BodyMask(sp, front);
-                var depth = StylisedBody.Inflate(sp, mask, front, side);
-                Mesh mBody = StylisedBody.BuildMesh(sp, mask, depth, StylisedBody.GridStep(mask));
+                StylisedBody.Shape(sp, mask, front, side, out float[] depth, out float[] depthBack, out float[] rowB, out float[] rowF);
+                Mesh mBody = StylisedBody.BuildMesh(sp, mask, depth, StylisedBody.GridStep(mask), depthBack, rowB, rowF);
                 Step(sp.label + ": paint the body", 0.25f);
                 const int AW = 2048, AH = 2048;
                 var atlas = StylisedBody.BuildAtlas(sp, front, back, AW, AH);
@@ -173,7 +173,10 @@ namespace GodsRhythm.EditorTools
                 tmp.transform.SetParent(body, false);
                 var tt = tmp.transform;
                 Part("Torso", tt, Vector3.zero, Save(mBody), matBody, matFlank);
-                Vector3 headAt = new Vector3(0f, (sp.sole - sp.NeckY) * cs, sp.headZ * cs);
+                // with the hull the neck is where the profile picture has it; the old shell is centred on z = 0
+                int neckRow = Mathf.Clamp((int)(sp.CutY + 12f), 0, StylisedBody.H - 1);
+                float neckZ = rowB != null ? (rowB[neckRow] + rowF[neckRow]) * 0.5f : sp.headZ;
+                Vector3 headAt = new Vector3(0f, (sp.sole - sp.NeckY) * cs, neckZ * cs);
                 var goHead = Part("Head", tt, headAt, Save(mHead), matHead);
                 var ht = goHead.transform;
                 var goHair = Part("Hair", ht, Vector3.zero, mCap != null ? Save(mCap) : null, matCap);
@@ -277,8 +280,8 @@ namespace GodsRhythm.EditorTools
 
                 Step(sp.label + ": inflate the silhouette", 0.2f);
                 var mask = StylisedBody.BodyMask(sp, front);
-                var depth = StylisedBody.Inflate(sp, mask, front, side);
-                Mesh mBody = StylisedBody.BuildMesh(sp, mask, depth, StylisedBody.GridStep(mask));
+                StylisedBody.Shape(sp, mask, front, side, out float[] depth, out float[] depthBack, out float[] rowB, out float[] rowF);
+                Mesh mBody = StylisedBody.BuildMesh(sp, mask, depth, StylisedBody.GridStep(mask), depthBack, rowB, rowF);
                 Step(sp.label + ": paint", 0.4f);
                 const int AW = 2048, AH = 2048;
                 var atlas = StylisedBody.BuildAtlas(sp, front, back, AW, AH);

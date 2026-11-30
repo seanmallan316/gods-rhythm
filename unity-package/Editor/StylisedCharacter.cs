@@ -33,6 +33,8 @@ namespace GodsRhythm.EditorTools
         public float[] eyes;                   // per eye: x, y, half-width, half-height
         public float[] mouth;                  // x, y, half-width, half-height
         public Color lidColor = new Color(0.8f, 0.6f, 0.5f);
+        public float hullSmooth = 5f;          // rows of smoothing of the profile outline (more for busy, ragged profiles)
+        public bool hull = true;               // body = two-view hull (front x profile silhouettes); false = the inflated front shell
         public int flankMode;                  // 0 = paint the flanks from the profile picture, 1 = "calm": a smooth colour band (busy characters)
         public bool sideFacesRight = true;     // which way the character faces in the profile picture
         public bool keepGround;                // pale hems reach the ground: do not filter neutral greys at the feet
@@ -125,7 +127,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "oyo", label = "Oyo", front = "accordionist_front.png", back = "accordionist_back.png", side = "accordionist_side_a.png",
-                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5, flankMode = 1,
+                lumThr = 80f, height = 1.45f, sole = -1f, cx = 512f, eyeY = 230f, chinY = 420f, depthRatio = 1.0f, hair = 5, flankMode = 1, hullSmooth = 16f, hull = false, // ragged profile: the hull comes out as stacked ledges, so this one keeps the inflated shell
                 eyes = new float[] { 523f, 217f, 40f, 38f, 708f, 230f, 24f, 36f }, mouth = new float[] { 613f, 380f, 85f, 42f }, lidColor = new Color(0.50f, 0.64f, 0.82f),
                 skin = new Color(0.6f, 0.7f, 0.85f),
             };
@@ -137,7 +139,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "elder", label = "SeaElder", front = "sea_elder_front.png", back = "sea_elder_back.png", side = "sea_elder_side_a.png",
-                lumThr = 60f, height = 3.5f, sole = -1f, cx = 512f, depthRatio = 0.95f, hair = 5, glow = 1f,
+                lumThr = 60f, height = 3.5f, sole = -1f, cx = 512f, depthRatio = 0.95f, hair = 5, glow = 1f, hullSmooth = 14f,
                 eyes = new float[] { 486f, 100f, 13f, 7f, 566f, 100f, 13f, 7f }, mouth = new float[] { 526f, 160f, 20f, 8f }, lidColor = new Color(0.20f, 0.36f, 0.70f),
             };
         }
@@ -147,7 +149,7 @@ namespace GodsRhythm.EditorTools
             return new StylisedSpec
             {
                 key = "spirit", label = "SongSpirit", front = "song_spirit_front.png", back = "song_spirit_back.png", side = "song_spirit_side_a.png",
-                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.7f, hair = 5, glow = 0.7f, keepGround = true, flankMode = 1,
+                lumThr = 26f, height = 1.9f, sole = -1f, cx = 512f, depthRatio = 0.7f, hair = 5, glow = 0.7f, keepGround = true, flankMode = 1, hullSmooth = 16f, hull = false, // ragged profile: the hull comes out as stacked ledges, so this one keeps the inflated shell
                 eyes = new float[] { 490f, 140f, 10f, 5f, 536f, 140f, 10f, 5f }, mouth = new float[] { 512f, 184f, 10f, 4.5f }, lidColor = new Color(0.86f, 0.62f, 0.46f),
             };
         }
@@ -161,7 +163,7 @@ namespace GodsRhythm.EditorTools
                 headBoxHalfW = 140f, headEnlarge = 1.3f, headZ = 25f, hoodColor = new Color(0.30f, 0.38f, 0.52f), depthRatio = 0.8f,
                 skin = new Color(0.84f, 0.60f, 0.46f), hairMid = new Color(0.80f, 0.79f, 0.76f), hairLight = new Color(0.96f, 0.96f, 0.94f),
                 hairShadow = new Color(0.56f, 0.55f, 0.56f), iris = new Color(0.40f, 0.54f, 0.66f), brow = new Color(0.78f, 0.77f, 0.74f),
-                hair = 2, locks = 0, mouthClosed = 0, mouthOpen = 2, blush = 0.22f, paintBrightness = 1.2f, flankMode = 1,
+                hair = 2, locks = 0, mouthClosed = 0, mouthOpen = 2, blush = 0.22f, paintBrightness = 1.2f, flankMode = 1, hullSmooth = 16f, hull = false, // ragged profile: the hull comes out as stacked ledges, so this one keeps the inflated shell
                 cheekFull = -0.07f, browDeep = 3f, cheekHollow = 2.5f, wrinkles = 1f,
             };
         }
@@ -462,13 +464,172 @@ namespace GodsRhythm.EditorTools
             return o;
         }
         /// <summary>
-        /// The two-sided shell mesh (metres, soles at y = 0, facing +Z). Sub-mesh 0: the faces turned to the front or
-        /// back (UV: left half = front picture, right half = back). Sub-mesh 1: the flanks, with their own chart
-        /// (u across the depth, v down the figure) so the profile picture can cover them at full texel density.
+        /// Two-view hull: the body as the intersection of the front silhouette (x, y) and the profile silhouette
+        /// (z, y), as a front and a back depth map over the front mask. Per row the profile picture gives how far
+        /// forward and back the figure reaches (so the side view shows the profile's own outline, not a guess), and
+        /// each run of the front silhouette is rounded between those limits. Returns false if the profile is unusable.
+        /// rowBack / rowFront are the profile's limits per row (front-picture pixels, z = 0 on the body axis).
         /// </summary>
-        public static Mesh BuildMesh(StylisedSpec sp, bool[] m, float[] z, int g)
+        public static bool HullDepth(StylisedSpec sp, bool[] m, AsaRefView front, AsaRefView side, out float[] zF, out float[] zB, out float[] rowBack, out float[] rowFront)
         {
-            float[] rowD = RowDepth(z);
+            zF = zB = rowBack = rowFront = null;
+            if (side == null) return false;
+            float fh = Mathf.Max(1f, front.bottom - front.top), shh = side.bottom - side.top;
+            if (shh < 200f) return false;
+            float k = fh / shh; // profile pixels -> front pixels
+            var l = new float[H]; var r = new float[H]; var has = new bool[H];
+            double sc = 0; int nc = 0;
+            for (int y = 0; y < H; y++)
+            {
+                has[y] = side.RowExtent(side.top + (y - front.top) / k, 0f, W - 1, out l[y], out r[y]);
+                if (has[y] && y > front.top + 0.35f * fh && y < front.top + 0.7f * fh) { sc += (l[y] + r[y]) * 0.5; nc++; }
+            }
+            if (nc < 50) return false;
+            float xc = (float)(sc / nc); // the body axis in the profile picture
+            var rb = new float[H]; var rf = new float[H];
+            int last = -1;
+            for (int y = 0; y < H; y++)
+            {
+                if (has[y])
+                {
+                    rf[y] = (sp.sideFacesRight ? r[y] - xc : xc - l[y]) * k;
+                    rb[y] = (sp.sideFacesRight ? l[y] - xc : xc - r[y]) * k;
+                    last = y;
+                }
+                else if (last >= 0) { rf[y] = rf[last]; rb[y] = rb[last]; }
+            }
+            last = -1;
+            for (int y = H - 1; y >= 0; y--) { if (has[y]) last = y; else if (last >= 0) { rf[y] = rf[last]; rb[y] = rb[last]; } }
+            // A median down the figure drops what sticks out for only a few rows (a rod, a fin, a strand of hair),
+            // then a Gaussian rounds the rest: the busier the profile, the more of both (spec.hullSmooth).
+            rowBack = new float[H]; rowFront = new float[H];
+            int mw = Mathf.Max(1, Mathf.RoundToInt(sp.hullSmooth * 1.5f));
+            var mb = new float[H]; var mf = new float[H];
+            var win = new float[2 * mw + 1];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var src = pass == 0 ? rb : rf; var dst = pass == 0 ? mb : mf;
+                for (int y = 0; y < H; y++)
+                {
+                    int n = 0;
+                    for (int q = -mw; q <= mw; q++) { int kk = y + q; if (kk < 0 || kk >= H) continue; win[n++] = src[kk]; }
+                    Array.Sort(win, 0, n);
+                    dst[y] = win[n / 2];
+                }
+            }
+            float sig = Mathf.Max(1f, sp.hullSmooth);
+            int gr = Mathf.CeilToInt(sig * 2.5f);
+            for (int y = 0; y < H; y++)
+            {
+                float a = 0f, b = 0f, ws = 0f;
+                for (int q = -gr; q <= gr; q++) { int kk = y + q; if (kk < 0 || kk >= H) continue; float g = Mathf.Exp(-q * q / (2f * sig * sig)); a += mb[kk] * g; b += mf[kk] * g; ws += g; }
+                rowBack[y] = a / ws; rowFront[y] = Mathf.Max(a / ws + 6f, b / ws);
+            }
+
+            var cen = new float[W * H]; var hal = new float[W * H];
+            const float p = 2.6f; // rounder than a box, squarer than an ellipse
+            for (int y = 0; y < H; y++)
+            {
+                int yy = y;
+                var runs = RowRuns(x => m[yy * W + x], 2, 1);
+                if (runs.Count == 0) continue;
+                float widest = 0f;
+                for (int i = 0; i < runs.Count; i++) widest = Mathf.Max(widest, runs[i].y - runs[i].x + 1f);
+                float zc = (rowFront[y] + rowBack[y]) * 0.5f, zh = (rowFront[y] - rowBack[y]) * 0.5f;
+                for (int i = 0; i < runs.Count; i++)
+                {
+                    float xl = runs[i].x, xr = runs[i].y, rr = (xr - xl + 1f) * 0.5f;
+                    bool body = xr - xl + 1f >= 0.6f * widest; // the trunk, or a pair of legs: they span the whole profile
+                    float h = body ? Mathf.Min(zh, 1.8f * rr) : Mathf.Min(zh, Mathf.Min(rr, 70f)); // a limb beside the body is round; nothing is far deeper than it is wide
+                    float c = body ? zc : Mathf.Clamp(0f, rowBack[y] + h, Mathf.Max(rowBack[y] + h, rowFront[y] - h));
+                    for (int x = (int)xl; x <= (int)xr; x++)
+                    {
+                        float t = Mathf.Abs((x + 0.5f - xl) / (2f * rr) * 2f - 1f);
+                        cen[y * W + x] = c;
+                        hal[y * W + x] = h * Mathf.Pow(Mathf.Max(0f, 1f - Mathf.Pow(t, p)), 1f / p);
+                    }
+                }
+            }
+            // busy profiles get a wider blur, so ledges between rows melt into one rounded body
+            int blur = Mathf.Max(6, Mathf.RoundToInt(sp.hullSmooth * 1.4f));
+            SmoothInMask(cen, m, blur, 2);
+            SmoothInMask(hal, m, blur, 2);
+            // round every edge off: thickness falls to zero at the outline
+            var dt = new float[W * H];
+            for (int i = 0; i < dt.Length; i++) dt[i] = m[i] ? 1e6f : 0f;
+            for (int y = 1; y < H - 1; y++)
+                for (int x = 1; x < W - 1; x++)
+                {
+                    int i = y * W + x; if (!m[i]) continue;
+                    dt[i] = Mathf.Min(dt[i], Mathf.Min(Mathf.Min(dt[i - 1] + 1f, dt[i - W] + 1f), Mathf.Min(dt[i - W - 1] + 1.4f, dt[i - W + 1] + 1.4f)));
+                }
+            for (int y = H - 2; y > 0; y--)
+                for (int x = W - 2; x > 0; x--)
+                {
+                    int i = y * W + x; if (!m[i]) continue;
+                    dt[i] = Mathf.Min(dt[i], Mathf.Min(Mathf.Min(dt[i + 1] + 1f, dt[i + W] + 1f), Mathf.Min(dt[i + W + 1] + 1.4f, dt[i + W - 1] + 1.4f)));
+                }
+            zF = new float[W * H]; zB = new float[W * H];
+            for (int i = 0; i < zF.Length; i++)
+            {
+                if (!m[i]) continue;
+                float h = hal[i] * Mathf.Sqrt(Mathf.Min(1f, dt[i] / 9f));
+                zF[i] = cen[i] + h; zB[i] = cen[i] - h;
+            }
+            return true;
+        }
+
+        private static void SmoothInMask(float[] a, bool[] m, int rad, int passes)
+        {
+            var tmp = new float[W * H];
+            for (int pass = 0; pass < passes; pass++)
+            {
+                Parallel.For(0, H, y =>
+                {
+                    for (int x = 0; x < W; x++)
+                    {
+                        if (!m[y * W + x]) { tmp[y * W + x] = 0f; continue; }
+                        float s = 0f; int c = 0;
+                        for (int q = -rad; q <= rad; q++) { int xx = x + q; if (xx < 0 || xx >= W || !m[y * W + xx]) continue; s += a[y * W + xx]; c++; }
+                        tmp[y * W + x] = s / c;
+                    }
+                });
+                Parallel.For(0, H, y =>
+                {
+                    for (int x = 0; x < W; x++)
+                    {
+                        if (!m[y * W + x]) { a[y * W + x] = 0f; continue; }
+                        float s = 0f; int c = 0;
+                        for (int q = -rad; q <= rad; q++) { int yy = y + q; if (yy < 0 || yy >= H || !m[yy * W + x]) continue; s += tmp[yy * W + x]; c++; }
+                        a[y * W + x] = s / c;
+                    }
+                });
+            }
+        }
+
+        /// <summary>The body's depth maps: the two-view hull when the spec asks for it and the profile allows, else the inflated shell.</summary>
+        public static void Shape(StylisedSpec sp, bool[] m, AsaRefView front, AsaRefView side, out float[] zF, out float[] zB, out float[] rowBack, out float[] rowFront)
+        {
+            if (sp.hull && HullDepth(sp, m, front, side, out zF, out zB, out rowBack, out rowFront)) return;
+            zF = Inflate(sp, m, front, side);
+            zB = null; rowBack = null; rowFront = null;
+        }
+
+        /// <summary>
+        /// The two-sided body mesh (metres, soles at y = 0, facing +Z) from a front and a back depth map (zB null = the
+        /// mirror of zF). Sub-mesh 0: the faces turned to the front or back (UV: left half = front picture, right half =
+        /// back). Sub-mesh 1: the flanks, with their own chart (u across the depth, v down the figure) so the profile
+        /// picture can cover them at full texel density.
+        /// </summary>
+        public static Mesh BuildMesh(StylisedSpec sp, bool[] m, float[] zF, int g, float[] zB = null, float[] rowBack = null, float[] rowFront = null)
+        {
+            if (zB == null) { zB = new float[zF.Length]; for (int i = 0; i < zB.Length; i++) zB[i] = -zF[i]; }
+            if (rowBack == null || rowFront == null)
+            {
+                rowFront = RowDepth(zF);
+                rowBack = new float[H];
+                for (int y = 0; y < H; y++) rowBack[y] = -rowFront[y];
+            }
             var sideTris = new List<int>();
             float cs = sp.MetresPerPx;
             int nx = W / g + 1, ny = H / g + 1;
@@ -505,73 +666,70 @@ namespace GodsRhythm.EditorTools
                             if (d2 < best) { best = d2; bx = x; by = y; }
                         }
                     if (bx < 0) continue;
-                    kind[n] = 2; px[n] = bx; py[n] = by; // on the outline, depth 0: the rim both faces share
+                    kind[n] = 2; px[n] = bx; py[n] = by; // on the outline: the rim both faces share
                 }
 
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
             var vf = new int[nx * ny]; var vb = new int[nx * ny];
-            var flank = new float[nx * ny]; var nodeZ = new float[nx * ny]; var sgn = new float[nx * ny];
-            Func<int, int, float> Z = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0f : z[y * W + x];
+            // per node and face (0 front, 1 back): how squarely it faces sideways, which way, and its depth
+            var flank = new float[2][]; var sgn = new float[2][]; var nodeZ = new float[2][];
+            for (int f = 0; f < 2; f++) { flank[f] = new float[nx * ny]; sgn[f] = new float[nx * ny]; nodeZ[f] = new float[nx * ny]; }
+            Func<float[], int, int, float, float> Z = (arr, x, y, fallback) => (x < 0 || y < 0 || x >= W || y >= H || !m[y * W + x]) ? fallback : arr[y * W + x];
             for (int n = 0; n < kind.Length; n++)
             {
                 vf[n] = vb[n] = -1;
                 if (kind[n] == 0) continue;
                 int x = px[n], y = py[n];
-                float zz = kind[n] == 1 ? Mathf.Max(z[y * W + x], 0.6f) : 0f;
-                float fx = (Z(x + 3, y) - Z(x - 3, y)) / 6f, fy = (Z(x, y + 3) - Z(x, y - 3)) / 6f;
+                float mid = (zF[y * W + x] + zB[y * W + x]) * 0.5f;
+                float zf = mid, zb = mid;
+                if (kind[n] == 1) { zf = Mathf.Max(zF[y * W + x], mid + 0.6f); zb = Mathf.Min(zB[y * W + x], mid - 0.6f); }
+                float fxF = (Z(zF, x + 3, y, mid) - Z(zF, x - 3, y, mid)) / 6f, fyF = (Z(zF, x, y + 3, mid) - Z(zF, x, y - 3, mid)) / 6f;
+                float fxB = (Z(zB, x + 3, y, mid) - Z(zB, x - 3, y, mid)) / 6f, fyB = (Z(zB, x, y + 3, mid) - Z(zB, x, y - 3, mid)) / 6f;
                 Vector3 nf, nb;
                 if (kind[n] == 2)
                 {
-                    var o = new Vector3(-fx, -fy, 0f);
+                    var o = new Vector3(-fxF + fxB, -fyF + fyB, 0f);
                     nf = nb = o.sqrMagnitude > 1e-6f ? o.normalized : new Vector3(0f, 0f, 1f);
                     if (o.sqrMagnitude <= 1e-6f) nb = new Vector3(0f, 0f, -1f);
                 }
-                else { nf = new Vector3(-fx, -fy, 1f).normalized; nb = new Vector3(-fx, -fy, -1f).normalized; }
+                else { nf = new Vector3(-fxF, -fyF, 1f).normalized; nb = new Vector3(fxB, fyB, -1f).normalized; }
                 float X = -(x - sp.cx) * cs, Y = (sp.sole - y) * cs;
-                // Where the shell turns edge-on the picture has only its outline pixel to offer, which smears into
-                // streaks down the flank: sample a little inside the outline there instead (up to 16 px).
-                float gl = Mathf.Sqrt(fx * fx + fy * fy);
-                flank[n] = Mathf.Abs(fx) / Mathf.Sqrt(fx * fx + fy * fy + 1f);
-                sgn[n] = fx;
-                nodeZ[n] = zz;
-                float inset = 0f; // (the flanks are now painted from the profile picture in the atlas itself)
-                float ux = x, uy = y;
-                if (gl > 1e-4f) { ux += fx / gl * inset; uy += fy / gl * inset; } // (fx, fy) points uphill = into the body
-                ux = Mathf.Clamp(ux, 0f, W - 1f); uy = Mathf.Clamp(uy, 0f, H - 1f);
-                vf[n] = vs.Count; vs.Add(new Vector3(X, Y, zz * cs)); ns.Add(new Vector3(-nf.x, -nf.y, nf.z)); uv.Add(new Vector2(ux / W * 0.5f, 1f - uy / H));
-                vb[n] = vs.Count; vs.Add(new Vector3(X, Y, -zz * cs)); ns.Add(new Vector3(-nb.x, -nb.y, nb.z)); uv.Add(new Vector2(0.5f + ux / W * 0.5f, 1f - uy / H));
+                flank[0][n] = Mathf.Abs(fxF) / Mathf.Sqrt(fxF * fxF + fyF * fyF + 1f); sgn[0][n] = fxF; nodeZ[0][n] = zf;
+                flank[1][n] = Mathf.Abs(fxB) / Mathf.Sqrt(fxB * fxB + fyB * fyB + 1f); sgn[1][n] = -fxB; nodeZ[1][n] = zb;
+                vf[n] = vs.Count; vs.Add(new Vector3(X, Y, zf * cs)); ns.Add(new Vector3(-nf.x, -nf.y, nf.z)); uv.Add(new Vector2(x / (float)W * 0.5f, 1f - y / (float)H));
+                vb[n] = vs.Count; vs.Add(new Vector3(X, Y, zb * cs)); ns.Add(new Vector3(-nb.x, -nb.y, nb.z)); uv.Add(new Vector2(0.5f + x / (float)W * 0.5f, 1f - y / (float)H));
             }
+            float flankAt = sp.flankMode == 1 ? 0.84f : 0.68f; // calm bands stay out of the front view
             for (int j = 0; j < ny - 1; j++)
                 for (int i = 0; i < nx - 1; i++)
                 {
                     int a = j * nx + i, b = a + 1, c = a + nx + 1, d = a + nx;
                     if (kind[a] == 0 || kind[b] == 0 || kind[c] == 0 || kind[d] == 0) continue;
                     if (kind[a] != 1 && kind[b] != 1 && kind[c] != 1 && kind[d] != 1) continue;
-                    if ((flank[a] + flank[b] + flank[c] + flank[d]) * 0.25f < (sp.flankMode == 1 ? 0.84f : 0.68f)) // calm bands stay out of the front view
-                    {
-                        AsaRig.Quad(tris, vs, ns, vf[a], vf[b], vf[c], vf[d]);
-                        AsaRig.Quad(tris, vs, ns, vb[a], vb[b], vb[c], vb[d]);
-                        continue;
-                    }
-                    // a flank quad: its own vertices, mapped into the flank chart (left half: facing picture-left; right half: picture-right)
-                    float chartU = sgn[a] + sgn[b] + sgn[c] + sgn[d] >= 0f ? 0f : 0.5f;
                     for (int face = 0; face < 2; face++)
                     {
+                        var vi = face == 0 ? vf : vb;
+                        var fl = flank[face]; var sg = sgn[face];
+                        if ((fl[a] + fl[b] + fl[c] + fl[d]) * 0.25f < flankAt)
+                        {
+                            AsaRig.Quad(tris, vs, ns, vi[a], vi[b], vi[c], vi[d]);
+                            continue;
+                        }
+                        // a flank quad: its own vertices, mapped into the flank chart (left half: facing picture-left; right half: picture-right)
+                        float chartU = sg[a] + sg[b] + sg[c] + sg[d] >= 0f ? 0f : 0.5f;
                         int b0 = vs.Count;
                         foreach (int node in new[] { a, b, c, d })
                         {
-                            int src = face == 0 ? vf[node] : vb[node];
-                            float zs = face == 0 ? nodeZ[node] : -nodeZ[node];
-                            float dm = rowD[Mathf.Clamp(py[node], 0, H - 1)];
-                            vs.Add(vs[src]); ns.Add(ns[src]);
-                            uv.Add(new Vector2(chartU + 0.5f * Mathf.Clamp((zs + dm) / (2f * dm), 0.01f, 0.99f), 1f - py[node] / (float)H));
+                            int row = Mathf.Clamp(py[node], 0, H - 1);
+                            float span = Mathf.Max(1f, rowFront[row] - rowBack[row]);
+                            vs.Add(vs[vi[node]]); ns.Add(ns[vi[node]]);
+                            uv.Add(new Vector2(chartU + 0.5f * Mathf.Clamp((nodeZ[face][node] - rowBack[row]) / span, 0.01f, 0.99f), 1f - py[node] / (float)H));
                         }
                         AsaRig.Quad(sideTris, vs, ns, b0, b0 + 1, b0 + 2, b0 + 3);
                     }
                 }
             return AsaRig.ListMesh(sp.label + "Body", vs, ns, uv, tris, sideTris);
         }
-
         /// <summary>
         /// A small elliptical patch lying on the front of the body shell (a blink lid or a talking mouth), lifted by
         /// <paramref name="lift"/> pixels. The mesh is relative to <paramref name="pivot"/>, the patch centre on the shell.
