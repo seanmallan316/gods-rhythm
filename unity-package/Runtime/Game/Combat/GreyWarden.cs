@@ -582,7 +582,7 @@ namespace GodsRhythm.Game
                 r.GetPropertyBlock(_mpb);
                 Color hot = _parryable || Current == State.SlamWindUp ? new Color(4f, 1.4f, 0.4f) : new Color(3.2f, 0.6f, 0.4f);
                 _mpb.SetColor(ColorId, Color.Lerp(new Color(0.5f, 0.45f, 0.4f), hot, _eyeGlow));
-                r.SetPropertyBlock(_mpb);
+                BlockTidy.Set(r, _mpb);
             }
             if (_flash > 0f)
             {
@@ -592,7 +592,7 @@ namespace GodsRhythm.Game
                     if (r == null || _eyes.Contains(r)) continue;
                     r.GetPropertyBlock(_mpb);
                     _mpb.SetColor(EmissionId, Color.white * (_flash * _flash * 0.7f));
-                    r.SetPropertyBlock(_mpb);
+                    BlockTidy.Set(r, _mpb);
                 }
             }
             if (body == null) return;
@@ -640,7 +640,7 @@ namespace GodsRhythm.Game
                 if (r == null) continue;
                 r.GetPropertyBlock(_mpb);
                 _mpb.SetFloat(SatId, s);
-                r.SetPropertyBlock(_mpb);
+                BlockTidy.Set(r, _mpb);
             }
         }
     }

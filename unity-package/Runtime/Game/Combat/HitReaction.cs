@@ -215,7 +215,7 @@ namespace GodsRhythm.Game
                 if (r == null) continue;
                 r.GetPropertyBlock(_mpb);
                 _mpb.SetFloat(SatId, s);
-                r.SetPropertyBlock(_mpb);
+                BlockTidy.Set(r, _mpb);
             }
         }
     }

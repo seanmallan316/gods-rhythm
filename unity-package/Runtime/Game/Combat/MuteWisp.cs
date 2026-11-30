@@ -301,7 +301,7 @@ namespace GodsRhythm.Game
                     if (r == null) continue;
                     r.GetPropertyBlock(_mpb);
                     _mpb.SetColor(EmissionId, Color.white * (_flash * _flash * 0.9f));
-                    r.SetPropertyBlock(_mpb);
+                    BlockTidy.Set(r, _mpb);
                 }
             }
             if (body == null) return;
@@ -338,7 +338,7 @@ namespace GodsRhythm.Game
                 if (r == null) continue;
                 r.GetPropertyBlock(_mpb);
                 _mpb.SetFloat(SatId, s);
-                r.SetPropertyBlock(_mpb);
+                BlockTidy.Set(r, _mpb);
             }
         }
     }

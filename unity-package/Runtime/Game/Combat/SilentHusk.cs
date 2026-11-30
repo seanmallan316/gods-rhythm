@@ -575,7 +575,7 @@ namespace GodsRhythm.Game
                     r.GetPropertyBlock(_mpb);
                     // Eyes use the HelixGlow shader (HDR _Color): from a faint ember to white-hot orange.
                     _mpb.SetColor(ColorId, Color.Lerp(EyeIdle, new Color(4f, 1.5f, 0.5f), _eyeGlow));
-                    r.SetPropertyBlock(_mpb);
+                    BlockTidy.Set(r, _mpb);
                 }
             if (_flash > 0f)
             {
@@ -585,7 +585,7 @@ namespace GodsRhythm.Game
                     if (r == null || _eyes.Contains(r)) continue;
                     r.GetPropertyBlock(_mpb);
                     _mpb.SetColor(EmissionId, Color.white * (_flash * _flash * 0.9f));
-                    r.SetPropertyBlock(_mpb);
+                    BlockTidy.Set(r, _mpb);
                 }
             }
             AnimateShield();
@@ -643,7 +643,7 @@ namespace GodsRhythm.Game
                 if (r == null) continue;
                 r.GetPropertyBlock(_mpb);
                 _mpb.SetFloat(SatId, s);
-                r.SetPropertyBlock(_mpb);
+                BlockTidy.Set(r, _mpb);
             }
         }
     }

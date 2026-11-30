@@ -40,10 +40,41 @@ namespace GodsRhythm.EditorTools
         {
             try { if (UseOutlinePassCull) SeCullOutlinePasses(); }
             catch (Exception e) { Debug.LogError("[God's Rhythm] Performance: outline pass culling failed (nothing lost, materials as before): " + e); }
+            try { SeRestGrey(); }
+            catch (Exception e) { Debug.LogError("[God's Rhythm] Performance: resting-grey materials failed (enemies keep their property blocks): " + e); }
             try { if (UseCharacterLods) SeBuildCharacterLods(); }
             catch (Exception e) { Debug.LogError("[God's Rhythm] Performance: character LODs failed part-way (characters keep LOD0): " + e); }
             try { if (UseSceneryLods) SeBuildSceneryLods(); }
             catch (Exception e) { Debug.LogError("[God's Rhythm] Performance: scenery LODs failed part-way (scenery keeps LOD0): " + e); }
+        }
+
+        // ------------------------------------------------------------------ resting grey
+
+        /// <summary>
+        /// Husks, wisps and the Warden rest at _Saturation 0.05 (they SetSaturation(0.05f) on Awake). Baking that into
+        /// their own Toon materials lets BlockTidy drop the property block while they rest, keeping them in the SRP
+        /// Batcher. Only the enemy kits' own "Tint" materials under the trials folder are touched, never shared ones.
+        /// </summary>
+        private static void SeRestGrey()
+        {
+            var mats = new HashSet<Material>();
+            void Take(Renderer[] rs)
+            {
+                if (rs == null) return;
+                foreach (var r in rs)
+                {
+                    if (r == null) continue;
+                    foreach (var m in r.sharedMaterials)
+                        if (m != null && m.shader != null && m.shader.name == "GodsRhythm/Toon" && m.name.Contains("Tint") && m.HasProperty("_Saturation") &&
+                            AssetDatabase.GetAssetPath(m).StartsWith(SeRoot + "/", StringComparison.Ordinal)) mats.Add(m);
+                }
+            }
+            foreach (var h in UnityEngine.Object.FindObjectsByType<SilentHusk>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Take(h.bodyRenderers);
+            foreach (var w in UnityEngine.Object.FindObjectsByType<MuteWisp>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Take(w.bodyRenderers);
+            foreach (var g in UnityEngine.Object.FindObjectsByType<GreyWarden>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Take(g.bodyRenderers);
+            foreach (var m in mats) { m.SetFloat("_Saturation", 0.05f); EditorUtility.SetDirty(m); }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[God's Rhythm] Performance: " + mats.Count + " enemy materials rest at saturation 0.05 (no property block while resting).");
         }
 
         // ------------------------------------------------------------------ 3) scenery LODs
