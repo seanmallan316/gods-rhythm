@@ -17,7 +17,7 @@ namespace GodsRhythm.EditorTools
 
         public static float AxisX(float y) { return 213f + (y - 140f) * 0.0155f; }
 
-        private static void PathTube(List<Vector3> vs, List<Vector3> ns, List<Vector2> uv, List<int> tris,
+        internal static void PathTube(List<Vector3> vs, List<Vector3> ns, List<Vector2> uv, List<int> tris,
             Vector3[] path, Func<float, float> radius, int sides, float uRepeat, float vPerPx, Vector3 pivot)
         {
             int n = path.Length, b0 = vs.Count;

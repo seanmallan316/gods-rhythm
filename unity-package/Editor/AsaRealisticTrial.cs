@@ -18,7 +18,7 @@ namespace GodsRhythm.EditorTools
     /// Menu: God's Rhythm > Trials > Build Realistic Asa. It only adds its own root object and its own asset
     /// folder; the prototype builder's output is untouched.
     /// </summary>
-    public static class AsaRealisticTrial
+    public static partial class AsaRealisticTrial
     {
         public const string RootName = "Asa Realistic Trial";
         public const string AssetDir = "Assets/GodsRhythm/Trials/AsaRealistic";

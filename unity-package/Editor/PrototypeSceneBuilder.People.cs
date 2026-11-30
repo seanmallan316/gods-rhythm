@@ -37,6 +37,10 @@ namespace GodsRhythm.EditorTools
             BuildFisherman(parent, fisherAt, PeopleYaw(fisherAt, spawn), m);
         }
 
+        // Per-villager switches: true = the stylised model built from the concept pictures (AsaRealisticTrial.BuildVillagerBody),
+        // false = the sculpted cartoon villager.
+        private static readonly bool UseStylisedPip = true, UseStylisedMarigold = true, UseStylisedTeodor = true;
+
         private static float PeopleYaw(Vector3 from, Vector3 to)
         {
             Vector3 d = to - from;
@@ -743,6 +747,7 @@ namespace GodsRhythm.EditorTools
             CharObj("Hook", rod, CharTube(hookPts, CharFill(Vector3.right, hookPts.Length), hw => 0.0035f * CharCap(hw, 0.04f), hw => 0.0035f * CharCap(hw, 0.04f), 30, 8),
                 hookMat, Vector3.zero, Quaternion.identity);
 
+            if (UseStylisedTeodor) AsaRealisticTrial.BuildVillagerBody("teodor", body, v);
             v.displayName = "Old Teodor";
             v.nameColor = new Color(1f, 0.80f, 0.22f);
             v.body = body;
@@ -1025,10 +1030,11 @@ namespace GodsRhythm.EditorTools
                 CharObj("Blade", wheel, blade, bladeMats[i], Vector3.zero, Quaternion.Euler(0f, 0f, i * 90f));
             CharObj("Hub", wheel, CharEllipsoid(new Vector3(0.018f, 0.018f, 0.014f), 12, 8), stripe, new Vector3(0f, 0f, 0.012f), Quaternion.identity);
 
+            if (UseStylisedPip) AsaRealisticTrial.BuildVillagerBody("pip", body, v); // replaces the cartoon body above (kept on failure)
             v.displayName = "Pip";
             v.nameColor = new Color(0.45f, 0.78f, 1f);
             v.body = body;
-            v.spinner = wheel;
+            v.spinner = wheel != null ? wheel : null; // gone when the stylised body replaced the cartoon one
             v.voicePitch = 2.4f;
             v.wanderRadius = 2.6f;
             v.walkSpeed = 1.5f;
@@ -1369,6 +1375,7 @@ namespace GodsRhythm.EditorTools
                 CharObj("HeadscarfTie", head, tieB, scarf, Vector3.zero, Quaternion.identity);
             }
 
+            if (UseStylisedMarigold) AsaRealisticTrial.BuildVillagerBody("marigold", body, v);
             v.displayName = "Marigold";
             v.nameColor = new Color(1f, 0.62f, 0.66f);
             v.body = body;

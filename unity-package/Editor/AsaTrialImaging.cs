@@ -99,7 +99,7 @@ namespace GodsRhythm.EditorTools
     {
         // ------------------------------------------------------------------ loading and masks
 
-        public static AsaRefView Load(string file, string name)
+        public static AsaRefView Load(string file, string name, float lumThr = 28f)
         {
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
@@ -111,7 +111,7 @@ namespace GodsRhythm.EditorTools
                 for (int y = 0; y < v.h; y++) Array.Copy(src, (v.h - 1 - y) * v.w, v.px, y * v.w, v.w);
                 v.sx = v.w / AsaRefView.RefW;
                 v.sy = v.h / AsaRefView.RefH;
-                BuildMask(v);
+                BuildMask(v, lumThr);
                 return v;
             }
             finally { UnityEngine.Object.DestroyImmediate(tex); }
@@ -136,14 +136,14 @@ namespace GodsRhythm.EditorTools
         /// foreground; background is then flooded in from the border, big enclosed backdrop holes (between the
         /// legs, between staff and body) are removed, the result is opened and the largest blob kept.
         /// </summary>
-        private static void BuildMask(AsaRefView v)
+        private static void BuildMask(AsaRefView v, float lumThr)
         {
             int w = v.w, h = v.h, n = w * h;
             var p = v.px;
             // The backdrop is a neutral grey that gets darker close to the figure (soft shadow), so brightness
             // alone is a poor key: a pixel is foreground when it is clearly more colourful than the backdrop or
             // clearly brighter / darker than it.
-            const float chromaThr = 16f, lumThr = 28f;
+            const float chromaThr = 16f;
             var fg = new bool[n];
             for (int y = 0; y < h; y++)
             {
@@ -330,7 +330,7 @@ namespace GodsRhythm.EditorTools
         private static byte B(float f) { return (byte)(f < 0f ? 0f : (f > 255f ? 255f : f + 0.5f)); }
 
         /// <summary>Multi-source flood: every uncovered texel takes the colour of its nearest covered texel.</summary>
-        private static void Inpaint(Color32[] c, bool[] valid, int W, int H, bool wrapU)
+        internal static void Inpaint(Color32[] c, bool[] valid, int W, int H, bool wrapU)
         {
             int n = W * H;
             var q = new int[n];
