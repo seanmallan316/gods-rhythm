@@ -87,6 +87,19 @@ namespace GodsRhythm.Game
                 foreach (var g in FindObjectsByType<GrassField>(FindObjectsSortMode.None)) { g.enabled = false; n++; }
                 probes += "(" + n + ")";
             }
+            if (Array.IndexOf(args, "-grnoocean") >= 0)
+            {
+                probes += " noocean";
+                foreach (var o in FindObjectsByType<OceanSystem>(FindObjectsSortMode.None))
+                    foreach (var r in o.GetComponentsInChildren<Renderer>()) r.enabled = false;
+            }
+            if (Array.IndexOf(args, "-grnofar") >= 0)
+            {
+                // Far scenery off: everything more than 150 m from the village centre (rough "how much does the horizon cost").
+                probes += " nofar";
+                foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                    if ((r.bounds.center - new Vector3(0f, 9f, -24f)).sqrMagnitude > 150f * 150f && r.GetComponentInParent<OceanSystem>() == null) r.enabled = false;
+            }
             if (probes.Length > 0) Line("[GR Bench] probes:" + probes);
 
             yield return new WaitForSecondsRealtime(SettleSeconds);
