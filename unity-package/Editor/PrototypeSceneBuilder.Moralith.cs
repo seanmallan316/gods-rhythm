@@ -206,6 +206,7 @@ namespace GodsRhythm.EditorTools
             mor.ripples = ripples;
             mor.detail = ctx.Detail.ToArray();
 
+            ScRepaint("moralith", root); // repainted to its concept sheet (StylisedCreatures.cs); left as built on failure
             Debug.Log($"[God's Rhythm] The Moralith circles at ({spot.x:0}, {spot.z:0}): {MoralithLength:0} m, {N} bones, {ctx.Tris} triangles, {ctx.Detail.Count} detail parts.");
         }
 

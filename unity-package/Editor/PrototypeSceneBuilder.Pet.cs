@@ -51,6 +51,7 @@ namespace GodsRhythm.EditorTools
             root.transform.rotation = Quaternion.Euler(0f, 160f, 0f);
             var pet = root.AddComponent<StarlightPurr>();
             PetBuildModel(root.transform, pet, rng, k);
+            ScRepaint("purr", root.transform); // repainted to its concept sheet (StylisedCreatures.cs); left as built on failure
             pet.sparkleMaterial = k.FX;
             int modelTris = _petTris;
 

@@ -86,6 +86,7 @@ namespace GodsRhythm.EditorTools
                 DarachBuildSweetroot(kit, root, Ground(gen, island, l), "north-" + i, i);
                 made++;
             }
+            ScRepaint("darach", horse.transform); // repainted to its concept sheet (StylisedCreatures.cs); left as built on failure
             Debug.Log($"[God's Rhythm] Darach: glade at {centre} ({spots.Count} spots), {made} sweetroots, horse {kit.Tris} triangles.");
         }
 

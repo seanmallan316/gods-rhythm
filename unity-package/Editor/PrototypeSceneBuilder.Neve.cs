@@ -237,6 +237,7 @@ namespace GodsRhythm.EditorTools
             modelT.rotation = Quaternion.LookRotation(toCentre.normalized, Vector3.up);
             EditorUtility.SetDirty(nv);
 
+            ScRepaint("neve", modelT); // repainted to its concept sheet (StylisedCreatures.cs); left as built on failure
             int vb = body.sharedMesh != null ? body.sharedMesh.vertexCount : 0;
             int vf = fins.sharedMesh != null ? fins.sharedMesh.vertexCount : 0;
             Debug.Log($"[God's Rhythm] Neve the Arctic Axolotl lives under the Frostcrown lake: ice-fishing hole at ({holeW.x:0.0}, {holeW.y:0.0}, {holeW.z:0.0}) " +

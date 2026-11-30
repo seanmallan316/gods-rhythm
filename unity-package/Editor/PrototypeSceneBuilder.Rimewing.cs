@@ -269,6 +269,7 @@ namespace GodsRhythm.EditorTools
             root.SetPositionAndRotation(perch, Quaternion.Euler(0f, perchYaw, 0f));
             EditorUtility.SetDirty(rw);
 
+            ScRepaint("rimewing", root); // repainted to its concept sheet (StylisedCreatures.cs); left as built on failure
             int vb = body.sharedMesh != null ? body.sharedMesh.vertexCount : 0;
             int vf = feathers.sharedMesh != null ? feathers.sharedMesh.vertexCount : 0;
             Debug.Log($"[God's Rhythm] The Rimewing perches on the Frostcrown at ({perch.x:0}, {perch.y:0.0}, {perch.z:0}), facing {perchYaw:0} deg: " +
