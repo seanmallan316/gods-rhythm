@@ -5,6 +5,9 @@ A cel-shaded open-sea action-adventure for PC. The game's premise is that the Ma
 - **Engine:** Unity 6 with URP (planned)
 - **Platform:** Windows PC
 
+## Moving to Unreal Engine
+**`unreal-handoff/00-START-HERE.md`**: everything needed to rebuild the game in Unreal Engine 5. It covers all systems with exact numbers, the world, story and dialogue, the owner's preferences, FBX models of every character and area, a full world layout and reference screenshots.
+
 ## Start here
 - **`SETUP.md`**: step-by-step setup of Unity on your laptop, from install to Play.
 - **`docs/ARCHITECTURE.md`**: how the code is organised.

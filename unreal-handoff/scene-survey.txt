@@ -1,0 +1,194 @@
+renderers 3713, tris 6541955
+== scene roots
+Sun | children 0 | renderers 0 | tris 0 | active True
+GodsRhythm Systems | children 0 | renderers 0 | tris 0 | active True
+Home Island | children 1 | renderers 51 | tris 570000 | active True
+Ocean | children 0 | renderers 1 | tris 125000 | active True
+Home Calm Water | children 0 | renderers 0 | tris 0 | active True
+Village | children 18 | renderers 117 | tris 109996 | active True
+Ledge Course | children 15 | renderers 10 | tris 4460 | active True
+Song Tree (silenced) | children 11 | renderers 19 | tris 192711 | active True
+Singing Stone | children 4 | renderers 11 | tris 41164 | active True
+Lookout Pillar | children 0 | renderers 1 | tris 80 | active True
+Moss | children 0 | renderers 1 | tris 720 | active True
+Rubble | children 0 | renderers 1 | tris 640 | active True
+Label: Play the Song of Roots here | children 0 | renderers 0 | tris 0 | active False
+Song Plant | children 2 | renderers 3 | tris 2412 | active True
+Label: Lookout | children 0 | renderers 0 | tris 0 | active False
+Silent Husk A | children 1 | renderers 7 | tris 33990 | active True
+Silent Husk B | children 1 | renderers 7 | tris 33990 | active True
+Mute Wisp A | children 1 | renderers 12 | tris 38588 | active True
+Mute Wisp B | children 1 | renderers 12 | tris 38588 | active True
+The Grey Warden | children 1 | renderers 22 | tris 68464 | active True
+Dock | children 15 | renderers 11 | tris 8754 | active True
+Boat | children 21 | renderers 31 | tris 75823 | active True
+Nature | children 298 | renderers 298 | tris 564506 | active True
+Wildlife | children 4 | renderers 91 | tris 5212 | active True
+Atmosphere | children 2 | renderers 0 | tris 0 | active True
+Tall Grass | children 110 | renderers 220 | tris 14744 | active True
+Distant Scenery | children 6 | renderers 18 | tris 45426 | active True
+Villagers | children 3 | renderers 56 | tris 268561 | active True
+Traversal | children 2 | renderers 18 | tris 43041 | active True
+Interactables | children 2 | renderers 71 | tris 8372 | active True
+Shrine Isle | children 1 | renderers 24 | tris 130495 | active True
+Shrine Isle Dock | children 18 | renderers 12 | tris 10676 | active True
+Shrine Isle Nature | children 14 | renderers 15 | tris 18457 | active True
+Shrine | children 11 | renderers 32 | tris 5968 | active True
+Song Pillar Shrine | children 3 | renderers 21 | tris 3168 | active True
+Life | children 3 | renderers 65 | tris 11784 | active True
+Husk Camp West | children 8 | renderers 31 | tris 113333 | active True
+Wilds | children 9 | renderers 440 | tris 919929 | active True
+    Singers' Ruins | renderers 48 | tris 115084
+    Wild Scatter | renderers 201 | tris 780497
+Grass Field (Home Island) | children 0 | renderers 0 | tris 0 | active True
+Grass Field (Shrine Isle) | children 0 | renderers 0 | tris 0 | active True
+Sea Treasures | children 2 | renderers 394 | tris 73580 | active True
+    Sunken Treasure | renderers 249 | tris 63512
+Sea Stack Cove | children 50 | renderers 62 | tris 5068 | active True
+Cliffs | children 123 | renderers 139 | tris 673001 | active True
+Surf | children 3 | renderers 0 | tris 0 | active True
+Chapter One | children 11 | renderers 247 | tris 345844 | active True
+Hush Fortress | children 11 | renderers 620 | tris 586129 | active True
+    Keep | renderers 85 | tris 35238
+    Searchlights | renderers 49 | tris 24864
+    Hush Sentries | renderers 30 | tris 368225
+    Masonry | renderers 111 | tris 32146
+    The Maestro | renderers 12 | tris 74140
+Cast | children 2 | renderers 10 | tris 98890 | active True
+Song Keys | children 4 | renderers 4 | tris 17376 | active True
+Sea Gulls (following the boat) | children 5 | renderers 25 | tris 1060 | active True
+The Moralith (sea dragon) | children 3 | renderers 42 | tris 201773 | active True
+The Drowned Choir | children 8 | renderers 114 | tris 90100 | active True
+The Silent Organ | children 88 | renderers 65 | tris 210368 | active True
+The Maestro (Boss) | children 1 | renderers 12 | tris 74140 | active True
+Frostcrown Isles | children 29 | renderers 49 | tris 140206 | active True
+The Rimewing (NPC) | children 3 | renderers 2 | tris 64936 | active True
+House Interiors | children 3 | renderers 72 | tris 51856 | active True
+Starlight Purr | children 1 | renderers 45 | tris 25462 | active True
+Starfall Crater | children 3 | renderers 3 | tris 4600 | active False
+Neve, Ghost of the Frozen Deeps (NPC) | children 1 | renderers 2 | tris 48660 | active True
+Darach's Glade | children 51 | renderers 48 | tris 170182 | active True
+Asa | children 1 | renderers 29 | tris 149672 | active True
+Main Camera | children 0 | renderers 0 | tris 0 | active True
+Post Processing | children 0 | renderers 0 | tris 0 | active True
+== character folders
+AsaPlayer : 28 renderers
+   0 Torso | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 27 otherChar 0 world 0 rest 0 | 
+   2 Visual | same 28 otherChar 0 world 0 rest 1 | PlayerVisual
+   3 Asa | same 28 otherChar 0 world 0 rest 1 | PlayerController,SwordController,HelixController
+CastSeaElder : 4 renderers
+   0 LidL | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 4 otherChar 0 world 0 rest 1 | 
+   2 The Sea Elder | same 4 otherChar 0 world 0 rest 1 | CastPresence
+   3 Cast | same 4 otherChar 4 world 0 rest 2 | 
+CastSongSpirit : 4 renderers
+   0 MouthOpen | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 4 otherChar 0 world 0 rest 1 | 
+   2 The Song Spirit | same 4 otherChar 0 world 0 rest 1 | CastPresence
+   3 Cast | same 4 otherChar 4 world 0 rest 2 | 
+CreatureDarach : 2 renderers
+   0 Darach Foliage | same 1 otherChar 0 world 0 rest 0 | 
+   1 Model | same 2 otherChar 0 world 2 rest 0 | 
+   2 Darach | same 2 otherChar 0 world 2 rest 0 | DarachHorse
+   3 Darach's Glade | same 2 otherChar 0 world 46 rest 0 | DarachGlade
+CreatureMoralith : 21 renderers
+   0 Teeth and Nostrils | same 1 otherChar 0 world 0 rest 0 | 
+   1 Head Frame | same 19 otherChar 0 world 5 rest 0 | 
+   2 Head | same 19 otherChar 0 world 5 rest 0 | 
+   3 Spine 0 | same 19 otherChar 0 world 5 rest 0 | 
+   4 Body | same 21 otherChar 0 world 5 rest 0 | 
+   5 The Moralith (sea dragon) | same 21 otherChar 0 world 21 rest 0 | Moralith
+CreatureNeve : 1 renderers
+   0 Body | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 1 otherChar 0 world 1 rest 0 | 
+   2 Neve, Ghost of the Frozen Deeps (NPC) | same 1 otherChar 0 world 1 rest 0 | Neve
+CreaturePurr : 24 renderers
+   0 Fur Tail Tuft | same 1 otherChar 0 world 0 rest 0 | 
+   1 TailTip | same 1 otherChar 0 world 1 rest 0 | 
+   2 Tail6 | same 2 otherChar 0 world 2 rest 0 | 
+   3 Tail5 | same 3 otherChar 0 world 3 rest 0 | 
+   4 Tail4 | same 4 otherChar 0 world 4 rest 0 | 
+   5 Tail3 | same 5 otherChar 0 world 5 rest 0 | 
+   6 Tail2 | same 6 otherChar 0 world 6 rest 0 | 
+   7 Tail1 | same 7 otherChar 0 world 7 rest 0 | 
+CreatureRimewing : 2 renderers
+   0 Feathers | same 1 otherChar 0 world 0 rest 0 | 
+   1 The Rimewing (NPC) | same 2 otherChar 0 world 0 rest 0 | Rimewing
+EnemyHusk : 42 renderers
+   0 SongGlow | same 1 otherChar 0 world 0 rest 0 | 
+   1 Torso | same 2 otherChar 0 world 0 rest 1 | 
+   2 Body | same 6 otherChar 0 world 0 rest 1 | 
+   3 Husk Camp Island 2 Husk 1 | same 6 otherChar 0 world 0 rest 1 | SilentHusk,LockOnTarget
+   4 Husk Camp Island 2 | same 6 otherChar 6 world 7 rest 4 | HuskCamp
+   5 Shrine Isle | same 6 otherChar 6 world 8 rest 4 | IslandGenerator,SongZone
+EnemyHuskElder : 18 renderers
+   0 Glint | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 6 otherChar 0 world 1 rest 1 | 
+   2 Silent Husk (Ruins) Shield 3 | same 6 otherChar 0 world 1 rest 1 | SilentHusk,LockOnTarget
+   3 Singers' Ruins | same 6 otherChar 12 world 7 rest 23 | 
+   4 Wilds | same 6 otherChar 12 world 363 rest 59 | 
+EnemyMaestro : 22 renderers
+   0 MaestroPipeMouths | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 11 otherChar 0 world 0 rest 1 | 
+   2 Maestro Model | same 11 otherChar 0 world 0 rest 1 | CastPresence
+   3 The Maestro (Boss) | same 11 otherChar 0 world 0 rest 1 | LockOnTarget,MaestroBoss
+EnemySentry : 25 renderers
+   0 EyeR | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 5 otherChar 0 world 0 rest 1 | 
+   2 Hush Sentry (Terrace Front) | same 5 otherChar 0 world 0 rest 1 | HushSentry
+   3 Hush Sentries | same 25 otherChar 0 world 0 rest 5 | 
+   4 Hush Fortress | same 25 otherChar 11 world 91 rest 493 | FortressStage
+EnemyWarden : 19 renderers
+   0 Glow | same 1 otherChar 0 world 0 rest 0 | 
+   1 Plate Tabard | same 2 otherChar 0 world 0 rest 0 | 
+   2 Body | same 19 otherChar 0 world 0 rest 3 | 
+   3 The Grey Warden | same 19 otherChar 0 world 0 rest 3 | GreyWarden,LockOnTarget
+EnemyWisp : 16 renderers
+   0 WingL | same 2 otherChar 0 world 0 rest 1 | 
+   1 Body | same 8 otherChar 0 world 0 rest 4 | 
+   2 Mute Wisp A | same 8 otherChar 0 world 0 rest 4 | MuteWisp,LockOnTarget
+VillagerCaptain : 4 renderers
+   0 MouthOpen | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 4 otherChar 0 world 0 rest 1 | 
+   2 Villager - Captain Isolde Brine | same 4 otherChar 0 world 0 rest 1 | Villager,StoryNpc
+   3 The Tidecallers | same 4 otherChar 12 world 1 rest 5 | 
+   4 Chapter One | same 4 otherChar 12 world 52 rest 179 | 
+VillagerMarigold : 14 renderers
+   0 EyeR | same 1 otherChar 0 world 0 rest 0 | 
+   1 EyeWhiteR | same 2 otherChar 0 world 0 rest 0 | 
+   2 Head | same 13 otherChar 0 world 1 rest 2 | 
+   3 Body | same 14 otherChar 0 world 1 rest 3 | 
+   4 Villager - Marigold (baker) | same 14 otherChar 0 world 1 rest 3 | Villager,StoryNpc
+   5 Villagers | same 14 otherChar 30 world 1 rest 11 | 
+VillagerOyo : 4 renderers
+   0 Torso | same 1 otherChar 0 world 0 rest 1 | 
+   1 Body | same 4 otherChar 0 world 0 rest 1 | 
+   2 Villager - Oyo | same 4 otherChar 0 world 0 rest 1 | Villager,StoryNpc
+   3 The Tidecallers | same 4 otherChar 12 world 1 rest 5 | 
+   4 Chapter One | same 4 otherChar 12 world 52 rest 179 | 
+VillagerPip : 15 renderers
+   0 MouthOpen | same 1 otherChar 0 world 0 rest 0 | 
+   1 Mouth | same 2 otherChar 0 world 0 rest 0 | 
+   2 Head | same 14 otherChar 0 world 0 rest 3 | 
+   3 Body | same 15 otherChar 0 world 0 rest 4 | 
+   4 Villager - Pip (kid) | same 15 otherChar 0 world 0 rest 4 | Villager,StoryNpc
+   5 Villagers | same 15 otherChar 29 world 1 rest 11 | 
+VillagerTamsin : 4 renderers
+   0 Torso | same 1 otherChar 0 world 0 rest 1 | 
+   1 Body | same 4 otherChar 0 world 0 rest 1 | 
+   2 Villager - Bosun Tamsin | same 4 otherChar 0 world 0 rest 1 | Villager,StoryNpc
+   3 The Tidecallers | same 4 otherChar 12 world 1 rest 5 | 
+   4 Chapter One | same 4 otherChar 12 world 52 rest 179 | 
+VillagerTeodor : 15 renderers
+   0 Beard | same 1 otherChar 0 world 0 rest 1 | 
+   1 Head | same 14 otherChar 0 world 0 rest 3 | 
+   2 Body | same 15 otherChar 0 world 0 rest 4 | 
+   3 Villager - Teodor (fisherman) | same 15 otherChar 0 world 0 rest 4 | Villager,StoryNpc
+   4 Villagers | same 15 otherChar 29 world 1 rest 11 | 
+VillagerWick : 4 renderers
+   0 LidR | same 1 otherChar 0 world 0 rest 0 | 
+   1 Body | same 4 otherChar 0 world 0 rest 1 | 
+   2 Villager - Wick | same 4 otherChar 0 world 0 rest 1 | Villager,StoryNpc
+   3 The Tidecallers | same 4 otherChar 12 world 1 rest 5 | 
+   4 Chapter One | same 4 otherChar 12 world 52 rest 179 | 
