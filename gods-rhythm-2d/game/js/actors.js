@@ -17,7 +17,7 @@ class Foe {
   free() { this.hp = 0; this.freed = 1; this.set('freed'); const g = this.g; g.freed(this); }
   mm() { return [clamp(1 - this.sat, 0, 1), this.fl, 0, 0]; }
   bar(at, c) { if (this.freed || this.hp >= this.max || this.boss) return; const x = this.x - 11 - c.x | 0, y = this.y + this.cy * 2 - 8 - c.y | 0; at.r.rect(x - 1, y - 1, 24, 4, [.05, .05, .08, 1]); at.r.rect(x, y, Math.ceil(22 * this.hp / this.max), 2, [.95, .8, .35, 1], [0, 0, 1, 0]); }
-  over(at, c) { this.bar(at, c); }
+  over(at, c) { if (!at.r.cap) this.bar(at, c); }
 }
 export class Husk extends Foe {
   constructor(g, x) { super(g, x, g.world.groundAt(x), 5, 'Silent Husk'); this.cy = -22; this.an = 0; }

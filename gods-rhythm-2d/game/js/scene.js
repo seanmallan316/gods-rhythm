@@ -5,7 +5,7 @@ export function frameDraw(o) {
   if (o.orbit) { // the turning view: collect the cast, then hand over to the 3D world
     const cast = [], things = [], grab = (z, f) => { const q = r.cap = { list: [], cx, cy, z, anchor: null, cast, things, ent: null }; r.n = 0; f(); r.cap = null; return q.list; }, keep = [wx.rain, wx.spl, wx.flakes];
     if (o.room && !o.hall) return o.orbit.draw(r, { ...o, spr: [], cast: [], t, fx: grab(0, () => o.room(r, c)) });
-    const spr = [...grab(-34, () => { o.far?.(c); o.back?.(c); }), ...grab(0, () => { o.sprites?.(c); const wt = col(4).map(v => Math.min(1, v * .9 + .1)); for (const p of water.drops) r.rect(p.x - cx, p.y - cy, p.s, p.s, [...wt, .5]); o.over?.(c); })];
+    const spr = [...grab(-34, () => { o.far?.(c); o.back?.(c); }), ...grab(0, () => { o.sprites?.(c); const wt = col(4).map(v => Math.min(1, v * .9 + .1)); o.over?.(c); })];
     const fx = grab(4, () => { if (o.hall) o.room(r, c); else for (const p of world.lamps) if (p[5] === 1 && Math.abs(p[0] - cx - vw / 2) < 700) r.card(2, p[0] - cx - 8, p[1] - cy - 24, 16, 26, [1, 1, 1, 1], [0, p[0] * .013 % 1, 0, 0]); wx.rain = []; wx.spl = []; wx.flakes = []; wx.drawFx(r, c); [wx.rain, wx.spl, wx.flakes] = keep; o.fx?.(c); });
     return o.orbit.draw(r, { ...o, spr, fx, cast, things, t });
   }
