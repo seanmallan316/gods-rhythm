@@ -57,7 +57,9 @@ func wake(p: Vector3) -> void:
 	if greyto.x != greynow.x: if greynow.w < 1: greynow = Vector4(greyto.x, greyto.y, greyto.z, 1.0)
 	n += 1
 var greyto := Vector4.ZERO; var greynow := Vector4.ZERO
-func ground(x: float, z: float) -> float: var g := World.h(x, z); var q := PhysicsRayQueryParameters3D.create(Vector3(x, g + 2.0, z), Vector3(x, g - .5, z), 8); var r := get_world_3d().direct_space_state.intersect_ray(q); return maxf(g, r.position.y) if r else g
+func ground(x: float, z: float) -> float:
+	if Game.inside: var y: float = Game.hero.global_position.y; var a := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y + 1.2, z), Vector3(x, 1499, z), 8)); return a.position.y if a else 1500.0
+	var g := World.h(x, z); var q := PhysicsRayQueryParameters3D.create(Vector3(x, g + 2.0, z), Vector3(x, g - .5, z), 8); var r := get_world_3d().direct_space_state.intersect_ray(q); return maxf(g, r.position.y) if r else g
 func lights(dt: float, p: Vector3) -> void:
 	if greynow.x == greyto.x: greynow.w = move_toward(greynow.w, greyto.w, dt * 26)
 	else: greynow.w = move_toward(greynow.w, 0, dt * 40)
@@ -101,12 +103,13 @@ func do_picks(dt: float, p: Vector3) -> void:
 # ---------------------------------------------------------------- what his hand may do here
 func find(h: Player, p: Vector3) -> void:
 	Game.near = null; if h.lock or h.gone or h.mount or h.boat or h.st in ["climb", "glide", "attack", "roll", "hurt"]: return
-	var best := 9e9; var N := func(q: Vector3, r: float, label: String, f: Callable, up := 1.6) -> void:
-		var d := Vector2(q.x - p.x, q.z - p.z).length(); if d < r and absf(q.y - p.y) < 2.6 and d < best: best = d; Game.near = {"p": q + Vector3(0, up, 0), "label": label, "f": f}
+	var best := [9e9]; var N := func(q: Vector3, r: float, label: String, f: Callable, up := 1.6) -> void:
+		var d := Vector2(q.x - p.x, q.z - p.z).length(); if d < r and absf(q.y - p.y) < 2.6 and d < best[0]: best[0] = d; Game.near = {"p": q + Vector3(0, up, 0), "label": label, "f": f}
 	if h.carry: Game.near = {"p": p + Vector3(0, 2.7, 0), "label": "Eat" if h.carry.food() and h.hp < h.hpmax else "Put down", "f": func(): (eat(h) if h.carry.food() and h.hp < h.hpmax else Game.drop(h))}
 	else:
 		if not Game.inside:
 			for k in chests: if not Game.flag("ch_" + k): N.call(chests[k].global_position, 2.1, "Open", open.bind(k), 1.1)
+			for d in Game.main.places.doors: if absf(d.p.x - p.x) < 3.0: N.call(d.p, 1.7, d.label, func(): Game.main.rooms.go_in(d), 2.0)
 			for s in Game.main.places.shrines: N.call(s[1], 3.2, "Rest" if Game.flag("shr_" + s[0]) else "Awaken", rest.bind(s), 2.6)
 			for m in mounts:
 				if m.global_position.distance_to(p) < 5:
@@ -133,19 +136,24 @@ func _process(dt: float) -> void: hold(dt)
 func mount(m: Mount) -> void:
 	var h: Player = Game.hero; h.mount = m; m.rider = true; m.called = false; m.graze_to = 0; Snd.play("sfx_horse" if not m.wing else "sfx_griffin", -4)
 	if m.wing: Game.hint("fly", "{jump} rises, look down to dive, {sprint} to race. {roll} leaps off.", 6)
-	elif m.nm == "Pony": m.tame = 1; m.wild = false; Game.hint("ride", "Push far or {sprint} to gallop, {jump} leaps. {roll} gets off.", 6)
+	elif m.nm == "Pony": m.tame = 1; m.wild = false; Game.hint("ride", ("Push far to gallop" if Keys.mode == "touch" else "{sprint} to gallop") + ", {jump} leaps. {roll} gets off.", 6)
 	else: Game.hint("ride2", "Darach comes whenever you call: {call}.", 6)
 func board() -> void: Game.hero.boat = Game.boat; Snd.play("sfx_sail", -4); Game.hint("sail", "Push up to fill the sail, left and right to steer. {sprint} catches a gust. {jump} leaps off.", 7); Game.story.aboard()
 func open(k: String) -> void:
 	Game.put("ch_" + k); var m: Node3D = chests[k]; var l: Node3D = m.get_child(0); create_tween().tween_property(l, "rotation:x", -1.9, .5).set_trans(Tween.TRANS_BACK); Snd.play("sfx_chest_1", 0); Game.fx.sparks(m.global_position + Vector3(0, .8, 0), 14, Color(1, .85, .4)); var c: Array = []
 	for q in Game.main.places.chests: if q[0] == k: c = q
 	match c[2]:
-		"gems": for i in int(c[3]): get_tree().create_timer(.15 + i * .05).timeout.connect(func(): pick("gem", m.global_position + Vector3(0, .8, 0)))
+		"gems":
+			var at := m.global_position + Vector3(0, .8, 0)
+			for i in int(c[3]): get_tree().create_timer(.15 + i * .05, false).timeout.connect(func(): pick("gem", at))
+		_: reward(c[2])
+	Game.keep()
+func reward(k: String) -> void:
+	match k:
 		"vessel": Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Snd.play("sfx_treasure", 0); Game.hud.found("A Heart of the Isles", "Your life grows, and is full again.", "life")
 		"tide": Game.put("tide"); Snd.play("sfx_treasure", 0); Game.hud.found("Breath of the Choir", "You can hold your breath far longer.", "life")
 		"shard": Game.hero.windmax += .12; Snd.play("sfx_treasure", 0); Game.hud.found("Wind in a Bottle", "You can climb, sprint and glide longer.", "wind")
-		_: Game.put("arm_" + c[2]); Game.put("staff"); Game.hero.arm = c[2]; Snd.play("sfx_treasure", 0); Game.hud.found({"axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[c[2]], "A new weapon. {weapon} changes what you hold.", c[2])
-	Game.keep()
+		_: Game.put("arm_" + k); Game.put("staff"); Game.hero.arm = k; Snd.play("sfx_treasure", 0); Game.hud.found({"axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[k], "A new weapon. {weapon} changes what you hold.", k)
 func rest(s: Array) -> void:
 	var k: String = "shr_" + s[0]; var h: Player = Game.hero
 	if not Game.flag(k): Game.put(k); h.hp = h.hpmax; Snd.play("sfx_restore_1", 0); Game.fx.bloom(s[1], 9); Game.shake(.2); Game.hud.found("Song Shrine: " + s[0], "You can travel here from the map, and wake here if you fall.", "shrine"); Game.keep(); return

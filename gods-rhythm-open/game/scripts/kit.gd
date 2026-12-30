@@ -19,6 +19,14 @@ static func start() -> void:
 				me.surface_set_material(i, (leaf_sub if k in ["coral", "kelp"] else leaf) if lf else solid)
 			M[nm] = me
 		s.free()
+## the rooms are only fetched when the first door opens
+static func rooms() -> void:
+	var s: Node = (load("res://things/rooms.glb") as PackedScene).instantiate()
+	for n in s.find_children("*", "MeshInstance3D", true, false):
+		var me: Mesh = n.mesh
+		for i in me.get_surface_count(): me.surface_set_material(i, leaf if "lea" in str(me.surface_get_material(i).resource_name) else solid)
+		M[str(n.name)] = me
+	s.free()
 static func mesh(n: String) -> Mesh: return M.get(n)
 static func hull(k: String) -> Shape3D:
 	if not H.has(k): var m: Mesh = M.get(k + "_1", M.get(k + "_0", M.get(k))); H[k] = m.create_convex_shape(true, true)

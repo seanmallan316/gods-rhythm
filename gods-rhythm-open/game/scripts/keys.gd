@@ -2,7 +2,7 @@ class_name Keys
 ## Every way to play: keys and mouse, pads of both kinds, fingers.
 const A := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "jump": [KEY_SPACE], "roll": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "use": [KEY_E], "attack": [KEY_J], "spark": [KEY_F], "helix": [KEY_Q], "lock": [KEY_TAB], "call": [KEY_H], "weapon": [KEY_R], "map": [KEY_M], "pause": [KEY_ESCAPE], "n0": [KEY_1], "n1": [KEY_2], "n2": [KEY_3], "n3": [KEY_4]}
 const P := {"jump": [JOY_BUTTON_A], "roll": [JOY_BUTTON_B], "attack": [JOY_BUTTON_X], "use": [JOY_BUTTON_Y], "helix": [JOY_BUTTON_LEFT_SHOULDER], "spark": [JOY_BUTTON_RIGHT_SHOULDER], "sprint": [JOY_BUTTON_LEFT_STICK], "call": [JOY_BUTTON_DPAD_UP], "weapon": [JOY_BUTTON_DPAD_RIGHT], "map": [JOY_BUTTON_BACK], "pause": [JOY_BUTTON_START], "n0": [JOY_BUTTON_A], "n1": [JOY_BUTTON_B], "n2": [JOY_BUTTON_X], "n3": [JOY_BUTTON_Y]}
-const LAB := {"jump": ["Space", "A", "B", "Jump"], "roll": ["Ctrl", "B", "A", "Roll"], "sprint": ["Shift", "L3", "L3", "stick, pushed far"], "use": ["E", "Y", "X", "Use"], "attack": ["J or click", "X", "Y", "Staff"], "spark": ["F", "RB", "R", "Spark"], "helix": ["Q", "LB", "L", "Helix"], "lock": ["Tab", "LT", "ZL", "Look"], "call": ["H", "D-pad up", "D-pad up", "Horse"], "weapon": ["R", "D-pad right", "D-pad right", "Arms"], "map": ["M", "Back", "minus", "Map"]}
+const LAB := {"jump": ["Space", "A", "B", "Jump"], "roll": ["Ctrl", "B", "A", "Roll"], "sprint": ["Shift", "L3", "L3", "Sprint"], "use": ["E", "Y", "X", "Use"], "attack": ["J or click", "X", "Y", "Staff"], "spark": ["F", "RB", "R", "Spark"], "helix": ["Q", "LB", "L", "Helix"], "lock": ["Tab", "LT", "ZL", "Look"], "call": ["H", "D-pad up", "D-pad up", "Horse"], "weapon": ["R", "D-pad right", "D-pad right", "Arms"], "map": ["M", "Back", "minus", "Map"]}
 static var touch := {}; static var hits := {}; static var mode := "key"; static var stick := Vector2.ZERO; static var look := Vector2.ZERO; static var push := false
 static func start() -> void:
 	for k in A:
@@ -10,6 +10,7 @@ static func start() -> void:
 		for c in A[k]: var e := InputEventKey.new(); e.physical_keycode = c; InputMap.action_add_event(k, e)
 	for k in P: for c in P[k]: var e := InputEventJoypadButton.new(); e.button_index = c; e.device = -1; InputMap.action_add_event(k, e)
 	for q in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["up", JOY_AXIS_LEFT_Y, -1.0], ["down", JOY_AXIS_LEFT_Y, 1.0], ["lock", JOY_AXIS_TRIGGER_LEFT, 1.0], ["sprint", JOY_AXIS_TRIGGER_RIGHT, 1.0]]: var e := InputEventJoypadMotion.new(); e.axis = q[1]; e.axis_value = q[2]; e.device = -1; InputMap.action_add_event(q[0], e)
+	for q in [["m_up", JOY_BUTTON_DPAD_UP], ["m_down", JOY_BUTTON_DPAD_DOWN], ["m_left", JOY_BUTTON_DPAD_LEFT], ["m_right", JOY_BUTTON_DPAD_RIGHT]]: InputMap.add_action(q[0]); var e := InputEventJoypadButton.new(); e.button_index = q[1]; e.device = -1; InputMap.action_add_event(q[0], e)
 	var m := InputEventMouseButton.new(); m.button_index = MOUSE_BUTTON_LEFT; InputMap.action_add_event("attack", m); m = InputEventMouseButton.new(); m.button_index = MOUSE_BUTTON_RIGHT; InputMap.action_add_event("spark", m)
 	if OS.has_feature("mobile"): mode = "touch"
 static func held(k: String) -> bool: return touch.get(k, false) or Input.is_action_pressed(k)

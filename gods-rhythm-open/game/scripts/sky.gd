@@ -3,7 +3,7 @@ extends Node3D
 var hour := 9.0; var speed := 24.0 / 1500.0; var storm := 0.0; var storm_to := 0.0; var env: Environment; var sun: DirectionalLight3D; var sky: ShaderMaterial; var we: WorldEnvironment; var night := 0.0; var rain: GPUParticles3D; var snow: GPUParticles3D; var wt := 90.0; var flash := 0.0; var cold := 0.0; var under := 0.0; var drift := 0.0; var forced := false; var post: Post; var sund := Vector3(0, 1, 0); var roomy := 0.0
 # the colour script of the first game: clear day, dusk, night, storm, storm at night
 const MOOD := {"sun": [Vector3(2.95, 2.46, 1.72), Vector3(3.3, 1.42, .62), Vector3(.26, .42, .95), Vector3(.34, .37, .46), Vector3(.10, .13, .24)], "up": [Vector3(.30, .43, .66), Vector3(.30, .25, .50), Vector3(.026, .060, .235), Vector3(.170, .210, .290), Vector3(.050, .062, .115)], "dn": [Vector3(.20, .21, .17), Vector3(.20, .115, .13), Vector3(.016, .030, .110), Vector3(.080, .092, .110), Vector3(.022, .024, .036)], "haze": [Vector3(.36, .72, .88), Vector3(.95, .44, .30), Vector3(.022, .070, .20), Vector3(.150, .215, .250), Vector3(.026, .032, .062)], "fill": [Vector3(.24, .22, .20), Vector3(.26, .18, .14), Vector3(.10, .12, .20), Vector3(.13, .14, .17), Vector3(.075, .085, .13)], "wt": [Vector3(.030, .46, .56), Vector3(.12, .22, .28), Vector3(.012, .070, .14), Vector3(.045, .15, .165), Vector3(.012, .045, .065)], "wd": [Vector3(.004, .085, .20), Vector3(.018, .045, .11), Vector3(.002, .012, .036), Vector3(.008, .030, .045), Vector3(.002, .008, .018)], "ex": [.80, .90, 1.55, 1.22, 1.8]}
-const ROOM := {"sun": Vector3(3.2, 2.3, 1.25), "up": Vector3(.30, .25, .24), "dn": Vector3(.22, .14, .09), "fill": Vector3(.34, .26, .19), "haze": Vector3(.014, .012, .012), "wt": Vector3.ZERO, "wd": Vector3.ZERO, "ex": 1.02}
+const ROOM := {"sun": Vector3(6.4, 4.5, 2.4), "up": Vector3(.36, .345, .38), "dn": Vector3(.25, .20, .165), "fill": Vector3(.34, .30, .26), "haze": Vector3(.014, .012, .012), "wt": Vector3.ZERO, "wd": Vector3.ZERO, "ex": 1.02}
 func hue(k: String, dusk: float, st: float) -> Variant:
 	var M: Array = MOOD[k]
 	return lerp(lerp(lerp(M[0], M[1], dusk), M[2], night), lerp(M[3], M[4], night), st)
@@ -38,6 +38,7 @@ func paint(at: Vector3) -> void:
 	w.w = st; drift += .000006
 	var ld := sd.lerp(md, smoothstep(.45, .55, night)).normalized(); sund = ld
 	roomy = 1.0 if Game.inside else 0.0
+	if Game.inside: ld = Vector3(-.30, .60, -.74).normalized(); sund = ld
 	var c := {}
 	for k in MOOD: c[k] = ROOM[k] if Game.inside else hue(k, dusk, st)
 	if under > .5:
@@ -63,7 +64,7 @@ func lens(at: Vector3, c: Dictionary, dusk: float, st: float) -> void:
 	if ahead > .06 and under < .5 and not Game.inside: var q := cam.unproject_position(p) / vs; u[12] = q.x; u[13] = q.y; u[14] = smoothstep(.06, .45, ahead) * (1.0 - st) * lerpf(.62, .25, night) * Game.quality_rays
 	u[16] = c.sun.x * .30; u[17] = c.sun.y * .30; u[18] = c.sun.z * .30
 	if under > .5: suns(u, cam, vs)
-	u[36] = flash * .8; u[37] = .60; u[38] = 1.0; u[39] = 1.0; u[43] = 0.0; post.feed(u)
+	u[36] = flash * .8; u[37] = .60; u[38] = 0.0 if Game.inside else 1.0; u[39] = 0.0 if Game.inside else 1.0; u[11] = .84 if Game.inside else sat; u[43] = 0.0; post.feed(u)
 var sat := 1.0
 # the glare of the sun on the surface, and two places where a wave gathers the light
 func suns(u: PackedFloat32Array, cam: Camera3D, vs: Vector2) -> void:

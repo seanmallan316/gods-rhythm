@@ -45,6 +45,19 @@ func open_lane(x: float, z: float, rad: float) -> bool:
 	for i in 8: if paved(x + sin(i * TAU / 8) * rad, z + cos(i * TAU / 8) * rad): return false
 	return not paved(x, z)
 var plots: Array[Vector3] = []
+## doors one can go through: the first is Asa's own
+var doors: Array[Dictionary] = []
+const WD := {"home0": [104, 66], "home1": [88, 62], "home2": [122, 70], "home3": [92, 62], "home4": [84, 60], "amberh0": [100, 66], "amberh1": [92, 62], "amberh2": [110, 66], "sea0": [86, 60], "sea1": [98, 62], "sea2": [80, 58], "frost0": [96, 66], "frost1": [84, 62], "frost2": [112, 68]}
+func door_of(pre: String, k: int, p: Vector2, b: Basis, ry: float, g: float) -> void:
+	var q: Array = WD["%s%d" % [pre, k]]
+	var o := b * Vector3(-q[0] * .16, 0, q[1] * .5 + 12.0) / 18.0 * g
+	var n := doors.size()
+	var id: String = ["asa", "kitchen", "workshop"][n] if n < 3 else {"home": ["kitchen", "workshop", "hut"], "amberh": ["hut", "kitchen", "workshop"], "sea": ["workshop", "hut", "kitchen"], "frost": ["lodge", "hut", "lodge"]}[pre][n % 3]
+	var nm: String = ["Your own house", "Marigold's Kitchen", "Teodor's Workshop"][n] if n < 3 else ["A quiet house", "A warm house", "A weaver's house", "A fisher's house", "An old house"][n % 5]
+	doors.append({"id": id, "key": "h%d" % n if n else "home", "p": World.on(p.x + o.x, p.y + o.z), "face": ry, "n": nm, "label": "Go home" if n == 0 else "Enter"})
+## a doorway in a mound of its own
+func cavern(id: String, model: String, x: float, z: float, ry: float, nm: String) -> void:
+	put(model, x, z, ry, 1.25, true, -.05); var f := Vector3(sin(ry), 0, cos(ry)); doors.append({"id": id, "key": id, "p": World.on(x, z) + f * .1, "face": ry, "n": nm, "label": "Enter"})
 func pole_flags(a: Vector2, b: Vector2, h := 3.7) -> void:
 	for q in [a, b]: put("flagpole", q.x, q.y, 0, 1.0, false)
 	line_flags(World.on(a.x, a.y, h), World.on(b.x, b.y, h))
@@ -75,7 +88,9 @@ func village(c: Vector2, pre: String, kinds: int, rings: Array, stalls: int, lea
 			made += 1; plots.append(Vector3(x, z, 4.3))
 			var ry := a + PI + r.randf_range(-.22, .22)
 			var b := Basis(Vector3.UP, ry)
-			put("%s%d" % [pre, r.randi() % kinds], x, z, ry, r.randf_range(1.0, 1.14), true, .02)
+			var nk := r.randi() % kinds
+			var g := r.randf_range(1.0, 1.14)
+			put("%s%d" % [pre, nk], x, z, ry, g, true, .02); door_of(pre, nk, Vector2(x, z), b, ry, g)
 			garden(Vector2(x, z), b, ry, pre, leaves)
 	for i in stalls:
 		var a := i * TAU / stalls + .7
@@ -123,6 +138,7 @@ func build() -> void:
 	put("rockarch", 1420, -90, .5, 1.7, true, -2); put("rockarch", 1610, -420, 2.0, 1.4, true, -2); put("rockarch", 1300, -330, 1.2, 1.2, true, -2); put("wreck", 1235, 1560, .8, 1.5); put("wreck", -1560, 1180, 2.2, 1.5); put("wreck", -2090, 1500, .3, 1.5); put("wreck", 1880, 2100, 1.1, 1.5); for i in 9: var a := i * .7; put("icespire", -620 + sin(a) * (165 + i * 6), -1500 + cos(a) * (140 + i * 5), a, r.randf_range(.8, 1.7))
 	fortress(); put("organ", 2330, -1880, 2.7, 1.55, true, 5); ring("banner", P("organ"), 56, 12, 0, true, 1.4)
 	ring("pillar", P("peak"), 11, 8, 0, true, 1.0); for k in SH: var q: Array = SH[k]; put("shrine", q[0], q[1], 0, 1.0, true, .1); shrines.append([k, World.on(q[0], q[1], .5)])
+	cavern("barrow", "door_stone", -790, 1086, PI, "The Barrow of Kings"); cavern("hollow", "door_root", -40, 1022, 0, "The Song Tree's Heart"); cavern("shrine", "door_stone", 2262, 1236, 2.4, "The Shrine of Tides"); cavern("vault", "door_stone", -2118, 1540, -1.0, "The Drowned Vault"); cavern("armoury", "door_iron", -2352, -602, .6, "The Hush Armoury")
 	bridges(); treasure(); foes()
 func dock(at: Vector2, yaw: float) -> void:
 	var d := Vector2(sin(yaw), cos(yaw)); var p := at

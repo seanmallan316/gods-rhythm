@@ -3,8 +3,13 @@ extends Control
 const NC := [Color("f0504a"), Color("ffc83c"), Color("4d9ef8"), Color("5cdb73")]; const NL := "ATCG"; const GOLD := Color("f6d27a"); const INK := Color("3a2416"); const SHADE := Color(.05, .03, .08, .85)
 var U: Texture2D; var MD: Texture2D; var ua: Dictionary; var ma: Dictionary; var chart: Texture2D; var arms_i: Texture2D; var fc: Font; var fb: Font; var fu: Font; var t := 0.0; var pl := {}
 var dn := ""; var dx := ""; var dc := 0.0; var dk := 0.0; var toastx := ""; var toastt := 0.0; var card := []; var cardt := 0.0; var menu := ""; var mt := 0.0; var sel := 0; var btn := []; var fadev := 1.0; var fade_to := 0.0; var reg := ""; var regt := 9.0; var regs := {}; var hx := false; var hist := ""; var hxt := 0.0; var ask := {}; var notes := []; var life := 12.0; var goalt := 9.0
-var fingers := {}; var stick_id := -1; var stick0 := Vector2.ZERO; var stickv := Vector2.ZERO; var tb := {}; var mapz := 1.15; var mapo := Vector2.ZERO; var map_from := ""; var shr := ""; var cred := 0.0; var setv := {"pixel": 0.0, "music": .7, "sound": .9, "voice": 1.0, "look": .5, "flip": 0.0, "rich": .55}; var orbit := 0.0; var mouse_on := false; var hov := ""; var drag_look := -1; var pinch := 0.0; var tab := "moves"
+var fingers := {}; var stick_id := -1; var stick0 := Vector2.ZERO; var stickv := Vector2.ZERO; var tb := {}; var mapz := 1.15; var mapo := Vector2.ZERO; var map_from := ""; var shr := ""; var cred := 0.0; var setv := {"pixel": 0.0, "music": .7, "sound": .9, "voice": 1.0, "look": .5, "flip": 0.0, "rich": .55}; var orbit := 0.0; var mouse_on := false; var hov := ""; var drag_look := -1; var pinch := 0.0; var tab := "moves"; var sure := false; var row := ""; var holdt := 0.0
+func safe() -> void:
+	var a := DisplayServer.get_display_safe_area()
+	var w := DisplayServer.window_get_size()
+	if OS.has_feature("mobile") and a.size.x > 0 and w.x > 0: var k := get_viewport().get_visible_rect().size.x / w.x; offset_left = clampf(a.position.x * k, 0, 90); offset_right = -clampf((w.x - a.end.x) * k, 0, 90)
 func _ready() -> void:
+	Input.joy_connection_changed.connect(func(_d, on): if not on and Keys.mode == "pad" and menu == "" and Game.mode == "play" and not Game.hero.lock: open_menu("pause"))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS; U = load("res://ui/ui.png"); DT = load("res://ui/dots.png"); PT = load("res://ui/paper.png"); texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; MD = load("res://ui/medals.png"); ua = JSON.parse_string(FileAccess.get_file_as_string("res://ui/ui.json")); ma = JSON.parse_string(FileAccess.get_file_as_string("res://ui/medals.json")); chart = load("res://tex/chart.webp"); arms_i = load("res://tex/arms_i.webp"); fc = load("res://ui/fonts/Cinzel-Bold.ttf"); fb = load("res://ui/fonts/CormorantGaramond-SemiBold.ttf"); fu = load("res://ui/fonts/UncialAntiqua-Regular.ttf"); texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	setv.rich = Game.quality; var f := FileAccess.open("user://settings.json", FileAccess.READ); if f: var d = JSON.parse_string(f.get_as_text()); if d is Dictionary: setv.merge(d, true)
 	apply()
@@ -49,6 +54,7 @@ func speak(n: String, x: String) -> void: dn = n; dx = x; dc = 0
 func typed() -> bool: return dc >= dx.length()
 func type_all() -> void: dc = dx.length()
 func goal() -> void: goalt = 0
+func sign_(x: String) -> void: reg = x; regt = -.4
 func fade(v: float) -> void: fade_to = v
 func credits() -> void: cred = .01
 func rest(s: Array) -> void: toast("Rested. This shrine is your home now. Open the map to travel."); shr = s[0]
@@ -57,7 +63,7 @@ func ask_stone(n: Array, f: Callable) -> void: if ask.is_empty(): ask = {"n": n,
 func _process(dt: float) -> void:
 	t += dt; mt += dt; var h: Player = Game.hero; if not h: return
 	fadev = move_toward(fadev, fade_to, dt * 1.6); dk = move_toward(dk, 1.0 if dx else 0.0, dt * 5); if dx: dc += dt * 44
-	toastt -= dt; cardt += dt; goalt += dt; for k in pl.keys(): pl[k] = maxf(0, pl[k] - dt * 2.5)
+	toastt -= dt if not card else 0.0; cardt += dt; goalt += dt; for k in pl.keys(): pl[k] = maxf(0, pl[k] - dt * 2.5)
 	life = lerpf(life, h.hp, 1 - exp(-dt * 7)); if card and cardt > 4.2 and not menu: card.pop_front(); cardt = 0; if card: Snd.play("ui_unfold", -6)
 	if Input.get_vector("left", "right", "up", "down").length() > .3 and Input.get_connected_joypads().size() and absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_X)) + absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)) > .3: Keys.mode = "pad"
 	if menu: menus(dt)
@@ -66,12 +72,13 @@ func _process(dt: float) -> void:
 	queue_redraw()
 func play(dt: float, h: Player) -> void:
 	if Game.mode != "play": return
-	var r: String = Game.main.lands if not Game.inside else ""; if r != reg: reg = r; regt = -1.2; if regs.get(r, -999.0) > t - 240: regt = 9
+	var r: String = Game.main.lands if not Game.inside else reg; if r != reg: reg = r; regt = -1.2; if regs.get(r, -999.0) > t - 240: regt = 9
 	regt += dt; if regt > 0 and regt < .1: regs[reg] = t
 	if not h.lock and Keys.hit("pause"): Keys.eat("pause"); open_menu("pause"); return
 	if not h.lock and Keys.hit("map"): Keys.eat("map"); open_menu("map"); return
 	var want: bool = Game.flag("helix") and Keys.held("helix") and not h.gone and h.st in ["ground", "swim"] and Game.story and not Game.story.busy; if want != hx: hx = want; h.lock = hx; hist = "" if hx else hist; Snd.play("ui_key", -8)
 	if hx: hxt += dt; h.velocity = Vector3.ZERO; h.body.play("cast", .3, .15, .9); for i in 4: if Keys.hit("n%d" % i): Keys.eat("n%d" % i); note(i)
+	if Keys.touch.get("helix", false) and h.st not in ["ground", "swim"]: Keys.touch.erase("helix")
 	for n in notes: n[1] += dt
 	notes = notes.filter(func(n): return n[1] < 1.4)
 	if ask: asked(dt)
@@ -97,15 +104,16 @@ func audio(h: Player) -> void:
 	var p := h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under; Snd.bed({"amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(u), "amb_waterfall_1": clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7}); Snd.music("explore" if Game.stage >= 1 else "")
 	if g > 9e9: return
 # ---------------------------------------------------------------- menus
-func open_menu(k: String) -> void: menu = k; mt = 0; sel = 0; get_tree().paused = k != "title"; Snd.play("ui_unfold", -6); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; card.clear() if k == "title" else null; mapo = Vector2.ZERO; map_from = ""
+func let_loose() -> void: Keys.touch.clear(); Keys.hits.clear(); Keys.stick = Vector2.ZERO; Keys.push = false; stick_id = -1; stickv = Vector2.ZERO; fingers.clear()
+func open_menu(k: String) -> void: let_loose(); Engine.time_scale = 1.0; Game.slowm = 0.0; menu = k; mt = 0; sel = 0; get_tree().paused = k != "title"; Snd.play("ui_unfold", -6); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; card.clear() if k == "title" else null; mapo = Vector2.ZERO; map_from = ""
 func close_menu() -> void:
 	menu = ""; get_tree().paused = false; Snd.play("ui_fold", -6); if Keys.mode == "key": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Keys.hits.clear()
+	let_loose()
 func menus(dt: float) -> void:
 	var n := btn.size()
 	if n and menu != "map":
-		var d := int(Input.is_action_just_pressed("down")) - int(Input.is_action_just_pressed("up")); if d: sel = posmod(sel + d, n); mouse_on = false; hov = ""; Snd.play("ui_move_1", -10)
-		var e := int(Input.is_action_just_pressed("right")) - int(Input.is_action_just_pressed("left")); if e and sel < n: nudge(btn[sel][0], e * .1)
+		var d := int(Input.is_action_just_pressed("down") or Input.is_action_just_pressed("m_down")) - int(Input.is_action_just_pressed("up") or Input.is_action_just_pressed("m_up")); if d: sel = posmod(sel + d, n); mouse_on = false; hov = ""; Snd.play("ui_move_1", -10)
+		var e := int(Input.is_action_just_pressed("right") or Input.is_action_just_pressed("m_right")) - int(Input.is_action_just_pressed("left") or Input.is_action_just_pressed("m_left")); if e and sel < n: nudge(btn[sel][0], e * .1)
 		if Input.is_action_just_pressed("jump") and mt > .25 or Input.is_action_just_pressed("use") and mt > .25: press(btn[clampi(sel, 0, n - 1)][0])
 	if menu != "title" and mt > .25 and (Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("roll") or menu == "map" and Input.is_action_just_pressed("map")):
 		if menu in ["pause", "map"]: close_menu()
@@ -118,7 +126,9 @@ func nudge(k: String, d: float) -> void: if k.begins_with("s_"): var q := k.subs
 func press(k: String) -> void:
 	Snd.play("ui_select_1", -4)
 	match k:
-		"new": start(false)
+		"new":
+			if Game.has_save() and not sure: sure = true
+			else: start(false)
 		"cont": start(true)
 		"settings", "book": menu = k; mt = 0; sel = 0
 		"resume": close_menu()
@@ -127,10 +137,12 @@ func press(k: String) -> void:
 		"shrine": Game.wake_up(); close_menu()
 		"quit": Game.keep(); get_tree().paused = false; get_tree().quit()
 		_:
-			if k.begins_with("s_"): nudge(k, 0.0 if k != "s_flip" else 1.0)
+			if k == "s_flip": nudge(k, 1.0)
 			elif k.begins_with("t_"): tab = k.substr(2)
 func start(go_on: bool) -> void:
+	sure = false
 	fade_to = 1; menu = "wait"; await get_tree().create_timer(.8).timeout; menu = ""; Game.mode = "play"; Keys.hits.clear(); if Keys.mode == "key": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Game.hero.visible = true
 	if go_on and Game.restore(): fade_to = 0; Snd.music("explore"); return
 	Game.sky.hour = 7.6; Game.cam.pitch = .2; Game.main.home_in(); fade_to = 0; Game.story.intro()
 func title_cam(dt: float) -> void:
@@ -158,7 +170,7 @@ func button(id: String, x: String, r: Rect2, sz := 22) -> void: var l := hot(id,
 func _draw() -> void:
 	btn.clear(); var W := size.x; var H := size.y; var h: Player = Game.hero; if not h: return
 	if menu == "map": draw_map(); return
-	if Game.mode == "play" and menu != "title": hud(W, H, h)
+	if Game.mode == "play" and menu != "title" and menu != "pause" and menu != "settings" and menu != "book": hud(W, H, h)
 	if dk > .01: dialog(W, H)
 	if card and not menu: draw_card(W, H)
 	match menu:
@@ -170,12 +182,12 @@ func hud(W: float, H: float, h: Player) -> void:
 	if not (h.lock and not hx):
 		var lo := h.hp <= 4 and h.hp > 0; img("Asa", Vector2(66, 58) + Vector2(0, sin(t * 9) * 1.5 if lo else 0.0), .52 + pl.get("life", 0.0) * .04); strand(Vector2(128, 40), 13.0 * h.hpmax, int(h.hpmax), life, 11 + pl.get("life", 0.0) * 5); img("bead_t", Vector2(136, 78), 0); wedge(PackedVector2Array([Vector2(138, 66), Vector2(147, 78), Vector2(138, 92), Vector2(129, 78)]), Color(.1, .3, .18)); wedge(PackedVector2Array([Vector2(138, 69), Vector2(144.5, 78), Vector2(138, 89), Vector2(131.5, 78)]), Color(.35, 1, .55)); txt(str(Game.gems), Vector2(155, 87), 25 + int(pl.get("gem", 0.0) * 6), Color(.92, 1, .92), fc)
 		compass(W, h)
-		if goalt < 7 or Game.stage and false: var a := smoothstep(0, .5, goalt) * (1 - smoothstep(6, 7, goalt)); var x: String = Game.story.GOALS[Game.stage][0]; txt(x, Vector2(W * .5, 104), 25, Color(1, .95, .78, a), fb, 1, 7)
+		if goalt < 7 or Game.stage and false: var a := smoothstep(0, .5, goalt) * (1 - smoothstep(6, 7, goalt)); var x: String = Game.story.GOALS[Game.stage][0]; (txt(x, Vector2(W * .5, 104), 25, Color(1, .95, .78, a), fb, 1, 7) if not foe_boss() else null)
 	# wind left in him, beside his shoulder
 	var show := h.wind < h.windmax - .01 or h.drown < .98; if show and not Game.cam.is_position_behind(h.global_position): var s := Game.cam.unproject_position(h.global_position + Vector3(0, 1.5, 0)) * (size / Vector2(get_viewport().get_visible_rect().size)) + Vector2(64, 0); var k := h.wind / h.windmax; arc(s, 17, 0, TAU, 30, Color(.05, .05, .1, .75), 9, true); arc(s, 17, -PI / 2, -PI / 2 + TAU * k, 30, (Color(1, .35, .3) if h.tired else Color(.5, 1, .45) if k > .3 else Color(1, .75, .3)), 6, true); if h.drown < .98: arc(s, 27, -PI / 2, -PI / 2 + TAU * h.drown, 30, Color(.5, .85, 1), 5, true)
 	if Game.near and not h.lock: prompt(W, H)
-	boss(W, H); if regt > 0 and regt < 4.2 and not dx: var a := smoothstep(0, .7, regt) * (1 - smoothstep(3.3, 4.2, regt)); var y := H * (.27 if toastt < -.2 else .40); txt(reg, Vector2(W * .5, y), 58, Color(1, .95, .78, a), fu, 1, 10); var w := wid(reg, 58, fu) * .5 * smoothstep(.2, 1.2, regt); for i in int(w / 5): var x := W * .5 - w + i * 10; disc(Vector2(x, y + 26 + sin(x * .06 + t * 2) * 5), 2.6, Color(NC[i % 4], a)); disc(Vector2(x, y + 26 - sin(x * .06 + t * 2) * 5), 2.6, Color(GOLD, a))
-	if toastt > 0 and toastx:
+	boss(W, H); if regt > 0 and regt < 4.2 and not dx and not card and not foe_boss() and Game.hero.fightt <= 0: var a := smoothstep(0, .7, regt) * (1 - smoothstep(3.3, 4.2, regt)); var y := H * (.27 if toastt < -.2 else .40); txt(reg, Vector2(W * .5, y), 58, Color(1, .95, .78, a), fu, 1, 10); var w := wid(reg, 58, fu) * .5 * smoothstep(.2, 1.2, regt); for i in int(w / 5): var x := W * .5 - w + i * 10; disc(Vector2(x, y + 26 + sin(x * .06 + t * 2) * 5), 2.6, Color(NC[i % 4], a)); disc(Vector2(x, y + 26 - sin(x * .06 + t * 2) * 5), 2.6, Color(GOLD, a))
+	if toastt > 0 and toastx and not card:
 		var L = fold(toastx, 23, minf(W - 80, 620)); var w = 0.0; for l in L: w = maxf(w, wid(l, 23, fb))
 		var k := minf(1, minf(toastt * 3, 1)); var r := Rect2(W * .5 - w * .5 - 24, 122, w + 48, L.size() * 27 + 18); draw_rect(r, Color(.08, .06, .11, .74 * k)); draw_rect(r, Color(GOLD, .6 * k), false, 1.5); for i in L.size(): txt(L[i], Vector2(W * .5, 149 + i * 27), 23, Color(1, .96, .84, k), fb, 1, 0)
 	if hx or ask: helix(W, H)
@@ -183,11 +195,14 @@ func hud(W: float, H: float, h: Player) -> void:
 func compass(W: float, h: Player) -> void:
 	var w := 300.0; var c := Vector2(W * .5, 30); draw_rect(Rect2(c.x - w * .5, 14, w, 32), Color(.05, .05, .1, .42)); draw_line(Vector2(c.x - w * .5, 47), Vector2(c.x + w * .5, 47), Color(GOLD, .7), 1.5); var y := Game.cam.yaw; var put := func(a: float) -> float: return clampf(wrapf(a, -PI, PI) / 1.5, -1.2, 1.2) * w * .5
 	for q in [["N", 0.0], ["W", PI / 2], ["S", PI], ["E", -PI / 2]]: var x: float = put.call(y - q[1]); if absf(x) < w * .5: txt(q[0], Vector2(c.x + x, 38), 20, Color(1, .95, .8, 1 - absf(x) / w), fc, 1, 2)
-	var g: Vector3 = Game.story.goal_at() if Game.story else Vector3.INF; if g != Vector3.INF: var d := g - h.global_position; var x: float = clampf(put.call(y - atan2(-d.x, -d.z)), -w * .5, w * .5); var q := Vector2(c.x + x, 48); wedge(PackedVector2Array([q + Vector2(0, -9), q + Vector2(8, 0), q + Vector2(0, 9), q + Vector2(-8, 0)]), Color(.2, .08, .05)); wedge(PackedVector2Array([q + Vector2(0, -7), q + Vector2(6, 0), q + Vector2(0, 7), q + Vector2(-6, 0)]), Color(1, .5, .2)); var m := Vector2(d.x, d.z).length(); if m > 12: txt("%d m" % m, q + Vector2(0, 27), 17, Color(1, .95, .8), fb, 1, 4)
+	var g: Vector3 = Game.story.goal_at() if Game.story and not Game.inside else Vector3.INF; if g != Vector3.INF: var d := g - h.global_position; var x: float = clampf(put.call(y - atan2(-d.x, -d.z)), -w * .5, w * .5); var q := Vector2(c.x + x, 48); wedge(PackedVector2Array([q + Vector2(0, -9), q + Vector2(8, 0), q + Vector2(0, 9), q + Vector2(-8, 0)]), Color(.2, .08, .05)); wedge(PackedVector2Array([q + Vector2(0, -7), q + Vector2(6, 0), q + Vector2(0, 7), q + Vector2(-6, 0)]), Color(1, .5, .2)); var m := Vector2(d.x, d.z).length(); if m > 12: txt("%d m" % m, q + Vector2(0, 27), 17, Color(1, .95, .8), fb, 1, 4)
 func prompt(W: float, H: float) -> void:
 	var p: Vector3 = Game.near.p; if Game.cam.is_position_behind(p): return
 	var s := Game.cam.unproject_position(p); var x: String = Game.near.label; var k := Keys.name_of("use"); var w := wid(x, 21, fc) + 34; var kw := 0.0 if Keys.mode == "touch" else wid(k, 19, fc) + 18; w += kw; s.x = clampf(s.x, w * .5 + 8, W - w * .5 - 8); s.y = clampf(s.y, 90, H - 90); var r := Rect2(s.x - w * .5, s.y - 18 + sin(t * 3) * 2, w, 36); plank(r, .15); if kw: draw_rect(Rect2(r.position + Vector2(10, 6), Vector2(kw, 24)), GOLD); txt(k, r.position + Vector2(10 + kw * .5, 25), 19, Color(.2, .1, .05), fc, 1, 0)
 	txt(x, r.position + Vector2(18 + kw, 26), 21, Color(1, .95, .8), fc)
+func foe_boss() -> bool:
+	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < 60: return true
+	return false
 func boss(W: float, H: float) -> void:
 	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < 60: var y := H - 46 if Keys.mode != "touch" else 92.0; var k: float = 1 - f.hp / f.mx; strand(Vector2(W * .5 - 180, y), 360, 30, k * 30, 10); img(f.boss_name, Vector2(W * .5 - 214, y), .30); txt(f.boss_name, Vector2(W * .5, y - 20), 24, Color(1, .93, .8), fu, 1, 6)
 func fold(x: String, sz: int, w: float, f: Font = null) -> Array:
@@ -279,10 +294,13 @@ func _input(e: InputEvent) -> void:
 		if e.pressed and Game.story and Game.story.busy: Game.story.skip = true
 	elif e is InputEventScreenTouch: Keys.mode = "touch"; finger(e.index, to_local2(e.position), e.pressed)
 	elif e is InputEventScreenDrag: dragf(e.index, to_local2(e.position), e.relative)
-func slide(p: Vector2) -> void: for b in btn: if b[0].begins_with("s_") and b[0] != "s_flip" and b[1].grow(6).has_point(p): setv[b[0].substr(2)] = clampf((p.x - b[1].position.x - 250) / (b[1].size.x - 290), 0, 1); store()
+func slide(p: Vector2) -> void: for b in btn: if b[0] == row: setv[b[0].substr(2)] = clampf((p.x - b[1].position.x - 250) / (b[1].size.x - 290), 0, 1); store()
 func tap(p: Vector2, on: bool) -> void:
 	if on:
-		drag_look = -1; if menu == "settings": slide(p)
+		if fingers.size() < 2: drag_look = -1
+		row = ""
+		for b in btn: if b[0].begins_with("s_") and b[0] != "s_flip" and b[1].has_point(p) and p.x > b[1].position.x + 234: row = b[0]
+		if menu == "settings": slide(p)
 		return
 	for b in btn:
 		if b[1].has_point(p):
@@ -293,9 +311,14 @@ func tap(p: Vector2, on: bool) -> void:
 	drag_look = -1
 func finger(i: int, p: Vector2, on: bool) -> void:
 	if menu:
-		if on: fingers[i] = ["menu", p]
-		else: fingers.erase(i)
-		tap(p, on); return
+		if on: fingers[i] = ["menu", p]; tap(p, true)
+		else:
+			var down: bool = fingers.get(i, ["none"])[0] == "menu"
+			var many := fingers.size() > 1
+			fingers.erase(i)
+			if many: drag_look = 1; return
+			if down: tap(p, false)
+		return
 	if on:
 		if Game.story and Game.story.busy: Game.story.skip = true; return
 		if hx: for k in 4: if note_at(k, size.x, size.y).distance_to(p) < 60: note(k); fingers[i] = ["note", p]; return
@@ -330,7 +353,7 @@ func title(W: float, H: float) -> void:
 	for i in 24: draw_rect(Rect2(0, floorf(H * i / 24), W, floorf(H * (i + 1) / 24) - floorf(H * i / 24)), Color(.03, .03, .10, .10 + .42 * absf(i / 23.0 - .45))); 
 	var y := H * .30; txt("God's Rhythm", Vector2(W * .5, y), 112, Color(1, .93, .72), fu, 1, 18); var w := 330.0; for i in 67: var x := W * .5 - w + i * 10; var a := sin(x * .045 + t * 1.6) * 13; draw_line(Vector2(x, y + 44 - a), Vector2(x, y + 44 + a), Color(NC[i % 4], .8), 3); disc(Vector2(x, y + 44 + a), 4.2, GOLD); disc(Vector2(x, y + 44 - a), 4.2, Color(.55, .78, 1))
 	txt("The Open Isles", Vector2(W * .5, y + 104), 38, Color(1, .97, .88), fu, 1, 9); var by := H * .60; if Game.has_save(): button("cont", "Continue", Rect2(W * .5 - 150, by, 300, 54), 27); by += 68
-	button("new", "New journey", Rect2(W * .5 - 150, by, 300, 54), 27); button("settings", "Settings", Rect2(W * .5 - 150, by + 68, 300, 54), 27)
+	button("new", "Start over? Tap again" if sure else "New journey", Rect2(W * .5 - 150, by, 300, 54), 27); button("settings", "Settings", Rect2(W * .5 - 150, by + 68, 300, 54), 27)
 func sheet(W: float, H: float) -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(.03, .04, .1, .62))
 	if menu == "pause":
@@ -349,7 +372,7 @@ func sheet(W: float, H: float) -> void:
 	var tx := r.position.x + 30; for q in [["moves", "Moves"], ["songs", "Songs"], ["friends", "Friends"]]: var b := Rect2(tx, 66, 180, 42); hot("t_" + q[0], b); plank(b, 1.0 if tab == q[0] else 0.0); txt(q[1], b.get_center() + Vector2(0, 8), 22, Color(1, .95, .8), fc, 1); tx += 196
 	var y := 142.0
 	if tab == "moves":
-		var M := [["Go anywhere", "Push the stick in any direction. Push it far, or {sprint}, to sprint.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Echo Leap", "{jump} again in the air.", "echo"], ["Staff", "{attack} up to four times. Hold it for a whirl. In the air it slams down.", "staff"], ["Song Spark", "{spark} throws light. It finds the nearest foe.", "spark"], ["Cloak Glide", "Hold {jump} while falling. Warm winds carry you up.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
+		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Echo Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down.", "staff"], ["Song Spark", "{spark} throws light. It finds the nearest foe.", "spark"], ["Cloak Glide", "Hold {jump} while falling. Warm winds carry you up.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
 		for m in M: var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); txt(Keys.say(m[1]) if ok else "Not learned yet", Vector2(r.position.x + 250, y), 23, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250) / 10
 	elif tab == "songs":
 		for k in Game.story.SONGS:
@@ -360,3 +383,15 @@ func sheet(W: float, H: float) -> void:
 func draw_credits(W: float, H: float) -> void:
 	cred += get_process_delta_time(); var a := smoothstep(0, 2, cred) * (1 - smoothstep(20, 22, cred)); draw_rect(Rect2(0, 0, W, H), Color(.02, .02, .08, .6 * a)); var L := ["God's Rhythm", "The Open Isles", "", "The isles sing again.", "", "Thank you for playing.", "", "Every shore, peak and song is still yours to find."]; for i in L.size(): txt(L[i], Vector2(W * .5, H * .3 + i * 46), 60 if i == 0 else 32, Color(1, .95, .8, a), fu if i < 2 else fb, 1, 8)
 	if cred > 22: cred = 0
+
+# ---------------------------------------------------------------- the phone's own buttons
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if menu == "title": get_tree().quit()
+		elif menu in ["pause", "map"]: close_menu()
+		elif menu in ["settings", "book"]: press("back")
+		elif menu == "" and Game.mode == "play" and not Game.hero.lock: open_menu("pause")
+	elif w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		if Game.mode == "play": Game.keep()
+		if w == NOTIFICATION_APPLICATION_PAUSED and menu == "" and Game.mode == "play" and not Game.hero.lock: open_menu("pause")
+	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT: let_loose()

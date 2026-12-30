@@ -24,5 +24,5 @@ void fragment() {
 	else if (K == 10) { float cr = max(0.0, 1.0 - r); k = pow(cr, 3.0) * .9 + cr * (.012 / (abs(d.x) * abs(d.y) * 1.6 + .012)); c = mix(C * 1.8, vec3(2.2), cr * cr) * min(k, 1.6) * (1.0 - ag * ag); k = 0.0; }
 	else if (K == 11) { float n = texture(noise_t, vec2(an * .32 + TIME * .25, r * .5 - TIME * .35)).r; float b = smoothstep(.56, .48, r), rm = smoothstep(.30, .54, r) * b, hl = pow(max(0.0, 1.0 - r * 1.05), 2.4); c = (mix(C * .35, C * 1.7, smoothstep(.35, .7, n + rm * .5)) + vec3(1.4) * smoothstep(.20, .05, length(d - vec2(-.18, -.20)))) * b + C * hl * 1.1 * (1.0 - b); k = b * .95; }
 	else { float q = max(0.0, 1.0 - r); c = C * (q * q * .75 + pow(q, 6.0) * 1.4) * (1.0 - ag) * 1.6; k = 0.0; }
-	if (k < .003 && lum(c) < .003) discard; ALBEDO = c * co.a / max(k * co.a, .001); ALPHA = max(k * co.a, .001);
+	if (k < .003 && lum(c) < .003) discard; ALBEDO = c * co.a; ALPHA = k * co.a;
 }

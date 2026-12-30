@@ -25,6 +25,14 @@ func place() -> void: # where each one stands at this point of the tale
 	if s == 1 and not F("net"): item("net", World.on(-262, 1290), "Pick up the net", "banner", got_net, .35)
 	if s >= 11 and not F("jar"): var c: Vector3 = World.places.fortress; item("jar", World.on(c.x, c.z - 8), "Open the Song Jar", "pedestal", jar, 1.0)
 	if s >= 2 and s < 4 or F("staff"): if not F("dummies"): dummies()
+## he left in the very moment something ended: take it up again
+func resume() -> void:
+	if s_on: return
+	if F("jar") and Game.stage in [11, 12]: s_on = true; await say([X + "86e82730"]); go(13)
+	elif F("camp_warden") and Game.stage == 5: s_on = true; warden(null)
+	elif F("camp_maestro") and not F("done"): s_on = true; ending(null)
+	s_on = false
+var s_on := false
 func move(k: String, p: Vector3) -> void: var f: Folk = Game.folk[k]; f.global_position = p; f.home = p; f.goal = p
 func item(k: String, p: Vector3, label: String, mesh: String, f: Callable, s := 1.0) -> void:
 	if Game.main.life.quest.has(k): return
@@ -155,7 +163,7 @@ func aboard() -> void: pass
 func blow(n: int) -> void: # strokes in the ring
 	if Game.stage != 2 or not F("train0") or busy: return
 	if n >= 4 and not F("train1"): Game.put("train1"); Snd.say(T + "cf3a366d"); Game.hud.toast("Now hold {attack}, wait for the glow, and let go: a full whirl!", 7)
-	if n == 5 and F("train1"): Game.put("train2"); await get_tree().create_timer(1.0).timeout; await say(v(T, "f2ddc694 d12ebf12 464d9cd5 781427df e35f66fb") + [["Old Teodor", "Walk up to any cliff and keep going. Hands and feet will do the rest. Just mind your breath, up there."]]); go(3)
+	if n == 5 and F("train1"): Game.put("train2"); await get_tree().create_timer(1.0, false).timeout; await say(v(T, "f2ddc694 d12ebf12 464d9cd5 781427df e35f66fb") + [["Old Teodor", "Walk up to any cliff and keep going. Hands and feet will do the rest. Just mind your breath, up there."]]); go(3)
 func freed(f: Foe) -> void:
 	if f.kind == "warden": Game.put("camp_warden"); warden(f); return
 	if f.kind == "maestro": Game.put("camp_maestro"); ending(f); return
@@ -165,12 +173,12 @@ func freed(f: Foe) -> void:
 	if f.camp.begins_with("f"): Game.hud.toast("The guards remember their song.")
 	else: Snd.play("sfx_restore_1", 2); Game.fx.bloom(f.global_position, 14); Game.hud.found("The land sings again", "Colour returns. %d of 21 silent camps freed." % Game.num("freed"), "song")
 	Game.keep()
-func warden(f: Foe) -> void: await get_tree().create_timer(2.6).timeout; Game.folk.pip.hid = false; var p := Game.hero.global_position + Vector3(sin(Game.hero.face), 0, cos(Game.hero.face)) * 2.4; move("pip", World.on(p.x, p.z)); Game.fx.bloom(World.on(p.x, p.z), 2); await say(v(P, "3b73ffe2 b92f22a3 ff1df073 3257651c 7ef8363e")); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.put("warden"); go(6)
-func jar() -> void: take("jar"); Snd.play("sfx_chest_1", 0); Snd.play("sfx_restore_1", 0); Game.fx.bloom(Game.hero.global_position, 16); Game.shake(.5); await get_tree().create_timer(1.4).timeout; await say([X + "86e82730"]); go(13); Game.hud.toast("The stolen songs fly home. Only the Maestro is left, in the Silent Organ.", 8)
+func warden(_f: Foe) -> void: await get_tree().create_timer(2.6, false).timeout; Game.folk.pip.hid = false; var p := Game.hero.global_position + Vector3(sin(Game.hero.face), 0, cos(Game.hero.face)) * 2.4; move("pip", World.on(p.x, p.z)); Game.fx.bloom(World.on(p.x, p.z), 2); await say(v(P, "3b73ffe2 b92f22a3 ff1df073 3257651c 7ef8363e")); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.put("warden"); go(6)
+func jar() -> void: take("jar"); Snd.play("sfx_chest_1", 0); Snd.play("sfx_restore_1", 0); Game.fx.bloom(Game.hero.global_position, 16); Game.shake(.5); await get_tree().create_timer(1.4, false).timeout; await say([X + "86e82730"]); go(13); Game.hud.toast("The stolen songs fly home. Only the Maestro is left, in the Silent Organ.", 8)
 func boss_near() -> void:
 	if F("bossmet"): return
 	Game.put("bossmet"); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Game.hud.toast("Strike his notes back at him with {attack}.", 6)
-func ending(_f: Foe) -> void: await get_tree().create_timer(2.0).timeout; Game.sky.storm_to = 0; await say([["The Maestro", "...no. The silence was meant to last."], D + "a90d8cba", X + "ed349afa"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
+func ending(_f: Foe) -> void: await get_tree().create_timer(2.0, false).timeout; Game.sky.storm_to = 0; await say([["The Maestro", "...no. The silence was meant to last."], D + "a90d8cba", X + "ed349afa"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
 func serpent() -> void:
 	Game.put("moralith"); var b: Node3D = Game.boat; var s: Node = (load("res://people/moralith.fbx") as PackedScene).instantiate(); moral = Node3D.new(); moral.add_child(s); add_child(moral); var box := AABB()
 	for m in s.find_children("*", "MeshInstance3D", true, false):
@@ -191,10 +199,10 @@ func played(k: String) -> void: # a whole song from the Helix
 		"morning": create_tween().tween_property(Game.sky, "hour", 32.5 if Game.sky.hour > 8.5 else 8.5, 4.0); Game.hud.toast("Morning light answers your song.")
 		"roots": Game.hud.toast("The ground stirs."); for i in 3: Game.main.life.pick("gem", h.global_position + Vector3(0, .5, 0))
 		"seeing": Game.put("see"); Game.hud.toast("Treasures glimmer on your map.")
-func stone_sung() -> void: Game.put("stone"); Game.folk.spirit.hid = false; Snd.play("sfx_restore_1", 0); Game.fx.bloom(World.places.stone, 20); await get_tree().create_timer(1.0).timeout; await say(v(S, "c93b76d0 6adebbd4 da29d250")); song("breath"); learn("spark", "Song Spark", "{spark} sends light from the staff."); go(5)
-func fallen() -> void: await get_tree().create_timer(2.4).timeout; Game.hud.fade(1.0); await get_tree().create_timer(.8).timeout; Game.wake_up(); Game.hud.fade(0.0)
+func stone_sung() -> void: Game.put("stone"); Game.folk.spirit.hid = false; Snd.play("sfx_restore_1", 0); Game.fx.bloom(World.places.stone, 20); await get_tree().create_timer(1.0, false).timeout; await say(v(S, "c93b76d0 6adebbd4 da29d250")); song("breath"); learn("spark", "Song Spark", "{spark} sends light from the staff."); go(5)
+func fallen() -> void: await get_tree().create_timer(2.4, false).timeout; Game.hud.fade(1.0); await get_tree().create_timer(.8, false).timeout; (Game.wake_up() if Game.hero.gone else null); Game.hud.fade(0.0)
 func intro() -> void:
-	Game.hero.lock = true; Game.hero.bed = true; Game.stage = 1; place(); var o: Vector3 = Game.main.room.global_position; var S1 := [o + Vector3(.75, 2.15, -.35), o + Vector3(-2.0, .55, -1.6), 60.0, 50.0]; Game.cam.position = S1[0]; Game.cam.look_at(S1[1]); Game.cam.shot = S1; keep_shot = S1; await say(v(Z, "7adaed3b 947beb20 2a5b01b9 fa55b252 0a7da3a2")); Game.hero.lock = true; Game.hero.bed = false; Game.hero.body.play("wake", .3, 1.0, .0); await get_tree().create_timer(3.3).timeout; keep_shot = []; Game.cam.shot = []; Game.cam.yaw = 2.5; Game.cam.pitch = .3; Game.hero.lock = false; Game.hud.goal(); Game.hud.toast("Move with the stick, in any direction. Drag to look around. Go outside." if Keys.mode == "touch" else "Move freely in every direction. Look around with the mouse or right stick.", 7); Game.keep()
+	Game.hero.lock = true; Game.hero.bed = true; Game.stage = 1; place(); var o: Vector3 = Game.main.room.global_position; var S1 := [o + Vector3(.35, 1.75, .95), o + Vector3(-2.1, .62, -1.2), 60.0, 46.0]; Game.cam.position = S1[0]; Game.cam.look_at(S1[1]); Game.cam.shot = S1; keep_shot = S1; await say(v(Z, "7adaed3b 947beb20 2a5b01b9 fa55b252 0a7da3a2")); Game.hero.lock = true; Game.hero.bed = false; Game.main.rooms.up(); Game.hero.body.play("wake", .3, 1.0, .0); await get_tree().create_timer(3.3, false).timeout; keep_shot = []; Game.cam.shot = []; Game.cam.yaw = 2.5; Game.cam.pitch = .3; Game.hero.lock = false; Game.hud.goal(); Game.hud.toast("Move with the stick, in any direction. Drag to look around. Go outside." if Keys.mode == "touch" else "Move freely in every direction. Look around with the mouse or right stick.", 7); Game.keep()
 func _process(dt: float) -> void:
 	if Game.mode != "play": return
 	t -= dt; if t > 0 or busy: return

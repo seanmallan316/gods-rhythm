@@ -46,17 +46,39 @@ func _process(dt: float) -> void:
 	Keys.fade(dt)
 	if slowm > 0: slowm -= dt / maxf(Engine.time_scale, .01); Engine.time_scale = .08 if slowm > 0 else 1.0
 	elif Engine.time_scale != 1.0 and mode == "play": Engine.time_scale = 1.0
+	if mode != "play" or not hero: return
+	fly_bolts(dt)
+	if hero.is_on_floor() and hero.global_position.y > .8 and not inside: shore = hero.global_position
+	if hero.lock or hero.gone or inside: return
+	for q in [["spark", spark], ["weapon", next_arm], ["call", call_horse]]: if Keys.hit(q[0]): Keys.eat(q[0]); q[1].call()
+	if Keys.hit("lock"): Keys.eat("lock"); cam.look_for()
 
 func hint(k: String, x: String, s := 5.0) -> void: if not flag("h_" + k): put("h_" + k); hud.toast(x, s)
 func keep() -> void:
 	if mode != "play" or inside and stage < 1: return
-	var p := hero.safe if hero.st != "ground" else hero.global_position; var d := {"f": flags, "stage": stage, "gems": gems, "hp": hero.hp, "max": hero.hpmax, "wind": hero.windmax, "p": [p.x, p.y, p.z], "hour": sky.hour, "arm": hero.arm, "in": inside, "played": played, "boat": [boat.global_position.x, boat.global_position.z, boat.face]}; var f := FileAccess.open("user://save.json", FileAccess.WRITE); f.store_string(JSON.stringify(d))
+	var p := hero.safe if hero.st != "ground" else hero.global_position
+	if hero.mount and not hero.mount.flying(): p = hero.mount.global_position
+	elif hero.mount: p = World.on(hero.mount.global_position.x, hero.mount.global_position.z)
+	if hero.boat or World.h(p.x, p.z) < -.6 and p.y < .5: p = shore if shore != Vector3.ZERO else World.on(-66, 1434)
+	var d := {"f": flags, "stage": stage, "gems": gems, "hp": hero.hp, "max": hero.hpmax, "wind": hero.windmax, "p": [p.x, p.y, p.z], "hour": sky.hour, "arm": hero.arm, "in": inside, "played": played, "boat": [boat.global_position.x, boat.global_position.z, boat.face]}; var f := FileAccess.open("user://save.json", FileAccess.WRITE); f.store_string(JSON.stringify(d))
 func has_save() -> bool: return FileAccess.file_exists("user://save.json")
 func restore() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")); if not d is Dictionary: return false
-	flags = d.f; stage = int(d.stage); gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); return true
-func put_hero(p: Vector3) -> void: hero.mount = null; hero.boat = null; hero.carry = null; hero.velocity = Vector3.ZERO; hero.global_position = p; hero.safe = p; hero.go("air"); hero.mantle = -1; hero.reset_physics_interpolation(); main.settle(p); if main.places: main.places.firm(p)
+	flags = d.f; stage = int(d.stage); gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); story.resume(); return true
+## lets go of whatever carries him or he carries
+func dismount() -> void:
+	if hero.mount and is_instance_valid(hero.mount):
+		var m = hero.mount
+		m.freed()
+		if m.wing:
+			var q := World.on(m.global_position.x, m.global_position.z); if q.y < .5: q = m.home
+			m.global_position = q; m.goal = q; m.reset_physics_interpolation()
+	if hero.boat and is_instance_valid(hero.boat): hero.boat.left()
+	if hero.carry: drop(hero)
+	hero.mount = null; hero.boat = null; hero.carry = null
+func put_hero(p: Vector3) -> void: dismount(); hero.velocity = Vector3.ZERO; hero.global_position = p; hero.safe = p; hero.go("air"); hero.mantle = -1; hero.reset_physics_interpolation(); main.settle(p); if main.places: main.places.firm(p)
 func wake_up() -> void:
+	inside = false; main.life.quest.erase("door"); hero.lock = false
 	var b := World.on(-196, 1304, .4); var bd := 9e9; for s in main.places.shrines: if flag("shr_" + s[0]): var d: float = s[1].distance_to(hero.global_position); if d < bd: bd = d; b = s[1] + Vector3(0, 0, 4.4)
 	hero.gone = false; hero.hp = maxf(6, hero.hpmax * .6); hero.inv = 3; put_hero(World.on(b.x, b.z, .4)); for f in foes: if is_instance_valid(f): f.on = false; if f.alive(): f.hp = f.mx; f.st = "back"
 	hud.toast("The song carried you home.")
@@ -68,13 +90,13 @@ func arms() -> Array:
 	var o := ["staff"] if flag("staff") else []; for k in ["axe", "blade", "spear", "hammer"]: if flag("arm_" + k): o.append(k)
 	return o
 func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast({"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[hero.arm], 1.4)
-var bolts := []
+var bolts := []; var shore := Vector3.ZERO
 func spark() -> void:
 	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.mount or hero.boat or hero.st in ["climb", "swim", "glide"]: return
 	hero.sparkcd = .55; hero.fightt = 4; var f := nearest_foe(hero.global_position, 26, hero.face); if f: var d := f.global_position - hero.global_position; hero.face = atan2(d.x, d.z)
 	hero.body.play("cast", .06, 2.6, .5); var p := hero.global_position + Vector3(sin(hero.face), 0, cos(hero.face)) * .7 + Vector3(0, 1.25, 0); bolts.append([p, ((f.global_position + Vector3(0, f.high * .55, 0) - p).normalized() if f else Vector3(sin(hero.face), 0, cos(hero.face))) * 24, 0.0]); Snd.play("sfx_spark", -3); fx.sparks(p, 5, Color(.5, .9, 1))
 func fly_bolts(dt: float) -> void:
 	for b in bolts.duplicate():
-		b[2] += dt; b[0] += b[1] * dt; fx.put(7, b[0], Vector3.ZERO, .5, .05, .3, Color(.45, .85, 1)); fx.put(3, b[0], fx.rv(1), .3, .02, .3, Color(.7, 1, 1)); var hit_ := false
+		b[2] += dt; b[0] += b[1] * dt; fx.put(7, b[0], Vector3.ZERO, .7, .1, .3, Color(.45, .85, 1)); fx.put(11, b[0], Vector3.ZERO, .42, .40, .05, Color(.45, .9, 1)); fx.put(3, b[0], fx.rv(1.6) - b[1] * .12, .07, .02, .3, Color(.7, 1, 1)); var hit_ := false
 		for f in foes: if is_instance_valid(f) and f.alive() and (f.global_position + Vector3(0, f.high * .5, 0)).distance_to(b[0]) < f.rad + .7: f.hurt(1.5 * power(), hero.global_position, false); hit_ = true
 		if hit_ or b[2] > 1.4 or b[0].y < World.h(b[0].x, b[0].z): bolts.erase(b); fx.sparks(b[0], 12, Color(.5, .9, 1)); Snd.at("sfx_hit_2", b[0], -6)
