@@ -52,10 +52,11 @@ void main(){ vec2 px=vec2(v.x-.5,.5-v.y)*res; vec3 d=normalize(fwd*dist+rgt*px.x
  if(D<9e5||hit>0){ float x=clamp(Q.x-cam.x,0.,view.x-1.); vec4 W2=texelFetch(water,ivec2(int(x),1),0); float des=W2.x; if(wave.w>0.){ float dw=distance(Q.xy,wave.xy); dw=length(vec2(dw,Q.z)); des=mix(W2.x,W2.z,smoothstep(-5.,5.,dw-wave.z)); vec3 hue=.55+.45*cos(6.283*(dw*.006-time*.5+vec3(0.,.33,.67))); col+=(exp(-abs(dw-wave.z)/5.)+exp(-max(0.,wave.z-dw)/46.)*step(dw,wave.z)*.3)*hue*wave.w; } col=mix(col,vec3(lum(col))*vec3(.93,.96,1.03),des*.8); }
  float tz=-eye.z/(abs(d.z)<.06?.06*(d.z<0.?-1.:1.):d.z); if(tz>0.&&tz<D+14.){ vec2 q=(eye.xy+d.xy*tz-cam)/view; if(all(greaterThan(q,vec2(0)))&&all(lessThan(q,vec2(1)))) col+=(texture(fx,q).rgb+texture(bloom,q).rgb*1.2)*smoothstep(.05,.3,abs(d.z)); }
  if(storm>.15){ vec2 q=px*vec2(1.,.16)+vec2(px.y*.32,0.); for(int k=0;k<3;k++){ float f=float(k); vec2 r=q*(1.+f*.45)+vec2(f*31.,-time*(58.+f*20.)); vec2 c=floor(r*vec2(.33,.16)); if(h1(c+f*7.)>.965) col+=vec3(.5,.52,.62)*(storm-.1)*(.34-.07*f); } }
- col=mix(vec3(lum(col)),col,sat); vec2 q=v-.5; col*=1.-(.5+storm*.3)*dot(q,q)*.7; col+=flash*vec3(.5,.55,.65); col=mix(col,fadeC,fade); o=vec4(col/(1.+max(0.,lum(col)-.86)*.35),1); }`;
+ col=mix(vec3(lum(col)),col,sat); vec2 q=v-.5; col*=1.-(.5+storm*.3)*dot(q,q)*.7; col+=flash*vec3(.5,.55,.65); col=mix(col,fadeC,fade); o=vec4(col/(1.+max(0.,lum(col)-.86)*.35),D<dot(hero-eye,fwd)-16.&&tw<0.?0.:tw>0.&&hero.y+8.>SEA&&D<dot(hero-eye,fwd)?.45:1.); }`;
 const COPY = `#version 300 es
 precision highp float; uniform sampler2D t; in vec2 v; out vec4 o; void main(){ o=texture(t,v); }`;
 const PRESET = [['Side view', 0, 0, 1], ['Diorama', .62, .42, 1.12], ['Behind Asa', 1.36, .2, .74], ['From above', .3, 1.02, 1.2], ['The far side', Math.PI, .24, 1]];
+const gl_ = r => { r.gl.bindVertexArray(r.empty); };
 export class Orbit {
   constructor(g) { this.g = g; this.yaw = this.pitch = 0; this.zoom = 1; this.ty = this.tp = 0; this.tz = 1; this.on = false; this.k = 0; this.sign = 1; this.i = 0; this.q = 1.5; this.slow = 0; }
   get active() { return this.k > .001; }
@@ -76,6 +77,7 @@ export class Orbit {
   draw(r, light, o, bloom) {
     if (!this.pm) this.init(r); const L = r.L, b = this.basis(), g = this.g, dt = g.rdt || .016; if (!g.manual) { this.slow = dt > .03 ? this.slow + dt : Math.max(0, this.slow - dt * .5); if (this.slow > 1.2 && this.q > .6) { this.q = Math.max(.6, this.q - .3); this.slow = 0; } } const w = Math.round(r.W0 * this.q), h = Math.round(r.H0 * this.q), th = this.target('T', r.VW >> 1, r.VH >> 1, 1), oc = this.target('O', Math.ceil(r.VW / 8), Math.ceil(r.VH / 8)), out = this.target('M', w, h); this.pass(this.pt, th.f, th.w, th.h, [['spr', L.spr.t], ['back', L.back.t]]); this.pass(this.po, oc.f, oc.w, oc.h, [['spr', L.spr.t], ['back', L.back.t], ['terr', L.terr.t]]);
     const wx = g.wx, c = i => wx.col(i), p = g.pl; this.pass(this.pm, out.f, w, h, [['back', L.back.t], ['terr', L.terr.t], ['spr', L.spr.t], ['fx', L.fx.t], ['bloom', bloom], ['light', r.lightTex], ['water', r.waterTex], ['thick', th.t], ['occ', oc.t]], { ...o, res: [r.W0, r.H0], view: [r.VW, r.VH], lres: [light.w, light.h], lorg: [light.x0 * light.cell, light.y0 * light.cell], lcell: light.cell, eye: b.eye, fwd: b.fwd, rgt: b.rgt, dwn: b.dwn, foc: b.foc, hero: [p.x, p.y - 17, 0], cut: this.cut || 0, dist: 560, near: 330 * this.zoom, top: c(0), mid: c(1), low: c(2), sunK: Math.max(0, 1 - wx.storm * 1.4) * (wx.night > .5 ? .6 : 1), flash: wx.flash * .5 });
+    if (g.mode !== 'title' && !p.blinkOff()) { const lt = i => { const a = light.out, X = Math.max(0, Math.min(light.w - 1, Math.floor(p.x / light.cell - light.x0))), Y = Math.max(0, Math.min(light.h - 1, Math.floor((p.y - 20) / light.cell - light.y0))); return Math.min(1.5, Math.max(.12, a[(Y * light.w + X) * 4 + i]) * .98 + .05); }; p.anim.drawOrbit(p, r, out, b, this.q, [lt(0), lt(1), lt(2)], p.fxm()); gl_(r); }
     this.pass(this.pc, null, r.cv.width, r.cv.height, [['t', out.t]]);
   }
 }
