@@ -3,6 +3,8 @@
 import { Skeleton, C, NC, pose } from './rig.js';
 import { locomotion } from './asa.js';
 import { Soft, Life, voiceLevel } from './life.js';
+// some sculpts were made with the head tipped back or leaning: this sets it level (nod, lean, turn)
+const LEVEL = { marigold: [22, 6, 0], tamsin: [16, 0, 18], teodor: [12, 0, 0], wick: [6, 0, 0] };
 const { sin, cos, PI, max, min, abs, exp } = Math, mix = (a, b, k) => a + (b - a) * k, cl = v => max(0, min(1, v)), ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // how far each one's arms hang from the body, and how lively they are
 const WHO = { pip: { w: .07, e: 1.7 }, marigold: { w: .15, e: .9 }, teodor: { w: .10, e: .6, stoop: 9 }, captain: { w: .07, e: .6 }, tamsin: { w: .15, e: .9 }, wick: { w: .06, e: 1.1 }, oyo: { w: .15, e: 1.3 }, elder: { w: .17, e: .35 }, spirit: { w: .12, e: .5 }, maestro: { w: .10, e: .8 }, warden: { w: .16, e: .4 }, husk: { w: .06, e: .5 }, sentry: { w: .09, e: .7 } };
@@ -27,7 +29,7 @@ function act(n, e, s, t, g) {
   if (n === 'sentry') { const f = e || {}, a = t * .8 + s.o, al = !f.freed && f.m > 0 ? min(1, f.m) : 0; Object.assign(q, { hy: 0, hx: 4 + min(12, s.v * .22), sx: 3 + sin(a) * 2, nx: 5 - al * 10, nt: f.freed ? sin(a) * 10 : sin(a * .9) * 34 * (1 - al), rx: mix(.13, .05, al), ry: mix(-.16, .02, al) + sin(a * 1.4) * .02, rz: mix(.16, .34, al), lx: mix(.13, .07, al), ly: mix(-.18, .0, al) + sin(a * 1.4 + 1) * .02, lz: mix(.14, .33, al), Lz: -.05 + sin(a) * .02, Rz: -.08 - sin(a) * .02, Lp: 40, Rp: 46, Ly: .02, Ry: .04 }); w = 8; }
   // a living body is never quite still, and never repeats itself
   { const a = t + s.o * 3, k = .55 + K.e * .35, N = (f, p) => sin(a * f + p) * .6 + sin(a * f * 2.37 + p * 1.7) * .4; q.nt += N(.43, 1) * 4 * k; q.nx += N(.61, 2) * 2.2 * k; q.nr += N(.37, 3) * 2.4 * k; q.st += N(.29, 4) * 2.4 * k; q.sx += N(.53, 5) * 1.2 * k; q.sr += N(.33, 6) * 1.4 * k; q.lx += N(.71, 7) * .010 * k; q.ly += N(.83, 8) * .010 * k; q.lz += N(.59, 9) * .014 * k; q.rx += N(.67, 10) * .010 * k; q.ry += N(.79, 11) * .010 * k; q.rz += N(.57, 12) * .014 * k; }
-  if (n === 'maestro' && e && e.fl > .1) { q.sx -= e.fl * 26; q.nx -= e.fl * 18; w = 26; } return [q, w];
+  if (n === 'maestro' && e && e.fl > .1) { q.sx -= e.fl * 26; q.nx -= e.fl * 18; w = 26; } { const L = (globalThis.__lv || LEVEL)[n]; if (L) { q.nx += L[0]; q.nr += L[1]; q.nt += L[2]; } } return [q, w];
 }
 export class Actor {
   constructor(n, J, px) { this.n = n; this.sk = new Skeleton(J.J); this.soft = new Soft(J.soft); this.life = new Life(J, n); this.px = px; this.o = (n.length * 7.3 + Math.random() * 9) % 9; this.ph = 0; this.v = 0; this.x = null; this.vel = new Float64Array(NC); this.out = pose({ rx: .1, lx: .1 }); }

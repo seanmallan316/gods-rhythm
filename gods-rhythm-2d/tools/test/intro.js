@@ -1,0 +1,1 @@
+const fs=require('fs');require('./drive.js')(async h=>{await h.ev(()=>{G.view=1;G.begin(false)});let n=0;for(const t of [2]){await h.ev(t=>T.run(t),t);await h.shot('in'+n++)}console.log('errs',h.errs.length)},{vp:{width:412,height:720},ctx:{deviceScaleFactor:1,hasTouch:true,isMobile:true}})

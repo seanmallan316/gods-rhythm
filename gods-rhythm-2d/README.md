@@ -72,3 +72,18 @@ Narrator: a woman. The Captain: an old man. The hero's name is said "AY-sa". Eve
 | `js/rig.js`, `js/asa.js`, `js/acting.js` | Skeletons, Asa's moves, and everyone else's own habits |
 | `js/life.js`, `js/cloth.js` | Hair and clothes in the wind, eyes, blinking, fingers, breath, talking mouths, Asa's cloak |
 | `tools/bake_cast.py`, `tools/meshy_tasks.json` | Packs the sculpted characters; the ids of the original models on the Meshy account |
+
+## How the 3D look is made
+
+- `game/js/shaders3d.js` all lighting: high-range light, soft sun shadows, light shafts marched through the shadow map, wet ground, sea, rain, mist, final grade.
+- `game/js/view3d.js` draws a frame and holds the colour script (`MOOD`) for day, dusk, night and storm.
+- `game/js/land3d.js` ground, trees, houses and the smooth cave. `things3d.js` pots, chests, bells, fish, the Moralith. `room3d.js` Asa's bedroom.
+- `game/js/cloth.js` the cape and the tunic skirt are real cloth. `rig.js` turns the wrist and closes the fingers round the staff.
+- `acting.js` `LEVEL` sets people's heads straight where the sculpt leans.
+- Surfaces, leaves and skies are made from Poly Haven scans (CC0, polyhaven.com) by `tools/art/`.
+
+## The Android app
+
+`tools/build_apk.sh 0.9.0 1` packs `game/` into an app: no browser, no internet permission, everything on the phone. It needs the Android SDK (platform 35) and Java.
+Raise the last number for every new build. `android/keys/test.keystore` is only for test builds, so that a new test installs over the old one.
+For Google Play make a private key, keep it out of this folder, and pass it with `KEYSTORE=` and `KEYPASS=`. Play wants an `.aab` rather than an `.apk`.
