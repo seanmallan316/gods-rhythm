@@ -58,3 +58,7 @@ To rebuild the sprites, check out the original game beside this one and run
 Every effect was generated with ElevenLabs: 90 from the original game (see its `GRAudio/README.md`) and 37 made for this one (`tools/elevenlabs_sfx.json`). The four Helix notes are synthesised in code. No sound libraries were used.
 
 To run the story test, serve `game/` on port 8123, then `node tools/test/play.js A` (B, C, D, E, F). It needs Playwright.
+
+## Voices
+
+Narrator: a woman. The Captain: an old man. The hero's name is said "AY-sa". Every line was re-recorded as an acted scene and cut into lines with `tools/cut_voice.py` (word timings) or `tools/split_scene.py` (pauses, for scenes too long to have timings). Run `tools/pack_audio.py` after changing anything in `audio/`.
