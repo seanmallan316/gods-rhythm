@@ -76,7 +76,7 @@ export class World {
     // Docks
     this.plats.push({ x0: 13088, x1: 13132, y: 460 }, { x0: 12624, x1: 12668, y: 376 }, { x0: 13088, x1: 13132, y: 288 });
     this.docks = [{ x0: 4540, x1: 4780, y: 584, d: 1, boat: 4850 }, { x0: 7470, x1: 7640, y: 584, d: -1, boat: 7400 }, { x0: 8610, x1: 8800, y: 584, d: 1, boat: 8870 }, { x0: 9760, x1: 9930, y: 584, d: -1, boat: 9690 }, { x0: 11560, x1: 11730, y: 584, d: 1, boat: 11800 }, { x0: 12010, x1: 12160, y: 584, d: -1, boat: 11940 }, { x0: 13350, x1: 13500, y: 584, d: 1, boat: 13570 }, { x0: 13960, x1: 14080, y: 584, d: -1, boat: 13890 }];
-    for (const d of this.docks) this.plats.push({ x0: d.x0, x1: d.x1, y: d.y, dock: d });
+    for (const d of this.docks) { if (d.d > 0) while (d.x0 > 0 && this.groundAt(d.x0) > d.y - 1) d.x0--; else while (d.x1 < this.W - 2 && this.groundAt(d.x1) > d.y - 1) d.x1++; this.plats.push({ x0: d.x0, x1: d.x1, y: d.y, dock: d }); }
     this.plats.push({ x0: 1690, x1: 1770, y: 590 }, { x0: 12480, x1: 12540, y: 470 }, { x0: 10960, x1: 11010, y: 330 });
     for (let x = 0; x < W; x++) this.retop(x);
   }

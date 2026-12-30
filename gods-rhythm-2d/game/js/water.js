@@ -19,7 +19,7 @@ export class Water {
   push(x, v, r = 6) { const c = this.idx(x); for (let i = -r; i <= r; i++) { const k = c + i; if (k > 0 && k < this.n && this.rest[k] < EMPTY_Y) this.v[k] += v * Math.cos(i / r * 1.57); } }
   // two jets thrown up on either side of whatever hit the water
   splash(x, p, g) {
-    const y = this.surfaceAt(x); if (y >= EMPTY_Y) return; this.push(x, -p * 1.1, 7); this.push(x - 20, p * .8, 5); this.push(x + 20, p * .8, 5); const n = Math.min(170, 14 + p * .75 | 0);
+    const y = this.surfaceAt(x); if (y >= EMPTY_Y) return; this.onSplash?.(x, p); this.push(x, -p * 1.1, 7); this.push(x - 20, p * .8, 5); this.push(x + 20, p * .8, 5); const n = Math.min(170, 14 + p * .75 | 0);
     for (let i = 0; i < n; i++) { const s = i & 1 ? 1 : -1, q = Math.random(); const w = 1 - q, k = .35 + p / 230; this.drops.push({ x: x + s * (15 + (Math.random() - .5) * (3 + 13 * w)), y: y + 3 - Math.random() * 6 * w, vx: s * (5 + 30 * Math.random() * (.3 + q)) * k, vy: -(20 + 215 * q * q + 45 * q) * k, s: q > .55 && Math.random() < .6 ? 1 : 2, l: 3 }); }
   }
   step(dt, cx, vw, wind) {
