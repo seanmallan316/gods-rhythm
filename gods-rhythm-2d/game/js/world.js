@@ -1,6 +1,7 @@
 // The world: one long side-on strip holding every place from the original
 // game, from the North Woods to the Silent Organ. Solid ground is a 1-pixel
 // material map, so slopes, caves and walls all collide exactly as drawn.
+import { ROOMS } from './rooms.js';
 export const M = { SAND: 1, SOIL: 2, ROCK: 3, BRICK: 4, SNOW: 5, ICE: 6, RUIN: 8, DARK: 9 }, SEA = 600;
 export function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hx = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)], R = (...a) => a.map(hx);
@@ -19,7 +20,13 @@ export class World {
       [4900, 730], [5250, 850], [5560, 945], [6600, 975], [6780, 900], [7060, 940], [7360, 780], [7560, 655], [7720, 616], [7830, 586], [8020, 516], [8220, 474], [8420, 476], [8580, 560], [8720, 655], [8900, 800], [9300, 880], [9650, 780], [9850, 655], [9990, 574], [10200, 512], [10370, 494], [10420, 520], [10500, 640], [10620, 640], [10700, 520], [10740, 492], [10900, 436], [11060, 366], [11230, 366], [11400, 440], [11560, 580], [11650, 660], [11850, 780], [12080, 660], [12200, 575], [12320, 540], [13260, 540], [13340, 580], [13430, 660], [13600, 800], [13900, 740], [14020, 650], [14100, 560], [14220, 520], [14340, 480], [14960, 480], [15000, 480]];
     this.pools = [{ x0: 4400, x1: 10100, y: SEA, b: 1120 }, { x0: 10380, x1: 10730, y: 508, b: 700, calm: true }, { x0: 11480, x1: 12290, y: SEA, b: 1120 }, { x0: 13320, x1: 14120, y: SEA, b: 1120 }, { x0: 1560, x1: 1900, y: 748, b: 860, calm: true }];
     this.plats = []; this.ladders = []; this.backs = []; this.fronts = []; this.lamps = [];
-    this.build(); this.decorate();
+    this.build(); this.decorate(); this.halls();
+  }
+  // rooms behind doors: hollows in the deep rock, with their floors, lofts and ladders
+  halls() {
+    for (const R of ROOMS) { const y0 = R.y - R.h; for (let y = y0; y < R.y; y++) this.m.fill(131, y * this.W + R.x0, y * this.W + R.x0 + R.w); for (let y = R.y; y < R.y + 8 && y < this.H; y++) this.m.fill(3, y * this.W + R.x0 - 8, y * this.W + R.x0 + R.w + 8); for (const [a, b, h] of R.plats) { const L = R.ladders.filter(l => l[1] === h).map(l => l[0]), lo = Math.min(a, ...L.filter(x => x < a && a - x < 14).map(x => x - 6)), hi = Math.max(b, ...L.filter(x => x > b && x - b < 14).map(x => x + 6)); this.plats.push({ x0: R.x0 + lo, x1: R.x0 + hi, y: R.y - h, hide: 1, in: R.id }); } for (const [x, h] of R.ladders) this.ladders.push({ x: R.x0 + x, y0: R.y - h, y1: R.y, hide: 1, in: R.id });
+      const clr = R.house ? 66 : R.arch ? 30 : 0, cx = R.house ? R.door + 15 : R.door; if (clr) for (const k of ['backs', 'fronts']) this[k] = this[k].filter(d => !(/tree|pine|palm|bush|rock|grass|column/.test(d.n) && Math.abs(d.x - cx) < clr)); if (R.house) { this.plant(R.house, cx); this.lamps.push([cx + 15, this.groundAt(cx) - 22, .9, .62, .3]); } }
+    this.backs.sort((a, b) => a.x - b.x);
   }
   biome(x) { return this.region(x)[3]; } region(x) { for (const r of REG) if (x < r[0]) return r; return REG[REG.length - 1]; }
   prof(x) { const P = this.P; let i = 1; while (i < P.length - 1 && P[i][0] < x) i++; const [a, b] = P[i - 1], [c, d] = P[i]; let t = Math.max(0, Math.min(1, (x - a) / (c - a))); t = t * t * (3 - 2 * t) * .55 + t * .45; return b + (d - b) * t; }

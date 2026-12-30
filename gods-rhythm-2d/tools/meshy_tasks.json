@@ -33,5 +33,13 @@
   "husk": "01a2c786-4d67-73b5-8dd7-6a9b0b259f0e"
  },
  "asa2": "01a2c7a4-3821-7188-92d9-38284261f9a1",
- "asa2_rig": "01a2c7a6-23b7-7603-9165-a06bd48ab865"
+ "asa2_rig": "01a2c7a6-23b7-7603-9165-a06bd48ab865",
+ "beasts": {
+  "darach": "01a2c7eb-c91b-77d9-8c76-2fceb944a5fa",
+  "neve": "01a2c7eb-d1b5-7273-baa3-eb6a4c51867a",
+  "rimewing": "01a2c7eb-ddb3-738e-84d6-ce632da59d2a",
+  "purr": "01a2c7eb-e462-70b1-9edc-ad206170457e",
+  "purr2": "01a2c7ed-e979-729c-b46c-409d774009f7",
+  "neve2": "01a2c7ed-ec3c-7507-9d2b-974c32ded5b9"
+ }
 }

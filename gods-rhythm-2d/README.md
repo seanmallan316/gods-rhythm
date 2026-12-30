@@ -82,6 +82,15 @@ Narrator: a woman. The Captain: an old man. The hero's name is said "AY-sa". Eve
 - `acting.js` `LEVEL` sets people's heads straight where the sculpt leans.
 - Surfaces, leaves and skies are made from Poly Haven scans (CC0, polyhaven.com) by `tools/art/`.
 
+- `game/js/beast.js` the horse, Neve, the Rimewing and the kitten: skeletons, gaits, ears, tails, eyes. Baked by `tools/bake_beasts.py`.
+- Wind: `gust()` in `shaders3d.js`. Gusts roll over the land; every plant leans and springs back in its own time.
+
+## Rooms, treasure and weapons
+
+- `game/js/rooms.js` lists the nine rooms: where the door is, floors, ladders, chests, gems, crates. Add a room here.
+- `game/js/halls.js` builds how each one looks. `game/js/arms.js` holds the weapons: shape, reach, speed and harm.
+- `tools/test/quest.js` walks into every room, takes every chest and walks out again.
+
 ## The Android app
 
 `tools/build_apk.sh 0.9.0 1` packs `game/` into an app: no browser, no internet permission, everything on the phone. It needs the Android SDK (platform 35) and Java.

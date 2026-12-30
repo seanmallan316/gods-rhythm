@@ -1,5 +1,6 @@
 // The sea is a long row of springs, 2 px apart, plus a rolling swell that
 // grows with the storm. Only the stretch near the camera is simulated.
+// dry: inside a vault no sea can reach him
 import { EMPTY_Y } from './gl.js';
 export class Water {
   constructor(world) {
@@ -11,7 +12,7 @@ export class Water {
   sw(i) { const x = i * 2, t = this.t, a = this.amp[i] * this.swell; return a * (Math.sin(x * .021 - t * 1.25) * .55 + Math.sin(x * .0093 - t * .8 + 1.3) * .75 + Math.sin(x * .047 + t * 1.7) * .16) + (this.rogue.length ? this.rog(x) * this.amp[i] : 0); }
   rog(x) { let s = 0; for (const r of this.rogue) { const d = (x - r.x) / r.w; if (d > -3.4 && d < 3.4) s += r.a * Math.min(1, r.t * .5, Math.max(0, r.l) * .5) * (Math.exp(-d * d) - .34 * Math.exp(-(d - 1.5) * (d - 1.5) * 1.6)); } return s; }
   idx(x) { return Math.max(0, Math.min(this.n - 1, Math.round(x / 2))); }
-  surfaceAt(x) { const i = this.idx(x); return this.rest[i] >= EMPTY_Y ? EMPTY_Y : this.rest[i] - this.h[i] - this.sw(i); }
+  surfaceAt(x) { if (this.dry) return EMPTY_Y; const i = this.idx(x); return this.rest[i] >= EMPTY_Y ? EMPTY_Y : this.rest[i] - this.h[i] - this.sw(i); }
   bottomAt(x) { return this.bot[this.idx(x)]; }
   under(x, y) { return y > this.surfaceAt(x) && y < this.bottomAt(x); }
   slope(x) { return (this.surfaceAt(x + 14) - this.surfaceAt(x - 14)) / 28; }
