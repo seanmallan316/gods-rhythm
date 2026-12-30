@@ -1,7 +1,7 @@
 // The skeleton. A pose is a flat list of numbers (hips, spine, head, hand and
 // foot targets, staff). Arms and legs are solved with two-bone IK, so feet
 // really plant and hands really reach. Units: 1 = 29.5 game pixels.
-export const U = 29.5, BONES = 20;
+export const U = 29.5, BONES = 30;
 export const CH = ['hy', 'hz', 'hx', 'ht', 'hr', 'sx', 'st', 'sr', 'nx', 'nt', 'nr', 'rx', 'ry', 'rz', 'lx', 'ly', 'lz', 're', 'le', 'Rz', 'Ry', 'Rp', 'Lz', 'Ly', 'Lp', 'fs', 'sa', 'sb', 'sg', 'l2', 'sk', 'rt', 'ro'];
 export const C = Object.fromEntries(CH.map((n, i) => [n, i])), NC = CH.length;
 export const BASE = { hy: -.012, rx: .03, ry: -.33, rz: .03, lx: .03, ly: -.33, lz: .03, fs: .01, sa: 8 };
