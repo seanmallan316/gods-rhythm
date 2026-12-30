@@ -33,7 +33,7 @@ export class World {
     const S = 256, n = 18, px = [], c = S / n; for (let i = 0; i < n * n; i++) px.push([this.r() * .8 + .1, this.r() * .8 + .1, this.r()]); this.cob = new Float32Array(S * S); this.cobS = new Float32Array(S * S);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const gx = x / c, gy = y / c * 1.25 % n; let a = 9, b = 9, s = 0, dy = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const u = Math.floor(gx) + i, v = Math.floor(gy) + j, p = px[((v % n + n) % n) * n + (u % n + n) % n], d = Math.hypot(u + p[0] - gx, v + p[1] - gy); if (d < a) { b = a; a = d; s = p[2]; dy = v + p[1] - gy; } else if (d < b) b = d; } this.cob[y * S + x] = b - a; this.cobS[y * S + x] = s * .6 + dy * .55; } }
   T(a, x, y) { return a[(y & 255) << 8 | (x & 255)]; }
-  rect(x, y, w, h, v) { for (let j = Math.max(0, y | 0); j < y + h && j < this.H; j++) this.m.fill(v, j * this.W + (x | 0), j * this.W + ((x + w) | 0)); }
+  rect(x, y, w, h, v) { if (h < 900 && w > 0) (this.slabs ||= []).push([x, y, w, h, v]); for (let j = Math.max(0, y | 0); j < y + h && j < this.H; j++) this.m.fill(v, j * this.W + (x | 0), j * this.W + ((x + w) | 0)); }
   carve(pts, r, v = 128 + 3) {
     for (let k = 1; k < pts.length; k++) { const [ax, ay, ar = r] = pts[k - 1], [bx, by, br = r] = pts[k], L = Math.hypot(bx - ax, by - ay), n = Math.ceil(L / 6); for (let s = 0; s <= n; s++) { const t = s / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, q = ar + (br - ar) * t; for (let j = -q - 6 | 0; j <= q + 6; j++) for (let i = -q - 6 | 0; i <= q + 6; i++) { const X = x + i | 0, Y = y + j | 0; if (X < 4 || Y < 0 || X >= this.W || Y >= this.H - 8) continue; const e = (this.T(this.n2, X, Y) - .5) * 14; if (i * i + j * j < (q + e) * (q + e)) { const o = Y * this.W + X; if (this.m[o] && this.m[o] < 128) this.m[o] = v; } } } }
   }
@@ -41,7 +41,7 @@ export class World {
     const { W, H, m } = this; this.g = new Int16Array(W); this.top = new Int16Array(W).fill(H);
     for (let x = 0; x < W; x++) {
       const b = this.biome(x), rough = { sea: 5, fort: 3, organ: 0, snow: 3, beach: 2.5 }[b] ?? 4; let y = this.prof(x) + (this.n1[(x >> 1 & 255)] - .5) * rough * 1.6 + (this.n2[(256 * 9) + (x & 255)] - .5) * rough;
-      if ((x > 440 && x < 930) || x > 14330) y = this.prof(x); y = Math.round(y); this.g[x] = y; const sandy = y > 545 || b === 'sea', cap = b === 'fort' ? 3 : b === 'organ' ? 9 : b === 'snow' ? 5 : sandy ? 1 : 2;
+      if ((x > 440 && x < 930) || x > 14330) y = this.prof(x); if (x > 3596 && x < 3790) y = 505; y = Math.round(y); this.g[x] = y; const sandy = y > 545 || b === 'sea', cap = b === 'fort' ? 3 : b === 'organ' ? 9 : b === 'snow' ? 5 : sandy ? 1 : 2;
       const th = (cap < 3 ? 90 + 80 * Math.max(0, Math.min(1, (y - 500) / 90)) : { 5: 34, 3: 999, 9: 999 }[cap]) + (this.n1[(256 * 40) + ((x >> 1) & 255)] - .5) * 60;
       const mix = cap < 3 && b !== 'sea' && y > 515 && y < 580; for (let j = y; j < H; j++) m[j * W + x] = j - y < th ? (mix ? (y - 545 + (this.n2[((j & 255) << 8) | (x & 255)] - .5) * 34 + (j - y) * .22 > 0 ? 1 : 2) : cap) : 3;
     }

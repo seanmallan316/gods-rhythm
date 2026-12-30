@@ -2,6 +2,13 @@
 const buf = { a: null };
 export function frameDraw(o) {
   const { r, at, world, water, light, wx, cam, t } = o, cx = Math.floor(cam.x), cy = Math.floor(cam.y), c = { x: cx, y: cy }, vw = r.VW, vh = r.VH; const col = i => wx.col(i); let sky = col(3).map(v => v + wx.flash * 1.1);
+  if (o.orbit) { // the turning view: collect the cast, then hand over to the 3D world
+    const cast = [], grab = (z, f) => { const q = r.cap = { list: [], cx, cy, z, anchor: null, cast, ent: null }; r.n = 0; f(); r.cap = null; return q.list; }, keep = [wx.rain, wx.spl, wx.flakes];
+    if (o.room) return o.orbit.draw(r, { ...o, spr: [], cast: [], t, fx: grab(0, () => o.room(r, c)) });
+    const spr = [...grab(-34, () => { o.far?.(c); o.back?.(c); }), ...grab(0, () => { o.sprites?.(c); const wt = col(4).map(v => Math.min(1, v * .9 + .1)); for (const p of water.drops) r.rect(p.x - cx, p.y - cy, p.s, p.s, [...wt, .5]); o.over?.(c); })];
+    const fx = grab(4, () => { for (const p of world.lamps) if (p[5] === 1 && Math.abs(p[0] - cx - vw / 2) < 700) { const k = t * 11 + p[0], X = p[0] - cx, Y = p[1] - cy; for (let i = 0; i < 9; i++) { const w = Math.max(1, 6 - i * .6), q = Math.sin(k * .9 + i * .8) * i * .22; r.cap.anchor = X; r.rect(X + q - w / 2, Y - i, w, 1.2, [1, .8 - i * .07, .3 - i * .03, .75], [.55, 0, 0, 0]); r.cap.anchor = null; } } wx.rain = []; wx.spl = []; wx.flakes = []; wx.drawFx(r, c); [wx.rain, wx.spl, wx.flakes] = keep; o.fx?.(c); });
+    return o.orbit.draw(r, { ...o, spr, fx, cast, t });
+  }
   const sunY = Math.max(26, vh * .18 - cy * .02 + wx.dusk * vh * .3); const bio = world.biome(cx + vw / 2), seaish = 600; r.sky({ cam: [cam.x, cam.y], top: col(0), mid: col(1), low: col(2), sunC: wx.night > .5 ? [.75, .82, 1] : [1, .98, .9], sun: [vw * .73, sunY, 8.5, Math.max(0, 1 - wx.storm * 1.25) * (wx.night > .5 ? .8 : 1)], stars: wx.night * (1 - wx.storm), mist: .12 + wx.storm * .9, seaY: seaish, time: t, flash: wx.flash * .5, hill: col(1).map(v => v * .72), hills: o.hills ?? ({ sea: .3, beach: .35, fort: .3, organ: 0 }[bio] ?? .8), aurora: bio === 'snow' ? wx.night : 0 });
   wx.drawBg(r, at, c);
   const vis = (A, pad) => { let lo = 0, hi = A.length; const x = cx - pad; while (lo < hi) { const m = lo + hi >> 1; A[m].x < x ? lo = m + 1 : hi = m; } return lo; };

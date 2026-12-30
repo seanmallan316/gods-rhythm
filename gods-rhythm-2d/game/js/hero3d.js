@@ -5,10 +5,8 @@ const VS = `#version 300 es
 in vec3 p; in float k; in vec3 n; in vec4 b; in vec4 w; in vec2 uv; uniform vec4 bn[${BONES * 3}]; uniform vec3 R, D, F; uniform vec2 org; uniform float box, px; out vec3 rp; out vec3 nv; out vec2 v; flat out int kind; out float dep;
 void main(){ vec4 q=vec4(p/16384.,1.); vec3 s=vec3(0), m=vec3(0); for(int i=0;i<4;i++){ if(w[i]<=0.) continue; int o=int(b[i])*3; vec4 a=bn[o],c=bn[o+1],d=bn[o+2]; s+=w[i]*vec3(dot(a,q),dot(c,q),dot(d,q)); m+=w[i]*vec3(dot(a.xyz,n),dot(c.xyz,n),dot(d.xyz,n)); }
  s*=vec3(1.,-1.,1.)*${U.toFixed(2)}; m*=vec3(1.,-1.,1.); nv=vec3(dot(R,m),dot(D,m),-dot(F,m)); rp=q.xyz; v=uv; kind=int(k+.5); dep=dot(F,s); gl_Position=vec4((org+vec2(dot(R,s),dot(D,s))*px)/box*2.-1., dep/90., 1.); }`;
-const FS = `#version 300 es
-precision highp float; in vec3 rp; in vec3 nv; in vec2 v; flat in int kind; in float dep; uniform vec3 lit; uniform float time, glow, blink, wet; layout(location=0) out vec4 o; layout(location=1) out vec4 e;
-float bd(float x,float a,float b){ return step(a,x)*step(x,b); }
-void main(){ vec3 N=normalize(nv); if(N.z<0.) N=-N; vec3 c=vec3(1,0,1); float un=0., y=rp.y, gr=float(kind); vec3 skin=vec3(.93,.66,.48), lea=vec3(.47,.27,.15), blue=vec3(.36,.56,.76), gold=vec3(.93,.80,.50);
+export const PAINT = `float bd(float x,float a,float b){ return step(a,x)*step(x,b); }
+vec3 paint(vec3 rp, vec2 v, int kind, float glow, float blink, out float un){ vec3 c=vec3(1,0,1); un=0.; float y=rp.y; vec3 skin=vec3(.93,.66,.48), lea=vec3(.47,.27,.15), blue=vec3(.36,.56,.76), gold=vec3(.93,.80,.50);
  float an=atan(rp.x,rp.z);
  if(kind==0){ c=skin; float ck=smoothstep(.03,.0,distance(vec2(abs(rp.x),y),vec2(.052,1.195)))*step(0.,rp.z); c=mix(c,vec3(.60,.80,.80),ck*.28); c=mix(c,vec3(.86,.45,.38),smoothstep(.018,.0,distance(vec2(rp.x,y),vec2(0.,1.158)))*.35*step(0.,rp.z)); if(y<1.085) c*=.8; if(rp.z<-.02&&y>1.12) c=vec3(.40,.19,.09); }
  else if(kind==1){ float q=sin(rp.x*140.+y*60.)*sin(rp.z*120.-y*90.); c=mix(vec3(.36,.18,.09),vec3(.64,.35,.17),smoothstep(1.16,1.36,y)*.75+q*.22); }
@@ -21,6 +19,11 @@ void main(){ vec3 N=normalize(nv); if(N.z<0.) N=-N; vec3 c=vec3(1,0,1); float un
  else if(kind==7){ c=vec3(.45,.95,1.)*(.95+.3*glow); un=1.; } else if(kind==8) c=vec3(.55,.80,.30); else if(kind==14){ c=mix(vec3(.45,.70,.80),vec3(.55,.98,1.),glow); un=step(.4,glow); }
  else if(kind==9){ c=vec3(.95,.90,.86); if(blink>.5) c=skin*.8; } else if(kind==10){ c=vec3(.07,.13,.24); if(blink>.5) c=skin*.7; } else if(kind==11) c=vec3(.34,.15,.07); else if(kind==15) c=vec3(.66,.30,.26); else if(kind==13) c=lea*(1.+.3*step(.0,sin(y*150.))); else if(kind==16) c=gold;
  else if(kind==12){ vec2 q=v*vec2(5.,8.); vec2 f=fract(q); c=mix(vec3(.15,.32,.52),vec3(.17,.48,.42),step(.5,f.x)*.6+step(.5,f.y)*.4); if(f.x<.14||f.y<.12) c=mix(c,vec3(.85,.74,.35),.62); if(abs(f.x-.56)<.06||abs(f.y-.56)<.05) c=mix(c,vec3(.58,.20,.24),.5); if(v.y>.965||v.x<.02||v.x>.98) c=vec3(.80,.66,.38); if(v.y>.985&&fract(v.x*14.)<.4) discard; }
+ return c; }`;
+const FS = `#version 300 es
+precision highp float; in vec3 rp; in vec3 nv; in vec2 v; flat in int kind; in float dep; uniform vec3 lit; uniform float time, glow, blink, wet; layout(location=0) out vec4 o; layout(location=1) out vec4 e;
+${PAINT}
+void main(){ vec3 N=normalize(nv); if(N.z<0.) N=-N; float un, gr=float(kind); vec3 c=paint(rp,v,kind,glow,blink,un);
  float l=dot(N,normalize(lit)), h=.5-.5*N.y; float s=.44+.40*max(0.,l*.72+.28)+.32*h; s+=pow(1.-N.z,3.)*.28*step(0.,l); s=floor(s*7.+.5)/7.; c*=mix(vec3(.80,.86,1.12),vec3(1.05,1.02,.95),smoothstep(.45,1.05,s))*(s*1.12); c=mix(c,c*vec3(.72,.86,.95),wet*.5);
  if(un>.5) c=max(c,vec3(.35,.8,.95)); o=vec4(c,1); e=vec4(.5+dep/110.,un,gr/20.,1); }`;
 const VQ = `#version 300 es

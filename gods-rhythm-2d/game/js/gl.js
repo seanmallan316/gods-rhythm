@@ -1,3 +1,4 @@
+import { isCast } from './cast3d.js';
 // Layered pixel renderer. Everything is drawn into small off-screen layers at
 // "chunky pixel" size; one final full-resolution pass combines them with
 // smooth light, water, glow and colour grading.
@@ -99,26 +100,28 @@ export class Renderer {
     t.w = (data && data.width) || w; t.h = (data && data.height) || h; return t;
   }
   resize(sw, sh, scale) {
-    const gl = this.gl; this.cv.width = sw; this.cv.height = sh; this.scale = scale; this.W0 = Math.ceil(sw / scale) + 2; this.H0 = Math.ceil(sh / scale) + 2; this.span(this.big); }
+    const gl = this.gl; this.cv.width = sw; this.cv.height = sh; this.scale = scale; this.W0 = Math.ceil(sw / scale) + 2; this.H0 = Math.ceil(sh / scale) + 2; this.span(); }
   // the turned view needs to see further along the island than the screen is wide
-  span(big) {
-    const gl = this.gl; this.VW = big ? Math.max(1100, this.W0 + 420) & ~1 : this.W0; this.VH = big ? Math.max(560, this.H0 + 120) & ~1 : this.H0;
+  span() {
+    const gl = this.gl; this.VW = this.W0; this.VH = this.H0; if (this.big) { this.VW = 1700; this.VH = 900; }
+    const vw = this.W0, vh = this.H0;
     for (const n in this.L) { gl.deleteTexture(this.L[n].t); gl.deleteFramebuffer(this.L[n].f); }
     const mk = (w, h, lin) => { const t = this.tex(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); if (lin) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); } return { t, f, w, h }; };
-    this.L = {}; for (const n of ['bg', 'back', 'terr', 'spr', 'fx']) this.L[n] = mk(this.VW, this.VH); const bw = this.VW >> 1, bh = this.VH >> 1; this.L.b1 = mk(bw, bh, 1); this.L.b2 = mk(bw, bh, 1);
+    this.L = {}; for (const n of ['bg', 'back', 'terr', 'spr', 'fx']) this.L[n] = mk(vw, vh); const bw = vw >> 1, bh = vh >> 1; this.L.b1 = mk(bw, bh, 1); this.L.b2 = mk(bw, bh, 1);
   }
-  begin(name, clear = true, add = false) {
+  begin(name, clear = true, add = false) { if (this.cap) { this.cur = name; return; }
     this.flush(); const gl = this.gl, l = this.L[name]; gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.viewport(0, 0, l.w, l.h); if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     this.add = add; if (add) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else if (name === 'bg') { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); this.cur = l; this.curTex = null;
   }
   quad(tex, x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, c, m) {
+    if (this.cap) { const q = this.cap, X = q.cx, Y = q.cy; if (q.list.length < 6000) q.list.push({ a: (q.anchor ?? (x0 + x2) / 2) + X, z: q.zz ?? q.z, p: [x0 + X, y0 + Y, x1 + X, y1 + Y, x2 + X, y2 + Y, x3 + X, y3 + Y], t: tex !== this.white, uv: [u0, v0, u1, v1], c: c && [...c], m: m && [...m] }); return; }
     if (tex !== this.curTex || this.n >= this.MAX) { this.flush(); this.curTex = tex; } const d = this.data; let o = this.n * 72; c = c || this.W1; m = m || this.M0;
     const V = [x0, y0, u0, v0, x1, y1, u1, v0, x2, y2, u1, v1, x0, y0, u0, v0, x2, y2, u1, v1, x3, y3, u0, v1];
     for (let i = 0; i < 24; i += 4) { d[o++] = V[i]; d[o++] = V[i + 1]; d[o++] = V[i + 2]; d[o++] = V[i + 3]; d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = c[3]; d[o++] = m[0]; d[o++] = m[1]; d[o++] = m[2]; d[o++] = m[3]; } this.n++;
   }
   rect(x, y, w, h, c, m) { this.quad(this.white, x, y, x + w, y, x + w, y + h, x, y + h, 0, 0, 1, 1, c, m); }
   flush() {
-    if (!this.n) return; const gl = this.gl, P = this.add ? this.pA : this.pS; gl.useProgram(P.p); gl.uniform2f(P.u.res, this.cur.w, this.cur.h); gl.uniform2f(P.u.ts, this.curTex.w, this.curTex.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.curTex); gl.uniform1i(P.u.t, 0);
+    if (this.cap || !this.n) return; const gl = this.gl, P = this.add ? this.pA : this.pS; gl.useProgram(P.p); gl.uniform2f(P.u.res, this.cur.w, this.cur.h); gl.uniform2f(P.u.ts, this.curTex.w, this.curTex.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.curTex); gl.uniform1i(P.u.t, 0);
     gl.bindVertexArray(this.va); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, this.n * 72)); gl.drawArrays(gl.TRIANGLES, 0, this.n * 6); this.n = 0;
   }
   set(P, o) { const gl = this.gl; for (const k in o) { const l = P.u[k]; if (!l) continue; const v = o[k]; if (v == null) continue; if (typeof v === 'number') gl.uniform1f(l, v); else gl['uniform' + v.length + 'fv'](l, v); } }
@@ -132,7 +135,6 @@ export class Renderer {
     const B = this.pB; gl.useProgram(B.p); gl.uniform1i(B.u.t, 0);
     let src = this.L.fx; for (let i = 0; i < 2; i++) { const d = i ? this.L.b2 : this.L.b1; gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, src.t); this.set(B, { dir: i ? [0, 1.5 / d.h] : [1.5 / d.w, 0], first: i ? 0 : 1 }); gl.drawArrays(gl.TRIANGLES, 0, 3); src = d; }
     this.floatTex(this.lightTex, light.w, light.h, light.out, true); this.floatTex(this.waterTex, this.VW, 2, water, false);
-    if (o.orbit) return o.orbit.draw(this, light, o, src.t);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.cv.width, this.cv.height); const F = this.pF; gl.useProgram(F.p);
     [['bg', this.L.bg.t], ['back', this.L.back.t], ['terr', this.L.terr.t], ['spr', this.L.spr.t], ['fx', this.L.fx.t], ['bloom', src.t], ['light', this.lightTex], ['water', this.waterTex]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(F.u[n], i); });
     this.set(F, { screen: [this.cv.width, this.cv.height], res: [this.VW, this.VH], scale: this.scale, lres: [light.w, light.h], lorg: [light.x0 * light.cell, light.y0 * light.cell], lcell: light.cell, ...o }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
@@ -142,7 +144,8 @@ export class Atlas {
   constructor(r, img, js) { this.r = r; this.t = r.tex(0, 0, img); this.s = js.s; this.img = img; }
   frame(n, i) { const s = this.s[n]; return s.f[((i | 0) % s.f.length + s.f.length) % s.f.length]; }
   // draws at screen pixel x,y (feet). o: flip, c tint, m effects, rot, sc
-  draw(n, i, x, y, flip, c, m, sc = 1, rot = 0) {
+  draw(n, i, x, y, flip, c, m, sc = 1, rot = 0) { const q = this.r.cap; if (q) { if (n === 'boat' || n === 'stone') return; if (isCast(n)) { q.cast.push({ n, f: flip, x: x + q.cx, y: y + q.cy, z: q.z, c, m, sc, rot, ent: q.ent }); return; } q.anchor = x; this.put(n, i, x, y, flip, c, m, sc, rot); q.anchor = null; } else this.put(n, i, x, y, flip, c, m, sc, rot); }
+  put(n, i, x, y, flip, c, m, sc, rot) {
     const f = this.frame(n, i), [X, Y, w, h, ox, oy] = f, r = this.r; x = Math.round(x); y = Math.round(y); const u0 = flip ? X + w : X, u1 = flip ? X : X + w;
     if (!rot && sc === 1) { const x0 = flip ? x - (w - ox) + 1 : x - ox, y0 = y - oy; if (x0 > r.VW || y0 > r.VH || x0 + w < 0 || y0 + h < 0) return; r.quad(this.t, x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h, u0, Y, u1, Y + h, c, m); return; }
     const cs = Math.cos(rot) * sc, sn = Math.sin(rot) * sc, a = flip ? -(w - ox) : -ox, b = a + w, d = -oy, e = d + h; const P = (p, q) => [x + p * cs - q * sn, y + p * sn + q * cs]; const [p0, p1, p2, p3] = [P(a, d), P(b, d), P(b, e), P(a, e)]; r.quad(this.t, ...p0, ...p1, ...p2, ...p3, u0, Y, u1, Y + h, c, m);
