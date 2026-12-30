@@ -3,14 +3,14 @@
 // closer. Where the world is cut open like a doll's house it turns less.
 import { View3D, FOV, FULL } from './view3d.js';
 const DG = Math.PI / 180, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const PRESET = [['Side view', 0, 0, 1], ['Storybook', 0, 16 * DG, 1], ['Three-quarter', .72, 20 * DG, 1.04], ['Over the shoulder', 1.3, 15 * DG, .72], ['From above', .35, 54 * DG, 1.12]];
+const PRESET = [['Side view', 0, 0, 1], ['Storybook', 0, 9.5 * DG, 1], ['Three-quarter', .72, 20 * DG, 1.04], ['Over the shoulder', 1.3, 15 * DG, .72], ['From above', .35, 54 * DG, 1.12]];
 export class Orbit {
   constructor(g) { this.g = g; this.yaw = this.pitch = 0; this.zoom = 1; this.ty = this.tp = 0; this.tz = 1; this.k = 0; this.sign = 1; this.i = 0; this.on = 0; this.q = Math.min(1, 1100 / Math.max(innerWidth, innerHeight)); this.slow = 0; this.dist = FULL; this.pt = 16 * DG; this.foc = null; this.cave = 0; }
   get active() { return this.on; }
   // the 3D view is how the game opens; the side view stays one press of View away
   prefer(i) { if (i) { this.start(); this.i = i; this.tp = this.pitch = PRESET[i][2]; this.ty = this.yaw = PRESET[i][1]; this.tz = this.zoom = PRESET[i][3]; this.dist = this.full(this.tp); } }
   start() { if (this.on) return; this.on = 1; this.foc = null; this.pt = this.pitch = 3 * DG; this.dist = 760; }
-  turn(dx, dy) { if (!this.on) { if (Math.abs(dx) + Math.abs(dy) < .004) return; this.start(); this.tp = 16 * DG; } this.ty -= dx; this.tp = clamp(this.tp + dy, 10 * DG, 62 * DG); this.i = -1; }
+  turn(dx, dy) { if (!this.on) { if (Math.abs(dx) + Math.abs(dy) < .004) return; this.start(); this.tp = 16 * DG; } this.ty -= dx; this.tp = clamp(this.tp + dy, 4 * DG, 62 * DG); this.i = -1; }
   cycle() { this.i = ((this.i < 0 ? 0 : this.i) + 1) % PRESET.length; const p = PRESET[this.i], f = this.g.pl.face; this.g.view = this.i ? 1 : 0; this.g.saveOpts(); if (!this.i) return this.reset(); this.start(); const y = p[0] === 'Over the shoulder' ? -f * p[1] : p[1]; this.ty = y + Math.round((this.ty - y) / TAU) * TAU; this.tp = p[2]; this.tz = p[3]; this.g.ui.toast('View: ' + p[0], 1.6); }
   reset() { this.ty = Math.round(this.ty / TAU) * TAU; this.tp = 0; this.tz = 1; this.i = 0; this.g.ui.toast('View: Side view', 1.2); }
   inside() { const g = this.g, p = g.pl, w = g.world; return p.x > 1280 && p.x < 2140 && p.y > w.groundAt(p.x) + 8 ? 1 : 0; }
