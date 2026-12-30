@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
     final MainActivity act;
     final AssetManager am;
     static final Map<String, String> TYPE = new HashMap<>();
-    static { TYPE.put("html", "text/html"); TYPE.put("js", "text/javascript"); TYPE.put("css", "text/css"); TYPE.put("json", "application/json"); TYPE.put("png", "image/png"); TYPE.put("webp", "image/webp"); TYPE.put("mp3", "audio/mpeg"); TYPE.put("woff2", "font/woff2"); TYPE.put("bin", "application/octet-stream"); }
+    static { TYPE.put("html", "text/html"); TYPE.put("js", "text/javascript"); TYPE.put("css", "text/css"); TYPE.put("json", "application/json"); TYPE.put("png", "image/png"); TYPE.put("webp", "image/webp"); TYPE.put("mp3", "audio/mpeg"); TYPE.put("woff2", "font/woff2"); TYPE.put("ttf", "font/ttf"); TYPE.put("txt", "text/plain"); TYPE.put("bin", "application/octet-stream"); }
 
     Files(MainActivity a) { act = a; am = a.getAssets(); }
 
