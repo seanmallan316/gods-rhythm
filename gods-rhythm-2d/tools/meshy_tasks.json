@@ -1,0 +1,35 @@
+{
+ "models": {
+  "marigold": "01a2c774-e1a0-77f8-b129-83eb82d2a670",
+  "asa": "01a2c776-9a94-775f-a44d-2a542f3885bd",
+  "pip": "01a2c776-a54a-7337-8717-3d62332ee379",
+  "teodor": "01a2c776-afde-778b-a704-0b3442ba621e",
+  "captain": "01a2c776-bd27-7730-aa79-f12469616972",
+  "tamsin": "01a2c776-ca4c-705c-a771-5fcd4aa9a3fc",
+  "wick": "01a2c776-d5b6-7293-8767-5a76795f7992",
+  "oyo": "01a2c776-e12b-721f-b674-0302273f1a15",
+  "elder": "01a2c776-ee62-72f6-9e77-41c277d7312f",
+  "spirit": "01a2c776-fc44-768b-b32e-4390cb7d9e4d",
+  "maestro": "01a2c777-0b1d-7289-ac5d-ff7a934fe4d3",
+  "sentry": "01a2c777-1a56-7439-a0d6-b03371ec9adc",
+  "husk": "01a2c777-2956-775c-a4b5-68b9736bd9b5",
+  "warden": "01a2c777-39da-769f-8827-14b643048a44",
+  "wisp": "01a2c777-48e5-765f-b333-499ee2ae43af"
+ },
+ "rigs": {
+  "marigold": "01a2c777-54b7-72c7-badf-d6ef85fde641",
+  "pip": "01a2c777-efc1-77e4-8458-2c4572f60e67",
+  "captain": "01a2c778-21b5-7192-8bac-563bc0429571",
+  "wick": "01a2c778-225a-7312-acf4-629af5c32b5a",
+  "teodor": "01a2c778-2145-70b3-af67-829fa4e6dd6f",
+  "asa": "01a2c778-2219-7649-a82c-ac8300d5b8c6",
+  "tamsin": "01a2c778-5623-776b-aa85-4da514edca34",
+  "oyo": "01a2c778-568a-734a-9522-5a42dadd9b54",
+  "spirit": "01a2c778-59a1-740b-83b0-760458ba081e",
+  "elder": "01a2c778-8c56-768f-84f0-e1be50e73041",
+  "warden": "01a2c778-8d33-7012-b3ab-a996ba7576dc",
+  "maestro": "01a2c778-c00f-76f4-836a-4b5632546b4d",
+  "sentry": "01a2c786-4d66-7058-b781-df85d87f1692",
+  "husk": "01a2c786-4d67-73b5-8dd7-6a9b0b259f0e"
+ }
+}

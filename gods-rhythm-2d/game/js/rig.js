@@ -19,24 +19,28 @@ function ik(a, t, l0, l1, pole, s) {
   const n = nrm(d), p = nrm(add(pole, n, -dot(pole, n))), c = max(-1, min(1, (l0 * l0 + L * L - l1 * l1) / (2 * l0 * L))), q = sqrt(1 - c * c), k = add(add(a, n, l0 * c), p, l0 * q), e = add(a, d);
   const z = p.map(v => v * s); return { k, e, A: frame(nrm(add(k, a, -1)), z), B: frame(nrm(add(e, k, -1)), z) };
 }
+const T9 = A => [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]];
+// J: where this body's joints are when it stands at rest (from tools/bake_cast.py)
 export class Skeleton {
-  constructor() { this.m = new Float32Array(BONES * 12); this.hair = [0, 0]; this.gl = 0; this.gr = 0; }
+  constructor(J) {
+    this.m = new Float32Array(BONES * 12); this.hair = [0, 0]; this.gl = 0; this.gr = 0; this.J = J; const sub = (a, b) => add(a, b, -1), B = this.B = { top: add(J.head, [0, .115, 0]) };
+    for (const s of ['L', 'R']) { const a = J['sh' + s], b = J['el' + s], c = J['wr' + s], d0 = nrm(sub(b, a)), d1 = nrm(sub(c, b)), h = J['th' + s], k = J['kn' + s], f = J['an' + s]; B[s] = { a0: len(sub(b, a)), a1: len(sub(c, b)) + .05, A: T9(frame(d0, [0, 0, 1])), F: T9(frame(d1, [0, 0, 1])), palm: add(c, d1, .05), l0: len(sub(k, h)), l1: len(sub(f, k)), T: T9(frame(nrm(sub(k, h)), [0, 0, 1])), S: T9(frame(nrm(sub(f, k)), [0, 0, 1])) }; }
+    this.kl = (B.L.l0 + B.L.l1) / .461; this.ka = (B.L.a0 + B.L.a1) / .352; this.hL = [0, 0, 0]; this.hR = [0, 0, 0];
+  }
   put(b, R, pos, rest) { const m = this.m, o = b * 12; for (let i = 0; i < 3; i++) { m[o + i * 4] = R[i * 3]; m[o + i * 4 + 1] = R[i * 3 + 1]; m[o + i * 4 + 2] = R[i * 3 + 2]; m[o + i * 4 + 3] = pos[i] - (R[i * 3] * rest[0] + R[i * 3 + 1] * rest[1] + R[i * 3 + 2] * rest[2]); } }
   at(b, v) { const m = this.m, o = b * 12; return [0, 4, 8].map(i => m[o + i] * v[0] + m[o + i + 1] * v[1] + m[o + i + 2] * v[2] + m[o + i + 3]); }
   // everything comes out relative to the feet, in world axes (x right, y up, z to the viewer)
   solve(p, yaw, staff) {
-    const v = n => p[C[n]], gm = min(0, this.gl, this.gr) * .8, hp = [0, .56 + v('hy') + gm, v('hz')], W = mul(E(yaw + v('ro'), 0, 0), E(0, v('rt'), 0)), pv = [0, .55 + v('hy'), 0], w0 = ap(E(yaw + v('ro'), 0, 0), pv);
-    const g = q => add(ap(W, add(q, pv, -1)), w0), r = R => mul(W, R); // root space -> world
+    const J = this.J, B = this.B, kl = this.kl, ka = this.ka, v = n => p[C[n]], sub = (a, b) => add(a, b, -1), gm = min(0, this.gl, this.gr) * .8, Yw = E(yaw + v('ro'), 0, 0), hp = [J.hips[0], J.hips[1] + v('hy') * kl + gm, J.hips[2] + v('hz')], W = mul(Yw, E(0, v('rt'), 0)), pv = [0, J.hips[1] - .01 + v('hy') * kl, 0], w0 = ap(Yw, pv);
+    const g = q => add(ap(W, sub(q, pv)), w0), r = R => mul(W, R); // root space -> world
     const y1 = v('ht'), y2 = y1 + v('st'), x1 = v('hx'), x2 = x1 + v('sx'), z1 = v('hr'), z2 = z1 + v('sr'), H = E(y1, x1, z1), S = E((y1 + y2) / 2, (x1 + x2) / 2, (z1 + z2) / 2), T = E(y2, x2, z2), hd = [y2 + v('nt'), v('nx'), v('nr')], N = E((y2 + hd[0]) / 2, (x2 + hd[1]) / 2, (z2 + hd[2]) / 2), Hd = E(...hd);
-    const ps = add(hp, ap(H, [0, .12, 0])), pc = add(ps, ap(S, [0, .14, 0])), pn = add(pc, ap(T, [0, .23, 0])), ph = add(pn, ap(N, [0, .03, 0]));
-    this.put(0, r(H), g(hp), [0, .56, 0]); this.put(1, r(S), g(ps), [0, .68, 0]); this.put(2, r(T), g(pc), [0, .82, 0]); this.put(3, r(N), g(pn), [0, 1.05, 0]); this.put(4, r(Hd), g(ph), [0, 1.08, 0]); this.put(17, r(mul(Hd, E(0, this.hair[0], this.hair[1]))), g(add(ph, ap(Hd, [0, .1, 0]))), [0, 1.18, 0]);
-    // legs
-    for (const [s, n, b, gd] of [[1, 'L', 11, this.gl], [-1, 'R', 14, this.gr]]) { const hip = add(hp, ap(H, [.07 * s, -.03, 0])), pit = v(n + 'p'), foot = [s * (.08 + v('fs')), .075 + v(n + 'y') + gd + max(0, sin(pit * D)) * .07, v(n + 'z')]; const k = ik(hip, foot, .233, .228, add(ap(H, [s * .12, 0, 1]), [0, .15, 0]), 1); this.put(b, r(k.A), g(hip), [.07 * s, .53, 0]); this.put(b + 1, r(k.B), g(k.k), [.078 * s, .30, 0]); this.put(b + 2, r(E(y1 * .4 + s * 7, pit, 0)), g(k.e), [.085 * s, .075, 0]); }
-    // right arm, staff, then the left arm (which may hold the staff too)
-    const arm = (s, tg, el, b) => { const sh = add(pc, ap(T, [.145 * s, .11, 0])), k = ik(sh, tg(sh), .187, .165, ap(T, [s * (.25 + el), -.35 + el * .3, -1]), -1); this.put(b, r(k.A), g(sh), [.145 * s, .93, 0]); this.put(b + 1, r(k.B), g(k.k), [.158 * s, .743, 0]); this.put(b + 2, r(k.B), g(k.e), [.165 * s, .578, 0]); return k.e; };
-    const rh = arm(-1, sh => add(sh, ap(T, [-v('rx'), v('ry'), v('rz')])), v('re'), 8), Q = E(v('sb'), v('sa'), 0), sd = [Q[1], Q[4], Q[7]], so = add(rh, sd, v('sg')), l2 = staff ? v('l2') : 0;
-    arm(1, sh => { const a = add(sh, ap(T, [v('lx'), v('ly'), v('lz')])), b = add(rh, sd, -.17); return a.map((q, i) => q + (b[i] - q) * l2); }, v('le'), 5);
-    const k = v('sk'), bk = mul(T, E(0, -6, 146)), bp = add(pc, ap(T, [.02, .0, -.15])); let R = Q, P = so; if (k > .001) { const m = Q.map((q, i) => q + (bk[i] - q) * k); let y = nrm([m[1], m[4], m[7]]); const z0 = [m[2], m[5], m[8]], z = nrm(add(z0, y, -dot(z0, y))), x = cross(y, z); R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; P = so.map((q, i) => q + (bp[i] - q) * k); }
+    const ps = add(hp, ap(H, sub(J.spine, J.hips))), pc = add(ps, ap(S, sub(J.chest, J.spine))), pn = add(pc, ap(T, sub(J.neck, J.chest))), ph = add(pn, ap(N, sub(J.head, J.neck)));
+    this.put(0, r(H), g(hp), J.hips); this.put(1, r(S), g(ps), J.spine); this.put(2, r(T), g(pc), J.chest); this.put(3, r(N), g(pn), J.neck); this.put(4, r(Hd), g(ph), J.head); this.put(17, r(mul(Hd, E(0, this.hair[0], this.hair[1]))), g(add(ph, ap(Hd, [0, .1, 0]))), add(J.head, [0, .1, 0]));
+    for (const [s, n, b, gd] of [[1, 'L', 11, this.gl], [-1, 'R', 14, this.gr]]) { const L = B[n], hj = J['th' + n], aj = J['an' + n], hip = add(hp, ap(H, sub(hj, J.hips))), pit = v(n + 'p'), foot = [aj[0] * .94 + s * v('fs') * kl, aj[1] + v(n + 'y') * kl + gd + max(0, sin(pit * D)) * .075, aj[2] * .4 + v(n + 'z') * kl], k = ik(hip, foot, L.l0, L.l1, add(ap(H, [s * .14, 0, 1]), [0, .15, 0]), 1); this.put(b, r(mul(k.A, L.T)), g(hip), hj); this.put(b + 1, r(mul(k.B, L.S)), g(k.k), J['kn' + n]); this.put(b + 2, r(E(y1 * .4, pit, 0)), g(k.e), aj); }
+    const arm = (s, n, tg, el, b) => { const L = B[n], sj = J['sh' + n], sh = add(pc, ap(T, sub(sj, J.chest))), k = ik(sh, tg(sh), L.a0, L.a1, ap(T, [s * (.25 + el), -.35 + el * .3, -1]), -1), F = mul(k.B, L.F); this.put(b, r(mul(k.A, L.A)), g(sh), sj); this.put(b + 1, r(F), g(k.k), J['el' + n]); this.put(b + 2, r(F), g(k.e), L.palm); return k.e; };
+    const rh = arm(-1, 'R', sh => add(sh, ap(T, [-v('rx') * ka, v('ry') * ka, v('rz') * ka])), v('re'), 8), Q = E(v('sb'), v('sa'), 0), sd = [Q[1], Q[4], Q[7]], so = add(rh, sd, v('sg') * 1.12), l2 = staff ? v('l2') : 0;
+    const lh = arm(1, 'L', sh => { const a = add(sh, ap(T, [v('lx') * ka, v('ly') * ka, v('lz') * ka])), b = add(rh, sd, -.17); return a.map((q, i) => q + (b[i] - q) * l2); }, v('le'), 5); this.hR = g(rh); this.hL = g(lh);
+    const k = v('sk'), bk = mul(T, E(0, -6, 146)), bp = add(pc, ap(T, [.02, .02, -.19])); let R = Q, P = so; if (k > .001) { const m = Q.map((q, i) => q + (bk[i] - q) * k); let y = nrm([m[1], m[4], m[7]]); const z0 = [m[2], m[5], m[8]], z = nrm(add(z0, y, -dot(z0, y))), x = cross(y, z); R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; P = so.map((q, i) => q + (bp[i] - q) * k); }
     this.put(18, r(R), g(P), [0, 0, 0]); this.put(19, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], [0, 0, 0]); if (!staff) this.m.fill(0, 18 * 12, 19 * 12);
   }
 }

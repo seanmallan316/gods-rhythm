@@ -1,6 +1,6 @@
 # God's Rhythm: The Pixel Isles
 
-A new, separate 2D game made from God's Rhythm: its story, cast, world, songs, voices and sounds, rebuilt as a side-on pixel-art adventure. The original 3D game (branch `phase-1-research`) is not changed by anything here.
+A new, separate 2D game made from God's Rhythm: its story, cast, world, songs, voices and sounds, rebuilt as a real 3D world with a pixel-art look. It opens in 3D (turn the camera all the way round); the flat pixel side view is one press of View away. The original 3D game (branch `phase-1-research`) is not changed by anything here.
 
 ## Play
 It runs in a web browser, on PC or phone. From this folder:
@@ -62,3 +62,13 @@ To run the story test, serve `game/` on port 8123, then `node tools/test/play.js
 ## Voices
 
 Narrator: a woman. The Captain: an old man. The hero's name is said "AY-sa". Every line was re-recorded as an acted scene and cut into lines with `tools/cut_voice.py` (word timings) or `tools/split_scene.py` (pauses, for scenes too long to have timings). Run `tools/pack_audio.py` after changing anything in `audio/`.
+
+## The 3D side
+
+| File | What it does |
+|---|---|
+| `js/land3d.js`, `js/room3d.js` | Builds the islands, houses, trees, docks, cave, fortress and Asa's bedroom as solid meshes |
+| `js/view3d.js`, `js/orbit.js` | Sun and shadows, lamps, sea, fog, glow, lens blur; the 360-degree camera |
+| `js/rig.js`, `js/asa.js`, `js/acting.js` | Skeletons, Asa's moves, and everyone else's own habits |
+| `js/life.js`, `js/cloth.js` | Hair and clothes in the wind, eyes, blinking, fingers, breath, talking mouths, Asa's cloak |
+| `tools/bake_cast.py`, `tools/meshy_tasks.json` | Packs the sculpted characters; the ids of the original models on the Meshy account |
