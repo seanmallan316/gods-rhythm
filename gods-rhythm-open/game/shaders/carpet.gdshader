@@ -1,6 +1,7 @@
-shader_type spatial; render_mode diffuse_lambert_wrap, specular_disabled, cull_disabled, shadows_disabled;
+shader_type spatial; render_mode ambient_light_disabled, specular_disabled, cull_disabled, shadows_disabled;
 // everything small that covers the ground: each kind asks the land where it may grow
-#include "common.gdshaderinc"
+#include "lit.gdshaderinc"
+#include "sun.gdshaderinc"
 uniform int kind = 0; uniform float reach = 46.0; uniform vec4 likes = vec4(1.0, 0.0, 0.0, 0.0); uniform vec4 likes2 = vec4(0.0); uniform vec2 band = vec2(1.6, 900.0); uniform float thick = 1.0; uniform float patchy = .5; uniform float sway = 1.0; uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable; uniform sampler2DArray surf : source_color, filter_linear_mipmap, repeat_enable; uniform float cell = 8.0; uniform float seed = 0.0; uniform float steep_ok = 0.0;
 varying vec3 col; varying vec3 wp; varying float lay; varying vec3 lp; varying float up_;
 const vec3 FL[5] = { vec3(1.0, .42, .52), vec3(1.0, .82, .26), vec3(.62, .55, 1.0), vec3(1.0), vec3(1.0, .60, .28) };
@@ -26,5 +27,5 @@ void vertex() {
 void fragment() {
 	vec3 c = col; if (kind == 1 || kind == 2 || kind == 6 || kind == 7) { vec4 q = texture(leaf, UV); if (q.a < .45) discard; float s = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)); c = kind == 2 ? mix(q.rgb * col * 1.1, q.rgb * .9, smoothstep(.14, .3, s)) : q.rgb * col * 1.12; }
 	else if (kind == 4 && lay > -.5) { vec3 a = abs(normalize(cross(dFdx(lp), dFdy(lp)))); vec2 q = a.y > .6 ? lp.xz : a.x > a.z ? lp.zy : lp.xy; c *= texture(surf, vec3(q * 1.3, lay)).rgb * 1.15; }
-	if (!FRONT_FACING) NORMAL = -NORMAL; ALBEDO = drained(clamp(c, 0.0, 1.0), wp); ROUGHNESS = 1.0; BACKLIGHT = kind <= 3 ? ALBEDO * .35 : vec3(0.0);
+	if (!FRONT_FACING) NORMAL = -NORMAL; c = drained(clamp(c, 0.0, 1.0), wp); vec3 N = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); matter(kind <= 3 ? .6 : .2, kind <= 3 ? .4 : 0.0, .8, 0.0); ALBEDO = c * clouds(wp); EMISSION = c * around(N, .85, .3); ROUGHNESS = 1.0; FOG = air(wp);
 }

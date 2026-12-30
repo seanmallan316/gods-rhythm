@@ -1,6 +1,6 @@
 extends Node
 ## What has happened, and the hands that move the world.
-var main: Node3D; var flags := {}; var sea: Node3D; var sky: Node3D; var fx: Node3D; var hero: Player; var cam: Cam; var hud: Control; var story: Node; var foes: Array = []; var things: Array = []; var folk := {}; var inside := false; var gems := 0; var stage := 0; var near = null; var stirs := []; var mode := "title"; var quality := 1.0; var grey := {}; var played := 0.0; var updrafts := []; var slowm := 0.0; var boat; var horse; var griffin
+var main: Node3D; var flags := {}; var sea: Node3D; var sky: Node3D; var fx: Node3D; var hero: Player; var cam: Cam; var hud: Control; var story: Node; var foes: Array = []; var things: Array = []; var folk := {}; var inside := false; var gems := 0; var stage := 0; var near = null; var stirs := []; var mode := "title"; var quality_rays := 1.0; var quality := 1.0; var grey := {}; var played := 0.0; var updrafts := []; var slowm := 0.0; var boat; var horse; var griffin
 func water_mats() -> Array: return [sea.mat, sea.still, sea.ice] if sea else []
 func flag(k: String) -> bool: return flags.has(k)
 func num(k: String) -> int: return int(flags.get(k, 0))

@@ -32,6 +32,7 @@ common/physics_ticks_per_second=60
 common/physics_interpolation=true
 
 [rendering]
+viewport/hdr_2d=true
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
@@ -45,6 +46,15 @@ occlusion_culling/use_occlusion_culling=false
 mesh_lod/lod_change/threshold_pixels=2.0
 
 [shader_globals]
+sun_c={"type":"vec3","value":Vector3(2.95,2.46,1.72)}
+sun_d={"type":"vec3","value":Vector3(-0.73,0.63,0.25)}
+amb_u={"type":"vec3","value":Vector3(0.30,0.43,0.66)}
+amb_d={"type":"vec3","value":Vector3(0.20,0.21,0.17)}
+haze_c={"type":"vec3","value":Vector3(0.36,0.72,0.88)}
+fill_c={"type":"vec3","value":Vector3(0.24,0.22,0.20)}
+mood={"type":"vec4","value":Vector4(0,0,0,0)}
+air_k={"type":"vec4","value":Vector4(0.42,0.0006,0.5,0)}
+noise_t={"type":"sampler2D","value":"res://tex/noise.png"}
 hero={"type":"vec3","value":Vector3(0,0,0)}
 cam_at={"type":"vec3","value":Vector3(0,0,0)}
 night={"type":"float","value":0.0}

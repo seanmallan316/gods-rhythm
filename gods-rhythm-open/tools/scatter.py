@@ -5,7 +5,7 @@ G = {k: D[k] for k in D.files}; P = {k: (v[0], v[2]) for k, v in J['places'].ite
 def s(k, x, z): return G[k][np.clip(((z + H) / C).astype(int), 0, N - 1), np.clip(((x + H) / C).astype(int), 0, N - 1)]
 def grid(st, j=.85): a = np.arange(-H + 40, H - 40, st); x, z = np.meshgrid(a, a); x = x + (np.arange(len(a)) % 2)[:, None] * st * .5; return (x + rng.uniform(-.5, .5, x.shape) * st * j).ravel(), (z + rng.uniform(-.5, .5, z.shape) * st * j).ravel()
 hx = lambda t: np.array([int(t[i:i+2], 16) for i in (1, 3, 5)], 'f4') / 255
-PADR = dict(home=74, stone=16, songtree=17, warden=26, darach=15, circle=30, amber=62, mill=20, frostvil=56, ruins=36, lookout=12, shrine=36, fortress=78, organ=52, seavil=52, peak=16, pass_=14, canyon=22, palms=14)
+PADR = dict(home=74, stone=16, songtree=17, warden=26, darach=15, circle=30, amber=62, mill=20, frostvil=56, ruins=36, lookout=12, shrine=36, fortress=92, organ=66, seavil=52, peak=16, pass_=14, canyon=22, palms=14)
 def clear(x, z, e=0): m = np.ones(len(x), bool); 
 def free(x, z, road=4.2, extra=0):
     m = (s('RD', x, z) > road) & (s('LM', x, z) < -900) & (s('h', x, z) > 1.3)

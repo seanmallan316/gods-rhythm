@@ -1,12 +1,20 @@
 extends Node3D
 ## The hours, the weather, and the light they give.
-var hour := 9.0; var speed := 24.0 / 1500.0; var storm := 0.0; var storm_to := 0.0; var env: Environment; var sun: DirectionalLight3D; var sky: ShaderMaterial; var we: WorldEnvironment; var night := 0.0; var rain: GPUParticles3D; var snow: GPUParticles3D; var wt := 90.0; var flash := 0.0; var cold := 0.0; var under := 0.0; var drift := 0.0; var forced := false
+var hour := 9.0; var speed := 24.0 / 1500.0; var storm := 0.0; var storm_to := 0.0; var env: Environment; var sun: DirectionalLight3D; var sky: ShaderMaterial; var we: WorldEnvironment; var night := 0.0; var rain: GPUParticles3D; var snow: GPUParticles3D; var wt := 90.0; var flash := 0.0; var cold := 0.0; var under := 0.0; var drift := 0.0; var forced := false; var post: Post; var sund := Vector3(0, 1, 0); var roomy := 0.0
+# the colour script of the first game: clear day, dusk, night, storm, storm at night
+const MOOD := {"sun": [Vector3(2.95, 2.46, 1.72), Vector3(3.3, 1.42, .62), Vector3(.26, .42, .95), Vector3(.34, .37, .46), Vector3(.10, .13, .24)], "up": [Vector3(.30, .43, .66), Vector3(.30, .25, .50), Vector3(.026, .060, .235), Vector3(.170, .210, .290), Vector3(.050, .062, .115)], "dn": [Vector3(.20, .21, .17), Vector3(.20, .115, .13), Vector3(.016, .030, .110), Vector3(.080, .092, .110), Vector3(.022, .024, .036)], "haze": [Vector3(.36, .72, .88), Vector3(.95, .44, .30), Vector3(.022, .070, .20), Vector3(.150, .215, .250), Vector3(.026, .032, .062)], "fill": [Vector3(.24, .22, .20), Vector3(.26, .18, .14), Vector3(.10, .12, .20), Vector3(.13, .14, .17), Vector3(.075, .085, .13)], "wt": [Vector3(.030, .46, .56), Vector3(.12, .22, .28), Vector3(.012, .070, .14), Vector3(.045, .15, .165), Vector3(.012, .045, .065)], "wd": [Vector3(.004, .085, .20), Vector3(.018, .045, .11), Vector3(.002, .012, .036), Vector3(.008, .030, .045), Vector3(.002, .008, .018)], "ex": [.80, .90, 1.55, 1.22, 1.8]}
+const ROOM := {"sun": Vector3(3.2, 2.3, 1.25), "up": Vector3(.30, .25, .24), "dn": Vector3(.22, .14, .09), "fill": Vector3(.34, .26, .19), "haze": Vector3(.014, .012, .012), "wt": Vector3.ZERO, "wd": Vector3.ZERO, "ex": 1.02}
+func hue(k: String, dusk: float, st: float) -> Variant:
+	var M: Array = MOOD[k]
+	return lerp(lerp(lerp(M[0], M[1], dusk), M[2], night), lerp(M[3], M[4], night), st)
+func G(k: String, v: Variant) -> void: RenderingServer.global_shader_parameter_set(k, v)
 func C(s: String) -> Color: return Color.html(s)
 func _ready() -> void:
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = .22; sun.shadow_bias = .04; sun.shadow_normal_bias = 1.4; sun.shadow_blur = 1.1; sun.directional_shadow_fade_start = .8; add_child(sun)
 	sky = Kit.sm("sky"); sky.set_shader_parameter("pano", load("res://tex/sky.webp")); var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_32; s.process_mode = Sky.PROCESS_MODE_QUALITY
-	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = .84; env.tonemap_white = 6.0; env.glow_enabled = true; env.glow_intensity = .5; env.glow_bloom = .06; env.glow_hdr_threshold = 1.05; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 60.0; env.fog_depth_end = 3600.0; env.fog_depth_curve = .72; env.fog_aerial_perspective = 0.0; env.fog_sky_affect = 0.0; env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.06
-	we = WorldEnvironment.new(); we.environment = env; add_child(we); rain = drops(false); snow = drops(true)
+	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color.WHITE; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.fog_enabled = true; env.fog_density = 0.0; env.fog_sky_affect = 0.0; env.fog_light_energy = 0.0
+	post = Post.new(); var co := Compositor.new(); co.compositor_effects = [post]
+	we = WorldEnvironment.new(); we.environment = env; we.compositor = co; add_child(we); rain = drops(false); snow = drops(true)
 func drops(sn: bool) -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = 700 if sn else 900; p.lifetime = 6.0 if sn else .9; p.visibility_aabb = AABB(Vector3(-30, -30, -30), Vector3(60, 60, 60)); p.emitting = false; p.local_coords = false; var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(22, 4, 22); m.direction = Vector3(.2, -1, .1); m.spread = 14.0 if sn else 3.0; m.initial_velocity_min = 1.6 if sn else 19.0; m.initial_velocity_max = 3.0 if sn else 24.0; m.gravity = Vector3(.4, -.4, 0) if sn else Vector3(1, -9, 0); m.scale_min = .5; m.scale_max = 1.2; if sn: m.turbulence_enabled = true; m.turbulence_noise_strength = .8
 	p.process_material = m; var q := QuadMesh.new(); q.size = Vector2(.07, .07) if sn else Vector2(.022, .85); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_color = Color(1, 1, 1, .85) if sn else Color(.75, .86, 1, .34); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED if sn else BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = mt; p.draw_pass_1 = q; p.position.y = 12; add_child(p); return p
@@ -16,14 +24,50 @@ func step(dt: float, at: Vector3, lands: String) -> void:
 	storm = move_toward(storm, storm_to, dt * .06); cold = move_toward(cold, 1.0 if lands == "Frostcrown" and World.under(at.x, at.z) == 3 else 0.0, dt * .3); flash = maxf(0, flash - dt * 4.0); paint(at)
 	if storm > .75 and cold < .5 and randf() < dt * .07: flash = 1.0; Snd.thunder()
 func paint(at: Vector3) -> void:
-	var a := (hour - 6.0) / 12.0 * PI; var sd := Vector3(cos(a) * .85, sin(a), .42 + .1 * sin(a)).normalized(); var el := sd.y; var day := smoothstep(.02, .30, el); var dusk := smoothstep(-.16, .05, el) * (1.0 - smoothstep(.10, .42, el)); night = 1.0 - smoothstep(-.16, .06, el); var md := Vector3(-sd.x, maxf(.25, -sd.y), sd.z).normalized(); var st := storm * (1.0 - night * .5)
-	var w := Vector4(day * (1 - dusk) + .001, dusk, night, 0); var t := w.x + w.y + w.z; w /= t; w *= 1.0 - st; w.w = st; drift += .000006
-	var low := C("d6eef4").lerp(C("ffc58a"), dusk).lerp(C("243a78"), night).lerp(C("8fa6a8"), st * (1.0 - night)); var hi := C("2f86cf").lerp(C("5a4a8c"), dusk).lerp(C("0b1546"), night).lerp(C("4a6068"), st * .9)
-	for k in [["mixr", w], ["sun_dir", sd], ["moon_dir", md], ["low", low], ["dim", (.82 + flash * 1.5) * lerpf(1.0, .55, st * night)], ["drift", drift]]: sky.set_shader_parameter(k[0], k[1])
-	var sc := C("fff0d2").lerp(C("ffb06a"), dusk).lerp(C("8fb0ff"), night); sun.light_color = sc; sun.light_energy = lerpf(lerpf(1.18, 1.0, dusk), .30, night) * (1.0 - st * .62) + flash * 1.6; var ld := sd if el > -.03 else md; ld.y = maxf(ld.y, .16); sun.look_at_from_position(Vector3.ZERO, -ld.normalized(), Vector3.RIGHT if absf(ld.y) > .98 else Vector3.UP)
-	env.ambient_light_color = C("9fb0ee").lerp(C("b490c4"), dusk).lerp(C("4a5cb0"), night).lerp(C("8fa4b4"), st * .7); env.ambient_light_energy = lerpf(lerpf(.74, .70, dusk), .55, night) + flash * .5; env.fog_light_color = low.lerp(hi, .28); env.fog_light_energy = lerpf(1.0, .75, night); env.fog_depth_end = lerpf(2900.0, 1100.0, st); env.fog_density = lerpf(.80, .97, st); env.fog_depth_begin = lerpf(70.0, 20.0, st)
-	env.fog_sky_affect = 1.0 if under > .5 else 0.0
-	if Game.inside: sun.light_energy *= .25; env.ambient_light_color = C("d8a878"); env.ambient_light_energy = .42; rain.emitting = false; snow.emitting = false
-	if under > .5: env.fog_light_color = C("2a9fb0").lerp(C("0b2a58"), night).lerp(C("0e4a78"), clampf(-at.y / 30.0, 0, 1)); env.fog_depth_begin = 1.0; env.fog_depth_end = 62.0; env.fog_density = 1.0; env.ambient_light_color = C("5fc4d8").lerp(C("20407a"), night)
-	RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", smoothstep(.35, .8, storm) * (1.0 - cold)); RenderingServer.global_shader_parameter_set("wind", Vector3(1, 0, .4) * (1.0 + storm * 1.7)); rain.position = at + Vector3(0, 12, 0); snow.position = rain.position; rain.emitting = not Game.inside and storm > .4 and cold < .5 and under < .5; snow.emitting = cold > .4 and under < .5; snow.amount_ratio = .35 + .65 * storm; rain.amount_ratio = clampf(storm, .1, 1)
-	for m in Game.water_mats(): m.set_shader_parameter("sky_low", low); m.set_shader_parameter("sky_high", hi); m.set_shader_parameter("sun_dir", ld.normalized()); m.set_shader_parameter("sun_col", sc * (1.0 if night < .5 else .5)); m.set_shader_parameter("storm", storm)
+	# the sun climbs only half way: long light all day
+	var a := (hour - 6.0) / 12.0 * PI
+	var el := sin(a)
+	var lift := clampf(el, 0, 1) * .60 + .10
+	var sd := Vector3(cos(a) * .9, lift, .30).normalized()
+	var day := smoothstep(.10, .42, el)
+	night = 1.0 - smoothstep(-.20, .06, el)
+	var dusk := (1.0 - day) * (1.0 - night)
+	var md := Vector3(-.52, .66, -.42).normalized()
+	var st := storm
+	var w := Vector4(day * (1.0 - night), dusk, night, 0) * (1.0 - st)
+	w.w = st; drift += .000006
+	var ld := sd.lerp(md, smoothstep(.45, .55, night)).normalized(); sund = ld
+	roomy = 1.0 if Game.inside else 0.0
+	var c := {}
+	for k in MOOD: c[k] = ROOM[k] if Game.inside else hue(k, dusk, st)
+	if under > .5:
+		var q := .52 + .48 * exp(-maxf(0, -at.y - 2.0) * .095)
+		c.sun = c.sun * Vector3(.50, .78, .84) * q; c.up = (c.up * Vector3(.62, 1.0, 1.1) + Vector3(.004, .035, .05)) * q; c.dn = (c.dn * Vector3(.3, .9, 1.3) + Vector3(.002, .018, .03)) * q; c.fill = c.fill * Vector3(1.5, 1.9, 2.0)
+	G("sun_c", c.sun); G("sun_d", ld); G("amb_u", c.up); G("amb_d", c.dn); G("haze_c", c.haze); G("fill_c", c.fill); G("mood", Vector4(dusk, st, roomy, 1.0 if under > .5 else 0.0)); G("air_k", Vector4(lerpf(.40, .62, maxf(st, night * .4)), lerpf(.00055, .0016, st), .5, flash * .8)); G("night", night); G("wet", smoothstep(.35, .8, storm) * (1.0 - cold) * (1.0 - roomy)); G("wind", Vector3(1, 0, .42) * (.62 + storm * 1.5))
+	sun.light_color = Color.WHITE; sun.light_energy = 1.0; sun.look_at_from_position(Vector3.ZERO, -ld, Vector3.UP)
+	for k in [["mixr", w], ["drift", drift], ["xpo", c.ex], ["sunk", maxf(0, 1.0 - st * 1.3) * (1.0 - night)]]: sky.set_shader_parameter(k[0], k[1])
+	for m in Game.water_mats(): m.set_shader_parameter("w_top", c.wt); m.set_shader_parameter("w_deep", c.wd)
+	lens(at, c, dusk, st)
+	rain.position = at + Vector3(0, 12, 0); snow.position = rain.position; rain.emitting = not Game.inside and storm > .4 and cold < .5 and under < .5; snow.emitting = cold > .4 and under < .5 and not Game.inside; snow.amount_ratio = .35 + .65 * storm; rain.amount_ratio = clampf(storm, .1, 1)
+	var t: Color = Color(c.up.x, c.up.y, c.up.z) * 1.7 + Color(c.haze.x, c.haze.y, c.haze.z) * .5
+	(rain.draw_pass_1 as QuadMesh).material.albedo_color = Color(t, .30); (snow.draw_pass_1 as QuadMesh).material.albedo_color = Color(t * 1.5, .9)
+## what the end of the picture needs to know
+func lens(at: Vector3, c: Dictionary, dusk: float, st: float) -> void:
+	var cam: Camera3D = Game.cam
+	if not cam or not post: return
+	var u := PackedFloat32Array(); u.resize(44)
+	var fd: float = cam.global_position.distance_to(cam.at) if not cam.shot else cam.global_position.distance_to(cam.shot[1])
+	u[2] = cam.near; u[3] = maxf(fd, 1.5); u[4] = dusk; u[5] = st; u[6] = night; u[7] = roomy; u[8] = 1.0 if under > .5 else 0.0; u[9] = fposmod(Time.get_ticks_msec() * .001, 3600.0); u[10] = c.ex; u[11] = sat
+	var vs := cam.get_viewport().get_visible_rect().size; u[15] = vs.x / vs.y
+	var p := cam.global_position + sund * 900.0; var ahead := (-cam.global_basis.z).dot(sund)
+	if ahead > .06 and under < .5 and not Game.inside: var q := cam.unproject_position(p) / vs; u[12] = q.x; u[13] = q.y; u[14] = smoothstep(.06, .45, ahead) * (1.0 - st) * lerpf(.62, .25, night) * Game.quality_rays
+	u[16] = c.sun.x * .30; u[17] = c.sun.y * .30; u[18] = c.sun.z * .30
+	if under > .5: suns(u, cam, vs)
+	u[36] = flash * .8; u[37] = .60; u[38] = 1.0; u[39] = 1.0; u[43] = 0.0; post.feed(u)
+var sat := 1.0
+# the glare of the sun on the surface, and two places where a wave gathers the light
+func suns(u: PackedFloat32Array, cam: Camera3D, vs: Vector2) -> void:
+	var t: float = u[9]; var f := Vector3(-sin(cam.yaw), 0, -cos(cam.yaw)); var r := Vector3(cos(cam.yaw), 0, -sin(cam.yaw)); var b := Vector3(cam.at.x, .6, cam.at.z); var L := [[3.2 + .9 * sin(t * .31), 10.5, 1.0], [-1.9 + 1.9 * sin(t * .19 + 2), 8.3 + 1.6 * sin(t * .23), .62 * pow(maxf(0, sin(t * .83 + 1)), .6)], [6.6 + 2.2 * sin(t * .17), 9.4 + 1.6 * sin(t * .29 + 1), .55 * pow(maxf(0, sin(t * .67 + 3.4)), .6)]]
+	var dp := clampf(1.0 - maxf(0, -cam.global_position.y - 1.0) / 26.0, .12, 1)
+	u[16] = .75; u[17] = 1.0; u[18] = .92; u[20] = .16; u[21] = .62; u[22] = .78; u[23] = .62 * dp * (1.0 - night * .8)
+	for i in 3: var p: Vector3 = b + r * L[i][0] + f * L[i][1]; if not cam.is_position_behind(p): var q := cam.unproject_position(p) / vs; u[24 + i * 4] = q.x; u[25 + i * 4] = minf(q.y, .02); u[26 + i * 4] = L[i][2]

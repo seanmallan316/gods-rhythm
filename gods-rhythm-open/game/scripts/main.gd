@@ -2,7 +2,7 @@ extends Node3D
 var terrain; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var t := 0.0; var lands := ""; var under := false; var warm := 0
 func add(f: String) -> Node3D: var n := Node3D.new(); n.set_script(load("res://scripts/%s.gd" % f)); n.name = f; add_child(n); return n
 func _ready() -> void:
-	if Shot.has("clipview"): add("clipview"); return
+	if Shot.has("clipview") or Shot.has("modelview"): add("clipview"); return
 	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	life = add("life")

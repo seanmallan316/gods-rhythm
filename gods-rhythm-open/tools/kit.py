@@ -52,17 +52,17 @@ class M:
         s.l.append(((a, b, c, d), 0, cell, n, col, 1., 1, sway))
     def prims(s):
         o = []
-        if s.P: I = np.concatenate(s.I).reshape(-1, 3); PP, NN = np.concatenate(s.P), np.concatenate(s.N); fn = np.cross(PP[I[:, 1]] - PP[I[:, 0]], PP[I[:, 2]] - PP[I[:, 0]]); fl = (fn * NN[I].sum(1)).sum(1) < 0; I[fl] = I[fl][:, ::-1]; L = np.concatenate(s.L); o.append(dict(p=np.concatenate(s.P), n=np.concatenate(s.N), i=I, c=np.concatenate(s.C), u2=np.column_stack([L, np.zeros(len(L))]), u=np.zeros((len(L), 2)), mat='solid'))
+        if s.P: I = np.concatenate(s.I).reshape(-1, 3); PP, NN = np.concatenate(s.P), np.concatenate(s.N); fn = np.cross(PP[I[:, 1]] - PP[I[:, 0]], PP[I[:, 2]] - PP[I[:, 0]]); fl = (fn * NN[I].sum(1)).sum(1) < 0; I[fl] = I[fl][:, ::-1]; L = np.concatenate(s.L); o.append(dict(p=np.concatenate(s.P), n=np.concatenate(s.N), i=I, c=paint(np.concatenate(s.C), NN, PP), u2=np.column_stack([np.where(np.concatenate(s.C)[:, 3] > .05, 22, np.where(L < 0, 21, L)), np.zeros(len(L))]), u=np.zeros((len(L), 2)), mat='paint'))
         if s.l:
             P, N, C, U, V, I = [], [], [], [], [], []
             for p, size, cell, n, col, ao, fixed, ex in s.l:
                 cx, cy = cell % 4 / 4, cell // 4 / 4; e = .004; k = len(P); n = np.asarray(n, 'f8'); n = n / (np.linalg.norm(n) + 1e-9)
                 for i, (a, b) in enumerate(((0, 1), (1, 1), (1, 0), (0, 0))):
-                    U.append([cx + e + a * (.25 - 2 * e), cy + e + b * (.25 - 2 * e)]); N.append(n)
-                    if fixed: P.append(p[i]); V.append([0, 0]); C.append([*col, ex[i] * .5])        # alpha under .6: a fixed card, how far it sways
-                    else: r = ex; q = np.array([a - .5, .5 - b]) * size; P.append(p); V.append([q[0] * cos(r) - q[1] * sin(r), q[0] * sin(r) + q[1] * cos(r)]); C.append([*(np.asarray(col) * ao), 1])
+                    U.append([(4 if fixed else 0) + cx + e + a * (.25 - 2 * e), cy + e + b * (.25 - 2 * e)]); N.append(n)
+                    if fixed: P.append(p[i]); V.append([0, 0]); C.append([*col, ex[i]])        # alpha under .6: a fixed card, how far it sways
+                    else: r = ex; q = np.array([a - .5, .5 - b]) * size; P.append(p); V.append([q[0] * cos(r) - q[1] * sin(r), q[0] * sin(r) + q[1] * cos(r)]); C.append([*np.asarray(col), ao])
                 I += [k, k + 1, k + 2, k, k + 2, k + 3]
-            o.append(dict(p=np.array(P), n=np.array(N), i=np.array(I), c=np.array(C) * [.8, .8, .8, 1], u=np.array(U), u2=np.array(V), mat='leaf'))
+            o.append(dict(p=np.array(P), n=np.array(N), i=np.array(I), c=np.array(C) * [.784, .784, .784, 1], u=np.array(U), u2=np.array(V), mat='leaves'))
         return o
 def ico(n):
     t = (1 + 5 ** .5) / 2; V = [np.array(v, 'f8') / np.hypot(1, t) for v in ((-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1))]; F = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
@@ -76,6 +76,8 @@ def ico(n):
         F = G
     return np.array(V), np.array(F)
 def vn(P, F): n = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); o = np.zeros_like(P); [np.add.at(o, F[:, k], n) for k in range(3)]; return o / np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-9)
+def paint(C, N, P):   # tint, and how open each point lies: dark at the foot and under eaves
+    o = C.copy(); o[:, :3] = o[:, :3] / 1.275; y = P[:, 1] - min(0, P[:, 1].min()); o[:, 3] = np.clip(.55 + .45 * np.clip(y / .7, 0, 1), 0, 1) * np.where(N[:, 1] < -.4, .55, 1); return o
 KIT = {}
 def add(name, m): KIT[name] = m
 W1 = np.ones(3); bark = hx('#c9a58c'); barkp = hx('#a98474')
@@ -124,7 +126,7 @@ def prims(s):   # palm leaves use a strip of their picture for each joint
         P, N, C, U, V, I = [], [], [], [], [], []
         for (a, b, c, d), _, cell, n, col, ao, _, (v0, v1, t1, t0) in st:
             cx, cy, k = cell % 4 / 4, cell // 4 / 4, len(P); n = np.array(n) / np.linalg.norm(n); P += [a, b, c, d]; N += [n] * 4; C += [[*(np.array(col) * .8), t1 * .5]] * 2 + [[*(np.array(col) * .8), t0 * .5]] * 2; U += [[cx + .005, cy + .003 + v0 * .244], [cx + .245, cy + .003 + v0 * .244], [cx + .245, cy + .003 + v1 * .244], [cx + .005, cy + .003 + v1 * .244]]; V += [[0, 0]] * 4; I += [k, k + 1, k + 2, k, k + 2, k + 3]
-        q = dict(p=np.array(P, 'f8'), n=np.array(N), i=np.array(I), c=np.array(C), u=np.array(U), u2=np.array(V, 'f8'), mat='leaf')
+        q = dict(p=np.array(P, 'f8'), n=np.array(N), i=np.array(I), c=np.array(C), u=np.array(U), u2=np.array(V, 'f8'), mat='leaves')
         old = [x for x in o if x['mat'] == 'leaf']
         if old: x = old[0]; b = len(x['p']); [x.__setitem__(k, np.concatenate([x[k], q[k]])) for k in 'p n c u u2'.split()]; x['i'] = np.concatenate([x['i'], q['i'] + b])
         else: o.append(q)
@@ -161,7 +163,7 @@ for i in range(3): a = i * np.pi / 3; c, d = cos(a) * .6, sin(a) * .6; m.blade([
 add('kelp_0', m)
 # ---------------------------------------------------------------- houses
 def house(m, w=6.2, d=5.0, h=2.9, roof='thatch', wall='plaster', shut='#4a86a8', stilts=0., snow=False, seed=0, chimney=True):
-    q = np.random.default_rng(seed); tim = hx('#8a5a40') if wall != 'log' else hx('#b07a52'); y0 = stilts + .35; col = {'plaster': hx('#fff2dc'), 'log': hx('#c79468'), 'plank': hx('#e9d2b8')}[wall]; lay = {'plaster': PLASTER, 'log': WOOD, 'plank': PLANK}[wall]; a, b = w / 2, d / 2; pt = 2.35 if roof != 'slate' else 1.95
+    q = np.random.default_rng(seed); tim = hx('#8a5a40') if wall != 'log' else hx('#b07a52'); y0 = stilts + .35; col = {'plaster': hx('#fff2dc'), 'log': hx('#c79468'), 'plank': hx('#e9d2b8'), 'brick': hx('#b3adc6')}[wall]; lay = {'plaster': PLASTER, 'log': WOOD, 'plank': PLANK, 'brick': BRICK}[wall]; a, b = w / 2, d / 2; pt = 2.35 if roof != 'slate' else 1.95
     if stilts:
         for x in (-a + .3, 0, a - .3):
             for z in (-b + .3, b - .3): m.tube([[x, -1.6, z, .17], [x, y0, z, .15]], tim, WOOD, 7)
@@ -229,19 +231,104 @@ def tower(m, h, r, col, lay, seg=10, crown=True):
         m.lathe([[r, h], [r * 1.22, h + .5], [r * 1.22, h + 1.1]], col * .95, lay, seg, flat=True); m.lathe([[r * 1.22, h + 1.1], [.02, h + 1.1]], col * .8, lay, seg)
         for i in range(seg): a = (i + .5) / seg * TAU; m.box(sin(a) * r * 1.12, h + 1.1, cos(a) * r * 1.12, r * .42, .9, .5, col, lay, ry=a)
 # fortress pieces
-fc = hx('#f0dcc2'); m = M(); m.box(0, -4, 0, 10, 12, 2.2, fc, DARK, taper=1.); m.box(0, 8, 0, 10, .5, 3.0, fc * .9, DARK); [m.box(-4.2 + i * 2.1, 8.5, 1.2, 1.1, 1.1, .5, fc, DARK) for i in range(5)]; [m.box(-2.5 + i * 5, 3.6, 1.12, .5, 1.7, .1, hx('#ff9a50'), -1, glow=.8) for i in range(2)]; add('fwall', m)
-m = M(); tower(m, 14, 3.4, fc, DARK); m.lathe([[3.6, 15.1], [3.2, 16.6], [.1, 22]], hx('#8a7ab8'), SLATE, 10); [m.box(sin(a) * 3.35, y, cos(a) * 3.35, .6, 1.6, .2, hx('#ff9a50'), -1, ry=a, glow=.9) for a, y in ((0, 6), (2.1, 9), (4.2, 5), (1., 11.5))]; add('ftower', m)
-m = M(); m.box(-3.6, -4, 0, 3.2, 15, 3.4, fc, DARK); m.box(3.6, -4, 0, 3.2, 15, 3.4, fc, DARK); m.box(0, 6.4, 0, 4.2, 4.6, 3.0, fc * .95, DARK); m.box(0, 11, 0, 10.6, .6, 3.8, fc * .9, DARK); [m.box(-4.6 + i * 2.3, 11.6, 1.6, 1.2, 1.2, .5, fc, DARK) for i in range(5)]; [m.box(-1.7 + i * .68, 3.4, .2, .16, 3.2, .16, hx('#5a5468'), -1) for i in range(6)]; add('fgate', m)
-m = M(); m.box(0, -4, 0, 20, 22, 16, fc * .95, DARK, taper=.93); m.box(0, 18, 0, 20.4, 1, 16.4, fc * .85, DARK); [m.box(-9 + i * 2.6, 19, z, 1.4, 1.4, .8, fc, DARK) for i in range(8) for z in (-7.6, 7.6)]; m.box(0, 0, 7.7, 4.2, 5.4, .8, hx('#5a4a68'), WOOD); m.box(0, .1, 8.0, 3.4, 4.8, .3, hx('#7a4038'), PLANK)
-for x in (-6.5, -3.3, 3.3, 6.5):
-    for y in (4, 10.5): m.box(x, y, 7.55, .8, 2.6, .3, hx('#ff9a50'), -1, glow=.9)
-m.lathe([[3.4, 18], [3.2, 30], [4.0, 30.6], [4.0, 31.6]], fc, DARK, 10, flat=True); m.lathe([[4.2, 31.6], [.1, 40]], hx('#8a7ab8'), SLATE, 10); add('fkeep', m)
-# the Silent Organ: a mountain of pipes
-oc = hx('#f0d8d0'); m = M(); m.lathe([[34, -14], [30, 3], [27, 3.6]], oc * .8, DARK, 24, flat=True); m.lathe([[27, 3.6], [.1, 3.7]], oc * .75, DARK, 24); m.lathe([[19, 3.6], [18, 8], [16, 8.5]], oc * .85, DARK, 20, flat=True); m.lathe([[16, 8.5], [.1, 8.6]], oc * .8, DARK, 20)
-q = np.random.default_rng(12)
-for i in range(46):
-    a = -2.35 + i / 45 * 4.7; r = 11.5 + 1.6 * (i % 3); h = 24 + 34 * np.exp(-(a / 1.05) ** 2) + q.uniform(-3, 3); rr = q.uniform(.75, 1.25); x, z = sin(a) * -r, -cos(a) * r + 1; c = hx('#c8c2e6') * q.uniform(.82, 1.08); m.lathe([[rr, 7], [rr, h], [rr * 1.18, h + .3], [rr * 1.18, h + .8], [rr * .8, h + .9]], c, -1, 12, x, z); m.box(x * .93, 13, z * .93 + .1, rr * 1.1, 2.6, .5, hx('#8f5cff'), -1, ry=np.arctan2(-x, -z), glow=1.); m.lathe([[rr * 1.12, 11.6], [rr * 1.2, 12], [rr * 1.12, 12.4]], hx('#d8a848'), -1, 12, x, z)
-m.box(0, 8.5, -3, 12, 4.2, 5, hx('#6a4a78'), WOOD); [m.box(0, 9.8 + k * .9, -.2 + k * -.7, 10, .24, .9, hx('#fff4e4'), -1) for k in range(3)]; add('organ', m)
+fc = hx('#b3adc6'); fd = hx('#8f88a6'); fl = hx('#ffb45e')
+def quoins(m, x, z, y0, y1, s=1.0):   # big corner stones
+    y = y0; k = 0
+    while y < y1: a, b = (1.5, .9) if k % 2 else (.9, 1.5); m.box(x, y, z, a * s, .82, b * s, fc * (1.05 if k % 2 else .95), BRICK); y += .86; k += 1
+def slit(m, x, y, z, ry, h=1.7, lit=True): m.box(x, y - .14, z, 1.0, h + .28, .26, fd * 1.1, BRICK, ry=ry); m.box(x + sin(ry) * .10, y, z + cos(ry) * .10, .42, h, .12, fl, -1, ry=ry, glow=.85 if lit else .1)
+m = M(); m.box(0, -4, 0, 10.02, 12, 2.2, fc, BRICK); m.box(0, -4, 0, 10.02, 5.2, 2.7, fd, BRICK, taper=.96); m.box(0, 7.5, 0, 10.02, .5, 3.1, fd * 1.1, BRICK); m.box(0, 8.0, .95, 10.02, .45, 1.0, fc, BRICK); m.box(0, 8.0, -.25, 10.02, .12, 1.5, fd, COBBLE)
+for k in range(4): m.box(-3.75 + k * 2.5, 8.4, 1.25, 1.35, 1.15, .5, fc * (1 + .05 * (-1) ** k), BRICK); m.box(-3.75 + k * 2.5, 9.55, 1.25, 1.5, .14, .64, fd, SLATE)
+for k in range(9): m.box(-4.4 + k * 1.1, 7.05, 1.32, .34, .5, .42, fd, BRICK)
+for x in (-5, 5): m.box(x, -4, .9, 1.5, 10.2, 1.5, fd, BRICK, taper=.72)
+slit(m, -2.4, 3.4, 1.12, 0); slit(m, 2.4, 3.4, 1.12, 0); m.crown(3.6, 1.2, 1.4, .9, .5, 5, 4, .8, lo=.5, hi=.8, tint=(.5, .7, .4)); add('fwall', m)
+m = M(); m.lathe([[4.3, -4], [4.0, 1.4], [3.5, 1.8]], fd, BRICK, 12, flat=True); m.lathe([[3.5, 1.8], [3.3, 13.4]], fc, BRICK, 12, flat=True)
+for y in (5.2, 9.6): m.lathe([[3.42, y], [3.62, y + .12], [3.62, y + .42], [3.40, y + .54]], fd * 1.1, BRICK, 12, flat=True)
+m.lathe([[3.3, 13.4], [4.1, 14.2], [4.1, 15.3], [3.5, 15.3], [3.5, 14.5], [0, 14.5]], fc, BRICK, 12, flat=True); [m.box(sin(a) * 3.82, 15.3, cos(a) * 3.82, 1.05, .95, .5, fc, BRICK, ry=a) for a in np.arange(12) * TAU / 12]
+m.lathe([[3.0, 14.5], [2.9, 17.2]], fd, BRICK, 12, flat=True); m.lathe([[4.0, 16.9], [3.8, 17.3], [2.2, 20.4], [.9, 23.6], [.05, 26.2]], hx('#a8a4d2'), SLATE, 12, flat=True); m.lathe([[.12, 26], [.2, 26.4], [.05, 27.6]], hx('#e0b050'), -1, 6)
+for a, y in ((0, 6.6), (2.1, 3.6), (4.2, 11), (1., 11), (5.2, 6.8)): slit(m, sin(a) * 3.36, y, cos(a) * 3.36, a)
+m.quad([.1, 26.9, 0], [2.0, 26.6, .3], [2.0, 25.9, .3], [.1, 26.0, 0], hx('#7a4ab0')); m.quad([2.0, 26.6, .28], [.1, 26.9, -.02], [.1, 26.0, -.02], [2.0, 25.9, .28], hx('#5a3490')); add('ftower', m)
+m = M()
+for x in (-4.1, 4.1): m.lathe([[2.3, -4], [2.15, 1.0], [1.95, 1.3], [1.9, 11.4], [2.3, 12.0], [2.3, 12.9], [0, 12.9]], fc, BRICK, 10, flat=True, x=x); [m.box(x + sin(a) * 2.1, 12.9, cos(a) * 2.1, .8, .9, .4, fc, BRICK, ry=a) for a in np.arange(8) * TAU / 8]; slit(m, x, 5, 1.95, 0); slit(m, x, 8.6, 1.95, 0)
+for k in range(9): a0 = np.pi * (k + .5) / 9; m.box(cos(a0) * 2.35, 4.35 + sin(a0) * 1.7 - .4, 0, 1.0, .95, 3.3, fd * (1.1 if k % 2 else .92), BRICK, rz=a0 - np.pi / 2)
+m.box(0, 6.2, 0, 5.0, 4.6, 3.0, fc, BRICK); m.box(0, 10.8, 0, 5.6, .5, 3.6, fd, BRICK); [m.box(-1.8 + k * 1.8, 11.3, 1.4, 1.0, 1.0, .5, fc, BRICK) for k in range(3)]; [m.box(-1.75 + k * .58, 4.5, .3, .15, 1.9, .15, hx('#5a5468'), -1) for k in range(7)]; [m.box(0, y, .3, 3.9, .14, .18, hx('#5a5468'), -1) for y in (4.9, 5.7)]
+m.lathe([[1.1, 7.6], [1.1, 7.61]], fc, -1, 6); m.box(0, 7.3, 1.52, 2.0, 2.0, .16, fd, BRICK); [m.tube([[cos(a) * .7, 8.3 + sin(a) * .7, 1.62, .10], [cos(a + .55) * .7, 8.3 + sin(a + .55) * .7, 1.62, .10]], hx('#b88cff'), -1, 5, glow=.7) for a in np.arange(12) * TAU / 12]; m.tube([[-.55, 7.75, 1.64, .10], [.55, 8.85, 1.64, .10]], hx('#b88cff'), -1, 5, glow=.7); add('fgate', m)
+# the keep: a hall one can walk into
+KW, KD, KH = 15.0, 12.0, 21.0; m = M(); T = 1.7
+m.box(0, -4, 0, KW * 2 + 1.6, 4.16, KD * 2 + 1.6, fd, BRICK, taper=.99); m.quad([-KW, .17, KD], [KW, .17, KD], [KW, .17, -KD], [-KW, .17, -KD], hx('#a79fb6'), COBBLE)
+def wall(x, z, w, d, y0=0., y1=KH): m.box(x, y0, z, w, y1 - y0, d, fc, BRICK)
+wall(-(KW + 2.9) / 2 , KD - T / 2, KW - 2.9, T); wall((KW + 2.9) / 2, KD - T / 2, KW - 2.9, T); wall(0, KD - T / 2, 5.8, T, 7.2); wall(0, -KD + T / 2, KW * 2, T); wall(-KW + T / 2, 0, T, KD * 2 - T * 2); wall(KW - T / 2, 0, T, KD * 2 - T * 2)
+for k in range(9): a0 = np.pi * (k + .5) / 9; m.box(cos(a0) * 2.95, 5.0 + sin(a0) * 2.2 - .5, KD - T / 2, 1.2, 1.1, T + .5, fd * (1.12 if k % 2 else .92), BRICK, rz=a0 - np.pi / 2)
+[m.box(x, 0, KD - T / 2, .9, 5.0, T + .5, fd * 1.05, BRICK) for x in (-2.95, 2.95)]
+for x in (-KW, KW):
+    for z in (-KD, KD): m.box(x, -4, z, 3.6, KH + 7, 3.6, fc, BRICK, taper=.94); quoins(m, x + np.sign(x) * 1.5, z + np.sign(z) * 1.5, .2, 18, .8); m.box(x, KH + 3, z, 4.0, .6, 4.0, fd, BRICK); m.lathe([[2.7, KH + 3.5], [1.4, KH + 7.5], [.05, KH + 11]], hx('#a8a4d2'), SLATE, 8, flat=True, x=x, z=z)
+m.box(0, KH - .3, 0, KW * 2 + 1.0, .7, KD * 2 + 1.0, fd, BRICK); [m.box(-KW + 2.8 + k * 2.44, KH + .4, z, 1.35, 1.3, .7, fc, BRICK) for k in range(11) for z in (-KD, KD)]; [m.box(x, KH + .4, -KD + 3 + k * 2.55, .7, 1.3, 1.35, fc, BRICK) for k in range(8) for x in (-KW, KW)]
+m.lathe([[4.6, KH + .4], [4.3, KH + 11], [5.2, KH + 11.8], [5.2, KH + 13]], fc, BRICK, 10, flat=True, z=-3); m.lathe([[5.4, KH + 13], [3.0, KH + 18], [.05, KH + 25]], hx('#a8a4d2'), SLATE, 10, flat=True, z=-3)
+for x in (-9.5, -5.6, 5.6, 9.5): [slit(m, x, y, KD + .04, 0, 2.6) for y in (5.2, 11.5)]
+for z in (-6, 0, 6): [slit(m, sx * (KW + .04), 9.5, z, sx * np.pi / 2, 3.0) for sx in (-1, 1)]
+# inside
+for sx in (-1, 1):
+    for z in (-7.2, -2.4, 2.4, 7.2):
+        x = sx * 7.4; m.box(x, .1, z, 2.0, .8, 2.0, fd, BRICK); m.lathe([[.85, .9], [.72, 1.3], [.68, 9.0], [.95, 9.7], [1.15, 10.2]], fc * 1.08, RUIN, 10, x=x, z=z); m.box(x, 10.2, z, 2.4, .6, 2.4, fd, BRICK)
+        m.tube([[x + sx * -.7, 4.4, z, .06], [x + sx * -1.05, 4.7, z, .05]], hx('#4a4458'), -1, 5); m.lathe([[.10, 4.6], [.26, 4.95], [.22, 5.0], [.02, 5.0]], hx('#4a4458'), -1, 8, x=x - sx * 1.1, z=z); m.lathe([[.17, 5.0], [.13, 5.35], [.01, 5.75]], fl, -1, 7, x=x - sx * 1.1, z=z, glow=1.)
+    m.box(sx * 10.6, 10.8, 0, 5.8, .45, KD * 2 - T * 2, hx('#8a6a52'), PLANK); m.box(sx * 7.8, 11.25, 0, .16, .95, KD * 2 - T * 2, hx('#6a4a38'), WOOD); [m.box(sx * 7.4, 10.8, z, .3, 6.2, .3, hx('#6a4a38'), WOOD) for z in (-7.2, -2.4, 2.4, 7.2)]
+    for z in (-6, 0, 6): m.box(sx * (KW - T - .02), 9.6, z, .12, 3.0, .5, hx('#cfe0ff'), -1, glow=.8)
+    for z in (-4.8, 0, 4.8):   # hanging cloths
+        x = sx * 7.55; q = [[x - sx * .02, 9.6, z - .8], [x - sx * .02, 9.6, z + .8], [x - sx * .02, 5.4, z + .8], [x - sx * .02, 5.4, z - .8]]; m.quad(*(q if sx > 0 else q[::-1]), hx('#5a3a88')); q2 = [[v[0] + sx * .04, v[1], v[2]] for v in q]; m.quad(*(q2[::-1] if sx > 0 else q2), hx('#42286a')); m.box(x, 9.55, z, .14, .14, 1.9, hx('#d8a848'), -1); m.box(x - sx * .05, 7.0, z, .04, 1.0, .16, hx('#e0b860'), -1); m.box(x - sx * .05, 7.42, z, .04, .16, .8, hx('#e0b860'), -1)
+[m.box(0, KH - 1.6, z, KW * 2 - 3, .7, .55, hx('#6a4a38'), WOOD) for z in (-8, -4, 0, 4, 8)]; m.box(0, KH - .9, 0, KW * 2 - 3, .2, KD * 2 - 3, hx('#7a5a46'), PLANK)
+for z in (-3.6, 4.2): m.lathe([[1.7, 9.0], [1.85, 9.1], [1.7, 9.2]], hx('#5a5468'), -1, 18, z=z); [m.lathe([[.09, 9.2], [.08, 9.5], [.0, 9.75]], fl, -1, 6, x=cos(a) * 1.75, z=z + sin(a) * 1.75, glow=1.) for a in np.arange(8) * TAU / 8]; [m.tube([[cos(a) * 1.7, 9.1, z + sin(a) * 1.7, .03], [0, 13, z, .03], ] , hx('#5a5468'), -1, 4) for a in np.arange(3) * TAU / 3]; m.tube([[0, 13, z, .04], [0, KH - 1.6, z, .04]], hx('#5a5468'), -1, 4)
+m.box(0, .17, 3.2, 3.6, .035, 14.6, hx('#6a3f9a'), -1); [m.box(x, .19, 3.2, .14, .035, 14.6, hx('#d8a848'), -1) for x in (-1.62, 1.62)]
+for k in range(3): m.box(0, .1 + k * .24, -7.2 + k * -.3, 10.4 - k * 1.3, .26, 5.8 - k * 1.0, fd * (1.05 + .08 * k), RUIN)
+# behind the jar, a wall of stopped pipes
+for k in range(15): x = -5.6 + k * .8; hh = 6.4 + 5.0 * np.exp(-(x / 2.6) ** 2); m.lathe([[.33, .3], [.33, hh], [.40, hh + .1], [.40, hh + .3], [.26, hh + .34]], hx('#b8b2d0') * (.9 + .1 * (k % 2)), -1, 9, x, -KD + T + .5); m.box(x, 2.6, -KD + T + .84, .34, .75, .1, hx('#9a66ff'), -1, glow=.8)
+m.box(0, .3, -KD + T + .5, 13.0, 1.5, 1.3, hx('#6a4a58'), WOOD)
+[m.box(x, .17, z, 1.6, .85, .9, hx('#8a6248'), PLANK) for x, z in ((-12, 7.5), (12, -4))]; add('fkeep', m)
+m = M(); house(m, w=8.6, d=5.8, h=3.0, roof='slate', wall='brick', shut='#6a4a9a', seed=5); add('fhouse', m)
+# steps up to the wall walk
+m = M()
+for k in range(26): m.box(0, -.4, 5.9 - k * .46, 2.4, .4 + (k + 1) * .345, .47, fc * (1.0 if k % 2 else .93), BRICK)
+[m.box(x, -.4 + 0, 5.9 - k * .46 * 4 - .7, .3, 1.2 + (k * 4 + 2) * .345, 1.9, fd, BRICK) for x in (-1.3, 1.3) for k in range(7)]; add('fstair', m)
+# a song shut in glass
+m = M(); m.lathe([[.0, .0], [.55, .02], [.62, .10], [.50, .22]], hx('#d8a848'), -1, 14); m.lathe([[.46, .2], [.62, .55], [.66, .95], [.52, 1.35], [.30, 1.55], [.28, 1.72]], hx('#8fe8ff'), -1, 14, glow=.55); m.lathe([[.34, 1.66], [.36, 1.76], [.30, 1.9], [.12, 2.0], [.0, 2.02]], hx('#d8a848'), -1, 14); [m.tube([[cos(t * 2.2 + p) * .68, .2 + t * .34, sin(t * 2.2 + p) * .68, .035] for t in np.linspace(0, 4.2, 22)], hx('#ffd86a'), -1, 5, glow=.5) for p in (0, TAU / 3, 2 * TAU / 3)]; add('jar', m)
+# the Silent Organ: pipes like a mountain range, and a round floor before it where he conducts
+oc = hx('#b9aecb'); od_ = hx('#8b80a2'); gd = hx('#dca63e'); vio = hx('#9a5cff'); m = M(); CZ = 14.0; q = np.random.default_rng(12)
+m.lathe([[33, -16], [29.5, -1.0], [28.4, .2]], od_, BRICK, 32, flat=True, z=CZ); m.lathe([[28.4, .2], [28.6, .9], [27.6, 1.15]], oc, BRICK, 32, flat=True, z=CZ)
+for r0, r1, c, l in ((27.6, 23.4, oc * .95, COBBLE), (23.4, 22.8, gd * .8, -1), (22.8, 15.2, oc * .82, COBBLE), (15.2, 14.7, gd * .8, -1), (14.7, 6.4, oc * .95, COBBLE), (6.4, 6.0, gd * .8, -1), (6.0, 0.0, hx('#7a62a8'), RUIN)): m.lathe([[r0, 1.15 + (.012 if l < 0 else 0)], [r1, 1.15 + (.012 if l < 0 else 0)]], c, l, 40, z=CZ)
+for k in range(24): # the staff lines and notes of a song that stopped
+    a = k * TAU / 24; m.box(sin(a) * 19, 1.15, CZ + cos(a) * 19, .16, .03, 7.4, gd * .75, -1, ry=a); 
+    if k % 2: m.lathe([[.62, 1.17], [.0, 1.19]], vio, -1, 10, sin(a + .13) * (16.5 + 2.6 * (k % 3)), CZ + cos(a + .13) * (16.5 + 2.6 * (k % 3)), glow=.6)
+for p in (0, np.pi): m.tube([[cos(t + p) * 3.4 * (1 if 1 else 0), 1.17, CZ + (t / TAU - .5) * 10.6, .16] for t in np.linspace(0, TAU, 30)], gd, -1, 5, glow=.25)
+for k in range(5): m.box(0, 1.15 - (k + 1) * .27 - .8, CZ + 27.4 + k * .62, 13 + k * 1.2, .8, 1.3, oc * (.95 + .05 * (k % 2)), BRICK)
+for sx in (-1, 1): m.box(sx * 8.2, -2, CZ + 28.4, 2.2, 4.9, 3.4, od_, BRICK, taper=.86); m.lathe([[.9, 2.9], [1.25, 3.5], [1.1, 3.6], [.1, 3.5]], hx('#4c4658'), -1, 9, sx * 8.2, CZ + 28.4); m.lathe([[.7, 3.5], [.55, 4.3], [.05, 5.6]], vio, -1, 7, sx * 8.2, CZ + 28.4, glow=1.)
+for k in range(14): # columns round the rim, some fallen
+    a = .55 + k * (TAU - 1.1) / 13
+    if abs(((a + np.pi) % TAU) - np.pi) > 2.5: continue
+    x, z = sin(a) * 25.4, CZ + cos(a) * 25.4; hh = [7.5, 3.2, 7.5, 5.0][k % 4]; m.box(x, 1.1, z, 2.3, .6, 2.3, od_, BRICK, ry=a); m.lathe([[.85, 1.7], [.74, 2.2], [.70, 1.1 + hh]], oc, RUIN, 10, x, z)
+    if hh > 7: m.box(x, 1.1 + hh, z, 2.0, .5, 2.0, od_, BRICK, ry=a); m.lathe([[.5, 1.6 + hh], [.7, 2.0 + hh], [.1, 2.0 + hh]], hx('#4c4658'), -1, 8, x, z); m.lathe([[.42, 2.0 + hh], [.3, 2.5 + hh], [.02, 3.3 + hh]], vio, -1, 7, x, z, glow=1.)
+    else: m.rock((.8, .5, .7), oc, RUIN, k, 1, .2, at=(x * .93, 1.0, z - .6))
+# the case: three carved steps, a keyboard for a giant
+for k, (w, d, y0, hh) in enumerate(((46, 17, -3, 5.4), (38, 14, 2.4, 1.6), (30, 11, 4.0, 1.4))): m.box(0, y0, -20 - k * .9, w, hh, d, (od_, oc, od_)[k], BRICK, taper=.985); m.box(0, y0 + hh - .22, -20 - k * .9, w + .5, .3, d + .5, gd * .7, -1)
+m.box(0, 2.4, -11.4, 9.0, 3.4, 3.2, hx('#6b4658'), WOOD); m.box(0, 5.8, -11.9, 9.4, .4, 3.4, hx('#8a5c5e'), WOOD); m.box(0, 5.9, -13.6, 9.4, 3.6, .5, hx('#6b4658'), WOOD)
+for k in range(3):
+    y, z = 4.7 + k * .55, -9.6 - k * .75; m.box(0, y, z, 8.2, .22, .9, hx('#fff4e2'), -1); [m.box(-3.9 + n * .41, y + .2, z - .15, .2, .12, .55, hx('#2c2434'), -1) for n in range(20) if n % 7 not in (2, 6)]
+m.box(0, 2.4, -7.4, 4.6, 1.0, 1.2, hx('#7a5058'), WOOD); [m.tube([[sx * 5.6, 2.4, -9.2, .3], [sx * 5.6, 7.4, -9.2, .22]], gd, -1, 8) for sx in (-1, 1)]; [m.lathe([[.42, 7.4], [.3, 7.9], [.02, 8.6]], vio, -1, 7, sx * 5.6, -9.2, glow=1.) for sx in (-1, 1)]
+def pipe(x, z, r, y0, y1, c, mouth=True, f=0.):
+    m.lathe([[r * .55, y0], [r, y0 + r * 2.2], [r, y1], [r * 1.22, y1 + .25], [r * 1.22, y1 + .7], [r * .82, y1 + .8], [r * .8, y1 - 1.2]], c, -1, 12, x, z)
+    m.lathe([[r * 1.05, y0 + r * 5.6], [r * 1.16, y0 + r * 5.9], [r * 1.05, y0 + r * 6.2]], gd, -1, 12, x, z); m.lathe([[r * 1.04, y0 + (y1 - y0) * .72], [r * 1.12, y0 + (y1 - y0) * .72 + .2], [r * 1.04, y0 + (y1 - y0) * .72 + .4]], gd, -1, 12, x, z)
+    if mouth: m.box(x + sin(f) * r * .92, y0 + r * 2.6, z + cos(f) * r * .92, r * 1.1, r * 2.2, r * .22, vio, -1, ry=f, glow=1.); m.tri([x + sin(f) * r * 1.06 - cos(f) * r * .6, y0 + r * 4.9, z + cos(f) * r * 1.06 + sin(f) * r * .6], [x + sin(f) * r * 1.06 + cos(f) * r * .6, y0 + r * 4.9, z + cos(f) * r * 1.06 - sin(f) * r * .6], [x + sin(f) * r * 1.04, y0 + r * 6.6, z + cos(f) * r * 1.04], hx('#5b4f78'))
+sil = lambda q_: hx('#c3bcdc') * q_
+for k in range(17): x = -13.6 + k * 1.7; pipe(x, -15.4 - abs(x) * .05, .74, 5.6, 17 + 15 * np.exp(-(x / 5.2) ** 2) + 5 * np.exp(-((abs(x) - 12) / 2.5) ** 2), sil(.92 + .12 * (k % 2)))
+for k in range(12): x = -17.6 + k * 3.2; pipe(x, -18.6 - abs(x) * .04, 1.35, 4.6, 26 + 26 * np.exp(-(x / 7.5) ** 2), sil(.84 + .10 * (k % 2)))
+for sx in (-1, 1):
+    for k in range(7): a = .25 + k * .24; x, z = sx * (20 + sin(a) * 7), -17 + (1 - cos(a)) * 9; pipe(x, z, 1.15 - .06 * k, 1.0, 44 - k * 4.6 + q.uniform(-1.5, 1.5), sil(.80 + .12 * (k % 2)), f=-sx * a * .8)
+    m.box(sx * 22, -3, -19, 9, 7.5, 9, od_, BRICK, taper=.9)
+    for k in range(4): x = sx * (4.4 + k * 5.4); m.tube([[x, 5.5, -13.8, .32], [x + sx * .8, 12, -13.6, .24], [x + sx * 2.7, 15.4 - k * .6, -13.7, .2], [x + sx * 5.2, 12.4 - k * .8, -13.7, .10]], gd * .85, -1, 7)
+# the crest: a great silent eye
+m.lathe([[.1, 0], [.1, .1]], gd, -1, 4, 0, -30)
+for r, t in ((4.6, .5), (3.5, .22)): m.tube([[cos(a) * r, 30 + sin(a) * r, -14.0, t] for a in np.linspace(0, TAU, 30)], gd, -1, 7)
+for k in range(12): a = k * TAU / 12; m.tube([[cos(a) * 1.1, 30 + sin(a) * 1.1, -14.0, .14], [cos(a) * 3.5, 30 + sin(a) * 3.5, -14.0, .10]], gd, -1, 5)
+m.rock((1.15, 1.15, .6), vio, -1, 1, 2, .02, False, (0, 30, -13.9), 1.); 
+[m.tube([[cos(a) * 4.9, 30 + sin(a) * 4.9, -14, .3], [cos(a) * 7.4, 30 + sin(a) * 7.4, -14, .03]], gd, -1, 6) for a in np.arange(10) * TAU / 10]
+KIT['organ'] = m; add('organ', m)
 # ---------------------------------------------------------------- ruins, shrines and stones
 rc = hx('#d6d8cc'); m = M(); m.box(0, -.5, 0, 1.9, .9, 1.9, rc, RUIN); m.lathe([[.62, .4], [.56, 2.4], [.60, 5.0]], rc, RUIN, 10); m.box(0, 5, 0, 1.6, .5, 1.6, rc, RUIN); add('pillar', m); m = M(); m.box(0, -.5, 0, 1.9, .9, 1.9, rc, RUIN); m.lathe([[.62, .4], [.56, 1.8], [.5, 2.3], [.1, 2.7]], rc, RUIN, 10); m.tube([[.9, .45, 1.2, .55], [1.6, .4, 3.0, .55]], rc, RUIN, 10); add('pillarb', m)
 m = M(); m.box(-2.4, -.6, 0, 1.3, 5.2, 1.3, rc, RUIN); m.box(2.4, -.6, 0, 1.3, 5.2, 1.3, rc, RUIN)
@@ -285,12 +372,25 @@ for i in range(n): t = (i + .5) / n; z = (t - .5) * 12; y = sin(t * np.pi) * .9;
 for x in (-1.5, 1.5): m.tube([[x, sin(t * np.pi) * .9 + 1.0, (t - .5) * 12, .08] for t in np.linspace(0, 1, 9)], wd2, WOOD, 6); [m.box(x, sin(t * np.pi) * .9 - .3, (t - .5) * 12, .14, 1.4, .14, wd2, WOOD) for t in np.linspace(0, 1, 7)]; m.tube([[x * .85, sin(t * np.pi) * .9 - .15, (t - .5) * 12, .16] for t in np.linspace(0, 1, 9)], wd2, WOOD, 6)
 add('bridge', m)
 m = M(); [m.tube([[cos(a) * .55, .1, sin(a) * .55, .09], [-cos(a) * .1, .28, -sin(a) * .1, .07]], wd2, BARK, 6) for a in np.arange(5) * 1.257]; [m.rock((.2, .16, .2), hx('#a8a0a8'), FACE, i, 1, .2, at=(cos(i * .785) * .85, -.05, sin(i * .785) * .85)) for i in range(8)]; add('campfire', m)
-m = M(); 
-for s in (-1, 1): u = [[s * 1.7, 0, 1.6], [s * 1.7, 0, -1.6], [0, 2.3, -1.6], [0, 2.3, 1.6]]; m.quad(*(u if s > 0 else [u[1], u[0], u[3], u[2]]), hx('#d8a868'), PLASTER); m.quad(*(u if s < 0 else [u[1], u[0], u[3], u[2]]), hx('#8a6a48'), PLASTER)
-m.tri([1.7, 0, -1.6], [-1.7, 0, -1.6], [0, 2.3, -1.6], hx('#c89858'), PLASTER); [m.tube([[-.15, 2.6, z, .05], [1.8, -.1, z, .06]], wd2, WOOD, 5) or m.tube([[.15, 2.6, z, .05], [-1.8, -.1, z, .06]], wd2, WOOD, 5) for z in (-1.62, 1.62)]; add('tent', m)
+m = M(); N = 7
+for sx in (-1, 1): # canvas that sags between its poles, striped, turned back at the mouth
+    for a in range(N):
+        for b in range(6):
+            P_ = lambda i, k: [sx * (1.95 * (1 - k / 6) + .05) * (1 - .10 * sin(np.pi * k / 6)), 2.45 * (k / 6) - .16 * sin(np.pi * k / 6) * 1.0 - .10 * sin(np.pi * i / N) * (k / 6), -1.9 + 3.8 * i / N]
+            q = [P_(a, b), P_(a + 1, b), P_(a + 1, b + 1), P_(a, b + 1)]; c = (hx('#c98f52') if a % 2 else hx('#e4bd84')) * (.80 + .24 * b / 5); m.quad(*(q[::-1] if sx > 0 else q), c); q = [[v[0] - sx * .03, v[1] - .03, v[2]] for v in q]; m.quad(*(q if sx > 0 else q[::-1]), c * .5)
+    m.tube([[sx * 1.98, .02, -1.95, .05], [sx * 1.98, .02, 1.95, .05]], wd2, WOOD, 5); [m.tube([[sx * 1.0, 1.25, z, .02], [sx * 2.9, -.05, z * 1.15, .02]], hx('#d8c8a0'), -1, 4) for z in (-1.7, 1.7)]
+    q = [[sx * 1.9, .05, 1.9], [sx * 1.0, .05, 2.25], [sx * .42, 1.5, 2.1], [sx * .12, 2.3, 1.95]]; m.quad(*(q if sx > 0 else q[::-1]), hx('#b07840')); m.quad(*(q[::-1] if sx > 0 else q), hx('#7a5028'))
+m.tri([1.9, 0, -1.88], [-1.9, 0, -1.88], [0, 2.35, -1.88], hx('#b88048')); [m.tube([[-.18, 2.75, z, .05], [2.0, -.1, z, .065]], wd2, WOOD, 6) or m.tube([[.18, 2.75, z, .05], [-2.0, -.1, z, .065]], wd2, WOOD, 6) for z in (-1.92, 1.92)]; m.tube([[0, 2.52, -2.1, .06], [0, 2.52, 2.1, .06]], wd2, WOOD, 6)
+m.box(-.7, 0, -.3, .9, .16, 2.4, hx('#8a5a88'), -1); m.box(-.7, .14, -1.25, .7, .14, .4, hx('#e8dcc8'), -1); m.box(.8, 0, -1.2, .7, .5, .6, wd, PLANK); add('tent', m)
 m = M(); [m.tube([[x, -.4, z, .22], [x * .8, 9.2, z * .8, .16]], wd2, WOOD, 8) for x in (-2, 2) for z in (-2, 2)]; m.box(0, 9.0, 0, 4.8, .2, 4.8, wd, PLANK); [m.tube([[a, 9.9, b, .07], [c, 9.9, d, .07]], wd2, WOOD, 5) for a, b, c, d in ((-2.3, -2.3, 2.3, -2.3), (2.3, -2.3, 2.3, 2.3), (-2.3, 2.3, -2.3, -2.3))]; [m.box(x, 9.1, z, .14, 1.9 if 1 else 1, .14, wd2, WOOD) for x in (-2.3, 2.3) for z in (-2.3, 2.3)]; m.lathe([[3.6, 10.9], [.05, 13.2]], hx('#ffe2a8'), THATCH, 4, flat=True); m.lathe([[.05, 11.0], [3.6, 10.9]], hx('#9a7a48'), THATCH, 4, flat=True); [m.box(0, .3 + i * .42, 2.05 - i * .017, .7, .07, .08, wd, WOOD) for i in range(21)]; [m.tube([[x, -.2, 2.1, .05], [x, 9.4, 1.72, .05]], wd2, WOOD, 5) for x in (-.36, .36)]; add('watchtower', m)
 m = M(); m.lathe([[.9, 0], [.9, .12]], iron, -1, 12); m.lathe([[.9, 2.0], [.1, 2.7]], iron, -1, 12); [m.tube([[cos(a) * .85, .1, sin(a) * .85, .04], [cos(a) * .85, 2.0, sin(a) * .85, .04]], iron, -1, 5) for a in np.arange(10) * .628]; add('cage', m)
-m = M(); m.tube([[0, -.3, 0, .08], [0, 4.4, 0, .06]], wd2, WOOD, 6); m.tube([[-.05, 4.2, 0, .04], [1.1, 4.2, 0, .04]], wd2, WOOD, 5); [m.quad([.08, 1.6, k * .015], [1.02, 1.6, k * .015], [1.02, 4.15, k * .015], [.08, 4.15, k * .015], hx('#6a4a9a')) if k > 0 else m.quad([1.02, 1.6, -.015], [.08, 1.6, -.015], [.08, 4.15, -.015], [1.02, 4.15, -.015], hx('#4a3470')) for k in (1, -1)]; add('banner', m)
+m = M(); m.tube([[0, -.3, 0, .09], [0, 4.6, 0, .06]], wd2, WOOD, 7); m.lathe([[.0, 4.95], [.12, 4.75], [.05, 4.6]], hx('#e0b050'), -1, 7); m.tube([[-.12, 4.25, 0, .045], [1.32, 4.25, 0, .045]], wd2, WOOD, 6); vb = [hx('#6d46a8'), hx('#4b2d7c')]
+for k in (0, 1):
+    z = .03 if k == 0 else -.03; f = lambda *q: m.quad(*(q if k == 0 else q[::-1]), q_c)
+    for r_ in range(6):
+        q_c = vb[k] * (.86 + .22 * (r_ % 2)); y1, y0 = 4.2 - r_ * .44, 4.2 - (r_ + 1) * .44; b0, b1 = .10 * sin(r_ * 1.1), .10 * sin((r_ + 1) * 1.1); f([.06, y0, z + b1], [1.24, y0, z + b1], [1.24, y1, z + b0], [.06, y1, z + b0])
+    for x0, x1 in ((.06, .46), (.46, .84), (.84, 1.24)): q_c = vb[k] * .8; t_ = [[x0, 1.56, z + .03], [x1, 1.56, z + .03], [(x0 + x1) / 2, 1.16 - .14 * (x0 > .4) * (x1 < 1), z + .08]]; m.tri(*(t_ if k == 0 else t_[::-1]), q_c)
+[m.tube([[.65 + cos(a) * .34, 3.05 + sin(a) * .34, .13, .045], [.65 + cos(a + .56) * .34, 3.05 + sin(a + .56) * .34, .13, .045]], hx('#e8c468'), -1, 5) for a in np.arange(12) * TAU / 12]; m.tube([[.36, 2.78, .13, .045], [.94, 3.32, .13, .045]], hx('#e8c468'), -1, 5); add('banner', m)
 # Asa's room, open above so that one can look in
 m = M(); m.box(0, -.3, 0, 6.6, .3, 6.2, hx('#e0b48a'), PLANK); wl = hx('#fff0d8'); tm = hx('#8a5a40')
 for x, z, w, d in ((0, -3.0, 6.6, .2), (-3.2, 0, .2, 6.2), (3.2, 0, .2, 6.2)): m.box(x, 0, z, w, 3.0, d, wl, PLASTER); m.box(x, 0, z, w + .06, .18, d + .06, tm, WOOD); m.box(x, 2.9, z, w + .1, .2, d + .1, tm, WOOD)

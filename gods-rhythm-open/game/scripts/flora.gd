@@ -1,7 +1,11 @@
 extends Node3D
 ## Forests, rocks and reefs: rows of numbers turned into crowds that thin out with distance.
-const B := 128.0; const RANGES := {"oak0": [70, 200, 1500], "oak1": [70, 200, 1500], "oak2": [70, 200, 1500], "pine0": [70, 210, 1500], "pine1": [70, 210, 1500], "snowpine0": [60, 190, 1500], "snowpine1": [60, 190, 1500], "palm": [70, 220, 1200], "dead": [260], "bush": [45, 170], "fern": [70], "rock0": [50, 210], "rock1": [90, 700], "cliff": [150, 1300], "crystal": [260], "shroom": [90], "log": [130], "coral": [80], "kelp": [80]}
-const TRUNK := {"oak0": [.42, 7.5], "oak1": [.42, 9.0], "oak2": [.42, 6.8], "pine0": [.36, 9.0], "pine1": [.36, 12.0], "snowpine0": [.36, 9.0], "snowpine1": [.36, 12.0], "palm": [.3, 7.0], "dead": [.35, 5.0]}
+const B := 128.0; const RANGES := {"oak0": [62, 170, 1500], "oak1": [62, 170, 1500], "oak2": [62, 170, 1500], "oak3": [62, 170, 1500], "oak4": [62, 170, 1500], "oak5": [62, 170, 1500], "pine0": [150, 1500], "pine1": [150, 1500], "pine2": [150, 1500], "snowpine0": [120, 1500], "snowpine1": [120, 1500], "snowpine2": [120, 1500], "palm0": [1200], "palm1": [1200], "dead": [260], "bush0": [42, 110, 300], "bush1": [42, 110, 300], "bush2": [42, 110, 300], "fern": [60], "rock0": [210], "rock1": [320], "rock2": [260], "rock3": [500], "cliff": [1300], "crystal": [260], "shroom": [90], "log": [130], "coral": [80], "kelp": [80]}
+const LODN := {"pine0": [0, 2], "pine1": [0, 2], "pine2": [0, 2], "snowpine0": [0, 2], "snowpine1": [0, 2], "snowpine2": [0, 2]}
+const MANY := {"oak": 6, "pine": 3, "snowpine": 3, "palm": 2, "bush": 3}
+## which leaves a land wears: fresh, oak, deep, sage, gold, rust, rose, violet, snow, berry are 1 0 2 3 4 5 6 7 8 9
+const WEAR := {"Hearthhaven": [6, 0, 1, 4, 0, 7, 6], "The Singing Meadow": [0, 1, 4, 0, 6, 1, 5], "The Whispering Woods": [2, 0, 3, 2, 4, 0], "Amber Vale": [4, 5, 4, 1, 5, 9], "Palm Reach": [1, 0, 3], "The High Table": [3, 0, 7, 1], "Frostcrown": [3, 8, 2], "Shrine Isle": [7, 1, 3, 6, 1], "The Hush Fortress": [7, 2], "The Silent Organ": [7, 2], "The Echo Canyons": [5, 4, 3]}
+const TRUNK := {"oak0": [.36, 6.0], "oak1": [.4, 7.0], "oak2": [.32, 5.4], "oak3": [.42, 7.4], "oak4": [.38, 6.3], "oak5": [.5, 8.4], "pine0": [.32, 6.0], "pine1": [.36, 7.6], "pine2": [.28, 5.2], "snowpine0": [.32, 6.0], "snowpine1": [.36, 7.6], "snowpine2": [.28, 5.2], "palm0": [.26, 5.0], "palm1": [.3, 6.4], "dead": [.35, 5.0]}
 var data: PackedFloat32Array; var head: Dictionary; var kits := {}; var cells := {}; var want: Array = []; var live := {}; var bodies := {}; var at := Vector2i(999, 999); var solid_m: ShaderMaterial; var leaf_m: ShaderMaterial; var rock_m: ShaderMaterial; var sub_m: ShaderMaterial; var far := 1.0; var gone := {}
 func _ready() -> void:
 	var f := FileAccess.open("res://world/scatter.bin", FileAccess.READ); var n := f.get_32(); head = JSON.parse_string(f.get_buffer(n).get_string_from_utf8()); data = f.get_buffer(f.get_length() - 4 - n).to_float32_array(); leaf_m = Kit.leaf; solid_m = Kit.solid_i; rock_m = Kit.rock; sub_m = Kit.leaf_sub
@@ -25,21 +29,63 @@ func follow(p: Vector3, all := false) -> void:
 func grow(k: int) -> void:
 	if live.has(k): return
 	var root := Node3D.new(); root.position = Vector3((k % 48 + .5) * B - 3072.0, 0, (k / 48 + .5) * B - 3072.0); live[k] = root
+	var land := World.region(World.on(root.position.x, root.position.z))
+	var wear: Array = WEAR.get(land, [0, 1, 4])
 	for e in cells[k]:
-		var kind: String = e[0]; var n: int = e[2]; var R: Array = RANGES[kind]; var buf := PackedFloat32Array(); buf.resize(n * 16); var lo := 1e9; var hi := -1e9; var o := 0; var s: int = e[1] * 8
-		for i in n:
-			var y := data[s + 1]; var a := data[s + 3]; var g := data[s + 4]; var cs := cos(a) * g; var sn := sin(a) * g; if gone.has(e[1] + i): g = 0.001; cs = .001; sn = 0.0
-			buf[o] = cs; buf[o + 2] = sn; buf[o + 3] = data[s] - root.position.x; buf[o + 5] = g; buf[o + 7] = y; buf[o + 8] = -sn; buf[o + 10] = cs; buf[o + 11] = data[s + 2] - root.position.z; buf[o + 12] = data[s + 5]; buf[o + 13] = data[s + 6]; buf[o + 14] = data[s + 7]; buf[o + 15] = 1.0; lo = minf(lo, y); hi = maxf(hi, y); o += 16; s += 8
-		for l in R.size():
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = Kit.mesh("%s_%d" % [kind, l]); mm.instance_count = n; mm.buffer = buf; mm.custom_aabb = AABB(Vector3(-B * .5 - 6, lo - 5, -B * .5 - 6), Vector3(B + 12, hi - lo + 26, B + 12)); var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.set_meta("e", e[1])
-			var big := B * .5; m.visibility_range_begin = 0.0 if l == 0 else float(R[l - 1]) * far + big * .4; m.visibility_range_end = float(R[l]) * far + big * .4; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 or (l == 1 and R.size() == 3) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if kind in ["fern", "coral", "kelp"]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(m)
+		var kinds := {}
+		for i in e[2]:
+			var v := vk(e[0], e[1] + i)
+			if not kinds.has(v): kinds[v] = []
+			kinds[v].append(e[1] + i)
+		for kind: String in kinds:
+			var L: Array = kinds[kind]
+			var n := L.size()
+			var R: Array = RANGES[kind]
+			var tree: bool = kind.begins_with("oak") or kind.begins_with("bush") or kind.begins_with("palm") or "pine" in kind
+			var buf := PackedFloat32Array(); buf.resize(n * 16)
+			var lo := 1e9
+			var hi := -1e9
+			var o := 0
+			for q: int in L:
+				var s := q * 8
+				var y := data[s + 1]
+				var a := data[s + 3]
+				var g := data[s + 4]
+				var cs := cos(a) * g
+				var sn := sin(a) * g
+				if gone.has(q): g = .001; cs = .001; sn = 0.0
+				buf[o] = cs; buf[o + 2] = sn; buf[o + 3] = data[s] - root.position.x; buf[o + 5] = g; buf[o + 7] = y; buf[o + 8] = -sn; buf[o + 10] = cs; buf[o + 11] = data[s + 2] - root.position.z
+				if tree:
+					var h := hash(Vector2i(int(data[s] / 24.0), int(data[s + 2] / 24.0)))
+					if q % 3 == 0: h = hash(q)
+					var p: int = wear[absi(h) % wear.size()]
+					if kind.begins_with("bush") and q % 5 == 0: p = 9
+					buf[o + 12] = (p + .5) / 16.0; buf[o + 13] = fposmod(q * .618, 1.0); buf[o + 15] = 1.0
+				else: buf[o + 12] = minf(data[s + 5] * 1.45, 1.2); buf[o + 13] = minf(data[s + 6] * 1.45, 1.2); buf[o + 14] = minf(data[s + 7] * 1.45, 1.2); buf[o + 15] = 1.0
+				lo = minf(lo, y); hi = maxf(hi, y); o += 16
+			for l in R.size():
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+				if tree: mm.use_custom_data = true
+				else: mm.use_colors = true
+				var ln: int = LODN.get(kind, [0, 1, 2])[l]
+				mm.mesh = Kit.M.get("%s_%d" % [kind, ln], Kit.M.get(kind)); mm.instance_count = n; mm.buffer = buf; mm.custom_aabb = AABB(Vector3(-B * .5 - 6, lo - 5, -B * .5 - 6), Vector3(B + 12, hi - lo + 26, B + 12))
+				var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.set_meta("e", e[1])
+				var big := B * .5
+				m.visibility_range_begin = 0.0 if l == 0 else float(R[l - 1]) * far + big * .4; m.visibility_range_end = float(R[l]) * far + big * .4
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 or (l == 1 and R.size() == 3) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if kind in ["fern", "coral", "kelp"]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(m)
 	add_child(root)
+## which of its shapes a plant has
+func vk(k: String, i: int) -> String:
+	var f := k.rstrip("0123456789")
+	return "%s%d" % [f, absi(hash(i)) % int(MANY[f])] if MANY.has(f) else k
 func firm(k: int) -> void:
 	var b := PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_set_space(b, get_world_3d().space); PhysicsServer3D.body_set_collision_layer(b, 2); PhysicsServer3D.body_set_collision_mask(b, 0); var ks := []; var list := []; PhysicsServer3D.body_attach_object_instance_id(b, get_instance_id())
 	for e in cells[k]:
-		var kind: String = e[0]; if not (TRUNK.has(kind) or kind in ["rock0", "rock1", "cliff", "crystal", "log"]): continue
+		if not (TRUNK.has(vk(e[0], 0)) or e[0] in ["rock0", "rock1", "cliff", "crystal", "log"]): continue
 		for i in e[2]:
+			var kind := vk(e[0], e[1] + i)
 			var s: int = (e[1] + i) * 8; var g := data[s + 4]; var p := Vector3(data[s], data[s + 1], data[s + 2]); if p.y < -12.0 or gone.has(e[1] + i): continue
 			var sh: Shape3D; var t := Transform3D(Basis(Vector3.UP, data[s + 3]), p)
 			if TRUNK.has(kind): sh = CylinderShape3D.new(); sh.radius = TRUNK[kind][0] * g; sh.height = TRUNK[kind][1] * g; t.origin.y += sh.height * .5 - .3
@@ -54,5 +100,5 @@ func trees(p: Vector3, r: float) -> Array:
 	var o := []; var c := Vector2i(floori((p.x + 3072.0) / B), floori((p.z + 3072.0) / B))
 	for j in range(-1, 2):
 		for i in range(-1, 2):
-			for e in cells.get((c.y + j) * 48 + c.x + i, []): if TRUNK.has(e[0]) or e[0] == "bush": for q in e[2]: var s: int = (e[1] + q) * 8; var v := Vector3(data[s], data[s + 1], data[s + 2]); if Vector2(v.x - p.x, v.z - p.z).length() < r and absf(v.y - p.y) < 14.0 and not gone.has(e[1] + q): o.append([v, e[0], e[1] + q, data[s + 4], Color(data[s + 5], data[s + 6], data[s + 7])])
+			for e in cells.get((c.y + j) * 48 + c.x + i, []): if TRUNK.has(vk(e[0], 0)) or e[0] == "bush": for q in e[2]: var s: int = (e[1] + q) * 8; var v := Vector3(data[s], data[s + 1], data[s + 2]); if Vector2(v.x - p.x, v.z - p.z).length() < r and absf(v.y - p.y) < 14.0 and not gone.has(e[1] + q): o.append([v, e[0], e[1] + q, data[s + 4], Color(data[s + 5], data[s + 6], data[s + 7])])
 	return o

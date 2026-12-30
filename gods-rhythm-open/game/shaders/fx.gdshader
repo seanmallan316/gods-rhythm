@@ -1,16 +1,28 @@
-shader_type spatial; render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
-#include "common.gdshaderinc"
-varying vec4 cu; varying vec4 co;
-void vertex() { cu = INSTANCE_CUSTOM; co = COLOR; float k = floor(cu.x + .5); vec3 o = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[0].xyz); if (k == 2.0) MODELVIEW_MATRIX = VIEW_MATRIX * MODEL_MATRIX; else { float r = cu.z; vec3 a = INV_VIEW_MATRIX[0].xyz, b = INV_VIEW_MATRIX[1].xyz; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4((a * cos(r) + b * sin(r)) * s, 0.0), vec4((-a * sin(r) + b * cos(r)) * s, 0.0), vec4(INV_VIEW_MATRIX[2].xyz * s, 0.0), vec4(o, 1.0)); } }
+shader_type spatial; render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_premul_alpha, fog_disabled;
+// painted effects: each lies on a little ink, so that it reads on bright ground without a white-out
+#include "lit.gdshaderinc"
+varying flat vec4 cu; varying vec4 co; varying vec3 wp;
+float hh(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+void vertex() {
+	cu = INSTANCE_CUSTOM; co = COLOR; float k = floor(cu.x + .5); vec3 o = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[0].xyz); vec3 w;
+	if (k == 2.0 || k == 9.0) w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	else if (k == 3.0) { vec3 d = normalize(MODEL_MATRIX[1].xyz), t = normalize(cross(d, o - INV_VIEW_MATRIX[3].xyz)); w = o + d * VERTEX.y * length(MODEL_MATRIX[1].xyz) + t * VERTEX.x * s; }   // a streak along its flight
+	else { float r = k == 4.0 || k == 5.0 || k == 8.0 ? 0.0 : cu.z; vec3 a = INV_VIEW_MATRIX[0].xyz, b = INV_VIEW_MATRIX[1].xyz; w = o + ((a * cos(r) + b * sin(r)) * VERTEX.x + (-a * sin(r) + b * cos(r)) * VERTEX.y) * s + (k == 0.0 ? INV_VIEW_MATRIX[2].xyz * s * .3 : vec3(0.0)); }
+	wp = w; POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+}
 void fragment() {
-	int k = int(cu.x + .5); vec2 p = UV * 2.0 - 1.0; float l = length(p), a = 0.0, age = cu.y; vec3 c = co.rgb; float dk = mix(1.0, .35, night);
-	if (k == 0) { float n = noise2(p * 2.2 + cu.w * 40.0) * .55 + noise2(p * 5.0 + cu.w * 9.0) * .3; a = smoothstep(1.0, .35, l + n * .65) * (1.0 - age); c *= (.78 + .4 * smoothstep(.6, -.8, p.y + n)) * dk; }
-	else if (k == 1) { a = smoothstep(1.0, .7, length(p * vec2(1.5, 1.0))) * (1.0 - age * age); c *= (1.0 + smoothstep(.3, .0, length(p - vec2(-.2, -.4)))) * dk; }
-	else if (k == 2) { float r = mix(.35, .95, age); a = smoothstep(.16, .0, abs(l - r)) * (1.0 - age) * .8; }
-	else if (k == 3) { float s = max(smoothstep(.16, .0, abs(p.x)) * smoothstep(1.0, .0, abs(p.y)), smoothstep(.16, .0, abs(p.y)) * smoothstep(1.0, .0, abs(p.x))); a = clamp(s + smoothstep(.45, .0, l), 0.0, 1.0) * (1.0 - age * age); c *= 1.8; }
-	else if (k == 4) { vec2 q = p * vec2(1.0, .55); a = step(length(vec2(abs(q.x) + .42, q.y)), .70); c *= (p.x > 0.0 ? 1.0 : .78) * dk; a *= step(age, .92); }
-	else if (k == 5) { a = step(max(abs(p.x) * 1.2, abs(p.y)), .72); c *= (.7 + .5 * step(p.x, -p.y)) * dk; a *= step(age, .9); }
-	else if (k == 6) { float r = l; a = (smoothstep(1.0, .72, r) - smoothstep(.86, .60, r) * .75) * (1.0 - age); a = max(a, smoothstep(.22, .0, length(p - vec2(-.35, -.35))) * (1.0 - age)); }
-	else { a = smoothstep(1.0, .0, l); a *= a * (1.0 - age); c *= 1.7; }
-	if (a < .01) discard; ALBEDO = c; ALPHA = a * co.a;
+	int K = int(cu.x + .5); vec2 u = vec2(UV.x, UV.y), d = u * 2.0 - 1.0; float r = length(d), ag = cu.y, an = atan(d.y, d.x), rn = cu.w; vec3 C = lin(clamp(co.rgb, 0.0, 1.0)), c = vec3(0.0); float k = 0.0; vec3 lt = amb_u * 1.5 + sun_c * .42;
+	if (K == 0) { float n = texture(noise_t, u * .33 + rn * 7.0).r * .6 + texture(noise_t, u * .9 + rn * 3.0).g * .4; k = smoothstep(1.02, .55, r + (n - .5) * 1.1 + ag * ag * .75) * (1.0 - ag * ag); float li = clamp(.55 - d.x * .25 - d.y * .5 + (n - .5) * .8, 0.0, 1.0); c = C * (amb_u * 1.5 + sun_c * .42 * smoothstep(.35, .65, li)) * k; }
+	else if (K == 1) { k = smoothstep(1.0, .55, r) * (1.0 - ag * ag * ag); c = (amb_u * 1.7 + sun_c * .55) * C * (.55 + .75 * smoothstep(.1, -.7, d.y + d.x * .4)) * k; k *= .85; }
+	else if (K == 2) { float n = texture(noise_t, vec2(an * .4775 + rn * 3.0, ag * .35 + rn)).r, w = .075 * (1.0 - ag) + .016, e = abs(r - .84 + (n - .5) * .12 * ag); float a = smoothstep(w, w * .3, e) * smoothstep(ag * 1.15 - .42, ag * 1.15 - .22, n), q = smoothstep(w * 2.6, 0.0, e) * .28 * (1.0 - ag); c = mix(C * 1.5, vec3(1.6, 1.5, 1.2), smoothstep(w * .5, 0.0, e) * .5) * a; k = max(a * .7, q); }
+	else if (K == 9) { float n = texture(noise_t, vec2(an * .32, r * .5)).r, w = .05 + .05 * (1.0 - ag); k = smoothstep(w, w * .3, abs(r - .86)) * (1.0 - ag) * smoothstep(.30, .62, n + .2) * .8; c = (amb_u * 1.5 + sun_c * .55) * C * k; }   // a ring on water
+	else if (K == 3) { float y = 1.0 - u.y; k = (1.0 - abs(d.x)) * smoothstep(0.0, .75, y) * smoothstep(1.0, .92, y) * (1.0 - ag * ag); c = mix(C * 1.9, vec3(2.4, 2.1, 1.5), smoothstep(.5, 1.0, y) * .6) * k * 1.4; k *= .35; }
+	else if (K == 4) { float a = cu.z + ag * 7.0, cs = cos(a), sn = sin(a); vec2 e = mat2(vec2(cs, -sn), vec2(sn, cs)) * d; e.y /= .30 + .45 * abs(sin(ag * 17.0 + rn * 20.0)); float w = .62 * (1.0 - e.x * e.x * 1.2); k = smoothstep(w, w - .12, abs(e.y)) * step(abs(e.x), .91) * step(ag, .96); c = C * (amb_u * 1.6 + sun_c * .5) * (e.y > 0.0 ? 1.15 : .72) * (1.0 - .35 * smoothstep(.07, .0, abs(e.y))) * k; }
+	else if (K == 5) { float a = cu.z + ag * 11.0, cs = cos(a), sn = sin(a); vec2 e = mat2(vec2(cs, -sn), vec2(sn, cs)) * d; k = smoothstep(.62, .54, max(abs(e.x) * .8 + abs(e.y) * .35, abs(e.y) * 1.5)) * step(ag, .94); c = C * (amb_u * 1.5 + sun_c * .5 * (.4 + .8 * step(e.y, .05))) * k; }
+	else if (K == 6) { float rm = smoothstep(.62, .90, r) * smoothstep(1.0, .92, r), hl = smoothstep(.26, .10, length(d - vec2(-.34, -.36))) + .5 * smoothstep(.20, .08, length(d - vec2(.38, .40))); float f = 1.0 - ag * ag * ag; c = lt * C * (rm * 1.1 + hl * 1.6 + .10 * step(r, .95)) * f; k = (rm * .25 + hl * .4) * f; }
+	else if (K == 8) { float a0 = rn * 6.2832, st = .5712, s = floor((an + 3.1416) / st), f = fract((an + 3.1416) / st) - .5, L = (.42 + .58 * hh(s + rn * 91.0)) * (.52 + .62 * pow(abs(cos(an - a0)), 3.0)), w = max(0.0, 1.0 - r / L) * .62; float in0 = ag * ag * .75, a = smoothstep(w, w * .45, abs(f)) * step(.001, w) * smoothstep(in0, in0 + .09, r + .05), cor = smoothstep(max(.012, .20 * (1.0 - ag * 1.4)), .0, r) * step(ag, .7); float ik = smoothstep(w * 1.9 + .02, w * .8, abs(f)) * smoothstep(1.0, .5, r) * .5 * (1.0 - ag); a = max(a, cor); float fa = 1.0 - smoothstep(.6, 1.0, ag); c = mix(C * 2.2, vec3(2.6, 2.4, 1.9), max(cor, smoothstep(L * .42, 0.0, r) * .6)) * a * fa; k = max(a, ik) * fa; }
+	else if (K == 10) { float cr = max(0.0, 1.0 - r); k = pow(cr, 3.0) * .9 + cr * (.012 / (abs(d.x) * abs(d.y) * 1.6 + .012)); c = mix(C * 1.8, vec3(2.2), cr * cr) * min(k, 1.6) * (1.0 - ag * ag); k = 0.0; }
+	else if (K == 11) { float n = texture(noise_t, vec2(an * .32 + TIME * .25, r * .5 - TIME * .35)).r; float b = smoothstep(.56, .48, r), rm = smoothstep(.30, .54, r) * b, hl = pow(max(0.0, 1.0 - r * 1.05), 2.4); c = (mix(C * .35, C * 1.7, smoothstep(.35, .7, n + rm * .5)) + vec3(1.4) * smoothstep(.20, .05, length(d - vec2(-.18, -.20)))) * b + C * hl * 1.1 * (1.0 - b); k = b * .95; }
+	else { float q = max(0.0, 1.0 - r); c = C * (q * q * .75 + pow(q, 6.0) * 1.4) * (1.0 - ag) * 1.6; k = 0.0; }
+	if (k < .003 && lum(c) < .003) discard; ALBEDO = c * co.a / max(k * co.a, .001); ALPHA = max(k * co.a, .001);
 }

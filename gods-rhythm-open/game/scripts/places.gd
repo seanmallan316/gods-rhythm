@@ -4,17 +4,20 @@ var solids := {}; var chests := []; var shrines := []; var camps := []; var near
 const SH := {"Hearthhaven": [-196, 1300], "The Singing Stone": [-168, 846], "Mirror Lake": [300, 540], "Amber Vale": [930, 700], "Saltwick": [1290, 1030], "Palm Reach": [1050, 1440], "The Whispering Woods": [-1040, 330], "The Old Ruins": [-790, 1050], "The High Table": [-150, -120], "The Echo Canyons": [1490, -360], "The Cold Pass": [100, -690], "Frostvil": [-280, -1240], "The Crown": [150, -1790], "Shrine Isle": [2240, 1230], "The Hush Fortress": [-2290, -400], "The Drowned Choir": [-2140, 1540], "The Silent Organ": [2280, -1700], "Palm Islet": [1720, 2030], "The Far Spire": [-1240, 2290], "Gull Rock": [-1480, -2130]}
 func _ready() -> void: r.seed = 11; build(); flush()
 ## most things are drawn in crowds; big ones are solid
-func put(n: String, x: float, z: float, ry := 0.0, s := 1.0, solid := true, dy := 0.0, y := INF) -> Vector3:
-	var p := World.on(x, z, dy) if y == INF else Vector3(x, y, z); var t := Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); var k := Vector2i(floori(x / 160.0), floori(z / 160.0)); var key := [n, k]; if not batch.has(key): batch[key] = []
-	batch[key].append(t)
+func put(n: String, x: float, z: float, ry := 0.0, s := 1.0, solid := true, dy := 0.0, y := INF, pal := -1) -> Vector3:
+	var p := World.on(x, z, dy) if y == INF else Vector3(x, y, z); var t := Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); return lay(n, t, solid, pal)
+func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
+	var p := t.origin; var x := p.x; var z := p.z; var ry := t.basis.get_euler().y; var k := Vector2i(floori(x / 160.0), floori(z / 160.0)); var key := [n, k]; if not batch.has(key): batch[key] = []
+	batch[key].append(t); if pal >= 0: pals[p] = pal
 	if solid:
 		var q := Vector2i(floori(x / 64.0), floori(z / 64.0)); if not solids.has(q): solids[q] = []
 		solids[q].append([n, t])
-	if n == "lamp": lamps.append(p + Vector3(0, 2.7, 0) + Basis(Vector3.UP, ry) * Vector3(.6, 0, 0))
+	if n == "lamp": lamps.append(p + Basis(Vector3.UP, ry) * Vector3(.52, 2.08, 0))
 	return p
+var pals := {}
 func flush() -> void:
 	for key in batch:
-		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var c := Vector3((key[1].x + .5) * 160, L[0].origin.y, (key[1].y + .5) * 160); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c))
+		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var c := Vector3((key[1].x + .5) * 160, L[0].origin.y, (key[1].y + .5) * 160); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; var big: float = Kit.mesh(key[0]).get_aabb().size.length(); m.visibility_range_end = clampf(big * 95.0, 130.0, 6000.0); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 	batch.clear()
@@ -23,40 +26,98 @@ func firm(p: Vector3) -> void:
 	for j in range(-1, 2):
 		for i in range(-1, 2):
 			var q := k + Vector2i(i, j); if near.has(q) or not solids.has(q): continue
-			var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; for e in solids[q]: var c := CollisionShape3D.new(); c.shape = Kit.tri(e[0]); c.transform = e[1]; b.add_child(c)
+			var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0
+			for t in trunks: if floori(t[0].x / 64.0) == q.x and floori(t[0].z / 64.0) == q.y: var c := CollisionShape3D.new(); var y := CylinderShape3D.new(); y.radius = t[1]; y.height = 6.0; c.shape = y; c.position = t[0] + Vector3(0, 2.6, 0); b.add_child(c)
+			for e in solids[q]: var c := CollisionShape3D.new(); c.shape = Kit.tri(e[0]); c.transform = e[1]; b.add_child(c)
 			add_child(b); near[q] = b
 	for q: Vector2i in near.keys(): if maxi(absi(q.x - k.x), absi(q.y - k.y)) > 3: near[q].queue_free(); near.erase(q)
 func things(c: Vector2, rad: float, n: int, L: Array) -> void: for i in n: var a := r.randf() * TAU; var d := sqrt(r.randf()) * rad; drops.append([L[r.randi() % L.size()], Vector2(c.x + cos(a) * d, c.y + sin(a) * d)])
 func ring(n: String, c: Vector2, rad: float, k: int, off := 0.0, face_in := true, s := 1.0, jit := 0.0) -> void: for i in k: var a := off + i * TAU / k; put(n, c.x + sin(a) * rad, c.y + cos(a) * rad, a + (PI if face_in else 0.0) + r.randf_range(-jit, jit), s * r.randf_range(1 - jit * .3, 1 + jit * .3))
-func village(c: Vector2, pre: String, rings: Array, stalls: int) -> void:
+## is it a lane or the square?
+func paved(x: float, z: float) -> bool:
+	var i := clampi(int((x + 3072.0) * .25), 0, 1535)
+	var j := clampi(int((z + 3072.0) * .25), 0, 1535)
+	return World.ground2.get_pixel(i, j).b > .22 or World.ground.get_pixel(i, j).r > .34
+func clear(x: float, z: float, rad: float) -> bool:
+	for q in plots: if Vector2(q.x - x, q.y - z).length() < q.z + rad: return false
+	return true
+func open_lane(x: float, z: float, rad: float) -> bool:
+	for i in 8: if paved(x + sin(i * TAU / 8) * rad, z + cos(i * TAU / 8) * rad): return false
+	return not paved(x, z)
+var plots: Array[Vector3] = []
+func pole_flags(a: Vector2, b: Vector2, h := 3.7) -> void:
+	for q in [a, b]: put("flagpole", q.x, q.y, 0, 1.0, false)
+	line_flags(World.on(a.x, a.y, h), World.on(b.x, b.y, h))
+func line_flags(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var L := d.length()
+	var n := maxi(1, int(round(L / 7.0)))
+	for i in n:
+		var p := a.lerp(b, (i + .5) / n)
+		var x := d / n / 5.556
+		lay("flags", Transform3D(Basis(x, Vector3.UP * minf(1.25, x.length()), x.cross(Vector3.UP).normalized() * -1.0), p), false)
+func tree(x: float, z: float, pal: int, big := 1.0) -> void:
+	put("oak%d_0" % (r.randi() % 6), x, z, r.randf() * TAU, big, false, -.05, INF, pal); trunks.append([World.on(x, z), .4 * big])
+var trunks := []
+## crooked rows of houses round a small square, everything within reach of a hand
+func village(c: Vector2, pre: String, kinds: int, rings: Array, stalls: int, leaves: Array) -> void:
+	plots.append(Vector3(c.x, c.y, 11.0))
 	for q in rings:
-		for i in q[1]:
-			var a: float = q[2] + i * TAU / q[1] + r.randf_range(-.08, .08)
-			var x: float = c.x + sin(a) * q[0]
-			var z: float = c.y + cos(a) * q[0]
-			if World.under(x, z) == 1 and q[0] > 30: continue
-			if World.h(x, z) < .8: continue
-			put("%s%d" % [pre, r.randi() % 3], x, z, a + PI + r.randf_range(-.15, .15), 1.15)
-			var o: float = a + 7.5 / q[0]
-			put("lamp", c.x + sin(o) * (q[0] - 6), c.y + cos(o) * (q[0] - 6), a)
-			drops.append(["barrel", Vector2(x + cos(a) * 5.2, z - sin(a) * 5.2)])
-			drops.append([["pot", "crate", "pumpkin"][i % 3], Vector2(x - cos(a) * 5.0, z + sin(a) * 5.0)])
-			for k in 3:
-				if r.randf() < .5: put("fence", c.x + sin(a + .16) * (q[0] + 3 + k * 2.6), c.y + cos(a + .16) * (q[0] + 3 + k * 2.6), a + PI / 2)
+		var made := 0
+		var a0: float = r.randf() * TAU
+		for i in 72:
+			if made >= q[1]: break
+			var a := a0 + i * TAU / 72.0
+			var rad: float = q[0] + r.randf_range(-1.6, 1.6)
+			var x := c.x + sin(a) * rad
+			var z := c.y + cos(a) * rad
+			if not clear(x, z, 4.3) or not open_lane(x, z, 3.7) or World.h(x, z) < 1.2: continue
+			made += 1; plots.append(Vector3(x, z, 4.3))
+			var ry := a + PI + r.randf_range(-.22, .22)
+			var b := Basis(Vector3.UP, ry)
+			put("%s%d" % [pre, r.randi() % kinds], x, z, ry, r.randf_range(1.0, 1.14), true, .02)
+			garden(Vector2(x, z), b, ry, pre, leaves)
 	for i in stalls:
-		var a := i * TAU / stalls + .5
-		put("stall%d" % (i % 3), c.x + sin(a) * 10.5, c.y + cos(a) * 10.5, a + PI)
-	put("well", c.x, c.y, .3, 1.2)
+		var a := i * TAU / stalls + .7
+		put("stall%d" % ((i % 2) * 2), c.x + sin(a) * 8.6, c.y + cos(a) * 8.6, a + PI + r.randf_range(-.2, .2), 1.12)
+		put("lamp", c.x + sin(a + .42) * 9.6, c.y + cos(a + .42) * 9.6, a + 1.2, 1.12)
+	put("well", c.x + 1.0, c.y - .6, .3, 1.05)
+	var n := 6
+	for i in n:
+		var a := i * TAU / n + .2
+		var b := (i + 1) * TAU / n + .2
+		pole_flags(c + Vector2(sin(a), cos(a)) * 11.4, c + Vector2(sin(b), cos(b)) * 11.4)
+	for i in 9:
+		var a := i * TAU / 9 + .5
+		var q := c + Vector2(sin(a), cos(a)) * r.randf_range(12.0, 14.5)
+		if clear(q.x, q.y, 1.0) and open_lane(q.x, q.y, 1.0): (tree(q.x, q.y, leaves[r.randi() % leaves.size()], r.randf_range(.72, .9)) if i % 3 == 0 else put(["potplant", "bench", "pumpkins", "crates"][r.randi() % 4], q.x, q.y, a + PI, 1.1)); plots.append(Vector3(q.x, q.y, 1.2))
+## what people keep round a house: b turns from the house's own directions (x along the front, z out of the door)
+func garden(p: Vector2, b: Basis, ry: float, pre: String, leaves: Array) -> void:
+	var at := func(u: float, v: float) -> Vector2: var o := b * Vector3(u, 0, v); return p + Vector2(o.x, o.z)
+	var l: Vector2 = at.call(-3.4, 3.2)
+	if not paved(l.x, l.y): put("lamp", l.x, l.y, ry + (PI if r.randf() < .5 else 0.0), 1.1)
+	for s in [-1, 1]:
+		var q: Vector2 = at.call(s * r.randf_range(4.4, 5.0), r.randf_range(-2.6, .4))
+		if open_lane(q.x, q.y, .8) and clear(q.x, q.y, .2) and pre != "sea": tree(q.x, q.y, leaves[r.randi() % leaves.size()], r.randf_range(.62, .95)); plots.append(Vector3(q.x, q.y, .8))
+		for k in 2:
+			var w: Vector2 = at.call(s * (2.0 + k * .9), 2.35 + r.randf() * .3)
+			if r.randf() < .75: put(["potplant", "pumpkins", "bush2_0", "potplant", "bush0_0"][r.randi() % 5], w.x, w.y, r.randf() * TAU, r.randf_range(.62, .95), false, 0, INF, leaves[r.randi() % leaves.size()])
+	var d: Vector2 = at.call(2.7, 2.6); drops.append([["barrel", "crate"][r.randi() % 2], d]); d = at.call(-2.9, 2.9); drops.append([["pot", "pumpkin"][r.randi() % 2], d])
+	for k in range(-2, 3):
+		var w: Vector2 = at.call(k * 2.45, -3.4)
+		if open_lane(w.x, w.y, 1.2) and r.randf() < .8: put("fence" if pre != "frost" else "stonewall", w.x, w.y, ry + r.randf_range(-.06, .06), 1.0 if pre != "frost" else .55, true)
+	if r.randf() < .34: var w: Vector2 = at.call(4.6, -.4); if clear(w.x, w.y, .4) and open_lane(w.x, w.y, 1.6): put("wash", w.x, w.y, ry + 1.4, 1.1, false); plots.append(Vector3(w.x, w.y, 1.4))
+	if pre == "sea" and r.randf() < .5: var w: Vector2 = at.call(-4.8, .4); if clear(w.x, w.y, 1) and open_lane(w.x, w.y, 1.4): put(["nets", "rowboat", "rowboat1"][r.randi() % 3], w.x, w.y, ry + 1.2, 1.0); plots.append(Vector3(w.x, w.y, 1.8))
 func chest(k: String, x: float, z: float, gift: String, n := 1, dy := 0.0) -> void: chests.append([k, World.on(x, z, dy), gift, n, r.randf() * TAU])
 func camp(k: String, x: float, z: float, who: Array, gift := "gems", tents := true) -> void:
 	camps.append([k, World.on(x, z), who, gift, false]); if tents: put("campfire", x, z); fires.append(World.on(x, z)); put("tent", x + 5, z + 2, -1.8); put("tent", x - 4.4, z + 3.2, 2.0); put("banner", x + 3, z - 4); put("banner", x - 4, z - 3); things(Vector2(x, z), 7, 4, ["crate", "barrel", "pot"])
 func P(k: String) -> Vector2: var v: Vector3 = World.places[k]; return Vector2(v.x, v.z)
 func build() -> void:
-	village(P("home"), "home", [[27, 7, .2], [50, 9, .55]], 4); village(P("amber"), "amberh", [[24, 6, .4], [44, 8, .1]], 3); village(P("seavil"), "sea", [[23, 6, .5], [42, 8, .2]], 3); village(P("frostvil"), "frost", [[23, 6, .3], [40, 7, .7]], 0); things(P("home"), 40, 16, ["pumpkin", "pot", "crate", "barrel", "stone"]); things(P("amber"), 34, 14, ["pumpkin", "pumpkin", "crate"]); things(P("seavil"), 34, 12, ["barrel", "crate", "coconut"]); things(P("frostvil"), 34, 10, ["barrel", "crate", "stone"])
+	village(P("home"), "home", 5, [[17.5, 9], [30, 13], [43, 9]], 4, [6, 0, 1, 4, 6, 7]); village(P("amber"), "amberh", 3, [[17, 8], [29, 11]], 3, [4, 5, 4, 9]); village(P("seavil"), "sea", 3, [[17, 8], [28, 10]], 3, [1, 3, 0]); village(P("frostvil"), "frost", 3, [[17, 8], [28, 9]], 2, [8, 3]); things(P("home"), 40, 16, ["pumpkin", "pot", "crate", "barrel", "stone"]); things(P("amber"), 34, 14, ["pumpkin", "pumpkin", "crate"]); things(P("seavil"), 34, 12, ["barrel", "crate", "coconut"]); things(P("frostvil"), 34, 10, ["barrel", "crate", "stone"])
 	put("the_songtree", -40, 1010, .4, 1.5); put("the_stone", -190, 820, 2.6, 1.3); ring("menhir0", P("stone"), 17, 7, .2, true, 1.0, .2); ring("menhir2", P("circle"), 22, 9, 0, true, 1.35, .15); ring("menhir1", P("circle"), 11, 5, .3, true, 1.1, .2)
 	# docks that run out until the water is deep enough
 	for q in [[-70, 1440, 0.0], [1390, 1130, 1.0], [2060, 1190, -1.55], [-2160, -330, .2], [1080, 1640, 0.0], [2170, -1590, -.5], [-420, -870, -2.0]]: dock(Vector2(q[0], q[1]), q[2])
-	put("mill", 860, 420, -.6, 1.3); mills = Node3D.new(); mills.add_child(Kit.node("millsail")); mills.position = World.on(860, 420, 12.0) + Basis(Vector3.UP, -.6) * Vector3(0, 0, 4.7); mills.rotation.y = -.6; mills.scale = Vector3.ONE * 1.3; add_child(mills); put("lighthouse", 1392, 1010, .9, 1.4)
+	put("mill", 860, 420, -.6, 1.7); mills = Node3D.new(); mills.add_child(Kit.node("millsail")); mills.position = World.on(860, 420, 12.0) + Basis(Vector3.UP, -.6) * Vector3(0, 0, 4.7); mills.rotation.y = -.6; mills.scale = Vector3.ONE * 1.3; add_child(mills); put("lighthouse", 1392, 1010, .9, 1.4)
 	for q in [["lookout", 300, 1120], ["w1", -520, 700], ["w2", 620, 240], ["w3", -1420, 640], ["w4", -20, -420], ["w5", 1250, 260], ["w6", -640, -1180], ["w7", 700, 1240]]: put("watchtower", q[1], q[2], r.randf() * TAU, 1.0); chest("top_" + q[0], q[1] + .6, q[2], "gems", 8, 9.25)
 	for c in ["ruins", "shrine", "warden", "darach"]: var o := P(c); ring("pillar", o, 15, 8, .1, true, 1.0, .1); ring("pillarb", o, 21, 6, .5, true, 1.0, .5); ring("arch", o, 19, 3, .9, true, 1.15); ring("ruinwall", o, 26, 7, .3, true, 1.1, .4)
 	put("rockarch", 1420, -90, .5, 1.7, true, -2); put("rockarch", 1610, -420, 2.0, 1.4, true, -2); put("rockarch", 1300, -330, 1.2, 1.2, true, -2); put("wreck", 1235, 1560, .8, 1.5); put("wreck", -1560, 1180, 2.2, 1.5); put("wreck", -2090, 1500, .3, 1.5); put("wreck", 1880, 2100, 1.1, 1.5); for i in 9: var a := i * .7; put("icespire", -620 + sin(a) * (165 + i * 6), -1500 + cos(a) * (140 + i * 5), a, r.randf_range(.8, 1.7))

@@ -1,0 +1,35 @@
+shader_type spatial; render_mode ambient_light_disabled, cull_disabled;
+// Everything built or made of stone. colour = tint, alpha = how open it lies to the sky, uv2.x = what it is made of
+#include "lit.gdshaderinc"
+#include "sun.gdshaderinc"
+uniform sampler2DArray surf : source_color, filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_n : filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_r : filter_linear_mipmap, repeat_enable; uniform float moss = 1.0; uniform vec4 tint : source_color = vec4(1.0);
+varying vec3 op; varying vec3 on; varying flat int kd; varying vec3 wp; varying float ao0; varying vec3 vc;
+const float SC[20] = { .214, .15, .257, .1875, .15, .12, .15, .29, .214, .138, .164, .31, .29, .209, .333, .257, .214, .128, .15, .164 };
+void vertex() {
+	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); op = VERTEX * sc; on = NORMAL; kd = int(UV2.x + .5); vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a;
+	if (kd == 28) { vec2 W = gust(o.xz, TIME).xz; float a = COLOR.a, os = sin(TIME * 3.1 + o.x * 3.8 + o.y * 1.8) * .6 + sin(TIME * 5.3 + o.x * 6.7) * .4; o.xz += (W * .30 + vec2(0.0, 1.0) * os * (.06 + .12 * length(W))) * a; o.y += length(W) * a * .09 * (1.6 + os); o += shoved(o) * (.3 + a) * .8; VERTEX = (inverse(MODEL_MATRIX) * vec4(o, 1.0)).xyz; ao0 = 1.0; }
+	wp = o;
+}
+void fragment() {
+	vec3 n = normalize(on), n0; mat3 MN = MODEL_NORMAL_MATRIX; vec3 c; float em = 0.0, soft = 0.0, thin = 0.0, ro = .86, sp = 1.0, ao = ao0, cloth = 0.0; vec3 wn0 = normalize((INV_VIEW_MATRIX * vec4(normalize(MN * n), 0.0)).xyz);
+	if (kd < 20) {
+		float l = float(kd); vec3 q = op * SC[kd], w = pow(abs(n), vec3(7.0)); w /= w.x + w.y + w.z; vec3 r = vec3(0.0), b = vec3(0.0); c = vec3(0.0); vec2 dx = vec2(0.0);
+		if (w.x > .02) { vec3 u = vec3(q.z, -q.y, l); c += texture(surf, u).rgb * w.x; r += texture(surf_r, u).xyz * w.x; vec2 m = texture(surf_n, u).xy * 2.0 - 1.0; b += vec3(0.0, m.y, m.x) * w.x; }
+		if (w.y > .02) { vec3 u = vec3(q.xz, l); c += texture(surf, u).rgb * w.y; r += texture(surf_r, u).xyz * w.y; vec2 m = texture(surf_n, u).xy * 2.0 - 1.0; b += vec3(m.x, 0.0, -m.y) * w.y; }
+		if (w.z > .02) { vec3 u = vec3(q.x, -q.y, l); c += texture(surf, u).rgb * w.z; r += texture(surf_r, u).xyz * w.z; vec2 m = texture(surf_n, u).xy * 2.0 - 1.0; b += vec3(m.x, m.y, 0.0) * w.z; }
+		vec4 z = texture(noise_t, wp.xz * .034 + wp.y * .029); n = normalize(n + b * 1.25); c *= lin(min(vc, vec3(1.8))) * mix(.72, 1.22, z.r) * tint.rgb; ro = mix(.9, r.x, .7); ao = r.y * mix(.42, 1.0, ao0);
+		if (mood.z < .5) {
+			float up = wn0.y + (z.r - .5) * .9 + (r.z - .5) * .3; if (kd != 10 && kd != 6 && kd != 5) { float ms = smoothstep(.62, .95, up) * (kd == 4 || kd == 8 ? .16 : kd == 12 || kd == 11 || kd == 7 ? .25 : .62) * moss; c = mix(c, vec3(.075, .15, .035) * (.6 + r.z), ms); }
+			float low = smoothstep(.60, .0, wp.y - h_lin(wp.xz)); ao *= 1.0 - low * .42; float wt = wet * clamp(wn0.y * .6 + .55, 0.0, 1.0); c *= 1.0 - .40 * wt; ro = mix(ro, .28, wt * .75); }
+		if (kd == 6) { ro = .16; thin = .35; }
+	}
+	else if (kd == 26) { c = lin(vc); if (dot(MN * n, VIEW) < 0.0) n = -n; vec4 z = texture(noise_t, wp.xy * 1.26 + wp.z * .9); ro = .22 + .16 * z.r; sp = 5.0; ao = mix(.45, 1.0, ao0); c *= .8 + .35 * z.g; }
+	else if (kd == 27) { // a window: sky on the glass by day, a warm room behind it at night
+		vec2 v = UV, g = vec2(v.x * 2.0, v.y * 3.0), f = abs(fract(g) - .5); float bar = max(smoothstep(.40, .44, f.x), smoothstep(.41, .46, f.y)); float o2 = max(night, max(mood.y * .8, mood.x * .85)); float gl = .5 + .5 * sin((v.x + v.y * .7) * 5.0 + vc.r * 6.0); vec3 day = mix(lin(vec3(.20, .34, .48)), lin(vec3(.66, .84, .94)), gl * (1.0 - v.y) * .9); float r = length((v - vec2(.5, .62)) * vec2(1.0, .85)); vec3 wm = mix(vec3(2.1, 1.05, .30), vec3(1.05, .30, .05), smoothstep(.05, .62, r)) * (.92 + .08 * sin(TIME * 3.0 + vc.g * 40.0)); float cu = smoothstep(.30, .24, abs(v.x - .5) - .10 * v.y + .02 * sin(v.y * 22.0)); wm *= mix(.55, 1.0, cu);
+		c = mix(day, wm * .40, max(o2, .22 * cu)); em = max(o2, .10 * cu) * .85; c = mix(c, lin(vec3(.40, .25, .19)), bar); em *= 1.0 - bar; ro = .35; sp = 1.5; }
+	else if (kd == 29) { vec3 V = VIEW; vec3 vn = normalize(MN * n); if (dot(vn, V) < 0.0) { n = -n; vn = -vn; } vec3 g = lin(min(vc, vec3(1.2))); float fr = pow(1.0 - max(0.0, dot(vn, V)), 2.0), a = texture(noise_t, (wp.xy - V.xy * .61) * .47 + wp.z * .36).r, b2 = texture(noise_t, (wp.xy - V.xy * 1.4) * .74 + .4).g, fa = .5 + .5 * dot(wn0, normalize(vec3(-.5, .7, .5))); c = g * (.16 + .75 * fa * fa + .9 * smoothstep(.48, .72, a * .6 + b2 * .4)) + vec3(.8, .95, 1.0) * (fr * .35 + .5 * smoothstep(.80, .95, fa)); em = .34; ro = .12; sp = 3.0; }
+	else if (kd == 28) { c = lin(vc) * (.93 + .07 * sin(UV.x * 60.0) * sin(UV.y * 60.0)); soft = .55; thin = .5; ro = .95; sp = .2; cloth = 1.0; }
+	else { c = lin(min(vc, vec3(1.0))) * max(1.0, max(vc.r, max(vc.g, vc.b))); if (kd == 22) { em = 1.0; c *= mix(.16, mix(1.15, 1.05, mood.z), max(night, max(mood.y * .8, max(mood.z * .7, mood.x * .85)))); } else { ro = .6; soft = .2; ao = mix(.4, 1.0, ao0); } }
+	vec3 vn = normalize(MN * n); if (cloth > .5 && dot(vn, VIEW) < 0.0) vn = -vn; vec3 wn = normalize((INV_VIEW_MATRIX * vec4(vn, 0.0)).xyz);
+	c = drained(c, wp); matter(soft, thin, ro, sp); NORMAL = vn; ALBEDO = c; ROUGHNESS = 1.0; float cl = clouds(wp); AO = 1.0; EMISSION = c * around(wn, ao, soft) + c * em * 3.0 + c * fill_c * .22 * ao; if (kd == 26) EMISSION += c * (mix(amb_d, amb_u, wn.y * .5 + .5) * 1.4 + haze_c * .3); FOG = air(wp); FOG.a *= 1.0 - em * .5; ALBEDO *= mix(1.0, cl, 1.0 - mood.z) * mix(.62, 1.0, ao);
+}

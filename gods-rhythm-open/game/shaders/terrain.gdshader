@@ -1,5 +1,6 @@
-shader_type spatial; render_mode diffuse_lambert, specular_disabled, cull_back;
-#include "common.gdshaderinc"
+shader_type spatial; render_mode ambient_light_disabled, specular_disabled, cull_back;
+#include "lit.gdshaderinc"
+#include "sun.gdshaderinc"
 uniform sampler2DArray surf : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray surf_n : filter_linear_mipmap_anisotropic, repeat_enable; uniform float fine = 1.0;
 varying vec3 wp;
 // small rises that only the near ground shows
@@ -39,6 +40,6 @@ void fragment() {
 	if (wp.y < 1.4) { float ws = smoothstep(1.4, .1, wp.y + (v2 - .5) * .5); c *= mix(vec3(1.0), vec3(.62, .60, .66), ws); if (wp.y < 0.0) { Lay R = lay(19.0, wp.xz, .16, nr); c = mix(c, R.c * vec3(.95, 1.05, 1.0) * mix(.55, 1.3, R.n.b), smoothstep(-.8, -4.0, wp.y + (v2 - .5) * 3.0) * .75); } float ca = pow(1.0 - abs(noise2(wp.xz * .9 + TIME * .45) - noise2(wp.xz * .9 - TIME * .4 + 7.0)), 9.0); c += c * ca * 1.2 * smoothstep(-.3, -2.0, wp.y) * smoothstep(-28.0, -4.0, wp.y) * (1.0 - night); }
 	if (base == 0.0 && w < .5) { float m = noise2(wp.xz * .55) * .45 + noise2(wp.xz * 1.9) * .55; c = mix(c, wash * mix(vec3(.40, .50, .50), vec3(1.22, 1.14, .82), m), far * .6 * (1.0 - steep)); }
 	{ float big = noise2(wp.xz * .011 + 3.0), mid = noise2(wp.xz * .06 + 8.0); c *= mix(vec3(.72, .82, .98), vec3(1.12, 1.05, .88), big * .55 + mid * .45); } c *= 1.0 - sd.r * vec3(.60, .52, .36); c *= 1.0 + sd.b * .22; c *= 1.0 - wet * .28;
-	ALBEDO = drained(clamp(c, 0.0, 1.0), wp); ROUGHNESS = 1.0; vec3 nn = normalize(n + bump * mix(1.0, .25, far)); NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
-	float gl = pow(max(dot(reflect(-V, nn), normalize(vec3(.4, .6, .3))), 0.0), 18.0); EMISSION = ALBEDO * gl * (snow * .55 + wet * .8 + step(base, 1.5) * step(.5, base) * .25) * (1.0 - night) * nr;
+	c = drained(clamp(c, 0.0, 1.0), wp); vec3 nn = normalize(n + bump * mix(1.0, .25, far)); float ao = mix(1.0, mix(.45, 1.0, smoothstep(.1, .7, hgt)), .6 * nr + .2) * (1.0 - sd.r * .35); matter(.10, 0.0, .9, 0.0); NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz); ALBEDO = c * clouds(wp); ROUGHNESS = 1.0;
+	float gl = pow(max(dot(reflect(-V, nn), sun_d), 0.0), 18.0); EMISSION = c * around(nn, ao, .1) + c * sun_c * gl * (snow * .30 + wet * .5 + step(base, 1.5) * step(.5, base) * .12) * nr; FOG = air(wp);
 }

@@ -5,10 +5,24 @@ from PIL import Image
 RIG, CL, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True); CT = {5126: ('<f4', 4), 5123: ('<u2', 2), 5125: ('<u4', 4), 5121: ('u1', 1)}; NC = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)
 def load(f): d = open(f, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20+n]); return j, d[28+n:]
 def acc(j, b, i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; t, s = CT[a['componentType']]; k = NC[a['type']]; o = v.get('byteOffset', 0) + a.get('byteOffset', 0); return np.frombuffer(b, t, a['count'] * k, o).reshape(-1, k).copy()
+def mend_husk(j, b):
+    """The rig took the end of the husk's driftwood club for its right foot. Give the leg its own foot back, and the club to the hand."""
+    b = bytearray(b); pr = j['meshes'][0]['primitives'][0]; sk = j['skins'][0]; nm = [j['nodes'][x]['name'] for x in sk['joints']]; ix = {n: i for i, n in enumerate(nm)}; P = acc(j, b, pr['attributes']['POSITION']); J = acc(j, b, pr['attributes']['JOINTS_0']); W = acc(j, b, pr['attributes']['WEIGHTS_0']); ib = acc(j, b, sk['inverseBindMatrices']).reshape(-1, 4, 4); G = np.array([np.linalg.inv(m.T) for m in ib])
+    club = (P[:, 0] < -.1) & (P[:, 1] < .80) & ((P[:, 2] > .17) | ((P[:, 2] > .02) & (P[:, 1] > .34) & (P[:, 0] < -.40)))
+    at = dict(RightLeg=[-.25, .55, -.17], RightFoot=[-.29, .20, -.25], RightToeBase=[-.32, .06, -.07]); tip = np.array([-.34, .03, .06]); pos = {k: np.array(v, 'f8') for k, v in at.items()}; pos['RightUpLeg'] = G[ix['RightUpLeg']][:3, 3]; ch = ['RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase']; end = [pos['RightLeg'], pos['RightFoot'], pos['RightToeBase'], tip]
+    leg = np.isin(J, [ix[c] for c in ch]); mv = (leg * W).sum(1) > .3; mv &= ~club
+    d = []
+    for c, e in zip(ch, end): a = pos[c]; v = e - a; t = np.clip(((P - a) @ v) / (v @ v), 0, 1); d.append(np.linalg.norm(P - a - t[:, None] * v, axis=1))
+    w = 1 / (np.array(d).T + .015) ** 5; w /= w.sum(1, keepdims=True); hip = (P[:, 1] > .80); hj = J.copy(); hw = W.copy(); hj[mv] = [ix[c] for c in ch]; hw[mv] = w[mv]; keep = mv & hip; hj[keep] = J[keep]; hw[keep] = W[keep]; hj[club] = [ix['RightHand'], 0, 0, 0]; hw[club] = [1, 0, 0, 0]
+    for c, e in zip(ch[1:], end[1:]): # turn each bone to its true direction, keep its roll
+        g = G[ix[c]].copy(); sc = np.linalg.norm(g[:3, 1]); y = g[:3, 1] / sc; v = (e - pos[c]) / np.linalg.norm(e - pos[c]); x = np.cross(y, v); co = y @ v; K = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]]); g[:3, :3] = (np.eye(3) + K + K @ K / max(1 + co, 1e-3)) @ g[:3, :3]; g[:3, 3] = pos[c]; G[ix[c]] = g
+    for a, c in zip(ch, ch[1:]): t = np.linalg.inv(G[ix[a]]) @ np.append(pos[c], 1); j['nodes'][sk['joints'][ix[c]]]['translation'] = [float(v) for v in t[:3]]; print('husk', c, t[:3].round(1))
+    def put(i, a): c = j['accessors'][i]; v = j['bufferViews'][c['bufferView']]; o = v.get('byteOffset', 0) + c.get('byteOffset', 0); r = a.astype(CT[c['componentType']][0]).tobytes(); b[o:o + len(r)] = r
+    put(pr['attributes']['JOINTS_0'], hj); put(pr['attributes']['WEIGHTS_0'], hw); put(sk['inverseBindMatrices'], np.array([np.linalg.inv(g).T for g in G]).reshape(-1, 16)); return bytes(b)
 LOOP = set('idle idleb breathe walk run sprint runfast swim swimidle climb climbdown climbl climbr ladder push carry talk listen sleep crouch sit hangidle combatidle walk2 wave cheer show freed fall charge'.split())
 info = {}
 for who, rig in dict(asa='asa2_rig', marigold='marigold_rig', teodor='teodor_rig', pip='pip_rig', captain='captain_rig', tamsin='tamsin_rig', wick='wick_rig', oyo='oyo_rig', elder='elder_rig', spirit='spirit_rig', husk='husk_rig', warden='warden_rig', sentry='sentry_rig', maestro='maestro_rig').items():
-    j, b = load(f'{RIG}/{rig}.glb'); body = bytearray(b); names = {n.get('name'): i for i, n in enumerate(j['nodes'])}; j['animations'] = []; info[who] = {}
+    j, b = load(f'{RIG}/{rig}.glb'); b = mend_husk(j, b) if who == 'husk' else b; body = bytearray(b); names = {n.get('name'): i for i, n in enumerate(j['nodes'])}; j['animations'] = []; info[who] = {}
     # a smaller picture
     im = j['images'][0]; v = j['bufferViews'][im['bufferView']]; pic = Image.open(io.BytesIO(b[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGB'); sz = 2048 if who == 'asa' else 1024; pic = pic.resize((sz, sz), Image.LANCZOS) if pic.width > sz else pic; q = io.BytesIO(); pic.save(q, 'JPEG', quality=90); q = q.getvalue()
     keep = [i for i in range(len(j['bufferViews'])) if any(a.get('bufferView') == i for a in [j['accessors'][x] for m in j['meshes'] for p in m['primitives'] for x in list(p['attributes'].values()) + [p['indices']]] + [j['accessors'][s['inverseBindMatrices']] for s in j['skins']])]

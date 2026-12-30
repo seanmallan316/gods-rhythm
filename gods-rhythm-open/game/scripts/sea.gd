@@ -29,6 +29,10 @@ func follow(p: Vector3) -> void: plane.position = Vector3(snappedf(p.x, 4.0), 0,
 ## how high the sea stands at a point, waves and all
 func height(x: float, z: float, storm := 0.0) -> float:
 	var l := World.water(x, z); if l != 0.0: return l
-	var dp := -World.h(x, z); var k := smoothstep(.5, 14.0, dp) * (1.0 + storm * 1.6); var t := Time.get_ticks_msec() / 1000.0; var o := 0.0
+	var dp := -World.h(x, z); var k := smoothstep(.5, 14.0, dp) * (1.0 + storm * 1.6); var t := clk; var o := 0.0
 	for w in [[.8, .6, 34.0, .42, 1.25], [-.4, .92, 21.0, .26, 1.6], [.98, -.2, 12.0, .14, 2.1]]: o += w[3] * sin(TAU / w[2] * (w[0] * x + w[1] * z) - w[4] * t)
 	return o * k
+
+## the waves of the picture and the waves things float on keep one clock
+var clk := 0.0
+func _process(dt: float) -> void: clk = fposmod(clk + dt, 3600.0); mat.set_shader_parameter("clk", clk)

@@ -92,10 +92,12 @@ def erode(h, mask, n, seed):
             if H2 < .5: break
 h = np.ascontiguousarray(h); em = (mt * .9 + high * .5 + .35 * coast + cn * .5).clip(0, 1).astype('f4'); em[LM > -900] = 0; keep = h.copy(); erode(h, em, 1500000, 3); h = np.where(LM > -900, keep, h)
 # ------------------------------------------------------------------ level ground for the places people built
-PADS = [('home', 84, 5.0), ('stone', 26, None), ('songtree', 30, None), ('warden', 46, None), ('darach', 40, None), ('circle', 44, None), ('amber', 74, None), ('mill', 26, None), ('frostvil', 70, None), ('ruins', 60, None), ('lookout', 20, None), ('shrine', 54, None), ('fortress', 92, 20), ('organ', 74, None), ('seavil', 66, 4.4), ('peak', 24, None), ('pass_', 26, None), ('canyon', 36, None), ('palms', 40, 3.2)]
+PADS = [('home', 84, 5.0), ('stone', 26, None), ('songtree', 30, None), ('warden', 46, None), ('darach', 40, None), ('circle', 44, None), ('amber', 74, None), ('mill', 26, None), ('frostvil', 70, None), ('ruins', 60, None), ('lookout', 20, None), ('shrine', 54, None), ('fortress', 128, 20), ('organ', 122, 112), ('seavil', 66, 4.4), ('peak', 24, None), ('pass_', 26, None), ('canyon', 36, None), ('palms', 40, 3.2)]
 def at(x, z): return float(h[int((z + HALF) / CELL), int((x + HALF) / CELL)])
 for n, r, y in PADS:
     x, z = P[n]; d = np.hypot(X - x, Z - z) * (1 + fbm(80, 2, 99) * .22); y = y if y is not None else float(np.median(h[d < r * .6])); k = 1 - ss(r * .72, r * 1.55, d); h = mix(h, y + (h - y) * (.06 if n in ('fortress', 'organ', 'peak') else .20), k)
+# the organ stands in an amphitheatre of broken peaks
+od = np.hypot(X - 2330, Z + 1880); an = np.clip((-(Z + 1880) / np.maximum(od, 1) + .35) * 1.4, 0, 1); h = (h + 78 * np.exp(-((od - 152) / 34) ** 2) * an * (.55 + .75 * np.clip(fbm(58, 4, 83, ridged=True), 0, 1.2))).astype('f4')
 # ------------------------------------------------------------------ roads that find their own way
 D = 8; sm = cv2.GaussianBlur(h, (0, 0), 4)[::D, ::D]; M = sm.shape[0]; lkd = (LM[::D, ::D] > -900)
 @njit(cache=True)
@@ -117,9 +119,9 @@ def astar(H, bad, road, s, t, cell):
     o = [t]
     while pr[o[-1]] >= 0: o.append(pr[o[-1]])
     return o[::-1]
-road = np.zeros((M, M), 'u1'); LINKS = [('home', 'stone'), ('home', 'lookout'), ('home', 'ruins'), ('stone', 'lake'), ('lake', 'mill'), ('mill', 'amber'), ('amber', 'seavil'), ('seavil', 'palms'), ('lookout', 'seavil'), ('ruins', 'cave'), ('cave', 'warden'), ('warden', 'darach'), ('darach', 'circle'), ('lake', 'circle'), ('circle', 'pass_'), ('pass_', 'frostvil'), ('frostvil', 'icelake'), ('frostvil', 'peak'), ('mill', 'arch'), ('arch', 'canyon'), ('stone', 'darach'), ('home', 'dock')]
+road = np.zeros((M, M), 'u1'); LINKS = [('home', 'stone'), ('home', 'lookout'), ('home', 'ruins'), ('stone', 'lake'), ('lake', 'mill'), ('mill', 'amber'), ('amber', 'seavil'), ('seavil', 'palms'), ('lookout', 'seavil'), ('ruins', 'cave'), ('cave', 'warden'), ('warden', 'darach'), ('darach', 'circle'), ('lake', 'circle'), ('circle', 'pass_'), ('pass_', 'frostvil'), ('frostvil', 'icelake'), ('frostvil', 'peak'), ('mill', 'arch'), ('arch', 'canyon'), ('stone', 'darach'), ('home', 'dock'), ('fdock', 'fgate'), ('odock', 'ogate')]
 idx = lambda p: int((p[1] + HALF) / (CELL * D)) * M + int((p[0] + HALF) / (CELL * D))
-ENDS = dict(P); ENDS['lake'] = (330, 520); ENDS['icelake'] = (-440, -1440); ENDS['dock'] = (-70, 1440); ROADS = []
+ENDS = dict(P); ENDS['lake'] = (330, 520); ENDS['icelake'] = (-440, -1440); ENDS['dock'] = (-70, 1440); ENDS['fdock'] = (-2166, -344); ENDS['fgate'] = (-2330, -480); ENDS['odock'] = (2174, -1600); ENDS['ogate'] = (2330, -1822); ROADS = []
 for a, b in LINKS:
     p = astar(sm, lkd, road, idx(ENDS[a]), idx(ENDS[b]), CELL * D)
     if len(p) < 3: print('no road', a, b); continue
@@ -156,8 +158,8 @@ gz, gx = np.gradient(cv2.GaussianBlur(h, (0, 0), .8), CELL); slope = np.hypot(gx
 snowline = mix(1e3, mix(150, 20, ss(-640, -960, WZ)), ss(-420, -640, WZ)); snow = ss(-10, 22, h - snowline + n2 * 16) * ss(1.25, .75, slope); snow = np.maximum(snow, ss(-10, 22, h - snowline) * ss(1.9, 1.15, slope) * mt); snow *= 1 - (im['organ'] > 0) * 1.
 sand = ss(4.6, 2.0, h + n2 * 1.8) * (h > -200); palms = np.maximum(R('palms', 260, 480), R('palmislet', 220, 320)); sand = np.maximum(sand, palms * ss(7.5, 3.5, h + n2 * 3)); desert = cn * ss(.15, .5, cn); sand = np.maximum(sand, desert * ss(.30, -.1, n1 + n2 * .4) * .9)
 forest = np.clip(wood * 1.15 + .0, 0, 1); litter = np.clip(forest * (.62 + n2 * .9) + va * ss(.0, .5, n2) * .8, 0, 1) * ss(3, 7, h); dark = ss(0, 40, im['organ']) + .6 * ss(0, 40, im['fortress']); dirt = 1 - ss(1.3, 3.4, RD + n2 * 1.6); near = np.zeros_like(h)
-for n in ('home', 'amber', 'seavil', 'frostvil'): near = np.maximum(near, 1 - ss(20, 60, np.hypot(X - P[n][0], Z - P[n][1]) + n2 * 18))
-cob = near * ss(-.15, .25, n2 + .25); lakebed = ss(.6, -.6, h - LM) * (LM > -900); wetland = cv2.GaussianBlur((LM > -900).astype('f4'), (0, 0), 3.5); sand = np.maximum(sand, np.clip(wetland * 1.8, 0, 1) * .8 * (1 - snow))
+for n in ('home', 'amber', 'seavil', 'frostvil'): near = np.maximum(near, np.maximum(1 - ss(9, 12.5, np.hypot(X - P[n][0], Z - P[n][1]) + n2 * 4), ss(.25, .6, dirt) * (1 - ss(38, 62, np.hypot(X - P[n][0], Z - P[n][1]) + n2 * 14))))
+fy = ss(66, 56, np.maximum(np.abs(X + 2330), np.abs(Z + 560))); fy = np.maximum(fy, ss(7, 4, np.abs(X + 2330)) * ss(-486, -494, Z) * ss(-560, -550, Z)); cob = np.maximum(near * ss(-.15, .25, n2 + .25), fy * ss(-.42, -.18, n2 + .12 * n1)); lakebed = ss(.6, -.6, h - LM) * (LM > -900); wetland = cv2.GaussianBlur((LM > -900).astype('f4'), (0, 0), 3.5); sand = np.maximum(sand, np.clip(wetland * 1.8, 0, 1) * .8 * (1 - snow))
 G1 = np.stack([np.maximum(dirt, .0), litter * (1 - dirt), snow, np.clip(sand, 0, 1) * (1 - snow)], -1); G2 = np.stack([np.clip(desert, 0, 1), np.clip(dark, 0, 1), np.clip(cob, 0, 1)], -1)
 # grass colour wash, painted large
 c = lambda s: np.array([int(s[i:i+2], 16) for i in (1, 3, 5)], 'f4') / 255
