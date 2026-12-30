@@ -53,7 +53,7 @@ export class Skeleton {
     const rh = arm(-1, 'R', sh => add(sh, ap(T, [-v('rx') * ka, v('ry') * ka, v('rz') * ka])), v('re'), 8, on), so = add(rh, sd, v('sg') * 1.12), sL = add(rh, sd, -.17);
     const lh = arm(1, 'L', sh => { const a = add(sh, ap(T, [v('lx') * ka, v('ly') * ka, v('lz') * ka])); return a.map((q, i) => q + (sL[i] - q) * l2); }, v('le'), 5, l2 * on, l2 * on > .5 ? sL : 0); this.hR = g(rh); this.hL = g(lh);
     const k = v('sk'), bk = mul(T, E(0, -6, 146)), bp = add(pc, ap(T, [.02, .02, -.19])); let R = Q, P = so; if (k > .001) { const m = Q.map((q, i) => q + (bk[i] - q) * k); let y = nrm([m[1], m[4], m[7]]); const z0 = [m[2], m[5], m[8]], z = nrm(add(z0, y, -dot(z0, y))), x = cross(y, z); R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; P = so.map((q, i) => q + (bp[i] - q) * k); }
-    this.put(18, r(R), g(P), [0, 0, 0]); { const h = add(rh, bp.map((v, i) => (v - rh[i]) * k)); this.W = { R: r(R), P: g(h) }; } this.put(19, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], [0, 0, 0]); if (!staff || this.hold) this.m.fill(0, 18 * 12, 19 * 12);
+    this.put(18, r(R), g(P), [0, 0, 0]); { const h = add(rh, bp.map((v, i) => (v - rh[i]) * k)); this.W = { R: r(R), P: this.hold === 'staff' ? g(P) : g(h) }; } this.put(19, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], [0, 0, 0]); if (!staff || this.hold) this.m.fill(0, 18 * 12, 19 * 12);
   }
 }
 // Smooth curve through key poses. rows: [time, {channel: value}]

@@ -88,7 +88,7 @@ Narrator: a woman. The Captain: an old man. The hero's name is said "AY-sa". Eve
 ## Rooms, treasure and weapons
 
 - `game/js/rooms.js` lists the nine rooms: where the door is, floors, ladders, chests, gems, crates. Add a room here.
-- `game/js/halls.js` builds how each one looks. `game/js/arms.js` holds the weapons: shape, reach, speed and harm.
+- `game/js/halls.js` builds how each one looks. `game/js/arms.js` holds the weapons: reach, speed and harm. Their sculpts and surface maps are packed by `tools/bake_arms.py`.
 - `tools/test/quest.js` walks into every room, takes every chest and walks out again.
 
 ## The Android app
