@@ -34,12 +34,18 @@ then open http://localhost:8000. (Opening `index.html` by double-clicking won't 
 | `game/js/player.js` | Asa's movement, combat, Harmony meter, riding and flying |
 | `game/js/actors.js` | Villagers, enemies, bosses, boat, horse |
 | `game/js/story.js` | Quests, dialogue, songs, cutscenes |
-| `game/js/main.js`, `ui.js`, `audio.js`, `input.js`, `scene.js` | Game loop, menus, sound, controls, drawing order |
+| `game/js/ui.js` | The interface: Helix life bar, crystal keys, sailcloth, sea chart, menus |
+| `game/js/main.js`, `audio.js`, `input.js`, `scene.js` | Game loop, menus, sound, controls, drawing order |
 | `tools/bake_sprites.py` | Turns the concept sheets into the animated sprites in `game/assets/atlas.png` |
+| `tools/bake_ui.py` | Cuts the interface art out of the Helix, Song Key and boat concept sheets |
+| `tools/trim_sfx.py`, `tools/elevenlabs_sfx.json` | Levels new sounds; lists the ElevenLabs generation behind each one |
 | `tools/procedural.py` | Draws the scenery sprites |
 | `tools/test/play.js` | Plays the story automatically, in parts A to F |
 
 To rebuild the sprites, check out the original game beside this one and run
 `python3 tools/bake_sprites.py <original>/docs/concept-art game/assets` (needs numpy and opencv-python).
+
+## Sound
+Every effect was generated with ElevenLabs: 90 from the original game (see its `GRAudio/README.md`) and 37 made for this one (`tools/elevenlabs_sfx.json`). The four Helix notes are synthesised in code. No sound libraries were used.
 
 To run the story test, serve `game/` on port 8123, then `node tools/test/play.js A` (B, C, D, E, F). It needs Playwright.
