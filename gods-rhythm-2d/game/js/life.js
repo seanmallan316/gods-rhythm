@@ -13,7 +13,7 @@ export class Soft {
       if (this.fresh || hypot(X - p[i], Y - p[i + 1], Z - p[i + 2]) > 1) { p[i] = X; p[i + 1] = Y; p[i + 2] = Z; v[i] = v[i + 1] = v[i + 2] = 0; }
       const om = mix(19, 7.6, L) * (wet ? .6 : 1), K = om * om, D = 2 * (wet ? .9 : .24) * om, gu = .55 + .45 * N3(t * .8 + Y * 1.7, 1 + k * .15), fx = wind * L * 7.5 * gu + N3(t * 1.6, k * 1.9) * L * (1 + abs(wind)) * 1.5, fz = N3(t * 1.3, k * 2.7 + 5) * L * (1 + abs(wind)) * 1.6, fy = (wet ? 2.2 : -1.6) * L + N3(t * 1.9, k * 3.3) * L * abs(wind) * 1.4;
       for (let s = 0; s < n; s++) { v[i] += ((X - p[i]) * K - v[i] * D + fx) * h; v[i + 1] += ((Y - p[i + 1]) * K - v[i + 1] * D + fy) * h; v[i + 2] += ((Z - p[i + 2]) * K - v[i + 2] * D + fz) * h; p[i] += v[i] * h; p[i + 1] += v[i + 1] * h; p[i + 2] += v[i + 2] * h; }
-      let dx = p[i] - X, dy = p[i + 1] - Y, dz = p[i + 2] - Z; const d = hypot(dx, dy, dz), m = .03 + .17 * L; if (d > m) { const f = m / d; dx *= f; dy *= f; dz *= f; p[i] = X + dx; p[i + 1] = Y + dy; p[i + 2] = Z + dz; v[i] *= .7; v[i + 1] *= .7; v[i + 2] *= .7; } o[i] = dx; o[i + 1] = dy; o[i + 2] = dz;
+      let dx = p[i] - X, dy = p[i + 1] - Y, dz = p[i + 2] - Z; const d = hypot(dx, dy, dz), m = .02 + .10 * L; if (d > m) { const f = m / d; dx *= f; dy *= f; dz *= f; p[i] = X + dx; p[i + 1] = Y + dy; p[i + 2] = Z + dz; v[i] *= .7; v[i + 1] *= .7; v[i + 2] *= .7; } { const ar = .05 + .26 * L, hh = min(ar * .75, hypot(dx, dz)), s = hh / (hypot(dx, dz) || 1); dx *= s; dz *= s; dy = max(-.012, min(.03, dy * .25)) + ar - Math.sqrt(ar * ar - hh * hh); } o[i] = dx; o[i + 1] = dy; o[i + 2] = dz;
     }); this.fresh = 0; return o;
   }
 }

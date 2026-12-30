@@ -1,4 +1,5 @@
 import { isCast } from './cast3d.js';
+import { isThing } from './things3d.js';
 // Layered pixel renderer. Everything is drawn into small off-screen layers at
 // "chunky pixel" size; one final full-resolution pass combines them with
 // smooth light, water, glow and colour grading.
@@ -119,6 +120,8 @@ export class Renderer {
     const V = [x0, y0, u0, v0, x1, y1, u1, v0, x2, y2, u1, v1, x0, y0, u0, v0, x2, y2, u1, v1, x3, y3, u0, v1];
     for (let i = 0; i < 24; i += 4) { d[o++] = V[i]; d[o++] = V[i + 1]; d[o++] = V[i + 2]; d[o++] = V[i + 3]; d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = c[3]; d[o++] = m[0]; d[o++] = m[1]; d[o++] = m[2]; d[o++] = m[3]; } this.n++;
   }
+  // a light or flame for the 3D view: k 1 glow, 2 flame, 3 shaft
+  card(k, x, y, w, h, c, m, z) { const q = this.cap; if (q) q.list.push({ k, a: x + w / 2 + q.cx, z: z ?? q.zz ?? q.z, p: [x + q.cx, y + q.cy, x + w + q.cx, y + q.cy, x + w + q.cx, y + h + q.cy, x + q.cx, y + h + q.cy], c, m }); }
   rect(x, y, w, h, c, m) { this.quad(this.white, x, y, x + w, y, x + w, y + h, x, y + h, 0, 0, 1, 1, c, m); }
   flush() {
     if (this.cap || !this.n) return; const gl = this.gl, P = this.add ? this.pA : this.pS; gl.useProgram(P.p); gl.uniform2f(P.u.res, this.cur.w, this.cur.h); gl.uniform2f(P.u.ts, this.curTex.w, this.curTex.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.curTex); gl.uniform1i(P.u.t, 0);
@@ -144,7 +147,7 @@ export class Atlas {
   constructor(r, img, js) { this.r = r; this.t = r.tex(0, 0, img); this.s = js.s; this.img = img; }
   frame(n, i) { const s = this.s[n]; return s.f[((i | 0) % s.f.length + s.f.length) % s.f.length]; }
   // draws at screen pixel x,y (feet). o: flip, c tint, m effects, rot, sc
-  draw(n, i, x, y, flip, c, m, sc = 1, rot = 0) { const q = this.r.cap; if (q) { if (n === 'boat' || n === 'stone') return; if (isCast(n)) { q.cast.push({ n, f: flip, x: x + q.cx, y: y + q.cy, z: q.z, c, m, sc, rot, ent: q.ent }); return; } q.anchor = x; this.put(n, i, x, y, flip, c, m, sc, rot); q.anchor = null; } else this.put(n, i, x, y, flip, c, m, sc, rot); }
+  draw(n, i, x, y, flip, c, m, sc = 1, rot = 0) { const q = this.r.cap; if (q) { if (n === 'boat' || n === 'stone') return; if (isCast(n)) { q.cast.push({ n, f: flip, x: x + q.cx, y: y + q.cy, z: q.z, c, m, sc, rot, ent: q.ent }); return; } if (q.things && isThing(n)) { q.things.push({ n, i, f: flip, x: x + q.cx, y: y + q.cy, z: q.z, c, m, sc, rot }); return; } q.anchor = x; this.put(n, i, x, y, flip, c, m, sc, rot); q.anchor = null; } else this.put(n, i, x, y, flip, c, m, sc, rot); }
   put(n, i, x, y, flip, c, m, sc, rot) {
     const f = this.frame(n, i), [X, Y, w, h, ox, oy] = f, r = this.r; x = Math.round(x); y = Math.round(y); const u0 = flip ? X + w : X, u1 = flip ? X : X + w;
     if (!rot && sc === 1) { const x0 = flip ? x - (w - ox) + 1 : x - ox, y0 = y - oy; if (x0 > r.VW || y0 > r.VH || x0 + w < 0 || y0 + h < 0) return; r.quad(this.t, x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h, u0, Y, u1, Y + h, c, m); return; }
