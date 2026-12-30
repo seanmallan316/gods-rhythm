@@ -1,0 +1,44 @@
+extends Node
+## The land as numbers: how high it is, where water stands, where places lie.
+const N := 3072; const CELL := 2.0; const HALF := 3072.0; const LEVELS := 6
+var hb: PackedByteArray; var wb: PackedByteArray; var bounds: PackedFloat32Array; var info: Dictionary; var places := {}; var ground: Image; var ground2: Image; var tex: ImageTexture
+func _enter_tree() -> void:
+	hb = FileAccess.get_file_as_bytes("res://world/height.bin"); wb = FileAccess.get_file_as_bytes("res://world/water.bin"); bounds = FileAccess.get_file_as_bytes("res://world/bounds.bin").to_float32_array(); info = JSON.parse_string(FileAccess.get_file_as_string("res://world/world.json"))
+	for k in info.places: var v = info.places[k]; places[k] = Vector3(v[0], v[1], v[2])
+	tex = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RG8, hb)); RenderingServer.global_shader_parameter_set("height_map", tex)
+	for k in ["slope", "ground", "ground2", "wash", "shade"]: var t: Texture2D = load("res://world/%s.png" % k); RenderingServer.global_shader_parameter_set(k + "_map", t); set_meta(k, t)
+	ground = (load("res://world/ground.png") as Texture2D).get_image(); if ground.is_compressed(): ground.decompress()
+	ground2 = (load("res://world/ground2.png") as Texture2D).get_image(); if ground2.is_compressed(): ground2.decompress()
+func raw(i: int, j: int) -> float: return hb.decode_u16((clampi(j, 0, N - 1) * N + clampi(i, 0, N - 1)) * 2) * 0.009765774013885 - 120.0
+func h(x: float, z: float) -> float:
+	var u := (x + HALF) / CELL; var v := (z + HALF) / CELL; var i := floori(u); var j := floori(v); u -= i; v -= j
+	return lerpf(lerpf(raw(i, j), raw(i + 1, j), u), lerpf(raw(i, j + 1), raw(i + 1, j + 1), u), v)
+func normal(x: float, z: float, e := 1.0) -> Vector3: return Vector3(h(x - e, z) - h(x + e, z), 2.0 * e, h(x, z - e) - h(x, z + e)).normalized()
+## the level of still water at a place: a lake, a river, or the sea at 0
+func water(x: float, z: float) -> float:
+	var i := clampi(int((x + HALF) * .25), 0, 1535); var j := clampi(int((z + HALF) * .25), 0, 1535); var q := wb.decode_u16((j * 1536 + i) * 2); return q * 0.009765774013885 - 120.0 if q > 0 else 0.0
+func lake(x: float, z: float) -> bool: return wb.decode_u16((clampi(int((z + HALF) * .25), 0, 1535) * 1536 + clampi(int((x + HALF) * .25), 0, 1535)) * 2) > 0
+## what is underfoot: 0 grass 1 path 2 leaves 3 snow 4 sand 5 stone
+func under(x: float, z: float) -> int:
+	if normal(x, z).y < .72: return 5
+	var c := ground.get_pixel(clampi(int((x + HALF) * ground.get_width() / 6144.0), 0, ground.get_width() - 1), clampi(int((z + HALF) * ground.get_height() / 6144.0), 0, ground.get_height() - 1)); if c.b > .5: return 3
+	if c.a > .5: return 4
+	return 1 if c.r > .5 else 2 if c.g > .5 else 0
+func on(x: float, z: float, up := 0.0) -> Vector3: return Vector3(x, h(x, z) + up, z)
+func region(p: Vector3) -> String:
+	if Vector2(p.x - 2280, p.z - 1180).length() < 420: return "Shrine Isle"
+	if Vector2(p.x + 2330, p.z + 560).length() < 420: return "The Hush Fortress"
+	if Vector2(p.x - 2330, p.z + 1880).length() < 480: return "The Silent Organ"
+	if Vector2(p.x + 2150, p.z - 1560).length() < 300: return "The Drowned Choir"
+	if Vector2(p.x - 1750, p.z - 2050).length() < 330: return "Palm Islet"
+	if Vector2(p.x + 1250, p.z - 2300).length() < 260: return "The Far Spire"
+	if Vector2(p.x + 1500, p.z + 2150).length() < 300: return "Gull Rock"
+	if p.y < 1.0 and h(p.x, p.z) < -8.0: return "The Open Sea"
+	if p.z < -880: return "Frostcrown"
+	if Vector2(p.x - 1500, p.z + 300).length() < 620: return "The Echo Canyons"
+	if Vector2((p.x - 60) * .87, p.z + 130).length() < 600: return "The High Table"
+	if Vector2(p.x + 150, p.z - 1330).length() < 190: return "Hearthhaven"
+	if Vector2(p.x + 1050, p.z - 450).length() < 760: return "The Whispering Woods"
+	if Vector2(p.x - 1080, p.z - 1400).length() < 420: return "Palm Reach"
+	if Vector2(p.x - 920, p.z - 620).length() < 560: return "Amber Vale"
+	return "The Singing Meadow"

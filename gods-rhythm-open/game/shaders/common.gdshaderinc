@@ -1,0 +1,17 @@
+global uniform vec3 hero; global uniform vec3 cam_at; global uniform float night; global uniform float wet; global uniform vec3 wind; global uniform vec4 stir0; global uniform vec4 stir1; global uniform vec4 grey0;
+global uniform sampler2D height_map : filter_nearest, repeat_disable;
+global uniform sampler2D slope_map : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D ground_map : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D ground2_map : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D wash_map : source_color, filter_linear_mipmap, repeat_disable;
+global uniform sampler2D shade_map : filter_linear_mipmap, repeat_disable;
+const float W_HALF = 3072.0; const float W_CELL = 2.0;
+float h_at(ivec2 p) { vec2 q = texelFetch(height_map, clamp(p, ivec2(0), ivec2(3071)), 0).rg; return (q.r * 255.0 + q.g * 65280.0) / 65535.0 * 640.0 - 120.0; }
+float h_lin(vec2 w) { vec2 p = (w + W_HALF) / W_CELL; ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y); }
+vec2 w_uv(vec2 w) { return (w + W_HALF + 1.0) / (W_HALF * 2.0); }
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
+// lands that lost their song are drained of colour until it comes back
+vec3 drained(vec3 c, vec3 w) { float k = grey0.w > 0.0 ? 1.0 - smoothstep(grey0.w * .82, grey0.w, distance(w.xz, grey0.xz)) : 0.0; return mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(.86, .92, 1.06), k * .88); }
+vec3 gust(vec2 p, float t) { float a = noise2(p * .021 - wind.xz * t * .55) , b = noise2(p * .09 - wind.xz * t * 1.3); return vec3(wind.x, 0.0, wind.z) * (a * a * 1.5 + b * .35 + .12); }
+vec3 shoved(vec3 p) { vec3 o = vec3(0.0); for (int i = 0; i < 2; i++) { vec4 s = i == 0 ? stir0 : stir1; float d = distance(p, s.xyz); float r = max(s.w * 2.4, .01); if (s.w > .01 && d < r) o += normalize(p - s.xyz + vec3(0.0, .01, 0.0)) * (1.0 - d / r) * s.w * .55; } return o; }

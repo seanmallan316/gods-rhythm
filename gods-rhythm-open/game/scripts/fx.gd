@@ -1,0 +1,35 @@
+extends Node3D
+## Dust, spray, leaves, splinters, sparks: one crowd of small cards.
+const N := 420; var mm := MultiMesh.new(); var a := []; var i := 0; var trail := MeshInstance3D.new(); var tm := ArrayMesh.new(); var tp := []; var tmat: StandardMaterial3D
+func _ready() -> void:
+	var q := QuadMesh.new(); q.size = Vector2(1, 1); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = N; var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = Kit.sm("fx"); m.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 1999, 19999)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m); a.resize(N)
+	for k in N: mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -900, 0)))
+	var v := PackedVector3Array(); v.resize(24); var cc := PackedColorArray(); var ix := PackedInt32Array(); for k in 12: var f := k / 11.0; cc.append_array([Color(1, 1, 1, 0), Color(1, 1, 1, f * f * .8)]); if k: var o := k * 2; ix.append_array([o - 2, o - 1, o, o - 1, o + 1, o])
+	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_COLOR] = cc; A[Mesh.ARRAY_INDEX] = ix; tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE); trail.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 1999, 19999)); trail.visible = false
+	trail.mesh = tm; tmat = StandardMaterial3D.new(); tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; tmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; tmat.vertex_color_use_as_albedo = true; tmat.cull_mode = BaseMaterial3D.CULL_DISABLED; tmat.disable_fog = true; trail.material_override = tmat; trail.top_level = true; trail.extra_cull_margin = 9; add_child(trail)
+func put(k: int, p: Vector3, v: Vector3, s0: float, s1: float, life: float, c: Color, g := 0.0, spin := 0.0, drag := 1.0) -> void: a[i] = [k, p, v, s0, s1, life, 0.0, c, g, spin, randf() * TAU if k != 2 else 0.0, randf(), drag]; i = (i + 1) % N
+func rv(s: float) -> Vector3: return Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s))
+func dust(p: Vector3, n: int) -> void: var k := World.under(p.x, p.z); var c: Color = [Color(.62, .66, .42), Color(.72, .60, .45), Color(.60, .52, .34), Color(.95, .97, 1), Color(.93, .84, .64), Color(.72, .70, .70)][k]; for j in n: put(0, p + rv(.25) * Vector3(1, .2, 1) + Vector3(0, .1, 0), rv(1.3) * Vector3(1, .3, 1) + Vector3(0, .7, 0), .25, .95, randf_range(.45, .85), Color(c, .42), -.3, randf_range(-1, 1), 2.4)
+func puff(p: Vector3) -> void: put(2, p, Vector3(0, -.6, 0), .5, 2.4, .4, Color(1, 1, 1, .7)); for j in 8: var t := j * TAU / 8; put(0, p, Vector3(cos(t) * 2.4, -.5, sin(t) * 2.4), .25, .7, .4, Color(1, 1, 1, .4), 0, 0, 4)
+func splash(p: Vector3, s: float) -> void:
+	ring(p, 1.4 * s); for j in int(10 * s) + 3: var t := randf() * TAU; put(1, p, Vector3(cos(t) * 1.6 * s, randf_range(2.2, 5.0) * sqrt(s), sin(t) * 1.6 * s), .12, .05, randf_range(.4, .8), Color(.88, .97, 1, .9), 11)
+	for j in int(4 * s) + 1: put(0, p + rv(.3 * s), Vector3(0, 1.4 * s, 0) + rv(.6), .3, 1.1 * s, .5, Color(.95, 1, 1, .5), 2)
+func ring(p: Vector3, s: float) -> void: put(2, p + Vector3(0, .04, 0), Vector3.ZERO, .3, 2.2 * s, .9, Color(1, 1, 1, .6))
+func leaves(p: Vector3, n: int, c: Color, s := .8) -> void: for j in n: put(4, p + rv(s), rv(1.6) + Vector3(0, 1.0, 0), randf_range(.09, .17), .08, randf_range(1.2, 2.4), c * randf_range(.75, 1.15), 1.4, randf_range(-4, 4), 1.6)
+func chips(p: Vector3, n: int, c: Color) -> void: for j in n: put(5, p + rv(.2), rv(3.2) + Vector3(0, 3.0, 0), randf_range(.07, .20), .05, randf_range(.5, 1.0), c * randf_range(.7, 1.2), 11, randf_range(-9, 9), .4)
+func sparks(p: Vector3, n: int, c: Color, s := 1.0) -> void: put(7, p, Vector3.ZERO, 1.5 * s, .3, .16, c); for j in n: put(3, p, rv(5.0 * s) + Vector3(0, 1.5, 0), .30 * s, .02, randf_range(.22, .5), c, 5, 0, 3)
+func motes(p: Vector3, n: int, c: Color, s := .7) -> void: for j in n: put(7, p + rv(s), rv(.4) + Vector3(0, .8, 0), .13, .02, randf_range(.8, 1.8), c, -.6)
+func bubbles(p: Vector3, n: int) -> void: for j in n: put(6, p + rv(.25), rv(.3) + Vector3(0, 1.1, 0), randf_range(.05, .16), .2, randf_range(1.0, 2.6), Color(.8, 1, 1, .8), -.7)
+func bloom(p: Vector3, r: float) -> void: put(2, p + Vector3(0, .3, 0), Vector3.ZERO, 1, r * 2, 1.4, Color(1, .92, .6, .9)); for j in 34: var t := randf() * TAU; var d := randf() * r; put(7, p + Vector3(cos(t) * d, randf() * 2, sin(t) * d), Vector3(0, 1.4, 0), .3, .02, randf_range(1, 2.4), [Color(1, .55, .5), Color(1, .85, .4), Color(.5, .75, 1), Color(.5, 1, .6)][j % 4], -.4)
+func swing(b: Vector3, t: Vector3, on: bool, c: Color) -> void:
+	if on: tp.append([b, t, 0.0])
+	elif tp: tp.pop_front()
+	while tp.size() > 11: tp.pop_front()
+	trail.visible = tp.size() > 1; if not trail.visible: return
+	var v := PackedVector3Array(); v.resize(24); for k in 12: var q: Array = tp[clampi(k - 12 + tp.size(), 0, tp.size() - 1)]; v[k * 2] = q[0].lerp(q[1], .35); v[k * 2 + 1] = q[1]
+	tmat.albedo_color = c; RenderingServer.mesh_surface_update_vertex_region(tm.get_rid(), 0, 0, v.to_byte_array())
+func _process(dt: float) -> void:
+	for k in N:
+		var q = a[k]; if q == null: continue
+		q[6] += dt / q[5]; if q[6] >= 1.0: a[k] = null; mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -900, 0))); continue
+		q[2] *= exp(-q[12] * dt) if q[12] > 1.0 else 1.0; q[2].y -= q[8] * dt; q[1] += q[2] * dt; q[10] += q[9] * dt; var s: float = lerpf(q[3], q[4], q[6]); mm.set_instance_transform(k, Transform3D(Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * s) if q[0] == 2 else Basis.from_scale(Vector3.ONE * s), q[1])); mm.set_instance_color(k, q[7]); mm.set_instance_custom_data(k, Color(q[0], q[6], q[10], q[11]))

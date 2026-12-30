@@ -1,0 +1,24 @@
+class_name Kit
+## Every model once, with the paint it wears.
+static var M := {}; static var H := {}; static var solid: ShaderMaterial; static var solid_i: ShaderMaterial; static var rock: ShaderMaterial; static var leaf: ShaderMaterial; static var leaf_sub: ShaderMaterial; static var plain := {}
+static func sm(f: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % f); return m
+static func start() -> void:
+	if solid: return
+	solid = sm("solid"); rock = sm("rock"); solid_i = sm("trunk"); leaf = sm("leaf"); leaf_sub = sm("leaf"); leaf_sub.set_shader_parameter("sub", 1.0)
+	for m in [solid, rock, solid_i]: m.set_shader_parameter("surf", load("res://tex/surf_c.webp")); m.set_shader_parameter("surf_n", load("res://tex/surf_n.webp"))
+	for m in [leaf, leaf_sub]: m.set_shader_parameter("leaf", load("res://tex/leaves.webp"))
+	for f in ["nature", "built", "boat", "songtree", "stone"]:
+		var s: Node = (load("res://things/%s.glb" % f) as PackedScene).instantiate()
+		for n in s.find_children("*", "MeshInstance3D", true, false):
+			var me: Mesh = n.mesh; var nm: String = n.name; var k := nm.rsplit("_", true, 1)[0] if f == "nature" else ""; if f in ["boat", "songtree", "stone"]: nm = "the_" + f
+			for i in me.get_surface_count(): var lf: bool = "leaf" in str(me.surface_get_material(i).resource_name); me.surface_set_material(i, (leaf_sub if k in ["coral", "kelp"] else leaf) if lf else rock if k in ["rock0", "rock1", "cliff", "crystal", "shroom"] else solid_i if f == "nature" else solid)
+			M[nm] = me
+		s.free()
+static func mesh(n: String) -> Mesh: return M.get(n)
+static func hull(k: String) -> Shape3D:
+	if not H.has(k): var m: Mesh = M.get(k + "_1", M.get(k + "_0", M.get(k))); H[k] = m.create_convex_shape(true, true)
+	return H[k]
+static func tri(k: String) -> Shape3D:
+	if not H.has("t:" + k): H["t:" + k] = M[k].create_trimesh_shape()
+	return H["t:" + k]
+static func node(n: String, p := Vector3.ZERO, ry := 0.0, s := 1.0) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = M[n]; m.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); return m
