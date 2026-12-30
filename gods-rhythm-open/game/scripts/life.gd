@@ -8,7 +8,7 @@ func _ready() -> void:
 	for q in [["darach", 2.35, -900, 215, "Darach"], ["darach", 2.0, -300, 960, "Pony"], ["darach", 1.95, -318, 975, "Pony"], ["darach", 2.05, -280, 985, "Pony"], ["darach", 2.0, 560, 1120, "Pony"], ["darach", 1.95, 575, 1138, "Pony"], ["darach", 2.0, 1000, 860, "Pony"], ["darach", 2.0, 60, -120, "Pony"], ["darach", 1.95, 80, -100, "Pony"]]:
 		var m := Mount.mk(q[0], q[1], World.on(q[2], q[3])); m.nm = q[4]; add_child(m); mounts.append(m)
 		if q[4] == "Darach": Game.horse = m; m.mat.set_shader_parameter("glow", Color(.10, .28, .08))
-		else: m.mat.set_shader_parameter("dye", [Color(1.5, 1.05, .75), Color(1.9, 1.75, 1.55), Color(.75, .55, .45), Color(1.5, 1.3, 1.1)][mounts.size() % 4])
+		else: m.mat.set_shader_parameter("dye", [Color(3.0, 1.75, 1.1), Color(4.2, 3.7, 3.2), Color(1.9, 1.15, .85), Color(3.2, 2.6, 2.1)][mounts.size() % 4])
 	var g := Mount.mk("rimewing", 3.0, World.on(118, -1836), true); g.nm = "The Rimewing"; g.wild = false; add_child(g); mounts.append(g); Game.griffin = g
 func make_birds() -> void:
 	var v := PackedVector3Array([Vector3(0, 0, .3), Vector3(0, 0, -.25), Vector3(-.9, 0, -.05), Vector3(0, 0, .3), Vector3(.9, 0, -.05), Vector3(0, 0, -.25)]); var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)

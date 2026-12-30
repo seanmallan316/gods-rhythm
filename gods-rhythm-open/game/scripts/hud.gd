@@ -174,7 +174,7 @@ func hud(W: float, H: float, h: Player) -> void:
 	# wind left in him, beside his shoulder
 	var show := h.wind < h.windmax - .01 or h.drown < .98; if show and not Game.cam.is_position_behind(h.global_position): var s := Game.cam.unproject_position(h.global_position + Vector3(0, 1.5, 0)) * (size / Vector2(get_viewport().get_visible_rect().size)) + Vector2(64, 0); var k := h.wind / h.windmax; arc(s, 17, 0, TAU, 30, Color(.05, .05, .1, .75), 9, true); arc(s, 17, -PI / 2, -PI / 2 + TAU * k, 30, (Color(1, .35, .3) if h.tired else Color(.5, 1, .45) if k > .3 else Color(1, .75, .3)), 6, true); if h.drown < .98: arc(s, 27, -PI / 2, -PI / 2 + TAU * h.drown, 30, Color(.5, .85, 1), 5, true)
 	if Game.near and not h.lock: prompt(W, H)
-	boss(W, H); if regt > 0 and regt < 4.2 and not dx: var a := smoothstep(0, .7, regt) * (1 - smoothstep(3.3, 4.2, regt)); var y := H * .27; txt(reg, Vector2(W * .5, y), 58, Color(1, .95, .78, a), fu, 1, 10); var w := wid(reg, 58, fu) * .5 * smoothstep(.2, 1.2, regt); for i in int(w / 5): var x := W * .5 - w + i * 10; disc(Vector2(x, y + 26 + sin(x * .06 + t * 2) * 5), 2.6, Color(NC[i % 4], a)); disc(Vector2(x, y + 26 - sin(x * .06 + t * 2) * 5), 2.6, Color(GOLD, a))
+	boss(W, H); if regt > 0 and regt < 4.2 and not dx: var a := smoothstep(0, .7, regt) * (1 - smoothstep(3.3, 4.2, regt)); var y := H * (.27 if toastt < -.2 else .40); txt(reg, Vector2(W * .5, y), 58, Color(1, .95, .78, a), fu, 1, 10); var w := wid(reg, 58, fu) * .5 * smoothstep(.2, 1.2, regt); for i in int(w / 5): var x := W * .5 - w + i * 10; disc(Vector2(x, y + 26 + sin(x * .06 + t * 2) * 5), 2.6, Color(NC[i % 4], a)); disc(Vector2(x, y + 26 - sin(x * .06 + t * 2) * 5), 2.6, Color(GOLD, a))
 	if toastt > 0 and toastx:
 		var L = fold(toastx, 23, minf(W - 80, 620)); var w = 0.0; for l in L: w = maxf(w, wid(l, 23, fb))
 		var k := minf(1, minf(toastt * 3, 1)); var r := Rect2(W * .5 - w * .5 - 24, 122, w + 48, L.size() * 27 + 18); draw_rect(r, Color(.08, .06, .11, .74 * k)); draw_rect(r, Color(GOLD, .6 * k), false, 1.5); for i in L.size(): txt(L[i], Vector2(W * .5, 149 + i * 27), 23, Color(1, .96, .84, k), fb, 1, 0)
@@ -182,7 +182,7 @@ func hud(W: float, H: float, h: Player) -> void:
 	if Keys.mode == "touch" and (not h.lock or hx): touch_ui(W, H, h)
 func compass(W: float, h: Player) -> void:
 	var w := 300.0; var c := Vector2(W * .5, 30); draw_rect(Rect2(c.x - w * .5, 14, w, 32), Color(.05, .05, .1, .42)); draw_line(Vector2(c.x - w * .5, 47), Vector2(c.x + w * .5, 47), Color(GOLD, .7), 1.5); var y := Game.cam.yaw; var put := func(a: float) -> float: return clampf(wrapf(a, -PI, PI) / 1.5, -1.2, 1.2) * w * .5
-	for q in [["N", 0.0], ["W", PI / 2], ["S", PI], ["E", -PI / 2]]: var x: float = put.call(y - q[1]); if absf(x) < w * .5: txt(q[0], Vector2(c.x + x, 38), 20, Color(1, .95, .8, 1 - absf(x) / w), fc, 1, 3)
+	for q in [["N", 0.0], ["W", PI / 2], ["S", PI], ["E", -PI / 2]]: var x: float = put.call(y - q[1]); if absf(x) < w * .5: txt(q[0], Vector2(c.x + x, 38), 20, Color(1, .95, .8, 1 - absf(x) / w), fc, 1, 2)
 	var g: Vector3 = Game.story.goal_at() if Game.story else Vector3.INF; if g != Vector3.INF: var d := g - h.global_position; var x: float = clampf(put.call(y - atan2(-d.x, -d.z)), -w * .5, w * .5); var q := Vector2(c.x + x, 48); wedge(PackedVector2Array([q + Vector2(0, -9), q + Vector2(8, 0), q + Vector2(0, 9), q + Vector2(-8, 0)]), Color(.2, .08, .05)); wedge(PackedVector2Array([q + Vector2(0, -7), q + Vector2(6, 0), q + Vector2(0, 7), q + Vector2(-6, 0)]), Color(1, .5, .2)); var m := Vector2(d.x, d.z).length(); if m > 12: txt("%d m" % m, q + Vector2(0, 27), 17, Color(1, .95, .8), fb, 1, 4)
 func prompt(W: float, H: float) -> void:
 	var p: Vector3 = Game.near.p; if Game.cam.is_position_behind(p): return
@@ -254,8 +254,8 @@ func touch_ui(W: float, H: float, h: Player) -> void:
 	put.call("roll", Vector2(W - 178, H - 176), 42, "i_roll", 1.9); if Game.flag("spark"): put.call("spark", Vector2(W - 66, H - 196), 40, "i_spark", 1.9)
 	if Game.near: var ic: String = {"Lift": "d Lift", "Eat": "d Eat", "Put down": "d Put down"}.get(Game.near.label, "i_talk"); put.call("use", Vector2(W - 180, H - 284), 44, ic, .30 if ic[0] == "d" else 1.9)
 	if Game.flag("helix"): put.call("helix", Vector2(W - 66, H - 298), 36, "relics", 1.2)
-	put.call("map", Vector2(W - 112, 48), 30, "i_up", 1.6); put.call("pause", Vector2(W - 42, 48), 30, "i_pause", 1.7); if Game.flag("darach") and not h.mount: put.call("call", Vector2(W - 182, 48), 30, "Darach", .24)
-	if Game.arms().size() > 1: put.call("weapon", Vector2(W - 290, H - 52), 30, "knot", .9)
+	put.call("map", Vector2(W - 112, 48), 30, "flag", .8); put.call("pause", Vector2(W - 42, 48), 30, "i_pause", 1.7); if Game.flag("darach") and not h.mount: put.call("call", Vector2(W - 182, 48), 30, "Darach", .24)
+	if Game.arms().size() > 1: var A: Array = Game.arms(); put.call("weapon", Vector2(W - 290, H - 52), 30, "@" + A[(A.find(h.arm) + 1) % A.size()])
 func to_local2(p: Vector2) -> Vector2: return p * (size / get_viewport().get_visible_rect().size)
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed: Keys.mode = "key"
@@ -327,7 +327,7 @@ func dragf(i: int, p: Vector2, rel: Vector2) -> void:
 	if fingers.has(i) and k != "stick": fingers[i][1] = p
 # ---------------------------------------------------------------- sheets
 func title(W: float, H: float) -> void:
-	for i in 24: draw_rect(Rect2(0, H * i / 24, W, H / 24 + 1), Color(.03, .03, .10, .10 + .42 * absf(i / 23.0 - .45))); 
+	for i in 24: draw_rect(Rect2(0, floorf(H * i / 24), W, floorf(H * (i + 1) / 24) - floorf(H * i / 24)), Color(.03, .03, .10, .10 + .42 * absf(i / 23.0 - .45))); 
 	var y := H * .30; txt("God's Rhythm", Vector2(W * .5, y), 112, Color(1, .93, .72), fu, 1, 18); var w := 330.0; for i in 67: var x := W * .5 - w + i * 10; var a := sin(x * .045 + t * 1.6) * 13; draw_line(Vector2(x, y + 44 - a), Vector2(x, y + 44 + a), Color(NC[i % 4], .8), 3); disc(Vector2(x, y + 44 + a), 4.2, GOLD); disc(Vector2(x, y + 44 - a), 4.2, Color(.55, .78, 1))
 	txt("The Open Isles", Vector2(W * .5, y + 104), 38, Color(1, .97, .88), fu, 1, 9); var by := H * .60; if Game.has_save(): button("cont", "Continue", Rect2(W * .5 - 150, by, 300, 54), 27); by += 68
 	button("new", "New journey", Rect2(W * .5 - 150, by, 300, 54), 27); button("settings", "Settings", Rect2(W * .5 - 150, by + 68, 300, 54), 27)

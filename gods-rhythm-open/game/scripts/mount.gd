@@ -7,7 +7,7 @@ static func mk(k: String, h: float, p: Vector3, wing_ := false) -> Mount:
 	b.free(); m.position = p; m.home = p; m.goal = p; m.wing = wing_; m.face = randf() * TAU; return m
 func flying() -> bool: return fly_to > .5
 func may_leave() -> bool: return true
-func seat() -> Vector3: var c := sk.global_transform * sk.get_bone_global_pose(B.spine).origin; return c + global_basis * (Vector3(0, .02, .10) if not wing else Vector3(0, .10, .1)) - Vector3(0, .62 if not wing else .55, 0)
+func seat() -> Vector3: var c := sk.global_transform * sk.get_bone_global_pose(B.spine).origin; return c + global_basis * (Vector3(0, .02, .10) if not wing else Vector3(0, .10, .1)) - Vector3(0, .10 if not wing else .02, 0)
 func freed() -> void: rider = false; vel = Vector3.ZERO; wait = 12; goal = global_position; if wing: fly_to = 0
 func on_wall(p: Vector3, d: Vector3) -> bool: var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), p + Vector3(0, 1.0, 0) + d * 1.3, 2 | 8); return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 func floor_y(p: Vector3) -> float: var g := World.h(p.x, p.z); var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.4, 0), p - Vector3(0, 1.2, 0), 8); var r := get_world_3d().direct_space_state.intersect_ray(q); return maxf(g, r.position.y) if r else g
@@ -18,9 +18,9 @@ func drive(dt: float, w: Vector3) -> void:
 	if wing and flying(): soar(dt, w, fast); return
 	var to := 0.0 if m < .1 else lerpf(2.2, 8.5, smoothstep(.2, .95, m)); if fast and m > .3: to = 14.0
 	walk(dt, atan2(w.x, w.z) if m > .1 else face, to)
-	if Keys.hit("jump") and ground:
-		Keys.eat("jump")
-		if wing: fly_to = 1; vel.y = 7; ground = false; Snd.play("sfx_wing", -4); Snd.play("sfx_griffin", -8)
+	if Game.hero.buf > 0 and ground:
+		Game.hero.buf = 0
+		if wing: fly_to = 1; vy = 9; global_position.y += 1.2; vel.y = 7; ground = false; Snd.play("sfx_wing", -4); Snd.play("sfx_griffin", -8)
 		else: vel.y = 8.6; ground = false; Snd.play("sfx_horse", -12)
 func walk(dt: float, yaw: float, to: float) -> void:
 	var f0 := face; var d := angle_difference(face, yaw); face = wrapf(face + clampf(d, -dt * lerpf(3.6, 1.7, clampf(v / 12, 0, 1)), dt * lerpf(3.6, 1.7, clampf(v / 12, 0, 1))), -PI, PI); turnv = lerpf(turnv, clampf(angle_difference(f0, face) / maxf(dt, .001), -2, 2), 1 - exp(-dt * 6)); if absf(d) > 1.6: to = minf(to, 3)

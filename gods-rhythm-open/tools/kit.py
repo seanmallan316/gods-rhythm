@@ -142,9 +142,9 @@ m = M()
 for i in range(4): a = i * np.pi / 4; c, d = cos(a) * .8, sin(a) * .8; m.blade([-c, 0, -d], [c, 0, d], [c, 1.25, d], [-c, 1.25, -d], 7, [0, 1, .2], W1 * 1.05, (0, 0, .7, .7))
 add('fern_0', m)
 # ---------------------------------------------------------------- stones
-for i, (r, sd, sb) in enumerate((((.7, .5, .6), 3, 2), ((1.3, 1.05, 1.1), 9, 2))): m = M(); m.rock(r, W1, FACE, sd, 3, .36); m.rock(np.array(r) * [.45, .5, .5], W1 * .95, FACE, sd + 1, 2, .34, at=(r[0] * .95, -.05, r[2] * .55)); m.rock(np.array(r) * [.30, .32, .34], W1 * 1.04, FACE, sd + 2, 2, .34, at=(-r[0] * .85, -.05, r[2] * .7)); add(f'rock{i}_0', m); m = M(); m.rock(r, W1, FACE, sd, 1, .3); add(f'rock{i}_1', m)
+for i, (r, sd, sb) in enumerate((((.7, .5, .6), 3, 2), ((1.3, 1.05, 1.1), 9, 2))): m = M(); m.rock(r, W1, FACE, sd, 2, .36); m.rock(np.array(r) * [.45, .5, .5], W1 * .95, FACE, sd + 1, 1, .34, at=(r[0] * .95, -.05, r[2] * .55)); m.rock(np.array(r) * [.30, .32, .34], W1 * 1.04, FACE, sd + 2, 1, .34, at=(-r[0] * .85, -.05, r[2] * .7)); add(f'rock{i}_0', m); m = M(); m.rock(r, W1, FACE, sd, 1, .3); add(f'rock{i}_1', m)
 m = M(); 
-for k, (r, p) in enumerate((((2.6, 4.2, 2.0), (0, -1.6, 0)), ((1.9, 2.9, 1.7), (2.1, -1.4, .7)), ((1.6, 2.2, 1.5), (-2.0, -1.2, .8)))): m.rock(r, W1 * (1 - .06 * k), FACE, 20 + k, 3, .42, at=p)
+for k, (r, p) in enumerate((((2.6, 4.2, 2.0), (0, -1.6, 0)), ((1.9, 2.9, 1.7), (2.1, -1.4, .7)), ((1.6, 2.2, 1.5), (-2.0, -1.2, .8)))): m.rock(r, W1 * (1 - .06 * k), FACE, 20 + k, 2, .42, at=p)
 add('cliff_0', m); m = M(); m.rock((3.2, 3.9, 2.2), W1, FACE, 20, 1, .4, at=(0, -1.6, .2)); add('cliff_1', m)
 m = M(); q = np.random.default_rng(6)
 for i in range(6): a = i * 1.3; t = q.uniform(.1, .5) * (i > 0); h = q.uniform(.8, 1.6) * (1.6 if i == 0 else 1); d = np.array([cos(a) * t, 1, sin(a) * t]); d /= np.linalg.norm(d); b = np.array([cos(a), 0, sin(a)]) * .28 * (i > 0); r = h * .13; m.tube([[*(b - d * .2), r * .8], [*(b + d * h * .65), r], [*(b + d * h), .01]], W1 * q.uniform(.8, 1.1), -1, 6, False, .55)
@@ -229,7 +229,7 @@ def tower(m, h, r, col, lay, seg=10, crown=True):
         m.lathe([[r, h], [r * 1.22, h + .5], [r * 1.22, h + 1.1]], col * .95, lay, seg, flat=True); m.lathe([[r * 1.22, h + 1.1], [.02, h + 1.1]], col * .8, lay, seg)
         for i in range(seg): a = (i + .5) / seg * TAU; m.box(sin(a) * r * 1.12, h + 1.1, cos(a) * r * 1.12, r * .42, .9, .5, col, lay, ry=a)
 # fortress pieces
-fc = hx('#c9c0dc'); m = M(); m.box(0, -4, 0, 10, 12, 2.2, fc, DARK, taper=1.); m.box(0, 8, 0, 10, .5, 3.0, fc * .9, DARK); [m.box(-4.2 + i * 2.1, 8.5, 1.2, 1.1, 1.1, .5, fc, DARK) for i in range(5)]; [m.box(-2.5 + i * 5, 3.6, 1.12, .5, 1.7, .1, hx('#ff9a50'), -1, glow=.8) for i in range(2)]; add('fwall', m)
+fc = hx('#f0dcc2'); m = M(); m.box(0, -4, 0, 10, 12, 2.2, fc, DARK, taper=1.); m.box(0, 8, 0, 10, .5, 3.0, fc * .9, DARK); [m.box(-4.2 + i * 2.1, 8.5, 1.2, 1.1, 1.1, .5, fc, DARK) for i in range(5)]; [m.box(-2.5 + i * 5, 3.6, 1.12, .5, 1.7, .1, hx('#ff9a50'), -1, glow=.8) for i in range(2)]; add('fwall', m)
 m = M(); tower(m, 14, 3.4, fc, DARK); m.lathe([[3.6, 15.1], [3.2, 16.6], [.1, 22]], hx('#8a7ab8'), SLATE, 10); [m.box(sin(a) * 3.35, y, cos(a) * 3.35, .6, 1.6, .2, hx('#ff9a50'), -1, ry=a, glow=.9) for a, y in ((0, 6), (2.1, 9), (4.2, 5), (1., 11.5))]; add('ftower', m)
 m = M(); m.box(-3.6, -4, 0, 3.2, 15, 3.4, fc, DARK); m.box(3.6, -4, 0, 3.2, 15, 3.4, fc, DARK); m.box(0, 6.4, 0, 4.2, 4.6, 3.0, fc * .95, DARK); m.box(0, 11, 0, 10.6, .6, 3.8, fc * .9, DARK); [m.box(-4.6 + i * 2.3, 11.6, 1.6, 1.2, 1.2, .5, fc, DARK) for i in range(5)]; [m.box(-1.7 + i * .68, 3.4, .2, .16, 3.2, .16, hx('#5a5468'), -1) for i in range(6)]; add('fgate', m)
 m = M(); m.box(0, -4, 0, 20, 22, 16, fc * .95, DARK, taper=.93); m.box(0, 18, 0, 20.4, 1, 16.4, fc * .85, DARK); [m.box(-9 + i * 2.6, 19, z, 1.4, 1.4, .8, fc, DARK) for i in range(8) for z in (-7.6, 7.6)]; m.box(0, 0, 7.7, 4.2, 5.4, .8, hx('#5a4a68'), WOOD); m.box(0, .1, 8.0, 3.4, 4.8, .3, hx('#7a4038'), PLANK)
@@ -237,7 +237,7 @@ for x in (-6.5, -3.3, 3.3, 6.5):
     for y in (4, 10.5): m.box(x, y, 7.55, .8, 2.6, .3, hx('#ff9a50'), -1, glow=.9)
 m.lathe([[3.4, 18], [3.2, 30], [4.0, 30.6], [4.0, 31.6]], fc, DARK, 10, flat=True); m.lathe([[4.2, 31.6], [.1, 40]], hx('#8a7ab8'), SLATE, 10); add('fkeep', m)
 # the Silent Organ: a mountain of pipes
-oc = hx('#cbb8e8'); m = M(); m.lathe([[34, -14], [30, 3], [27, 3.6]], oc * .8, DARK, 24, flat=True); m.lathe([[27, 3.6], [.1, 3.7]], oc * .75, DARK, 24); m.lathe([[19, 3.6], [18, 8], [16, 8.5]], oc * .85, DARK, 20, flat=True); m.lathe([[16, 8.5], [.1, 8.6]], oc * .8, DARK, 20)
+oc = hx('#f0d8d0'); m = M(); m.lathe([[34, -14], [30, 3], [27, 3.6]], oc * .8, DARK, 24, flat=True); m.lathe([[27, 3.6], [.1, 3.7]], oc * .75, DARK, 24); m.lathe([[19, 3.6], [18, 8], [16, 8.5]], oc * .85, DARK, 20, flat=True); m.lathe([[16, 8.5], [.1, 8.6]], oc * .8, DARK, 20)
 q = np.random.default_rng(12)
 for i in range(46):
     a = -2.35 + i / 45 * 4.7; r = 11.5 + 1.6 * (i % 3); h = 24 + 34 * np.exp(-(a / 1.05) ** 2) + q.uniform(-3, 3); rr = q.uniform(.75, 1.25); x, z = sin(a) * -r, -cos(a) * r + 1; c = hx('#c8c2e6') * q.uniform(.82, 1.08); m.lathe([[rr, 7], [rr, h], [rr * 1.18, h + .3], [rr * 1.18, h + .8], [rr * .8, h + .9]], c, -1, 12, x, z); m.box(x * .93, 13, z * .93 + .1, rr * 1.1, 2.6, .5, hx('#8f5cff'), -1, ry=np.arctan2(-x, -z), glow=1.); m.lathe([[rr * 1.12, 11.6], [rr * 1.2, 12], [rr * 1.12, 12.4]], hx('#d8a848'), -1, 12, x, z)
@@ -294,7 +294,7 @@ m = M(); m.tube([[0, -.3, 0, .08], [0, 4.4, 0, .06]], wd2, WOOD, 6); m.tube([[-.
 # Asa's room, open above so that one can look in
 m = M(); m.box(0, -.3, 0, 6.6, .3, 6.2, hx('#e0b48a'), PLANK); wl = hx('#fff0d8'); tm = hx('#8a5a40')
 for x, z, w, d in ((0, -3.0, 6.6, .2), (-3.2, 0, .2, 6.2), (3.2, 0, .2, 6.2)): m.box(x, 0, z, w, 3.0, d, wl, PLASTER); m.box(x, 0, z, w + .06, .18, d + .06, tm, WOOD); m.box(x, 2.9, z, w + .1, .2, d + .1, tm, WOOD)
-for x in (-2.2, 2.2): m.box(x * 1.0, 0, 3.0, 2.2, 3.0, .2, wl, PLASTER); m.box(x, 2.9, 3.0, 2.3, .2, .3, tm, WOOD)
+for x in (-1.98, 1.98): m.box(x * 1.0, 0, 3.0, 2.64, 3.0, .2, wl, PLASTER); m.box(x, 2.9, 3.0, 2.3, .2, .3, tm, WOOD)
 m.box(0, 2.3, 3.0, 2.3, .8, .2, wl, PLASTER); m.box(0, 0, 3.02, 1.2, 2.25, .12, hx('#b5563c'), PLANK); [m.box(x, 0, 3.0, .16, 2.35, .3, tm, WOOD) for x in (-.68, .68)]
 [m.box(x, 0, z, .2, 3.0, .2, tm, WOOD) for x in (-3.15, 3.15) for z in (-2.95, 0, 2.95)]
 m.box(-2.15, .0, -1.75, 1.5, .42, 2.3, hx('#b07a52'), PLANK); m.box(-2.15, .42, -1.75, 1.36, .16, 2.16, hx('#fff6e8'), -1); m.box(-2.15, .50, -1.30, 1.44, .12, 1.36, hx('#3f6fb0'), -1); [m.box(-2.15, .625, -1.84 + k * .27, 1.45, .012, .05, hx('#f0c860'), -1) for k in range(5)]; m.box(-2.15, .56, -2.55, 1.0, .16, .42, hx('#fffdf6'), -1); m.box(-2.15, 0, -2.9, 1.6, 1.2, .12, tm, WOOD)
@@ -313,21 +313,21 @@ def lf(m, a, ln, w, bend, col, at=(0, 0, 0), up=.5):   # a broad curved leaf
     d, sd = np.array([cos(a), 0, sin(a)]), np.array([-sin(a), 0, cos(a)]); pr = None; at = np.array(at, 'f8')
     for k in range(5): t = k / 4; c = at + d * ln * t + [0, up * t - bend * t * t, 0]; ww = w * np.sin(np.pi * min(.98, t * .86 + .10)) * (1 if k < 4 else .05); cur = (c - sd * ww + [0, .03, 0], c, c + sd * ww + [0, .03, 0]); 
     pr = None
-    for k in range(5):
-        t = k / 4; c = at + d * ln * t + [0, up * t - bend * t * t, 0]; ww = w * np.sin(np.pi * min(.98, t * .86 + .10)) * (1 if k < 4 else .05); cur = (c - sd * ww + [0, .04, 0], c, c + sd * ww + [0, .04, 0])
+    for k in range(4):
+        t = k / 3; c = at + d * ln * t + [0, up * t - bend * t * t, 0]; ww = w * np.sin(np.pi * min(.98, t * .86 + .10)) * (1 if k < 3 else .05); cur = (c - sd * ww + [0, .04, 0], c, c + sd * ww + [0, .04, 0])
         if pr is not None: s0 = .62 + .5 * t; m.quad(pr[0], pr[1], cur[1], cur[0], np.array(col) * s0); m.quad(pr[1], pr[2], cur[2], cur[1], np.array(col) * s0 * .82)
         pr = cur
-m = M(); q = np.random.default_rng(2); [lf(m, i * 2.4, q.uniform(.24, .42), q.uniform(.06, .10), .10, hx('#6fb04a') * q.uniform(.8, 1.15), up=q.uniform(.08, .26)) for i in range(9)]; add('g_rosette', m)
-m = M(); [lf(m, i * 1.9, q.uniform(.35, .6), q.uniform(.10, .15), .18, hx('#4c9a4e') * q.uniform(.8, 1.15), up=q.uniform(.35, .75)) for i in range(8)]; add('g_broad', m)
-m = M(); [m.rock((q.uniform(.05, .15), q.uniform(.04, .10), q.uniform(.05, .13)), W1 * q.uniform(.72, 1.08), FACE, i, 1, .3, at=(q.uniform(-.55, .55), 0, q.uniform(-.55, .55)), sink=.45) for i in range(8)]; add('g_pebble', m)
-m = M(); [m.rock((q.uniform(.16, .34), q.uniform(.12, .24), q.uniform(.15, .3)), W1 * q.uniform(.8, 1.05), FACE, i + 9, 2, .34, at=(cos(i * 2.2) * .3 * i, -.02, sin(i * 2.2) * .3 * i), sink=.4) for i in range(3)]; add('g_stone', m)
+m = M(); q = np.random.default_rng(2); [lf(m, i * 2.4, q.uniform(.24, .42), q.uniform(.06, .10), .10, hx('#6fb04a') * q.uniform(.8, 1.15), up=q.uniform(.08, .26)) for i in range(7)]; add('g_rosette', m)
+m = M(); [lf(m, i * 1.9, q.uniform(.35, .6), q.uniform(.10, .15), .18, hx('#4c9a4e') * q.uniform(.8, 1.15), up=q.uniform(.35, .75)) for i in range(7)]; add('g_broad', m)
+m = M(); [m.rock((q.uniform(.05, .15), q.uniform(.04, .10), q.uniform(.05, .13)), W1 * q.uniform(.72, 1.08), FACE, i, 0, .2, at=(q.uniform(-.55, .55), 0, q.uniform(-.55, .55)), sink=.45) for i in range(6)]; add('g_pebble', m)
+m = M(); [m.rock((q.uniform(.16, .34), q.uniform(.12, .24), q.uniform(.15, .3)), W1 * q.uniform(.8, 1.05), FACE, i + 9, 1, .34, at=(cos(i * 2.2) * .3 * i, -.02, sin(i * 2.2) * .3 * i), sink=.4) for i in range(3)]; add('g_stone', m)
 m = M(); [m.tube([[a, .03, b, .018], [a + cos(t) * .2, .05, b + sin(t) * .2, .015], [a + cos(t + .3) * .42, .03, b + sin(t + .3) * .42, .006]], hx('#8a6a50'), BARK, 4, False) for a, b, t in q.uniform(-.5, .5, (5, 3)) * [1, 1, 6]]; add('g_twig', m)
 m = M()
 for i in range(12): a, b, t = q.uniform(-.55, .55), q.uniform(-.55, .55), q.uniform(0, 6.3); c, d = cos(t) * .07, sin(t) * .07; col = [hx('#d8872e'), hx('#c4502c'), hx('#e0b040'), hx('#8a6a3a')][i % 4]; m.quad([a - c, .02, b - d], [a + d * .6, .035, b - c * .6], [a + c, .02, b + d], [a - d * .6, .04, b + c * .6], col)
 add('g_leaves', m); m = M()
 for i in range(3): a, b = q.uniform(-.5, .5, 2); m.rock((.07, .035, .06), [hx('#ffe6d6'), hx('#f6b8a0'), hx('#fff4e8')][i], -1, i, 2, .06, False, (a, 0, b), .4); [m.tri([a + sin(w) * .02, .045, b], [a + sin(w - .25) * .10, .02, b + cos(w - .25) * .10], [a + sin(w + .25) * .10, .02, b + cos(w + .25) * .10], hx('#f0c8b0')) for w in np.linspace(-1.2, 1.2, 5)]
 for k in range(5): w = k / 5 * TAU; m.tri([.35 + sin(w - .5) * .035, .03, .3 + cos(w - .5) * .035], [.35 + sin(w + .5) * .035, .03, .3 + cos(w + .5) * .035], [.35 + sin(w) * .15, .015, .3 + cos(w) * .15], hx('#ff8a5a')); m.tri([.35, .05, .3], [.35 + sin(w - .5) * .035, .03, .3 + cos(w - .5) * .035], [.35 + sin(w + .5) * .035, .03, .3 + cos(w + .5) * .035], hx('#ffa070'))
-add('g_shell', m); m = M(); [m.rock((q.uniform(.2, .5), q.uniform(.07, .16), q.uniform(.2, .45)), hx('#ffffff'), SNOW, i, 2, .16, False, (q.uniform(-.7, .7), 0, q.uniform(-.7, .7)), .5) for i in range(4)]; add('g_drift', m)
+add('g_shell', m); m = M(); [m.rock((q.uniform(.2, .5), q.uniform(.07, .16), q.uniform(.2, .45)), hx('#ffffff'), SNOW, i, 1, .16, False, (q.uniform(-.7, .7), 0, q.uniform(-.7, .7)), .5) for i in range(3)]; add('g_drift', m)
 m = M(); [m.tube([[a, -.05, b, .014], [a + c * .3, .32, b + d * .3, .010], [a + c * .8, .62 + e * .2, b + d * .8, .004]], hx('#b89a62') * q.uniform(.8, 1.1), -1, 3, False) for a, b, c, d, e in q.uniform(-.22, .22, (9, 5))]; [m.rock((.022, .05, .022), hx('#d8b878'), -1, i, 1, 0, False, (x, .60, z), 0) for i, (x, z) in enumerate(q.uniform(-.25, .25, (4, 2)))]; add('g_stalk', m)
 m = M(); [m.tube([[a, -.05, b, .03], [a + c * .5, .22, b + d * .5, .05], [a + c, .5 + e * .3, b + d, .004]], hx('#8a66d8') * q.uniform(.7, 1.2), -1, 5, False, .35) for a, b, c, d, e in q.uniform(-.3, .3, (7, 5))]; add('g_thorn', m)
 m = M(); m.tube([[0, -.1, 0, .16], [0, .5, 0, .19], [0, .95, 0, .15], [0, 1.1, 0, .04]], hx('#5f9a58'), -1, 9); m.tube([[.15, .45, 0, .08], [.38, .5, 0, .09], [.42, .8, 0, .07], [.42, .88, 0, .02]], hx('#6aa862'), -1, 7); m.rock((.07, .06, .07), hx('#ff7a9a'), -1, 1, 1, 0, False, (0, 1.12, 0), 0); add('g_cactus', m)

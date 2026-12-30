@@ -59,7 +59,7 @@ func say(q: Array, who = null) -> void:
 				Game.hud.type_all()
 		Snd.hush()
 	for k in Game.folk: Game.folk[k].speaking = false
-	Game.hud.speak("", ""); Game.cam.shot = []; Game.hero.lock = false; busy = false
+	Game.hud.speak("", ""); Game.cam.shot = keep_shot; Game.hero.lock = false; busy = false
 func frame_on(f: Folk) -> void:
 	var h: Vector3 = Game.hero.global_position; var d := f.global_position - h; d.y = 0; if d.length() > 14: return
 	Game.hero.face = atan2(d.x, d.z); var s := d.normalized().cross(Vector3.UP); var m := h.lerp(f.global_position, .55); var c := m + s * (1.9 + f.tall * .9) - d.normalized() * (1.1 + f.tall * .4) + Vector3(0, f.tall * .55 + .75, 0); c.y = maxf(c.y, World.h(c.x, c.z) + .5); Game.cam.shot = [c, f.global_position + Vector3(0, f.tall * .74, 0) - d.normalized() * .3, 4.0, 40.0]
@@ -77,7 +77,7 @@ func news(id: String) -> bool:
 		"elder": return s >= 7 and not F("elder")
 		"neve": return not F("neve") and s >= 5
 	return false
-var vis := {}
+var vis := {}; var keep_shot := []
 func nth(k: String) -> int: vis[k] = vis.get(k, -1) + 1; return vis[k]
 func talk(id: String) -> void:
 	if busy: return
@@ -194,7 +194,7 @@ func played(k: String) -> void: # a whole song from the Helix
 func stone_sung() -> void: Game.put("stone"); Game.folk.spirit.hid = false; Snd.play("sfx_restore_1", 0); Game.fx.bloom(World.places.stone, 20); await get_tree().create_timer(1.0).timeout; await say(v(S, "c93b76d0 6adebbd4 da29d250")); song("breath"); learn("spark", "Song Spark", "{spark} sends light from the staff."); go(5)
 func fallen() -> void: await get_tree().create_timer(2.4).timeout; Game.hud.fade(1.0); await get_tree().create_timer(.8).timeout; Game.wake_up(); Game.hud.fade(0.0)
 func intro() -> void:
-	Game.hero.lock = true; Game.hero.bed = true; Game.stage = 1; await say(v(Z, "7adaed3b 947beb20 2a5b01b9 fa55b252 0a7da3a2")); Game.hero.lock = true; Game.hero.bed = false; Game.hero.body.play("wake", .3, 1.0, .0); await get_tree().create_timer(3.3).timeout; Game.hero.lock = false; Game.hud.goal(); Game.hud.toast("Move with the stick, in any direction. Drag to look around. Go outside." if Keys.mode == "touch" else "Move freely in every direction. Look around with the mouse or right stick.", 7); Game.keep()
+	Game.hero.lock = true; Game.hero.bed = true; Game.stage = 1; var o: Vector3 = Game.main.room.global_position; var S1 := [o + Vector3(.75, 2.15, -.35), o + Vector3(-2.0, .55, -1.6), 60.0, 50.0]; Game.cam.position = S1[0]; Game.cam.look_at(S1[1]); Game.cam.shot = S1; keep_shot = S1; await say(v(Z, "7adaed3b 947beb20 2a5b01b9 fa55b252 0a7da3a2")); Game.hero.lock = true; Game.hero.bed = false; Game.hero.body.play("wake", .3, 1.0, .0); await get_tree().create_timer(3.3).timeout; keep_shot = []; Game.cam.shot = []; Game.cam.yaw = 2.5; Game.cam.pitch = .3; Game.hero.lock = false; Game.hud.goal(); Game.hud.toast("Move with the stick, in any direction. Drag to look around. Go outside." if Keys.mode == "touch" else "Move freely in every direction. Look around with the mouse or right stick.", 7); Game.keep()
 func _process(dt: float) -> void:
 	if Game.mode != "play": return
 	t -= dt; if t > 0 or busy: return

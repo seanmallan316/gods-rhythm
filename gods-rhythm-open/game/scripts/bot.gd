@@ -2,7 +2,7 @@ extends Node3D
 # test only: plays a written list of deeds and takes pictures. --play="tp:x:z;yaw:v;hold:up+sprint:1.5;tap:jump;snap:name"
 var bad := 0
 func _ready() -> void:
-	var dir := str(Shot.o.get("dir", "/tmp")); RenderingServer.render_loop_enabled = false; Game.mode = "play"
+	var dir := str(Shot.o.get("dir", "/tmp")); get_viewport().disable_3d = true; Game.mode = "play"
 	for c in str(Shot.o.play).split(";"):
 		var q := c.split(":"); var h: Player = Game.hero
 		match q[0]:
@@ -12,6 +12,7 @@ func _ready() -> void:
 					h.global_position.y = 0
 				Game.main.settle(h.global_position); await wait(.1)
 			"yaw": Game.cam.yaw = float(q[1]); if q.size() > 2: Game.cam.pitch = float(q[2]); if q.size() > 3: Game.cam.zoom = float(q[3])
+			"mode": Keys.mode = q[1]
 			"face": h.face = float(q[1])
 			"hour": Game.sky.hour = float(q[1])
 			"storm": Game.sky.storm = float(q[1]); Game.sky.storm_to = float(q[1]); Game.sky.forced = true
@@ -39,9 +40,9 @@ func _ready() -> void:
 			"do": var e := Expression.new(); e.parse(c.substr(3), ["g", "h", "w"]); var r = e.execute([Game, h, World], self); print("do ", c.substr(3).left(60), " = ", r); if e.has_execute_failed(): print("DO FAILED ", e.get_error_text())
 			"say": print(q[1], " st=", h.st, " pos=", h.global_position.snapped(Vector3.ONE * .01), " spd=%.1f" % h.spd, " wind=%.2f" % h.wind, " hp=", h.hp, " clip=", h.body.cur)
 			"snap":
-				RenderingServer.render_loop_enabled = true
+				get_viewport().disable_3d = false
 				for i in 3: await get_tree().process_frame
 				await Shot.snap("%s/%s.png" % [dir, q[1]]); print(q[1], " st=", h.st, " pos=", h.global_position.snapped(Vector3.ONE * .1), " spd=%.1f" % h.spd, " clip=", h.body.cur, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
-				RenderingServer.render_loop_enabled = false
+				get_viewport().disable_3d = true
 	print("bot done"); get_tree().quit()
 func wait(s: float) -> void: var n := int(ceil(s * 60)); for i in n: await get_tree().physics_frame

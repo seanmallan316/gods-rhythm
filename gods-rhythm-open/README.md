@@ -1,0 +1,30 @@
+# God's Rhythm: The Open Isles
+
+The open world version, made in Godot 4.8. It is separate from `gods-rhythm-2d`, whose characters, voices, music, story and painted textures it reuses.
+
+A 6 x 6 km world to cross in any direction: meadow, forest, highland table with a waterfall lake, amber vale, red canyons, snowy mountains, palm coast and seven islands. Asa can walk, sprint, roll, climb any cliff, swim, dive, glide, ride, sail and fly.
+
+## Play
+| | Keyboard and mouse | Controller (Xbox / Switch style) | Touch |
+|---|---|---|---|
+| Move | W A S D | left stick | left thumb |
+| Look | mouse | right stick | drag |
+| Sprint | Shift | L3 or right trigger | push the stick far |
+| Jump, glide (hold in the air) | Space | A / B | arrow |
+| Roll, dive | Ctrl | B / A | circle arrow |
+| Staff, throw | left click or J | X / Y | staff |
+| Song Spark | right click or F | RB / R | star |
+| Use | E | Y / X | appears when needed |
+| Helix (then its four notes) | Q, 1 2 3 4 | LB / L | helix |
+| Call Darach | H | D-pad up | horse |
+| Change weapon | R | D-pad right | small weapon |
+| Map, pause | M, Esc | Back, Start | flag, pause |
+
+## Build
+`tools/build_apk.sh <version> <code> <out.apk>` makes the test app (needs Godot 4.8 with its export templates, and the Android SDK). The test key is only for test builds; the store key must never be put in this repository. A Windows preset is in `game/export_presets.cfg`.
+
+## How it is made
+- `tools/world_gen.py` makes the land (heights, paint, lakes, rivers, roads), `scatter.py` plants it, `post.py` prepares slopes, `map_art.py` paints the map.
+- `tools/kit.py` models every tree, rock, house, ruin and prop. `convert_2d.py` brings animals, weapons and the boat over; `merge_anims.py` joins each character with their clips; `ui_atlas.js` renders the portraits.
+- `game/scripts`: `world` (land as numbers), `terrain`, `flora`, `grass`, `sea`, `sky` (drawing), `player`, `camera`, `mount`, `boat`, `foe`, `folk`, `thing` (the living), `places` (what stands where), `life` (what wakes near him), `story`, `hud`, `sound`, `game`.
+- `game/scripts/bot.gd` plays written lists of deeds for testing: `godot --path game -- --play="tp:-150:1352;hold:up:2;snap:a" --dir=/tmp`.

@@ -3,7 +3,7 @@ class_name Player extends CharacterBody3D
 const WALK := 2.3; const RUN := 6.4; const SPRINT := 10.2; const GRAV := 21.0
 var body: Body; var cape: Cape; var st := "ground"; var face := 0.0; var t := 0.0; var hp := 12.0; var hpmax := 12.0; var wind := 1.0; var windmax := 1.0; var tired := false; var inv := 0.0; var coy := 0.0; var buf := 0.0; var jumps := 0; var wall := Vector3.ZERO; var fallv := 0.0; var sw := 0; var swt := 0.0; var swbuf := 0.0; var hits := []; var charge := 0.0; var arm := "staff"; var target: Node3D; var carry: Node3D; var liftt := 0.0; var throwt := -1.0; var gone := false; var stepd := 0.0; var safe := Vector3.ZERO; var spd := 0.0; var lean := 0.0; var mount: Node3D; var boat: Node3D; var lock := false; var airt := 0.0; var idle := 0.0; var cam: Node3D; var glidev := 0.0; var fightt := 0.0; var drown := 1.0; var harm := 0.0; var ground_kind := 0; var bufroll := 0.0; var tilt := Vector3.UP; var slow := 1.0; var sparkcd := 0.0; var warp := false; var climbv := Vector2.ZERO; var dive := 0.0; var mantle := -1.0; var m0 := Vector3.ZERO; var m1 := Vector3.ZERO; var bed := false
 func _ready() -> void:
-	collision_layer = 4; collision_mask = 1 | 2 | 8; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .30; s.height = 1.6; c.shape = s; c.position.y = .82; add_child(c); body = Body.make("asa", 1.7); add_child(body); cape = Cape.new(body); add_child(cape); floor_max_angle = deg_to_rad(47); floor_snap_length = .45; floor_constant_speed = false; wall_min_slide_angle = deg_to_rad(12); platform_floor_layers = 8; safe = global_position
+	collision_layer = 4; collision_mask = 1 | 2 | 8; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .30; s.height = 1.6; c.shape = s; c.position.y = .82; add_child(c); body = Body.make("asa", 1.7); add_child(body); cape = Cape.new(body); add_child(cape); floor_max_angle = deg_to_rad(50); floor_snap_length = .45; floor_constant_speed = false; wall_min_slide_angle = deg_to_rad(12); platform_floor_layers = 8; safe = global_position
 func can(k: String) -> bool: return Game.flag(k)
 func armed() -> bool: return Game.flag("staff") and not carry
 func show_arm() -> void:
@@ -56,7 +56,9 @@ func ground(dt: float, w: Vector3) -> void:
 	if st != "ground": return
 	if buf > 0.0: leap(7.9 + spd * .08); return
 	if bufroll > 0.0 and not carry: start_roll(w); return
-	if m > .5 and not carry and Keys.held("jump") == false and is_on_wall(): try_wall(w)
+	stuck = stuck + dt if m > .5 and spd < .5 and throwt < 0 and liftt <= 0 else 0.0
+	if m > .5 and not carry and (is_on_wall() or stuck > .12): try_wall(w)
+	if stuck > .7: stuck = 0; velocity = w.normalized() * 3.0; velocity.y = 6.2; go("air"); return
 	if throwt >= 0: return
 	if liftt > 0: return
 	# legs keep time with the ground
@@ -104,13 +106,16 @@ func roll(dt: float, w: Vector3) -> void:
 func ray(a: Vector3, b: Vector3, m := 3) -> Dictionary: var q := PhysicsRayQueryParameters3D.create(a, b, m, [get_rid()]); return get_world_3d().direct_space_state.intersect_ray(q)
 func try_wall(w: Vector3) -> void:
 	if tired or wind < .08: return
-	var d := w.normalized(); var r := ray(global_position + Vector3(0, 1.0, 0), global_position + Vector3(0, 1.0, 0) + d * .8); if r.is_empty() or r.normal.y > .68 or r.normal.y < -.5 or d.dot(-Vector3(r.normal.x, 0, r.normal.z).normalized()) < .55: return
+	var d := w.normalized(); var r := {}
+	for y in [1.0, .65, .35]:
+		r = ray(global_position + Vector3(0, y, 0), global_position + Vector3(0, y, 0) + d * (.8 if y > .9 else 1.15)); if r and r.normal.y < .72: break
+	if r.is_empty() or r.normal.y > .72 or r.normal.y < -.5 or d.dot(-Vector3(r.normal.x, 0, r.normal.z).normalized()) < .55: return
 	if st == "ground": # a low step is heaved over
 		var top := ray(global_position + d * .75 + Vector3(0, 2.4, 0), global_position + d * .75 + Vector3(0, .5, 0)); if top and top.normal.y > .7 and top.position.y - global_position.y < 1.7: start_heave(top.position); return
 		if Keys.move().length() < .8: return
 		clingt += get_physics_process_delta_time(); if clingt < .16: return
 	clingt = 0; wall = r.normal; go("climb"); velocity = Vector3.ZERO; global_position = r.position + wall * .34 - Vector3(0, 1.0, 0); body.play("climb", .15, 0.0); Snd.play("sfx_climb", -8)
-var clingt := 0.0
+var clingt := 0.0; var stuck := 0.0
 func climb(dt: float) -> void:
 	var v := Keys.move() if not lock else Vector2.ZERO; var right := Vector3.UP.cross(wall).normalized(); var up := wall.cross(right).normalized(); climbv = climbv.lerp(v, 1 - exp(-dt * 10)); wind -= dt * (.055 * v.length() + .006) * (1.7 if Game.wet() else 1.0); var sp := 2.1; face = atan2(-wall.x, -wall.z)
 	if wind <= 0 or bufroll > 0: bufroll = 0; tired = wind <= 0; go("air"); velocity = wall * 2.5; airt = .3; return
