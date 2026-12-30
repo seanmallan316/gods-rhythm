@@ -21,7 +21,14 @@ then open http://localhost:8000. (Opening `index.html` by double-clicking won't 
 | Helix: hold, then play notes | Q, then 1 2 3 4 | L, then B A Y X |
 | Plunge | Down + Staff in the air | same |
 | Hop the boat | Up | up |
+| Change / straighten the view | V / R | minus / R3 |
 | Pause, map, settings | Esc | + |
+
+### Views
+Turn the view with the right stick, by holding the mouse wheel and dragging, with `[` `]` `Page Up` `Page Down`, or by dragging a finger on open sky. `V` or the minus button steps through five set views; `R` or clicking the right stick straightens it. While Spark is held, the right stick aims instead.
+
+### Controllers
+Switch-style and Xbox-style pads work. The Controller page in the pause menu shows live presses and has a guided set-up for pads that report their buttons in a different order.
 
 ## What is where
 | Path | What it is |
@@ -34,11 +41,13 @@ then open http://localhost:8000. (Opening `index.html` by double-clicking won't 
 | `game/js/player.js` | Asa's movement, combat, Harmony meter, riding and flying |
 | `game/js/actors.js` | Villagers, enemies, bosses, boat, horse |
 | `game/js/story.js` | Quests, dialogue, songs, cutscenes |
+| `game/js/orbit.js` | The turning view: raycasts the flat layers as a solid island |
 | `game/js/ui.js` | The interface: Helix life bar, crystal keys, sailcloth, sea chart, menus |
 | `game/js/main.js`, `audio.js`, `input.js`, `scene.js` | Game loop, menus, sound, controls, drawing order |
 | `tools/bake_sprites.py` | Turns the concept sheets into the animated sprites in `game/assets/atlas.png` |
 | `tools/bake_ui.py` | Cuts the interface art out of the Helix, Song Key and boat concept sheets |
 | `tools/trim_sfx.py`, `tools/elevenlabs_sfx.json` | Levels new sounds; lists the ElevenLabs generation behind each one |
+| `audio/`, `tools/pack_audio.py` | Sound and voice sources, and the script that packs them for the game |
 | `tools/procedural.py` | Draws the scenery sprites |
 | `tools/test/play.js` | Plays the story automatically, in parts A to F |
 

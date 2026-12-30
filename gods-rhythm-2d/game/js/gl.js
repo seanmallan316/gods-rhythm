@@ -99,7 +99,10 @@ export class Renderer {
     t.w = (data && data.width) || w; t.h = (data && data.height) || h; return t;
   }
   resize(sw, sh, scale) {
-    const gl = this.gl; this.cv.width = sw; this.cv.height = sh; this.scale = scale; this.VW = Math.ceil(sw / scale) + 2; this.VH = Math.ceil(sh / scale) + 2;
+    const gl = this.gl; this.cv.width = sw; this.cv.height = sh; this.scale = scale; this.W0 = Math.ceil(sw / scale) + 2; this.H0 = Math.ceil(sh / scale) + 2; this.span(this.big); }
+  // the turned view needs to see further along the island than the screen is wide
+  span(big) {
+    const gl = this.gl; this.VW = big ? Math.max(1100, this.W0 + 420) & ~1 : this.W0; this.VH = big ? Math.max(560, this.H0 + 120) & ~1 : this.H0;
     for (const n in this.L) { gl.deleteTexture(this.L[n].t); gl.deleteFramebuffer(this.L[n].f); }
     const mk = (w, h, lin) => { const t = this.tex(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); if (lin) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); } return { t, f, w, h }; };
     this.L = {}; for (const n of ['bg', 'back', 'terr', 'spr', 'fx']) this.L[n] = mk(this.VW, this.VH); const bw = this.VW >> 1, bh = this.VH >> 1; this.L.b1 = mk(bw, bh, 1); this.L.b2 = mk(bw, bh, 1);
@@ -118,7 +121,7 @@ export class Renderer {
     if (!this.n) return; const gl = this.gl, P = this.add ? this.pA : this.pS; gl.useProgram(P.p); gl.uniform2f(P.u.res, this.cur.w, this.cur.h); gl.uniform2f(P.u.ts, this.curTex.w, this.curTex.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.curTex); gl.uniform1i(P.u.t, 0);
     gl.bindVertexArray(this.va); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, this.n * 72)); gl.drawArrays(gl.TRIANGLES, 0, this.n * 6); this.n = 0;
   }
-  set(P, o) { const gl = this.gl; for (const k in o) { const l = P.u[k]; if (!l) continue; const v = o[k]; if (typeof v === 'number') gl.uniform1f(l, v); else gl['uniform' + v.length + 'fv'](l, v); } }
+  set(P, o) { const gl = this.gl; for (const k in o) { const l = P.u[k]; if (!l) continue; const v = o[k]; if (v == null) continue; if (typeof v === 'number') gl.uniform1f(l, v); else gl['uniform' + v.length + 'fv'](l, v); } }
   sky(o) { this.begin('bg'); const gl = this.gl; gl.useProgram(this.pSky.p); this.set(this.pSky, { res: [this.VW, this.VH], ...o }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   floatTex(t, w, h, data, lin) {
     const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, t); if (t.w !== w || t.h !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, lin ? gl.RGBA16F : gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null); t.w = w; t.h = h; const f = lin ? gl.LINEAR : gl.NEAREST; for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); }
@@ -129,6 +132,7 @@ export class Renderer {
     const B = this.pB; gl.useProgram(B.p); gl.uniform1i(B.u.t, 0);
     let src = this.L.fx; for (let i = 0; i < 2; i++) { const d = i ? this.L.b2 : this.L.b1; gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, src.t); this.set(B, { dir: i ? [0, 1.5 / d.h] : [1.5 / d.w, 0], first: i ? 0 : 1 }); gl.drawArrays(gl.TRIANGLES, 0, 3); src = d; }
     this.floatTex(this.lightTex, light.w, light.h, light.out, true); this.floatTex(this.waterTex, this.VW, 2, water, false);
+    if (o.orbit) return o.orbit.draw(this, light, o, src.t);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.cv.width, this.cv.height); const F = this.pF; gl.useProgram(F.p);
     [['bg', this.L.bg.t], ['back', this.L.back.t], ['terr', this.L.terr.t], ['spr', this.L.spr.t], ['fx', this.L.fx.t], ['bloom', src.t], ['light', this.lightTex], ['water', this.waterTex]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(F.u[n], i); });
     this.set(F, { screen: [this.cv.width, this.cv.height], res: [this.VW, this.VH], scale: this.scale, lres: [light.w, light.h], lorg: [light.x0 * light.cell, light.y0 * light.cell], lcell: light.cell, ...o }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
