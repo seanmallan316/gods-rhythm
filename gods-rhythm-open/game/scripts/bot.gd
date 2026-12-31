@@ -233,7 +233,9 @@ func wait(s: float) -> void: var n := int(ceil(s * 60)); for i in n: await get_t
 func hush(most := 40.0) -> void: # skips through whatever is being said
 	var tm := 0.0
 	while (Game.story.busy or Game.hero.lock) and tm < most: Game.story.skip = true; Game.hud.type_all(); await wait(.05); tm += .05
-func walk(to: Vector3, most: float, near_: float) -> bool: # on foot, with a jump whenever something is in the way
+func walk(to: Vector3, most: float, near_: float) -> bool:
+	await seen_()
+	# on foot, with a jump whenever something is in the way
 	var h: Player = Game.hero; var tm := 0.0; var stuck := 0.0; var up_ := 0.0
 	while tm < most:
 		var d = to - h.global_position; var flat := Vector2(d.x, d.z).length(); if flat < near_ and absf(d.y) < 3.0: Keys.stick = Vector2.ZERO; Keys.touch.clear(); return true
@@ -261,8 +263,12 @@ func fight(most: float) -> void:
 	Keys.stick = Vector2.ZERO
 
 ## plays the places between the villages one after another, just as a player would, and says which could not be finished
-func stand_at(p: Vector3) -> void: var h: Player = Game.hero; h.velocity = Vector3.ZERO; h.go("air"); h.global_position = Vector3(p.x, maxf(p.y, World.h(p.x, p.z)) + .4, p.z); h.reset_physics_interpolation(); Game.main.settle(h.global_position); Game.main.places.firm(p); await wait(.7)
-func use(label: String) -> bool: # presses the button if it offers just this
+func stand_at(p: Vector3) -> void:
+	await seen_()
+	var h: Player = Game.hero; h.velocity = Vector3.ZERO; h.go("air"); h.global_position = Vector3(p.x, maxf(p.y, World.h(p.x, p.z)) + .4, p.z); h.reset_physics_interpolation(); Game.main.settle(h.global_position); Game.main.places.firm(p); await wait(.7)
+func use(label: String) -> bool:
+	await seen_()
+	# presses the button if it offers just this
 	for i in 20:
 		if Game.near and str(Game.near.label).begins_with(label): Game.near.f.call(); return true
 		await wait(.05)
@@ -381,3 +387,5 @@ func blaze(how: String) -> void:
 		if how == "out": for bz in W.B: if not bz.dead: await stand_at(World.on(bz.position.x + bz.r + 1.0, bz.position.z)); h.face = -PI / 2; h.lastface = h.face; Keys.press("attack"); break
 		await wait(.5)
 	await wait(7.0); await hush(); print("FIRE ", how, " ", "ok" if W.out and not h.lock else "FAILED", " after ", tb, " fires ", Game.num("fires"), " jewels +", Game.gems - g0, " animal free ", is_instance_valid(W.beast) and W.beast.global_position.distance_to(W.c) > 1.7)
+## whatever is being shown is watched to its end
+func seen_() -> void: while is_instance_valid(Film.now): await get_tree().physics_frame

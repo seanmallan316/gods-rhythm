@@ -345,6 +345,13 @@ func fold(x: String, sz: int, w: float, f: Font = null) -> Array:
 	if l: o.append(l)
 	return o
 func dialog(W: float, H: float) -> void:
+	if dn == "": # words that are given, not said: gold letters on the picture itself
+		var gz := 44; var G_ := fold(dx, gz, minf(W * .80, 1300.0), fc); var gy := H * .80 - (G_.size() - 1) * 27.0; var gn := int(dc); var gk := smoothstep(0.0, 1.0, dk); var dc2 := Color(.02, .02, .03, .62 * gk); var n0 := Color(.02, .02, .03, 0.0); var ga := gy - 92.0; var gb := gy + G_.size() * 56.0 + 6.0
+		draw_polygon(PackedVector2Array([Vector2(-90, ga), Vector2(W + 90, ga), Vector2(W + 90, gy - 20), Vector2(-90, gy - 20)]), PackedColorArray([n0, n0, dc2, dc2])); draw_rect(Rect2(-90, gy - 20, W + 180, maxf(0.0, H - gy + 20.0)), dc2)
+		for i in G_.size():
+			if gn <= 0: break
+			var gl: String = G_[i]; txt(gl.left(gn), Vector2(W * .5 - wid(gl, gz, fc) * .5, gy + 22 + i * 56), gz, Color(1, .92, .70, gk), fc, 0, 5); gn -= gl.length() + 1
+		return
 	var w = minf(W - 40, 1040); var sz = 36; var nar = dn == "Narrator"; var face = "The Messenger" if nar else dn; var pic = ma.has(face); var tx = 178.0 if pic else 34.0; var L = fold(dx, sz, w - tx - 40); var h = maxf(150, L.size() * 42 + 58); var y = H - (h + 34) * ease(dk, .4); var r = Rect2((W - w) * .5, y, w, h); panel(r); var lv = Snd.level()
 	if "G A C, C A G" in dx: for i in 6: gem_note(Vector2(W * .5 + (i - 2.5) * 66, y - 36), 25, NL.find("GACCAG"[i]), dk, .5 if int(t * 2.6) % 8 == i else 0.0)
 	if pic: img(face, Vector2(r.position.x + 88, r.end.y - 84 - lv * 3), .78 + lv * .02, Color.WHITE, sin(t * 1.1) * .012)

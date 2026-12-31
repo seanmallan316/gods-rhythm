@@ -13,7 +13,7 @@ A 6 x 6 km world to cross in any direction: meadow, forest, highland table with 
 | Jump, glide (hold in the air) | Space | A / B | arrow |
 | Roll, dive | Ctrl | B / A | circle arrow |
 | Staff, throw | left click or J | X / Y | staff |
-| Song Spark | right click or F | RB / R | star |
+| Shepherd's sling | right click or F | RB / R | sling |
 | Use | E | Y / X | appears when needed |
 | Helix (then its four notes) | Q, 1 2 3 4 | LB / L | helix |
 | Call Darach | H | D-pad up | horse |
@@ -25,6 +25,15 @@ Ten people with a trouble of their own, eight memories of how the Silence came, 
 
 ## How the picture is made
 Fittings on walls, carved rocks and broken pieces: `tools/detail.py` -> `things/detail.glb`. Sky light, mirrors and relief: `shaders/lit.gdshaderinc`; brushed metal and light through leaves, ice and skin: `shaders/sun.gdshaderinc`. Coloured air, mist, puddles, glow and motion blur: `shaders/post.glsl` (fed by `scripts/sky.gd`). Rain, splashes, dust and petals: `shaders/swarm.gdshader`. What a slower device leaves out: `ease_to` in `scripts/main.gd`.
+
+## The sanctuary
+Deep in the Whispering Woods: `tools/sanct.py` models it (its plan is at the top of that file), `tools/site.py` levelled the ground for it once, `scripts/sanctuary.gd` brings it to life. In the middle Asa kneels and prays (`bow()` in `scripts/poser.gd`), light comes from above (`scripts/grace.gd`, `shaders/heavenlight.gdshader`), he is healed, and hears Scripture (World English Bible) and a word about the task before him. Asa uses no magic: his songs are praise and prayer, and God answers them. Only the Maestro has dark arts (`scripts/spell.gd`).
+
+## Films
+`scripts/film.gd`: black bars, title, its own camera, any button ends it, nobody can hurt him meanwhile. Used for the first meeting with every kind of foe, bosses, earthquakes, whirlwinds, forest fires (`scripts/wildfire.gd`), falling stars and the sanctuary.
+
+## Grass
+Tufts are planted by `scripts/sward.gd` and drawn by `shaders/sward.gdshaderinc`: wind in waves, and a small picture of who walked where (`scripts/press.gd`) that presses them down until they rise again. Phones hand only about 28 values from one shader stage to the next, 15 of them the engine's: keep to that. `tools/phone` makes a layer that gives the test machine a phone's limits, so that a shader a phone would refuse fails here too.
 
 ## Storms and earthquakes
 `scripts/wrath.gd` runs both. A whirlwind (`shaders/twister.gdshader`, `shaders/whirl.gdshader`) takes one or two homes, fences and trees; Hilde the Carpenter rebuilds with wood that is gathered. An earthquake carves one of the ten places in `world/rifts.json` (`tools/rifts.py`) into the height map while the game runs; below lies a cave with a scroll. Ruins, frames, pieces and caves: `tools/ruin.py` -> `things/ruin.glb`, `things/rift.json`. What has happened is kept in the save (`ruins`, `logs`, `hid`, `rift_N`, `rs_N`).

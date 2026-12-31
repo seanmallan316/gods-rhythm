@@ -404,6 +404,7 @@ func marks() -> Array:
 		else: o.append([q.p, "find"])
 	if star and star.get("n"): o.append([star.p, "star"])
 	if is_instance_valid(Game.main.wrath.fire) and not Game.main.wrath.fire.out: o.append([Game.main.wrath.fire.c, "star"])
+	if not Game.flag("sanct") and Sanctuary.ground().distance_to(p) < 420.0: o.append([Sanctuary.ground(), "find"])
 	return o + Game.main.wrath.marks()
 func journal() -> Array: # [id, title, what to do, tracked]
 	var o := []; var id: String = str(Game.flags.get("track", "")); o.append(["", "The Great Song", Game.story.task()[0], id == ""])

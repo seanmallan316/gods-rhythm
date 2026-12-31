@@ -294,6 +294,7 @@ func _process(dt: float) -> void:
 	t -= dt; if t > 0 or busy: return
 	t = .4; var h: Player = Game.hero; var p = h.global_position; if h.boat and Game.stage == 7 and not F("moralith") and Game.boat.global_position.x > 700 and World.h(p.x, p.z) < -12: serpent()
 	if Game.stage == 7 and p.distance_to(spots.elder) < 260: go(8)
+	if Game.stage >= 5 and not F("sanct") and not F("sanct_hint") and World.region(p) == "The Whispering Woods" and Film.can(): Game.put("sanct_hint"); Game.hud.toast("Deep in these woods an old sanctuary is waiting. Whoever prays there is made whole. It is on your map.", 8)
 	if Game.stage == 11 and World.region(p) == "The Hush Fortress": go(12)
 	if Game.stage >= 13 and not F("done") and p.distance_to(Vector3(2330, p.y, -1866)) < 34: boss_near()
 

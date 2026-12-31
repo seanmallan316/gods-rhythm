@@ -8,7 +8,7 @@ global uniform sampler2D shade_map : filter_linear_mipmap, repeat_disable;
 const float W_HALF = 3072.0; const float W_CELL = 2.0;
 float h_at(ivec2 p) { vec2 q = texelFetch(height_map, clamp(p, ivec2(0), ivec2(3071)), 0).rg; return (q.r * 255.0 + q.g * 65280.0) / 65535.0 * 640.0 - 120.0; }
 float h_lin(vec2 w) { vec2 p = (w + W_HALF) / W_CELL; ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y); }
-bool roofed(vec2 w) { return abs(w.x + 2330.0) < 15.6 && abs(w.y + 582.0) < 12.6 || distance(w, vec2(2330.0, -1866.0)) < 29.5; }
+bool roofed(vec2 w) { vec2 q = w - vec2(-1034.0, 694.0); if (dot(q, q) < 1700.0) { q = vec2(q.x * .58392 - q.y * .81181, q.x * .81181 + q.y * .58392); if (abs(q.x) < 11.6 && abs(q.y - .7) < 34.7 || abs(q.x) < 28.9 && abs(q.y) < 11.6) return true; } return abs(w.x + 2330.0) < 15.6 && abs(w.y + 582.0) < 12.6 || distance(w, vec2(2330.0, -1866.0)) < 29.5; }
 vec2 w_uv(vec2 w) { return (w + W_HALF + 1.0) / (W_HALF * 2.0); }
 // how much of the ground here was torn open: rift is where, how wide, and ten plus the way it runs
 float cleft(vec2 w) { if (rift.w < 5.0) return 0.0; vec2 d = w - rift.xy; if (dot(d, d) > 2500.0) return 0.0; float a = rift.w - 10.0, u = d.x * sin(a) + d.y * cos(a), v = d.x * cos(a) - d.y * sin(a); return smoothstep(10.5, 6.5, abs(v) + max(0.0, -20.0 - u) * .28) * smoothstep(-37.0, -29.0, u) * smoothstep(24.0, 18.0, u); }
