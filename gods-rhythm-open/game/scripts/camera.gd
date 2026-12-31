@@ -15,7 +15,7 @@ func follow(dt: float) -> void:
 	still += dt; shk = maxf(0, shk - dt * 1.6); var pad := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); if pad.length() > .16 and not who.lock: turn(pad * pad.length() * dt * 3.1); Keys.mode = "pad"
 	var g = who.get_global_transform_interpolated().origin; var hgt := 1.62; var far2 := dist * zoom
 	if who.mount: hgt = 1.7; far2 = 11.5 * zoom if not who.mount.flying() else 17.0 * zoom
-	elif who.boat: hgt = 2.0; far2 = 16.0 * zoom
+	elif who.boat: hgt = 2.0; far2 = (16.0 + clampf(who.boat.v - 14.0, 0.0, 36.0) * .10) * zoom
 	elif Game.inside: hgt = 1.25; far2 = 4.3 * zoom
 	elif who.st == "glide": far2 = (5.2 + who.air_v * .11) * zoom; hgt = .95
 	elif who.st == "climb": far2 = 9.0 * zoom
@@ -47,7 +47,7 @@ func follow(dt: float) -> void:
 	d2 = (lerpf(d2, L, 1 - exp(-dt * 22)) if L > 1.6 else minf(d2, L)) if hit and L < d2 else lerpf(d2, L, 1 - exp(-dt * 3.4)); var p := at + v * d2; var gy := World.h(p.x, p.z) + .75; if p.y < gy and not Game.inside: p.y = gy
 	if not Game.inside: for f in [.3, .55, .8]: var m := at.lerp(p, f); var need: float = World.h(m.x, m.z) + .85 - m.y; if need > 0: p.y += need / f
 	var s: float = Game.sea.height(p.x, p.z) if Game.sea else 0.0; if absf(p.y - s) < .22: p.y = s + .22 if who.dep_now() < 1.75 else s - .3
-	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); fov = lerpf(fov, (54.0 if Game.inside else LENS) + clampf(who.spd - 7, 0, 4) * 1.2 + (clampf(who.air_v - 8.0, 0.0, 34.0) * .80 if who.st == "glide" else 0.0), 1 - exp(-dt * 4)); roll_ = lerpf(roll_, who.bank * .16 if who.st == "glide" else 0.0, 1 - exp(-dt * 4)); if absf(roll_) > .001: rotate_object_local(Vector3.BACK, -roll_)
+	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); fov = lerpf(fov, (54.0 if Game.inside else LENS) + clampf(who.spd - 7, 0, 4) * 1.2 + (clampf(who.air_v - 8.0, 0.0, 34.0) * .80 if who.st == "glide" else 0.0) + (clampf(who.boat.v - 12.0, 0.0, 38.0) * .50 if who.boat else 0.0), 1 - exp(-dt * 4)); roll_ = lerpf(roll_, who.bank * .16 if who.st == "glide" else 0.0, 1 - exp(-dt * 4)); if absf(roll_) > .001: rotate_object_local(Vector3.BACK, -roll_)
 
 ## inside a room the eye slides along the walls and never goes through them; pressed to a wall it swings round to where there is space
 func within(dt: float) -> void:

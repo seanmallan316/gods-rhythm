@@ -1,7 +1,7 @@
 extends Node
 ## The quest, told with the first game's own recordings, across the whole of the isles.
 const GOALS := [["", ""], ["Help the village: Marigold, Old Teodor and Pip", "home"], ["Meet Old Teodor in the training ring", "ring"], ["Pip is calling from the lookout tower", "lookout"], ["Find the Singing Stone in the meadow", "stone"], ["Free the Grey Warden in the Whispering Woods", "warden"], ["Follow the singing to the harbour", "dock"], ["Ask the Sea Elder on Shrine Isle, to the east, before you face the Fortress", "shrine"], ["Speak with the Sea Elder", "elder"], ["Cross the Cold Pass to Frostcrown. Something glows in the frozen lake", "icelake"], ["Climb the Crown and find the Rimewing", "peak"], ["The songs are locked in the Hush Fortress, far to the west", "fortress"], ["Open the Song Jar in the fortress", "jar"], ["The Silent Organ, in the north-east. Face the Maestro", "organ"], ["The isles sing again. Explore freely", ""]]
-const SONGS := {"breath": ["Song of Breath", "GACCAG", "Let everything that has breath praise the LORD. He sends a wind that lifts you"], "roots": ["Song of Roots", "ACTTCA", "A song of thanks for the harvest. God makes the seeds grow"], "still": ["Song of Still Waters", "CCGGTA", "“Peace! Be still!” God quiets the sea and the storm"], "morning": ["Song of Morning", "TAGGAT", "A morning song of praise, for a new day"], "mending": ["Song of Mending", "GGAATC", "A prayer for healing. God gives you new strength"], "seeing": ["Song of Seeing", "ATCGCA", "“Call to me, and I will answer you.” Hidden things are shown on your map"], "lio": ["Lio's Song", "TGCCGA", "A daughter's voice, for one who has forgotten it"], "winds": ["Song of Quiet Skies", "TTGGAC", "A prayer in the whirlwind. God lays it to rest"], "timber": ["Song of Timber", "ATGATG", "A prayer for daily bread and daily wood. God provides"], "deep": ["Song of Deep Stone", "GGCATC", "As at Jericho: you sing, and God opens the stone"]}
+const SONGS := {"breath": ["Song of Breath", "GACCAG", "Let everything that has breath praise the LORD. He sends a wind that lifts you up, or fills your sail"], "roots": ["Song of Roots", "ACTTCA", "A song of thanks for the harvest. God makes the seeds grow"], "still": ["Song of Still Waters", "CCGGTA", "“Peace! Be still!” God quiets the sea and the storm"], "morning": ["Song of Morning", "TAGGAT", "A morning song of praise, for a new day"], "mending": ["Song of Mending", "GGAATC", "A prayer for healing. God gives you new strength"], "seeing": ["Song of Seeing", "ATCGCA", "“Call to me, and I will answer you.” Hidden things are shown on your map"], "lio": ["Lio's Song", "TGCCGA", "A daughter's voice, for one who has forgotten it"], "winds": ["Song of Quiet Skies", "TTGGAC", "A prayer in the whirlwind. God lays it to rest"], "timber": ["Song of Timber", "ATGATG", "A prayer for daily bread and daily wood. God provides"], "deep": ["Song of Deep Stone", "GGCATC", "As at Jericho: you sing, and God opens the stone"]}
 var L := {}; var lines := {}; var busy := false; var skip := false; var spots := {}; var hits := 0; var t := 0.0; var moral: Node3D
 func v(p: String, s: String) -> Array: return Array(s.split(" ")).map(func(k): return p + k)
 const M := "marigold_"; const T := "old_teodor_"; const P := "pip_"; const C := "captain_isolde_brine_"; const E := "the_sea_elder_"; const S := "the_song_spirit_"; const X := "the_maestro_"; const D := "the_moralith_"; const RW := "the_rimewing_"; const N := "neve_"; const Z := "narrator_"
@@ -107,7 +107,7 @@ func sign_post() -> void:
 	if beam_.visible: beam_.global_position = g + Vector3(0, now[2] * .35, 0)
 # ---------------------------------------------------------------- speaking
 func say(q: Array, who = null) -> void:
-	busy = true; Game.hero.lock = true; var f0 = null
+	busy = true; Game.hero.lock = true; var f0 = null; takes = 0
 	for l in q:
 		var n: String; var x: String; var id := ""
 		if l is Array: n = l[0]; x = l[1]
@@ -125,9 +125,21 @@ func say(q: Array, who = null) -> void:
 		Snd.hush()
 	for k in Game.folk: Game.folk[k].speaking = false
 	Game.hud.speak("", ""); Game.cam.shot = keep_shot; Game.hero.lock = false; busy = false
+## as in a film: chest and hands for one line, the face for the next, from that side of Asa's shoulder where nothing is in the way
+var takes := 0; var side_ := 1.0
 func frame_on(f: Folk) -> void:
 	var h: Vector3 = Game.hero.global_position; var d := f.global_position - h; d.y = 0; if d.length() > 14: return
-	Game.hero.face = atan2(d.x, d.z); var s := d.normalized().cross(Vector3.UP); var m := h.lerp(f.global_position, .55); var c := m + s * (1.9 + f.tall * .9) - d.normalized() * (1.1 + f.tall * .4) + Vector3(0, f.tall * .55 + .75, 0); c.y = maxf(c.y, World.h(c.x, c.z) + .5); Game.cam.shot = [c, f.global_position + Vector3(0, f.tall * .74, 0) - d.normalized() * .3, 4.0, 40.0]
+	if d.length() < .05: d = Vector3(0, 0, 1)
+	Game.hero.face = atan2(d.x, d.z); d = d.normalized(); var T := maxf(f.tall, .7); var face := f.body.bone("Head") + Vector3(0, T * .045, 0) if f.body else f.beast.sk.global_transform * f.beast.sk.get_bone_global_pose(f.beast.B.head).origin if f.beast.B.has("head") else f.head()
+	var close := takes % 2 == 1; takes += 1; var r := T * (.92 if close else 1.55) if f.body else T * (1.7 if close else 2.4); var best := []
+	for z in [side_, -side_]:
+		for a in [.40, .70, .24]:
+			var v := (-d).rotated(Vector3.UP, a * z); var c := face + v * r + Vector3(0, T * (.02 if close else .06), 0); c.y = maxf(c.y, World.h(c.x, c.z) + .45) if not Game.inside else c.y
+			if best.is_empty() and _clear(face, c) and Vector2(c.x - h.x, c.z - h.z).length() > .5: best = [c, z]
+	if best.is_empty(): var s := d.cross(Vector3.UP); var m := h.lerp(f.global_position, .55); best = [m + s * (1.9 + f.tall * .9) - d * (1.1 + f.tall * .4) + Vector3(0, f.tall * .55 + .75, 0), 1.0]; best[0].y = maxf(best[0].y, World.h(best[0].x, best[0].z) + .5)
+	side_ = best[1]; var to := face - Vector3(0, T * (.040 if close else .135), 0) + d.cross(Vector3.UP) * T * .05 * side_; var fv := 37.0 if close else 40.0; var c0: Vector3 = best[0]; Game.cam.shot = [c0.lerp(to, .07), to, .55, fv - 1.5]
+	Game.cam.position = c0; Game.cam.look_at(to); Game.cam.fov = fv; Game.cam.reset_physics_interpolation() # a clean cut, and then ever so slowly nearer
+func _clear(a: Vector3, b: Vector3) -> bool: var q := PhysicsRayQueryParameters3D.create(a, b + (b - a).normalized() * .3, 1 | 2 | 8 | 16); q.exclude = [Game.hero.get_rid()]; return Game.hero.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 func learn(k: String, n: String, how: String) -> void: Game.put(k); Snd.play("sfx_learned_1", 0); Game.hud.found(n, how, "move"); Game.keep()
 func song(k: String) -> void: Game.put("song_" + k); Snd.play("sfx_learned_2", 0); Game.hud.follow = k; Game.hud.found(SONGS[k][0], "%s. Hold {helix} and play:" % SONGS[k][2], "song", SONGS[k][1]); Game.keep()
 func news(id: String) -> bool:
@@ -258,8 +270,9 @@ func serpent() -> void:
 	while tm < 2.4: await get_tree().process_frame; var dt := get_process_delta_time(); tm += dt; Game.cam.shot = [b.global_position - f * 9.5 + r * 2.6 + Vector3(0, 3.4, 0), p + Vector3(0, 3.0, 0), 3.0, 38.0]; Game.shake(.10 + tm * .06); if randf() < dt * 14: Game.fx.splash(p + Vector3(randf_range(-7, 7), 0, randf_range(-5, 5)), 1.0 + tm * .5)
 	Snd.play("sfx_moralith", 4); Game.sky.flash = 1.0; Snd.play("sfx_thunder_near_1", -2); Game.shake(.9); Game.rumble(1.0, .8); Film.title("The Moralith", "Keeper of the deep since the first tide"); tm = 0.0
 	while tm < 4.2: await get_tree().process_frame; tm += get_process_delta_time(); var k := clampf(tm / 4.2, 0, 1); moral.up = 1.0 - pow(1.0 - k, 2.6); moral.eyes = smoothstep(2.6, 4.0, tm); b.bv += sin(tm * 3.0) * .22 * (1.0 - k); Game.cam.shot = [b.global_position - f * (9.5 + 2.0 * k) + r * (2.6 - 4.4 * k) + Vector3(0, 3.0 - 1.2 * k, 0), p + Vector3(0, 4.0 + 10.5 * k, 0), 3.2, 42.0]; if k < .7: Game.shake(.35)
-	busy = false; var c0 := [b.global_position - f * 6.0 - r * 6.4 + Vector3(0, 1.5, 0), p + Vector3(0, 13.6, 0), 1.6, 43.0]; var c1 := [p + (b.global_position - p).normalized() * 19.0 + r * 5.0 + Vector3(0, 12.5, 0), p + Vector3(0, 17.6, 0), 1.4, 34.0]; var c2 := [b.global_position + f * 4.6 + r * 2.6 + Vector3(0, 2.6, 0), b.global_position + Vector3(0, 2.1, 0) - f * .8, 1.8, 34.0]
-	var says := v(D, "0e2314d2 98890e24 7eb8d202 a90d8cba 66a8fd5b"); for i in says.size(): keep_shot = [c0, c1, c2, c1, c0][i]; Game.cam.shot = keep_shot; await say([says[i]]); h.lock = true
+	busy = false; var c0 := [b.global_position - f * 6.0 - r * 6.4 + Vector3(0, 1.5, 0), p + Vector3(0, 13.6, 0), 1.6, 43.0]; var c1 := [p + (b.global_position - p).normalized() * 21.5 + r * 6.0 + Vector3(0, 12.0, 0), p + Vector3(0, 14.6, 0), 1.4, 37.0]; var c2 := [b.global_position + f * 4.6 + r * 2.6 + Vector3(0, 2.6, 0), b.global_position + Vector3(0, 2.1, 0) - f * .8, 1.8, 34.0]
+	var c4 := [b.global_position - f * 4.4 + r * 2.4 + Vector3(0, 4.6, 0), p + Vector3(0, 11.5, 0), 1.6, 50.0]; var c3 := [p + (b.global_position - p).normalized() * 17.5 - r * 11.0 + Vector3(0, 11.6, 0), p + Vector3(0, 14.4, 0), 1.4, 38.0]
+	var says := v(D, "0e2314d2 98890e24 7eb8d202 a90d8cba 66a8fd5b"); for i in says.size(): keep_shot = [c1, c3, c4, c1, c3][i]; Game.cam.shot = keep_shot; await say([says[i]]); h.lock = true
 	keep_shot = []; song("roots"); tm = 0.0; Snd.play("sfx_moralith", 0, .85)
 	while tm < 4.0: await get_tree().process_frame; tm += get_process_delta_time(); moral.up = 1.0 - ease(tm / 4.0, 2.2); moral.eyes = 1.0 - tm / 4.0; Game.cam.shot = [c0[0], p + Vector3(0, 13.6 - tm * 2.6, 0), 1.6, 43.0]; b.bv += sin(tm * 3.4) * .12
 	Game.fx.splash(p, 4.0); moral.queue_free(); moral = null; Game.hud.film_to = 0.0; Game.hud.unreel(); Game.cam.shot = []; h.lock = false; Game.sky.storm_to = 0.0; Game.sky.forced = false; if Game.stage == 7: go(8)
@@ -267,6 +280,7 @@ func played(k: String) -> void: # a whole song from the Helix
 	var h: Player = Game.hero; if not F("song_" + k): return
 	Snd.play("sfx_restore_1", -2); Game.fx.bloom(h.global_position, 5); Grace.beam(h.global_position); Game.stir(h.global_position, 2); Game.main.fauna.sung(h.global_position)
 	match k:
+		"breath" when h.boat: h.boat.breathe(); h.lock = false
 		"breath": h.velocity.y = 19; h.go("air"); h.lock = false; Game.hud.toast("God sends a wind!"); h.body.play("jump", .05, 1.0, .42); Snd.play("amb_wind_1", 0)
 		"mending": h.hp = minf(h.hpmax, h.hp + 6); Game.hud.pulse("life")
 		"still" when is_instance_valid(Game.main.wrath.fire) and not Game.main.wrath.fire.out: Game.main.wrath.fire.rain()

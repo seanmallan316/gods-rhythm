@@ -55,13 +55,15 @@ func mind(l: Lumari, h: Player, dt: float) -> void:
 	if l.prey != null and (not is_instance_valid(l.prey) or not l.prey.alive() or l.cool > 0): l.prey = null
 	var air = l.i == 0 and h.drown < .34 and gift <= 0 and h.dep_now() > 1.75; if air: l.prey = null   # his breath comes before the hunt
 	if l.prey == null and l.cool <= 0 and not air:
-		var b = null; for f in fins: if f.alive() and f.hunted in [null, l] and (f.st == "lunge" or f.st == "aim" and f.t > .45 or f.st == "ring" and f.t > 7.0): b = f; if f.st in ["aim", "lunge"]: break
+		var b = null; for f in fins: if f.alive() and f.hunted in [null, l] and (f.st == "lunge" or f.st == "aim" and f.t > .45 or f.st == "ring" and f.t > 12.0): b = f; if f.st in ["aim", "lunge"]: break
 		if b: l.prey = b; b.hunted = l; Snd.at("sfx_dolphin_1", l.global_position, 3, 1.2)
 	if l.prey:
-		var f: Hushfin = l.prey; l.want = f.global_position + f.vel * .18; l.pace = 21.0 + (absf(h.boat.v) if h.boat else 0.0); l.quick = 7.0; l.mat.set_shader_parameter("glow", 2.4); if randf() < dt * 40: Game.fx.motes(l.global_position - l.fwd * 1.0, 1, Color(.35, .9, 1), .8)
-		if l.global_position.distance_to(f.global_position) < 2.3:
-			f.hurt(2.0, l.global_position, true); f.hunted = null; var c := l.global_position.lerp(f.global_position, .6); Game.fx.hit(c, Color(.35, .95, 1), 1.7); Game.fx.bubbles(c, 14); if c.y > s - 2.0: Game.fx.splash(Vector3(c.x, s, c.z), 2.0)
-			Snd.at("sfx_water_zap", c, 0); Snd.at("sfx_hit_2", c, 0, .8); Game.shake(.12); l.prey = null; l.cool = 1.5 + l.i * .4; if l.i == 0 or randf() < .5: l.leap(2.4)
+		var f: Hushfin = l.prey; var q := f.prey(); var gd: float = Hushfin.GUARD[1 if h.boat else 0]; var sail: float = absf(h.boat.v) if h.boat else 0.0; l.quick = 9.0
+		if f.st in ["aim", "lunge"]: # it puts itself between the hunter and him, and goes to meet it
+			var away := f.global_position - q; var post := q + away.normalized() * minf(gd, away.length() * .8); l.want = post; l.pace = sail + clampf(l.global_position.distance_to(post) * 5.0, 9.0, 46.0)
+		else: l.want = f.global_position + f.vel * .18; l.pace = 21.0 + sail
+		l.mat.set_shader_parameter("glow", 2.4); if randf() < dt * 40: Game.fx.motes(l.global_position - l.fwd * 1.0, 1, Color(.35, .9, 1), .8)
+		if f.st != "aim" and l.global_position.distance_to(f.global_position) < 2.5: strike(l, f, h)
 		l.swim(dt); return
 	l.quick = 3.0; l.mat.set_shader_parameter("glow", 1.0 + .5 * float(gift > 5.0))
 	if h.boat:
@@ -74,13 +76,27 @@ func mind(l: Lumari, h: Player, dt: float) -> void:
 		# he is short of breath down there: the nearest one brings him some
 		if air: l.want = p + Vector3(0, .8, 0); l.pace = 14.0; l.quick = 6.0; if l.global_position.distance_to(p) < 2.2: gift = 9.0; h.drown = 1.0; h.wind = h.windmax; h.tired = false; Game.fx.bubbles(p + Vector3(0, 1.0, 0), 20); Game.fx.motes(p + Vector3(0, 1, 0), 12, Color(.4, .95, 1), 1.0); Snd.at("sfx_dolphin_1", p, 2, .9); Game.hint("breath", "The Lumari share their breath with you.", 4)
 	l.swim(dt)
+## one of the Lumari rams it with all its weight, in a burst of light, and it is thrown far off
+func strike(l: Lumari, f: Hushfin, h: Player) -> void:
+	var s := l.top(f.global_position); var c := l.global_position.lerp(f.global_position, .6); var q := f.prey(); var sail = Vector3(sin(h.boat.face), 0, cos(h.boat.face)) * h.boat.v if h.boat else Vector3.ZERO; f.hurt(2.0, q, true); f.hunted = null; var o := f.global_position - q; o.y = 0; f.vel = o.normalized() * 17.0 + sail * .6 + Vector3(0, 2.0, 0)
+	Game.fx.hit(c, Color(.35, .95, 1), 2.4); Game.fx.bubbles(c, 22); Game.fx.motes(c, 14, Color(.45, .95, 1), 2.2); Game.fx.put(8, c, Vector3.ZERO, 1.0, 5.5, .28, Color(.55, .95, 1, .8), 0, 0, 2.2)
+	if c.y > s - 3.0: Game.fx.splash(Vector3(c.x, s, c.z), 2.8); Game.fx.ring(Vector3(c.x, s + .05, c.z), 5.0)
+	Snd.at("sfx_water_zap", c, 2); Snd.at("sfx_hit_2", c, 3, .7); Snd.at("sfx_dolphin_1", c, 4, 1.25); Game.shake(.2); Game.rumble(.35, .15); l.prey = null; l.cool = 1.1 + l.i * .3; l.vel = o.normalized() * 6.0 + sail; if not l.airy: l.leap(3.0)
+	warded += 1; if warded == 1: Game.hint("ward", "The Lumari stand guard. Nothing in the sea may touch you.", 6)
+var warded := 0
+## it has come as near as it may: whoever guards him is there, from beside him or up out of the deep
+func ward(f: Hushfin) -> void:
+	var h: Player = Game.hero; var l: Lumari = f.hunted if f.hunted is Lumari else null; if l == null: for x in pod: if x.visible and (l == null or x.global_position.distance_to(f.global_position) < l.global_position.distance_to(f.global_position)): l = x
+	if l == null: f.st = "leave"; f.t = 0.0; return
+	var p := f.global_position + (f.prey() - f.global_position).normalized() * 1.6; if l.global_position.distance_to(p) > 4.0: l.global_position = p + Vector3(0, -2.2, 0); l.vel = Vector3(0, 9, 0); l.airy = false; l.reset_physics_interpolation()
+	strike(l, f, h)
 ## the Silence has its own out here. They come seldom, and only far from the shore
 func enemies(h: Player, dt: float) -> void:
 	var p = h.global_position; hunt -= dt
 	if hunt > 0 or Game.story.busy or h.lock or fins.any(func(f): return f.alive()): return
 	if World.h(p.x, p.z) > -9.0 or Game.flag("done") and randf() < .5: hunt = 6.0; return
-	hunt = randf_range(45, 80); var n := 1 + int(Game.flag("moralith")) + int(randf() < .35); for i in n: spawn(p, i, n)
-	Snd.play("husk_alert", -4, .6); Game.hint("hushfin", "Hushfins! Keep moving. The Lumari will meet them.", 5)
+	hunt = randf_range(40, 70); var n := 2 + int(Game.flag("moralith")) + int(randf() < .35); for i in n: spawn(p, i, n)
+	Snd.play("husk_alert", -4, .6); Game.hint("hushfin", "Hushfins! Sail on without fear. The Lumari are with you.", 5)
 func spawn(p: Vector3, i: int, n: int) -> void:
 	var a := randf() * TAU + i * TAU / n; var q := sea_spot(p, a, 38.0); if q == Vector3.INF: return
 	var f := Hushfin.new(); f.ang = atan2(q.z - p.z, q.x - p.x); add_child(f); f.global_position = q; f.home = q; f.reset_physics_interpolation(); fins.append(f)

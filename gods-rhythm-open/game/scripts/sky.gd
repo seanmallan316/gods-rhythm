@@ -72,7 +72,7 @@ func swarm(k: int) -> void:
 	m.multimesh = mm; m.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 2999, 19999)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = Kit.sm("swarm"); m.material_override.set_shader_parameter("mode", k); m.material_override.render_priority = 5; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m); sw.append(m)
 func swarms(off: bool, _c: Dictionary) -> void:
 	var wet_ := clampf((storm - .3) * 1.6, 0, 1) * (1.0 - cold); var am := [wet_, wet_, (1.0 - storm) * .9, (1.0 - storm * .4) if LEAFY.has(Game.main.lands) else 0.0]
-	var b: Boat = Game.boat; if b: var hy := b.global_position.y - .55; am.append_array([1.0, 1.0] if absf(b.v) > 1.5 and b.global_position.distance_to(Game.hero.global_position) < 120 else [0.0, 0.0])
+	var b: Boat = Game.boat; if b: var hy = b.global_position.y - .55; am.append_array([1.0, 1.0] if absf(b.v) > 1.5 and b.global_position.distance_to(Game.hero.global_position) < 120 else [0.0, 0.0])
 	while am.size() < 6: am.append(0.0)
 	for k in 6: sw[k].visible = not off and am[k] > .02; sw[k].material_override.set_shader_parameter("amount", am[k])
 	if LEAFY.has(Game.main.lands): var t: Array = LEAFY[Game.main.lands]; for j in 2: sw[3].material_override.set_shader_parameter(["tint", "tint2"][j], Color.html(t[j]))

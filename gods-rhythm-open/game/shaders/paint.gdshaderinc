@@ -6,7 +6,12 @@ varying vec3 op; varying vec3 on; varying flat int kd; varying vec3 wp; varying 
 #define ao0 ao_lit.x
 #define lit0 ao_lit.y
 const float SC[20] = { .214, .15, .257, .1875, .15, .12, .15, .29, .214, .138, .164, .31, .29, .209, .333, .257, .214, .128, .15, .164 };
+uniform float belly = 0.0; // the boat's sail: how full of wind
 void vertex() {
+	if (belly > .001 && VERTEX.y > 2.3) {
+		vec2 q = vec2((VERTEX.x + 2.05) / 2.55, (VERTEX.y - 2.42) / 3.05); float a = clamp(q.x * (1.0 - q.x) * 4.0, 0.0, 1.0), b = clamp(q.y * (1.06 - q.y) * 3.7, 0.0, 1.0), th = 1.0 - smoothstep(.24, .40, abs(VERTEX.z - .1));
+		VERTEX.z += th * (sqrt(a) * b * belly * .95 + a * b * sin(TIME * 9.0 + q.x * 7.0 - q.y * 5.0) * .025 * (1.0 + belly)); if (VERTEX.y > 5.3 && VERTEX.x < .3 && VERTEX.x > -1.05 && abs(VERTEX.z) < .05) VERTEX.z += sin(TIME * 17.0 + VERTEX.x * 6.0) * .15 * (.3 - VERTEX.x) * belly;
+	}
 	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); op = VERTEX * sc; on = NORMAL; kd = int(UV2.x + .5); vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a; lit0 = 0.0; if (sculpt) { vc = COLOR.rgb * 1.08; ao0 = .72 + .28 * smoothstep(-.6, .6, NORMAL.y); lit0 = COLOR.a; kd = UV2.x < -.5 ? 21 : int(UV2.x + .5); }
 	if (kd == 28) { vec2 W = gust(o.xz, TIME).xz; float a = COLOR.a, os = sin(TIME * 3.1 + o.x * 3.8 + o.y * 1.8) * .6 + sin(TIME * 5.3 + o.x * 6.7) * .4; o.xz += (W * .30 + vec2(0.0, 1.0) * os * (.06 + .12 * length(W))) * a; o.y += length(W) * a * .09 * (1.6 + os); o += shoved(o) * (.3 + a) * .8; VERTEX = (inverse(MODEL_MATRIX) * vec4(o, 1.0)).xyz; ao0 = 1.0; }
 	wp = o;

@@ -22,7 +22,7 @@ func _physics_process(dt: float) -> void:
 	body.rotation.y = face
 	if v > .2: body.play("walk", .25, v / 1.42)
 	elif speaking:
-		var m := body.mood; if m != feels: feels = m; big = 1.9 if m in ["joy", "laugh", "shout"] and body.has("cheer") and randf() < .6 else 0.0
+		var m := body.mood; if m != feels: feels = m; big = 1.9 if m in ["joy", "laugh", "shout"] and body.has("cheer") and Game.story.takes % 2 == 1 and randf() < .6 else 0.0
 		big -= dt; body.play("cheer" if big > 0.0 else talkc, .35, {"sad": .7, "cry": .75, "weak": .6, "solemn": .75, "whisper": .7, "tender": .85, "anger": 1.25, "shout": 1.3, "fear": 1.2, "joy": 1.1, "laugh": 1.15}.get(m, 1.0))
 	elif wavet > 0: wavet -= dt; body.play("wave" if body.has("wave") else idle, .3)
 	else: body.play(idle, .35)

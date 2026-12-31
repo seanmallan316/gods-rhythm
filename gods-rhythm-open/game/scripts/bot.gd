@@ -183,11 +183,12 @@ func _ready() -> void:
 				var P0 = Game.main.pod
 				for w0 in int(q[1]):
 					h.hp = h.hpmax; h.inv = 0; P0.hunt = 999.0; for i in int(q[2]): P0.spawn(h.global_position, i, int(q[2]))
-					var tm := 0.0; var n0: int = P0.fins.size(); var seen := {}; var lunges := 0; var was := {}
+					var tm := 0.0; var n0: int = P0.fins.size(); var seen := {}; var lunges := 0; var was := {}; var nearest := 99.0; var vmin := 99.0
 					while tm < 40.0 and P0.fins.any(func(f): return is_instance_valid(f) and f.alive()):
-						for f in P0.fins: if is_instance_valid(f): seen[f.st] = 1; lunges += int(f.st == "lunge" and was.get(f) != "lunge"); was[f] = f.st
+						for f in P0.fins: if is_instance_valid(f): seen[f.st] = 1; lunges += int(f.st == "lunge" and was.get(f) != "lunge"); was[f] = f.st; nearest = minf(nearest, f.global_position.distance_to(f.prey()))
+						if h.boat: vmin = minf(vmin, h.boat.v)
 						await get_tree().physics_frame; tm += 1.0 / 60
-					print("wave ", w0, ": ", n0, " came, all beaten after %.1f s, lunges %d, life %.0f of %.0f, states %s" % [tm, lunges, h.hp, h.hpmax, seen.keys()]); await wait(4.5); print("   left over ", P0.fins.filter(func(f): return is_instance_valid(f)).size(), " foes listed ", Game.foes.filter(func(f): return not is_instance_valid(f)).size(), " broken")
+					print("wave ", w0, ": ", n0, " came, all beaten after %.1f s, lunges %d, nearest %.1f m, slowest boat %.1f, life %.0f of %.0f, states %s" % [tm, lunges, nearest, vmin, h.hp, h.hpmax, seen.keys()]); await wait(4.5); print("   left over ", P0.fins.filter(func(f): return is_instance_valid(f)).size(), " foes listed ", Game.foes.filter(func(f): return not is_instance_valid(f)).size(), " broken")
 			"eye": # eye:pitch:zoom  turns to the nearest Hushfin
 				for f in Game.main.pod.fins: if is_instance_valid(f): var d: Vector3 = f.global_position - h.global_position; Game.cam.yaw = atan2(-d.x, -d.z) + .25; Game.cam.pitch = float(q[1]); Game.cam.zoom = float(q[2]); print("fin ", f.st, " at %.1f m, y %.2f" % [d.length(), f.global_position.y - f.top(f.global_position)])
 			"poi": # writes down everything there is to find

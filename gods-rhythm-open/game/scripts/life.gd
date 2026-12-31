@@ -4,7 +4,7 @@ var made := {}; var picks := []; var chests := {}; var tick := 0.0; var n := 0; 
 func _ready() -> void:
 	for i in 4:
 		var l := OmniLight3D.new(); l.light_color = Color(1, .72, .38); l.omni_range = 11; l.light_energy = 0; l.shadow_enabled = false; add_child(l); lampl.append(l)
-	make_birds(); var b := Boat.new(); b.name = "boat"; add_child(b); var d: Array = Game.main.places.docks[0]; b.face = d[1]; b.global_position = d[0] + Vector3(sin(d[1]), 0, cos(d[1])) * 1.0 + Vector3(cos(d[1]), 0, -sin(d[1])) * 3.6
+	make_birds(); var b = Boat.new(); b.name = "boat"; add_child(b); var d: Array = Game.main.places.docks[0]; b.face = d[1]; b.global_position = d[0] + Vector3(sin(d[1]), 0, cos(d[1])) * 1.0 + Vector3(cos(d[1]), 0, -sin(d[1])) * 3.6
 	for q in [["darach", 2.35, -900, 215, "Darach"], ["darach", 2.0, -300, 960, "Pony"], ["darach", 1.95, -318, 975, "Pony"], ["darach", 2.05, -280, 985, "Pony"], ["darach", 2.0, 560, 1120, "Pony"], ["darach", 1.95, 575, 1138, "Pony"], ["darach", 2.0, 1000, 860, "Pony"], ["darach", 2.0, 60, -120, "Pony"], ["darach", 1.95, 80, -100, "Pony"]]:
 		var m = Mount.mk(q[0], q[1], World.on(q[2], q[3])); m.nm = q[4]; add_child(m); mounts.append(m)
 		if q[4] == "Darach": Game.horse = m; m.mat.set_shader_parameter("glow", Color(.10, .28, .08))
@@ -146,7 +146,7 @@ func mount(m: Mount) -> void:
 	elif m.nm == "Pony": m.tame = 1; m.wild = false; Game.hint("ride", ("Push far to gallop" if Keys.mode == "touch" else "{sprint} to gallop") + ", {jump} leaps. {roll} gets off.", 6)
 	else: Game.hint("ride2", "Darach comes whenever you call: {call}.", 6)
 func bring(d: Array) -> void: var b = Game.boat; Snd.play("sfx_sail", 0); Game.fx.splash(d[0], 1.6); b.v = 0; b.manned = false; b.face = d[1]; b.global_position = d[0] + Vector3(sin(d[1]), 0, cos(d[1])) * 1.0 + Vector3(cos(d[1]), 0, -sin(d[1])) * 3.6; Game.hud.toast("The Refrain comes when you whistle.")
-func board() -> void: Game.hero.boat = Game.boat; Game.hero.spd = 0; Snd.play("sfx_sail", -4); Game.hint("sail", "Push up to fill the sail, left and right to steer. {sprint} catches a gust. {jump} leaps off.", 7); Game.story.aboard()
+func board() -> void: Game.hero.boat = Game.boat; Game.hero.spd = 0; Snd.play("sfx_sail", -4); Game.hint("sail", "Push up to fill the sail, left and right to steer. {sprint} catches a gust. {jump} leaps off.", 7); Game.story.aboard(); if Game.flag("song_breath") and not Game.flag("fairhint"): Game.put("fairhint"); get_tree().create_timer(9.0, false).timeout.connect(func(): Game.hint("fairwind", "In a hurry? Take out the Helix aboard and sing the Song of Breath: God's wind fills your sail.", 9))
 func open(k: String) -> void:
 	Game.put("ch_" + k); var m: Node3D = chests[k]; var l: Node3D = m.get_child(0); create_tween().tween_property(l, "rotation:x", -1.9, .5).set_trans(Tween.TRANS_BACK); Snd.play("sfx_chest_1", 0); Game.fx.sparks(m.global_position + Vector3(0, .8, 0), 14, Color(1, .85, .4)); var c: Array = []
 	for q in Game.main.places.chests: if q[0] == k: c = q

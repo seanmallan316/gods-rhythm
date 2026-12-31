@@ -29,6 +29,12 @@ Fittings on walls, carved rocks and broken pieces: `tools/detail.py` -> `things/
 ## Flying
 Holding jump while falling opens the cape from wrists to ankles, like the skin of a flying squirrel (`skin()` in `scripts/cape.gd`, `soar()` in `scripts/poser.gd`). `glide()` in `scripts/player.gd`: a dive gives speed and winds him up for the climb after it, so diving and climbing in turn gains height. With the stick well forward he tucks his arms in, the cape shuts (`fold`) and he drops very fast; it opens again when the stick is let go or the ground comes near, but over deep water he goes in hands first. Warm air rises in fixed places by day (`thermals()` in `scripts/game.gd`), shown by swirling leaves.
 
+## Faces
+Everybody was modelled with a shut mouth. `tools/faces.py` knows where mouth, eyes and brows are on every head (`people/faces.json`; `--look` draws the marks), `tools/mouth.py` listens to every recorded line and writes what the mouth does and what is felt (`people/mouths.json`, moods from `tools/voice_moods.json`). `Snd.mouth()` and `Snd.mood()` give both for the line being heard; `live()` in `scripts/body.gd` moves the head, lids and brows and hands the rest to `shaders/face.gdshaderinc`, which opens the lips and paints teeth and tongue. A new voice line: run `tools/mouth.py` again. The Moralith has real jaws (`shaders/dragon.gdshader`), beasts a jaw bone, the round portraits `scripts/portrait.gd`. `--clipview=faces:asa+pip`, `dragon:.6` and `portraits` show them side by side. `tools/cheek.py` was run once to take a second nose off Marigold's cheek.
+
+## The sea
+The boat's speeds are at the top of `scripts/boat.gd`; the Song of Breath sung aboard fills the sail (`breathe()`). Hushfins always attack and never arrive: at `GUARD` metres one of the Lumari meets them (`ward()`, `strike()` in `scripts/pod.gd`).
+
 ## The sanctuary
 Deep in the Whispering Woods: `tools/sanct.py` models it (its plan is at the top of that file), `tools/site.py` levelled the ground for it once, `scripts/sanctuary.gd` brings it to life. In the middle Asa kneels and prays (`bow()` in `scripts/poser.gd`), light comes from above (`scripts/grace.gd`, `shaders/heavenlight.gdshader`), he is healed, and hears Scripture (World English Bible) and a word about the task before him. Asa uses no magic: his songs are praise and prayer, and God answers them. Only the Maestro has dark arts (`scripts/spell.gd`).
 

@@ -10,7 +10,7 @@ func safe() -> void:
 	if OS.has_feature("mobile") and a.size.x > 0 and w.x > 0: var k := get_viewport().get_visible_rect().size.x / w.x; offset_left = clampf(a.position.x * k, 0, 90); offset_right = -clampf((w.x - a.end.x) * k, 0, 90)
 func _ready() -> void:
 	Input.joy_connection_changed.connect(func(_d, on): if not on and Keys.mode == "pad" and menu == "" and Game.mode == "play" and not Game.hero.lock: open_menu("pause"))
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS; U = load("res://ui/ui.png"); DT = load("res://ui/dots.png"); PT = load("res://ui/paper.png"); texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; MD = load("res://ui/medals.png"); ua = JSON.parse_string(FileAccess.get_file_as_string("res://ui/ui.json")); ma = JSON.parse_string(FileAccess.get_file_as_string("res://ui/medals.json")); chart = load("res://tex/chart/chart.webp"); cm = ChartMap.new(self); arms_i = load("res://tex/arms_i.webp"); fc = FontVariation.new(); fc.base_font = load("res://ui/fonts/Cinzel-Bold.ttf"); fc.variation_embolden = .85; fc.spacing_glyph = 1; fb = load("res://ui/fonts/Alegreya-ExtraBold.woff2"); fu = load("res://ui/fonts/UncialAntiqua-Regular.ttf"); texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS; U = load("res://ui/ui.png"); DT = load("res://ui/dots.png"); PT = load("res://ui/paper.png"); texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; MD = load("res://ui/medals.png"); talker = Portrait.new(MD); add_child(talker); ua = JSON.parse_string(FileAccess.get_file_as_string("res://ui/ui.json")); ma = JSON.parse_string(FileAccess.get_file_as_string("res://ui/medals.json")); chart = load("res://tex/chart/chart.webp"); cm = ChartMap.new(self); arms_i = load("res://tex/arms_i.webp"); fc = FontVariation.new(); fc.base_font = load("res://ui/fonts/Cinzel-Bold.ttf"); fc.variation_embolden = .85; fc.spacing_glyph = 1; fb = load("res://ui/fonts/Alegreya-ExtraBold.woff2"); fu = load("res://ui/fonts/UncialAntiqua-Regular.ttf"); texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	setv.rich = Game.quality; var f := FileAccess.open("user://settings.json", FileAccess.READ); if f: var d = JSON.parse_string(f.get_as_text()); if d is Dictionary: setv.merge(d, true)
 	apply()
 	if not Shot.has("play") and not Shot.has("shots"): menu = "title"
@@ -25,6 +25,7 @@ func arc(c: Vector2, r: float, a: float, b: float, n: int, m: Color, w := 2.0, _
 	for i in k: var q := c + Vector2.from_angle(lerpf(a, b, (i + 1.0) / k)) * r; draw_line(p, q + (q - p) * .08, m, w); p = q
 func poly(P: PackedVector2Array, m: Color, w := 2.0, _aa := false) -> void: for i in P.size() - 1: draw_line(P[i], P[i + 1] + (P[i + 1] - P[i]).normalized() * w * .2, m, w)
 func wedge(P: PackedVector2Array, m: Color) -> void: draw_primitive(P, PackedColorArray([m]), PackedVector2Array())
+var talker: Portrait
 func img(n: String, c: Vector2, s := 1.0, m := Color.WHITE, r := 0.0) -> void:
 	var a = ma.get(n); var T := MD; if a == null: a = ua.get(n); T = U
 	if a == null: return
@@ -161,7 +162,7 @@ func asked(dt: float) -> void:
 		if ask.i < ask.n.size(): Snd.note(ask.n[ask.i]); ask.i += 1; ask.t = .62; Game.fx.sparks(World.places.stone + Vector3(0, 3, 0), 12, NC[ask.n[ask.i - 1]], 1.5)
 		else: ask.k = 0
 func audio(h: Player) -> void:
-	var p = h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under; Snd.bed({"amb_tornado": Snd.roar * 1.1, "amb_flight": smoothstep(6.0, 24.0, h.air_v) * 1.1 if h.st == "glide" else 0.0, "amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(u), "amb_waterfall_1": maxf(clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7, Game.sea.loud * .95 * (1.0 - .6 * float(u)))}); Snd.music("explore" if Game.stage >= 1 else "")
+	var p = h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under; Snd.bed({"amb_tornado": Snd.roar * 1.1, "amb_flight": smoothstep(6.0, 24.0, h.air_v) * 1.1 if h.st == "glide" else smoothstep(12.0, 44.0, h.boat.v) if h.boat else 0.0, "amb_boat": (.35 + .5 * smoothstep(4.0, 30.0, absf(h.boat.v))) if h.boat else 0.0, "amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(u), "amb_waterfall_1": maxf(clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7, Game.sea.loud * .95 * (1.0 - .6 * float(u)))}); Snd.music("explore" if Game.stage >= 1 else "")
 	if g > 9e9: return
 # ---------------------------------------------------------------- menus
 func let_loose() -> void: Keys.touch.clear(); Keys.hits.clear(); Keys.stick = Vector2.ZERO; Keys.push = false; stick_id = -1; stickv = Vector2.ZERO; fingers.clear()
@@ -354,7 +355,7 @@ func dialog(W: float, H: float) -> void:
 		return
 	var w = minf(W - 40, 1040); var sz = 36; var nar = dn == "Narrator"; var face = "The Messenger" if nar else dn; var pic = ma.has(face); var tx = 178.0 if pic else 34.0; var L = fold(dx, sz, w - tx - 40); var h = maxf(150, L.size() * 42 + 58); var y = H - (h + 34) * ease(dk, .4); var r = Rect2((W - w) * .5, y, w, h); panel(r); var lv = Snd.level()
 	if "G A C, C A G" in dx: for i in 6: gem_note(Vector2(W * .5 + (i - 2.5) * 66, y - 36), 25, NL.find("GACCAG"[i]), dk, .5 if int(t * 2.6) % 8 == i else 0.0)
-	if pic: img(face, Vector2(r.position.x + 88, r.end.y - 84 - lv * 3), .78 + lv * .02, Color.WHITE, sin(t * 1.1) * .012)
+	if pic: talker.show_(face, ma[face], Vector2(r.position.x + 88, r.end.y - 84 - lv * 3), .78 + lv * .02, sin(t * 1.1) * .012, true)
 	var nm := "The Singing Stone" if nar else dn; var nw := wid(nm, 28, fc) + 52; plank(Rect2(r.position.x + tx - 14, y - 30, nw, 50)); txt(nm, Vector2(r.position.x + tx - 14 + nw * .5, y + 4), 28, Color(1, .94, .76), fc, 1); var n := int(dc)
 	for i in L.size():
 		if n <= 0: break
