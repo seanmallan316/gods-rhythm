@@ -110,7 +110,7 @@ func roll(dt: float, w: Vector3) -> void:
 # ---------------------------------------------------------------- walls: hands on anything steep
 func ray(a: Vector3, b: Vector3, m := 11) -> Dictionary: var q := PhysicsRayQueryParameters3D.create(a, b, m, [get_rid()]); return get_world_3d().direct_space_state.intersect_ray(q)
 func try_wall(w: Vector3) -> void:
-	if Game.main.king.held(global_position): return # nobody climbs the walls of a palace
+	if Game.main.king.held(global_position) or Game.main.sanct.holy(global_position): return # nobody climbs the walls of a palace, or the windows of a sanctuary
 	if tired or wind < .08: return
 	var d := w.normalized(); var r := {}
 	for y in [1.0, .65, .35]:

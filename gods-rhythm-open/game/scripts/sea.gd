@@ -89,7 +89,7 @@ func mist(p: Vector3, s: Vector3, d: Vector3, w: float, H: float) -> void:
 func spray(at: Vector3, dt: float) -> float:
 	var loud := 0.0
 	for f in falls:
-		var D: float = f.p.distance_to(at); loud = maxf(loud, clampf(1.0 - (D - f.w) / (38.0 + f.H * 5.0), 0, 1)); if D > 75.0: continue
+		var D: float = f.p.distance_to(at); loud = maxf(loud, clampf(1.0 - (D - f.w) / (38.0 + f.H * 5.0), 0, 1) * f.get("k", 1.0)); if D > 75.0: continue
 		f.t += dt * f.w * (2.2 if Game.quality > .4 else 1.2)
 		while f.t > 1.0:
 			f.t -= 1.0; var q: Vector3 = f.p + f.s * randf_range(-1, 1) * f.w * .95 + f.d * randf_range(-.4, .9)
