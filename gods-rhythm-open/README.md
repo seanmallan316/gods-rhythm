@@ -35,6 +35,9 @@ Everybody was modelled with a shut mouth. `tools/faces.py` knows where mouth, ey
 ## The sea
 The boat's speeds are at the top of `scripts/boat.gd`; the Song of Breath sung aboard fills the sail (`breathe()`). Hushfins always attack and never arrive: at `GUARD` metres one of the Lumari meets them (`ward()`, `strike()` in `scripts/pod.gd`).
 
+## Caer Maren
+The kingdom on the floor of the sea, south of the harbour. `tools/seabed.py` levelled the ground once, `tools/deep.py` models it, `scripts/kingdom.gd` brings it to life. It lies in the same world as everything else: `Game.sea_at()` says how high the water stands at a place, and inside the walls (`held()`) that is only the pool of the grotto. After the Moralith, a while at sea, the Lumari lead Asa there (`call_()`, `lead()`, `tow()`); Brannoc opens the gate, Queen Morwenna is his grandmother, the Glass of Remembering shows his parents Merrin and Callum, he prays, and he is "born of the sea" (`tideborn`: breathes under water, swims faster). At home Old Teodor tells how he found him. Flags `k_*`; `--play="king"` plays all of it.
+
 ## The sanctuary
 Deep in the Whispering Woods: `tools/sanct.py` models it (its plan is at the top of that file), `tools/site.py` levelled the ground for it once, `scripts/sanctuary.gd` brings it to life. In the middle Asa kneels and prays (`bow()` in `scripts/poser.gd`), light comes from above (`scripts/grace.gd`, `shaders/heavenlight.gdshader`), he is healed, and hears Scripture (World English Bible) and a word about the task before him. Asa uses no magic: his songs are praise and prayer, and God answers them. Only the Maestro has dark arts (`scripts/spell.gd`).
 

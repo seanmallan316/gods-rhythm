@@ -98,6 +98,7 @@ func task() -> Array:
 		12: x = "Open the Song Jar in the great hall of the Fortress"; w = [L.quest.jar.p if L.quest.has("jar") else spots.jar, 3.2]
 		13: x = "Fly to the Silent Organ in the north-east. Face the Maestro"; w = [World.places.organ, 9.0]
 		14: x = "The isles sing again. Free the silent camps (%d of 21)" % Game.num("freed")
+	var kq: Array = Game.main.king.goal(); if kq: return kq
 	return [x, w[0], w[1]]
 var beam_: MeshInstance3D
 ## a pillar of soft gold over the goal, to be seen from afar
@@ -148,7 +149,9 @@ func news(id: String) -> bool:
 	var s: int = Game.stage
 	match id:
 		"marigold": return s == 1 and not F("saltdone") and (not F("saltask") or F("salt0") and F("salt1") and F("salt2")) or s == 5 and not F("mend")
-		"teodor": return s == 1 and not F("netdone") and (not F("netask") or F("net")) or s == 2
+		"morwenna": return not F("k_queen") or F("k_pray") and not F("k_done")
+		"wenna": return not F("k_wenna")
+		"teodor": return F("k_done") and not F("k_home") or s == 1 and not F("netdone") and (not F("netask") or F("net")) or s == 2
 		"pip": return s == 1 and not F("pipdone") or s == 3
 		"captain": return s == 6
 		"tamsin": return s >= 6 and not F("dash")
@@ -162,6 +165,8 @@ func talk(id: String) -> void:
 	if busy: return
 	if id.begins_with("q_"): Game.main.wilds.talk(id); return
 	if id.begins_with("s_"): Game.main.wrath.talk(id); return
+	if id in ["morwenna", "brannoc", "wenna"]: Game.main.king.talk(id); return
+	if id == "teodor" and F("k_done") and not F("k_home"): await say([T + "sea1", T + "sea2", T + "sea3"]); Game.put("k_home"); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.hud.pulse("life"); Snd.play("sfx_restore_1", -2); Game.hud.found("Son of Two Shores", "Found by a fisherman, kept by God. Your life grows.", "life"); Game.keep(); return
 	var s: int = Game.stage; var f = Game.folk.get(id); if f: f.said += 1
 	match id:
 		"marigold":

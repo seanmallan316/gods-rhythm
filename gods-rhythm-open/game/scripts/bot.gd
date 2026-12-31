@@ -194,6 +194,7 @@ func _ready() -> void:
 			"poi": # writes down everything there is to find
 				var o := {"doors": Game.main.places.doors.map(func(d): return [d.key, d.p.x, d.p.z]), "chests": Game.main.places.chests.map(func(c): return [c[0], c[1].x, c[1].z]), "shrines": Game.main.places.shrines.map(func(c): return [c[0], c[1].x, c[1].z]), "camps": Game.main.places.camps.map(func(c): return [c[0], c[1].x, c[1].z, str(c[2])]), "folk": Game.folk.values().map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "mounts": Game.main.life.mounts.map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "docks": Game.main.places.docks.map(func(d): return ["dock", d[2].x, d[2].z])}
 				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
+			"king": await king()
 			"wild": await wild(q[1], int(q[2]) if q.size() > 2 else 0, int(q[3]) if q.size() > 3 else 99)
 			"placed": # where everything stands and what it looks like, for tools/afloat.py
 				var P := []; var M := {}; for e in Game.main.places.placed: var t: Transform3D = e[1]; P.append([e[0], [t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z]]); M[e[0]] = 1
@@ -398,3 +399,33 @@ func blaze(how: String) -> void:
 	await wait(7.0); await hush(); print("FIRE ", how, " ", "ok" if W.out and not h.lock else "FAILED", " after ", tb, " fires ", Game.num("fires"), " jewels +", Game.gems - g0, " animal free ", is_instance_valid(W.beast) and W.beast.global_position.distance_to(W.c) > 1.7)
 ## whatever is being shown is watched to its end
 func seen_() -> void: while is_instance_valid(Film.now): await get_tree().physics_frame
+
+## the whole tale of the kingdom under the sea, played with the hands
+func king() -> void:
+	var h: Player = Game.hero; var k = Game.main.king; var st = Game.story; var say_ := func(x: String) -> void: print("KING ", x, " | asked: ", k.goal().slice(0, 1), " at ", k.loc(h.global_position).snapped(Vector3.ONE * .1), " st ", h.st, " drown ", snappedf(h.drown, .01), " hp ", h.hp)
+	Game.put("moralith"); Game.stage = maxi(Game.stage, 8); Game.boat.global_position = Vector3(500, 0, 2100); Game.boat.face = -2.4; h.boat = Game.boat; await wait(5.0); k.out = 30.0; await wait(1.0); await hush(60.0); say_.call("called" if Game.flag("k_call") else "NOT CALLED")
+	var tm := 0.0; var g: Vector3 = k.at(0, 0, 150)
+	while tm < 60.0 and Vector2(h.global_position.x - g.x, h.global_position.z - g.z).length() > 30.0: var a := atan2(g.x - h.global_position.x, g.z - h.global_position.z); var df := angle_difference(Game.boat.face, a); Keys.stick = Vector2(clampf(-df * 2.0, -1, 1), -1.0); await get_tree().physics_frame; tm += 1.0 / 60
+	Keys.stick = Vector2.ZERO; print("   sailed there in %.0f s, the nearest Lumari %.0f m" % [tm, Game.main.pod.pod[0].global_position.distance_to(h.global_position)]); Game.boat.v = 0.0; await wait(1.0); Keys.press("jump"); await wait(1.6); say_.call("in the water")
+	var P: Array = [Vector3(0, 60, 140), Vector3(0, 9, 128), Vector3(0, 5, 103)]; for q in k.J.path: P.append(Vector3(q[0], q[1], q[2]))
+	Game.cam.pitch = .42; var t0 := 0.0
+	for q in P:
+		var to: Vector3 = k.at(q.x, q.y, q.z); tm = 0.0
+		while tm < 40.0:
+			var d := to - h.global_position; if Vector2(d.x, d.z).length() < 1.6 and absf(d.y) < 1.7 or h.st != "swim" and tm > .5: break
+			Game.cam.pitch = .42; var v := Basis(Vector3.UP, -Game.cam.yaw) * Vector3(d.x, 0, d.z).normalized(); Keys.stick = Vector2(v.x, v.z) * clampf(Vector2(d.x, d.z).length() / 2.0, 0.0, 1.0); Keys.touch["roll"] = d.y < -.8; Keys.touch["jump"] = d.y > .5; await get_tree().physics_frame; tm += 1.0 / 60
+		t0 += tm; if tm >= 40.0: print("   STUCK swimming to ", q, " at ", k.loc(h.global_position)); break
+	Keys.stick = Vector2.ZERO; Keys.touch.clear(); say_.call("swam for %.0f s, under %s" % [t0, Game.main.under])
+	await wait(1.5); say_.call("in the pool")
+	for i in 6: # out over the rim, towards the gate
+		if h.is_on_floor() and h.st == "ground": break
+		var d = k.at(0, 13, 32) - h.global_position; var v := Basis(Vector3.UP, -Game.cam.yaw) * Vector3(d.x, 0, d.z).normalized(); Keys.stick = Vector2(v.x, v.z); await wait(1.0); Keys.press("jump"); await wait(1.2)
+	Keys.stick = Vector2.ZERO; await wait(.6); say_.call("ashore"); await walk(k.at(0, 13.4, 35), 12.0, 1.2); await wait(1.0); await hush(80.0); tm = 0.0; while tm < 40.0 and (k.busy or is_instance_valid(Film.now)): await wait(.5); tm += .5
+	say_.call("through the gate" if Game.flag("k_gate") else "GATE SHUT")
+	await walk(k.at(0, 14, 13.0), 14.0, 1.0); await walk(k.at(2.4, 14, 11.0), 10.0, 1.0); await wait(1.0); await hush(40.0); say_.call("Wenna " + str(Game.flag("k_wenna")))
+	await walk(k.at(6.0, 14, -8), 16.0, 1.5); await walk(k.at(.5, 14.8, -24.7), 16.0, .7); await wait(.5); print("   near: ", Game.near.label if Game.near else "-"); Keys.press("use"); await wait(1.0); await hush(90.0); await wait(.6); say_.call("the Queen " + str(Game.flag("k_queen")))
+	await walk(k.at(6.4, 14, -9), 16.0, 1.5); await walk(k.at(.6, 14, -2.2), 16.0, 1.2); await wait(.6); print("   near: ", Game.near.label if Game.near else "-"); Keys.press("use"); await wait(1.0); tm = 0.0; while tm < 110.0 and k.busy: await hush(2.0); await wait(.3); tm += .3
+	say_.call("the Glass " + str(Game.flag("k_glass"))); await walk(k.at(19.6, 14, -8), 22.0, 1.4); await wait(.6); print("   near: ", Game.near.label if Game.near else "-"); Keys.press("use"); await wait(1.0); tm = 0.0; while tm < 80.0 and k.busy: await hush(2.0); await wait(.3); tm += .3
+	say_.call("prayed " + str(Game.flag("k_pray"))); await walk(k.at(8.0, 14, -18), 18.0, 1.5); await walk(k.at(.5, 14.8, -24.7), 16.0, .7); await wait(.5); print("   near: ", Game.near.label if Game.near else "-"); Keys.press("use"); await wait(1.0); tm = 0.0; while tm < 90.0 and k.busy: await hush(2.0); await wait(.3); tm += .3
+	say_.call("told " + str(Game.flag("k_done")) + ", born of the sea " + str(Game.flag("tideborn"))); await walk(k.at(6.0, 14, -8), 16.0, 1.5); await walk(k.at(0, 14, 14), 22.0, 1.2); await walk(k.at(0, 14, 26), 14.0, 1.0); await walk(k.at(4.6, 13.4, 34.4), 12.0, 1.2); await wait(.6); print("   near: ", Game.near.label if Game.near else "-"); Keys.press("use"); await wait(3.0)
+	say_.call("up again, aboard %s" % (h.boat != null)); h.boat = null; var teo_: Vector3 = Game.folk.teodor.global_position; Game.put_hero(World.on(teo_.x + 4.0, teo_.z + 3.0) + Vector3(0, .4, 0)); await wait(2.0); await walk(Game.folk.teodor.global_position, 8.0, 1.5); await wait(.4); print("   st ", h.st, " lock ", h.lock, " gone ", h.gone, " away ", h.global_position - Game.folk.teodor.global_position); print("   asked at home: ", k.goal().slice(0, 1), " near: ", Game.near.label if Game.near else "-"); Keys.press("use"); await wait(1.0); await hush(60.0); await wait(.5); print("KING at home ", Game.flag("k_home"), " life ", h.hp, " of ", h.hpmax, " kingdom still built ", k.body != null)

@@ -7,7 +7,7 @@ func _ready() -> void:
 	for k in 18: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	for k in 14: var p := AudioStreamPlayer3D.new(); p.unit_size = 7; p.max_distance = 90; add_child(p); pool3.append(p)
 	voice = AudioStreamPlayer.new(); add_child(voice); for k in 2: var p := AudioStreamPlayer.new(); add_child(p); mus.append(p); p.volume_db = -60
-	for k in ["amb_ocean", "amb_wind_1", "amb_night", "amb_rain_1", "amb_deep", "amb_silence", "amb_waterfall_1", "amb_gulls_1", "amb_cave", "amb_organ", "amb_tornado", "amb_flight", "amb_boat"]: var p := AudioStreamPlayer.new(); p.volume_db = -60; add_child(p); amb[k] = [p, 0.0, 0.0]
+	for k in ["amb_ocean", "amb_wind_1", "amb_night", "amb_rain_1", "amb_deep", "amb_silence", "amb_waterfall_1", "amb_gulls_1", "amb_cave", "amb_organ", "amb_tornado", "amb_flight", "amb_boat", "amb_caer"]: var p := AudioStreamPlayer.new(); p.volume_db = -60; add_child(p); amb[k] = [p, 0.0, 0.0]
 func get_s(n: String) -> AudioStream:
 	if not c.has(n): var f := "res://audio/sfx/%s.mp3" % n; c[n] = load(f) if ResourceLoader.exists(f) else null
 	return c[n]

@@ -1,5 +1,5 @@
 extends Node3D
-var terrain; var press: Press; var sanct: Sanctuary; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
+var terrain; var press: Press; var sanct: Sanctuary; var king: Kingdom; var sunk := false; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
 func add(f: String) -> Node3D: var n := Node3D.new(); n.set_script(load("res://scripts/%s.gd" % f)); n.name = f; add_child(n); return n
 func _ready() -> void:
 	if Shot.has("clipview") or Shot.has("modelview"): add("clipview"); return
@@ -7,7 +7,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	for q in Sanctuary.room(): places.cleared.append(q); places.plots.append(q)
 	flora.make_room(places.room_for())
-	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide"); fauna = add("fauna"); wrath = add("wrath"); sanct = Sanctuary.new(); add_child(sanct)
+	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide"); fauna = add("fauna"); wrath = add("wrath"); sanct = Sanctuary.new(); add_child(sanct); king = Kingdom.new(); add_child(king)
 	if ResourceLoader.exists("res://scripts/hud.gd"): var l := CanvasLayer.new(); add_child(l); var h := Control.new(); h.set_script(load("res://scripts/hud.gd")); l.add_child(h); Game.hud = h
 	if ResourceLoader.exists("res://scripts/story.gd"): var s := Node.new(); s.set_script(load("res://scripts/story.gd")); add_child(s); Game.story = s
 	for k in ["husk", "sentry", "warden", "maestro", "wisp"]: ResourceLoader.load_threaded_request("res://people/%s.glb" % k); held.append("res://people/%s.glb" % k)
@@ -43,7 +43,7 @@ func _process(dt: float) -> void:
 	ease_off(dt)
 	if held and ResourceLoader.load_threaded_get_status(held[0]) == ResourceLoader.THREAD_LOAD_LOADED: keepers.append(ResourceLoader.load_threaded_get(held.pop_front()))
 	t += dt; var h = hero.get_global_transform_interpolated().origin; if Game.mode != "title": cam.follow(dt)
-	world_at(cam.global_position, h); lands = World.region(h); var s: float = sea.height(cam.global_position.x, cam.global_position.z, sky.storm); var u := cam.global_position.y < s - .02; if u != under: under = u; sky.under = 1.0 if u else 0.0
+	world_at(cam.global_position, h); lands = World.region(h); var s: float = Game.sea_at(cam.global_position); var u := cam.global_position.y < s - .02; sunk = not u and king != null and king.held(cam.global_position); sky.sunk = sunk; if u != under: under = u; sky.under = 1.0 if u else 0.0
 	sky.step(dt, cam.global_position, lands)
 	if under and randf() < dt * 5: Game.fx.bubbles(cam.global_position + Vector3(randf_range(-5, 5), -2, randf_range(-5, 5)), 2)
 	if hero.st == "swim" and hero.dep_now() > 1.9 and randf() < dt * 6: Game.fx.bubbles(h + Vector3(0, 1.3, 0), 1)

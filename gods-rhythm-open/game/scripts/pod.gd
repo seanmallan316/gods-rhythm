@@ -8,7 +8,7 @@ func _ready() -> void:
 	for i in 3: var l := Lumari.new(i); l.visible = false; add_child(l); pod.append(l)
 ## out where the sea is the sea: no lake, no river, no wading
 func at_sea() -> bool:
-	var h: Player = Game.hero; if Game.mode != "play" or Game.inside or h.gone or not (h.boat or h.st == "swim"): return false
+	var h: Player = Game.hero; if Game.mode != "play" or Game.inside or Game.main.king.within(h.global_position) or h.gone or not (h.boat or h.st == "swim"): return false
 	var p = h.global_position; return World.water(p.x, p.z) == 0.0 and World.h(p.x, p.z) < -4.0
 func may_lunge(f: Hushfin) -> bool:
 	for o in fins: if is_instance_valid(o) and o != f and o.st in ["aim", "lunge"]: return false
@@ -66,7 +66,12 @@ func mind(l: Lumari, h: Player, dt: float) -> void:
 		if f.st != "aim" and l.global_position.distance_to(f.global_position) < 2.5: strike(l, f, h)
 		l.swim(dt); return
 	l.quick = 3.0; l.mat.set_shader_parameter("glow", 1.0 + .5 * float(gift > 5.0))
-	if h.boat:
+	var ahead: Vector3 = Game.main.king.lead(l.i, h)
+	if ahead != Vector3.INF: # they show him the way
+		l.want = ahead; l.quick = 4.0; var sp: float = absf(h.boat.v) if h.boat else h.velocity.length(); if h.boat: l.want.y = l.top(l.want) - .30 + .62 * sin(t * 2.3 + l.i * 1.9)
+		l.pace = maxf(5.0, sp * 1.1 + clampf(l.global_position.distance_to(l.want) * 1.2, 0, 13.0)); if h.boat and l.next < 0 and l.global_position.distance_to(l.want) < 9.0 and l.global_position.y > s - 1.6: l.next = randf_range(1.6, 3.4); l.leap(randf_range(2.0, 3.4)); l.splash(l.global_position, s, .7)
+		if randf() < dt * 14.0: Game.fx.motes(l.global_position - l.fwd * 1.0, 1, Color(.45, .95, 1), 1.0)
+	elif h.boat:
 		var b: Node3D = h.boat; var f := Vector3(sin(b.face), 0, cos(b.face)); var r := Vector3(f.z, 0, -f.x); var o: Array = [[3.9, 5.2], [-4.2, 3.4], [5.0, -2.2]][l.i]; var w := sin(t * .5 + l.i * 2.0)
 		l.want = b.global_position + r * (o[0] + w * .9) + f * (o[1] + sin(t * .31 + l.i) * 1.6 + minf(absf(b.v) * .11, 2.4)); l.want.y = l.top(l.want) - .30 + .62 * sin(t * 2.3 + l.i * 1.9); l.pace = maxf(5.0, absf(b.v) * 1.12 + clampf(l.global_position.distance_to(l.want) * 1.3, 0, 13.0))
 		if l.next < 0 and absf(b.v) > 5 and l.global_position.distance_to(l.want) < 8.0 and l.global_position.y > s - 1.6: l.next = randf_range(2.4, 5.5); l.leap(randf_range(1.8, 3.2)); l.splash(l.global_position, s, .7); Snd.at("sfx_dolphin_1", l.global_position, -4, randf_range(.9, 1.15)) if randf() < .4 else null

@@ -45,6 +45,8 @@ func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> 
 const HUE := {"staff": Color(.40, .88, 1.0), "axe": Color(1, .80, .40), "blade": Color(1, .55, .22), "spear": Color(.36, 1, .84), "hammer": Color(.62, .80, 1)}
 func power() -> float: return 1.0 + num("hone") * .35
 var slowk := .08
+## how high the water stands at this place: the sea, or the pool of the grotto in the kingdom below it
+func sea_at(p: Vector3) -> float: return main.king.level() if main and main.king and p.y < -20.0 and main.king.held(p) else sea.height(p.x, p.z, sky.storm)
 func stop(s: float) -> void: slowm = maxf(slowm, s); slowk = .08
 func slow(k: float, s: float) -> void: slowm = s; slowk = k
 func shake_tree(t: Array, hard: bool) -> void:

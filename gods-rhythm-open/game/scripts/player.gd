@@ -18,7 +18,7 @@ func _physics_process(dt: float) -> void:
 	if not lock:
 		if Keys.hit("jump"): buf = .14; Keys.eat("jump")
 		if Keys.hit("roll"): bufroll = .16; Keys.eat("roll")
-	var w := wish(); var sea: float = Game.sea.height(global_position.x, global_position.z, Game.sky.storm); var dep := sea - global_position.y
+	var w := wish(); var sea: float = Game.sea_at(global_position); var dep := sea - global_position.y
 	if st != "ground" and charge > 0: charge = 0; body.glow = Color.BLACK
 	if mount and not gone: ride(dt, w); return finish(dt)
 	if boat: sail(dt); return finish(dt)
@@ -72,7 +72,7 @@ func ground(dt: float, w: Vector3) -> void:
 	elif spd < 3.3: body.play("walk", .16, spd / 1.42)
 	elif spd < 7.6: body.play("run", .16, spd / 5.1)
 	else: body.play("sprint", .16, spd / 8.0)
-func dep_now() -> float: return Game.sea.height(global_position.x, global_position.z, Game.sky.storm) - global_position.y
+func dep_now() -> float: return Game.sea_at(global_position) - global_position.y
 func leap(v: float) -> void:
 	velocity.y = v; buf = 0; coy = 0; go("air"); body.play("jump", .06, 1.15, .42); Snd.play("sfx_jump", -8); if randf() < .4: Snd.play("vo_jump_%d" % (1 + randi() % 2), -6)
 	Game.fx.dust(global_position, 5)
@@ -110,6 +110,7 @@ func roll(dt: float, w: Vector3) -> void:
 # ---------------------------------------------------------------- walls: hands on anything steep
 func ray(a: Vector3, b: Vector3, m := 11) -> Dictionary: var q := PhysicsRayQueryParameters3D.create(a, b, m, [get_rid()]); return get_world_3d().direct_space_state.intersect_ray(q)
 func try_wall(w: Vector3) -> void:
+	if Game.main.king.held(global_position): return # nobody climbs the walls of a palace
 	if tired or wind < .08: return
 	var d := w.normalized(); var r := {}
 	for y in [1.0, .65, .35]:
@@ -188,25 +189,25 @@ func over_water(dt: float, w: Vector3) -> void:
 func fall_to(w: Vector3) -> Array:
 	var p := global_position; var v := velocity; var h0 := p.y; var tm := 0.0; var sp := get_world_3d().direct_space_state
 	for i in 60:
-		var d := .09; tm += d; v.y = maxf(v.y - GRAV * d * 1.4, -46.0); var n := p + v * d; h0 = maxf(h0, n.y); var s: float = Game.sea.height(n.x, n.z, Game.sky.storm); var g := World.h(n.x, n.z)
+		var d := .09; tm += d; v.y = maxf(v.y - GRAV * d * 1.4, -46.0); var n := p + v * d; h0 = maxf(h0, n.y); var s: float = Game.sea_at(n); var g := World.h(n.x, n.z)
 		if n.y < g and g > s - .2: return []
 		if i % 2 == 0 or n.y < s + 2.0: var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, .3, 0), n + Vector3(0, .1, 0), 2 | 8); q.exclude = [get_rid()]; if sp.intersect_ray(q): return []
 		if n.y <= s: return [tm, h0 - s, s - g] if s - g > .3 else []
 		p = n
 	return []
-var lastsea := 0.0; var deep := false
+var lastsea := 0.0; var deep := false; var vert := 0.0
 func swim(dt: float, w: Vector3, sea: float) -> void:
 	var dep := sea - global_position.y; var rise := (sea - lastsea) / dt if absf(sea - lastsea) < .2 else 0.0; lastsea = sea; if dep < 1.5 and not Keys.held("roll"): deep = false
 	if dep < -.5: go("air"); velocity += Vector3(sin(face), 0, cos(face)) * 2.0; return   # over the edge of a fall
 	if Keys.held("roll") or dep > 4.5: deep = true
-	var under := deep and dep > 1.75; var fast := (Keys.held("sprint") or Keys.push) and wind > 0 and not tired; var sp := (4.7 if Game.flag("tide") else 3.6) * (1.65 if fast else 1.0)
+	var under := deep and dep > 1.75; var fast := (Keys.held("sprint") or Keys.push) and wind > 0 and not tired; var sp := (4.7 if Game.flag("tide") else 3.6) * (1.3 if Game.flag("tideborn") else 1.0) * (1.65 if fast else 1.0); var tw: float = Game.main.king.tow(global_position) if under else 1.0; sp *= lerpf(1.0, tw, .6); vert = move_toward(vert, 1.0 if under and (Keys.held("roll") or Keys.held("jump")) else 0.0, dt * .9)
 	if fast and w.length() > .3: wind -= dt * .0055
 	elif not under: wind = minf(windmax, wind + dt * .12); if wind > .5: tired = false
 	if wind <= 0: tired = true
 	if plunge > 0.0: sink(dt, w, sea, dep); return
 	var vy := 0.0
-	if Keys.held("roll") and not lock: vy = -2.6; dive = 1.0
-	elif Keys.held("jump") and not lock: vy = 2.9; dive = maxf(0, dive - dt)
+	if Keys.held("roll") and not lock: vy = -2.6 * (1.0 + .7 * vert) * tw; dive = 1.0
+	elif Keys.held("jump") and not lock: vy = 2.9 * (1.0 + .6 * vert * float(under)) * lerpf(1.0, tw, .5); dive = maxf(0, dive - dt)
 	elif under: vy = 1.4 if w.length() < .1 else 0.0
 	if under and w.length() > .2: vy += .5 - sin(maxf(cam.pitch - .42, minf(cam.pitch, 0.0))) * sp * .9
 	var h := w * sp; var g := World.h(global_position.x, global_position.z)
@@ -214,10 +215,10 @@ func swim(dt: float, w: Vector3, sea: float) -> void:
 	if absf(global_position.x) > 3000.0 or absf(global_position.z) > 3000.0: h = Vector3(-global_position.x, 0, -global_position.z).normalized() * 3.0; Game.hint("edge", "The current turns you back. Beyond lies only silence.")
 	velocity = velocity.lerp(Vector3(h.x, vy, h.z), 1 - exp(-dt * 3.2)); if not under and vy > -4: velocity.y = lerpf(velocity.y, vy, 1 - exp(-dt * 14))
 	move_and_slide(); if w.length() > .1: turn(atan2(w.x, w.z), 5.0, dt)
-	drown += dt * .6 if not under else -dt / (120.0 if not Game.flag("tide") else 240.0); drown = clampf(drown, 0, 1); if drown <= 0 and inv <= 0: hit(2, global_position, true)
+	drown += dt * .6 if not under or Game.flag("tideborn") else -dt / (120.0 if not Game.flag("tide") else 240.0); drown = clampf(drown, 0, 1); if drown <= 0 and inv <= 0: hit(2, global_position, true)
 	if is_on_floor() and (sea - g < 1.05 and not under or dep < .95): go("ground"); return
 	if not under and buf > 0: # out onto a bank, a boat, a dock
-		buf = 0; var f := Vector3(sin(face), 0, cos(face)); for d in [.6, 1.0, 1.4]: var top := ray(global_position + f * d + Vector3(0, 3.4, 0), global_position + f * d + Vector3(0, 1.2, 0), 11); if top and top.normal.y > .6: start_heave(top.position); return
+		buf = 0; var f := Vector3(sin(face), 0, cos(face)); for d in [.6, 1.0, 1.4]: var top := ray(global_position + f * d + Vector3(0, 3.4, 0), global_position + f * d + Vector3(0, .85, 0), 11); if top and top.normal.y > .6: start_heave(top.position); return
 		velocity.y = 6.0; go("air"); Game.fx.splash(Vector3(global_position.x, sea, global_position.z), .5); return
 	if not under and is_on_wall() and w.length() > .5: try_wall(w); if st == "climb": return
 	var a := velocity.length()

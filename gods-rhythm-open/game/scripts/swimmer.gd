@@ -14,7 +14,7 @@ func swim(dt: float) -> void:
 		if vel.y < 0 and p.y < s - .1: airy = false; splash(p, s, 1.0)
 	else:
 		var d := want - p; var L := d.length(); var v := d / maxf(L, .01) * pace * clampf(L / 2.5, .25, 1.0); vel = vel.lerp(v, 1 - exp(-dt * quick)); p += vel * dt
-		var g := maxf(World.h(p.x, p.z) + .8, -58.0); if p.y < g: p.y = lerpf(p.y, g, 1 - exp(-dt * 6))
+		var g := World.h(p.x, p.z) + .8; if p.y < g: p.y = lerpf(p.y, g, 1 - exp(-dt * 6))
 		if p.y > s - crest: p.y = lerpf(p.y, s - crest, 1 - exp(-dt * 9))
 		if p.y > s - .45 and vel.length() > 4.0 and randf() < dt * 12: Game.fx.put(1, Vector3(p.x, s + .05, p.z) + fwd * len * .3, vel * .35 + Vector3(randf_range(-1, 1), randf_range(1.2, 2.6), randf_range(-1, 1)), randf_range(.05, .11), .03, .5, Color(.92, .99, 1, .9), 10)
 		if p.y > s - .75 and vel.length() > 5.0 and randf() < dt * 7: Game.fx.put(9, Vector3(p.x, s + .04, p.z), Vector3.ZERO, .5, 2.2, .7, Color(.95, 1, 1, .5))
