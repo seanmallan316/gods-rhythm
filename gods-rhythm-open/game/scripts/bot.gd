@@ -83,6 +83,23 @@ func _ready() -> void:
 					Keys.touch["jump"] = up_ > 0
 					await get_tree().physics_frame; tm += 1.0 / 60
 				Keys.stick = Vector2.ZERO; Keys.touch.clear(); print("go ", q[1], " ", q[2], " took %.1f" % tm, " at ", (h.global_position - o).snapped(Vector3.ONE * .01), " st=", h.st)
+			"cape": # cape:sec  measures how the cape hangs, in his own frame: x to his left, y up, z in front
+				var worst := 0.0; var wmin := 9.0; var sum := 0.0; var cnt := 0; var tmx := float(q[1]) * 60
+				for f0 in int(tmx):
+					await get_tree().physics_frame
+					var ne = h.cape.nets[0]; var inv := Transform3D(Basis(Vector3.UP, h.body.global_rotation.y), h.body.global_position).affine_inverse(); var r := 0.0
+					for i in range(ne.W * (ne.H - 1), ne.W * ne.H): var z: Vector3 = inv * ne.p[i]; r = maxf(r, Vector2(z.x, z.z).length())
+					worst = maxf(worst, r); wmin = minf(wmin, r); sum += r; cnt += 1
+				var nn = h.cape.nets[0]; var iv := Transform3D(Basis(Vector3.UP, h.body.global_rotation.y), h.body.global_position).affine_inverse(); var seam := 0.0; for i in nn.W: seam = maxf(seam, Vector2((iv * nn.p[i]).x, (iv * nn.p[i]).z).length())
+				print("cape seam %.2f " % seam, "cape hem reach min %.2f mean %.2f max %.2f  W %d H %d kk %.3f clip %s" % [wmin, sum / cnt, worst, nn.W, nn.H, h.cape.kk, h.body.cur])
+				if q.size() > 2: for j in nn.H: print("   row ", j, " ", range(nn.W).map(func(i): return (iv * nn.p[j * nn.W + i]).snapped(Vector3.ONE * .01)))
+			"seam": # seam:sec  the furthest any sewn point ever gets from his neck, whatever he does
+				var far := 0.0; var what := ""
+				for f0 in int(float(q[1]) * 60):
+					await get_tree().process_frame
+					h.cape._process(0.0); var ne = h.cape.nets[0]; var sk0: Skeleton3D = h.cape.sk; var nk: Vector3 = sk0.get_global_transform_interpolated() * sk0.get_bone_global_pose(h.cape.b["neck"]).origin
+					for i in ne.W: var dd: float = ne.out[i].distance_to(nk); if dd > far: far = dd; what = h.st + "/" + h.body.cur
+				print("seam to neck at most %.2f in " % far, what)
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))

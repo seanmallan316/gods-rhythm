@@ -22,6 +22,12 @@ func stitched(J: Dictionary) -> ArrayMesh:
 	A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = n; A[Mesh.ARRAY_COLOR] = c; A[Mesh.ARRAY_BONES] = PackedInt32Array(J.b); A[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array(J.w); A[Mesh.ARRAY_INDEX] = PackedInt32Array(J.i); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
 func net(pins: Array, H: int, gap: float, ring: bool, kind: int) -> Net:
 	var n := Net.new(); n.W = pins.size(); n.H = H; n.ring = ring; n.pins = pins; n.kind = kind
+	# the shares of the bones must make up exactly one: what is missing is multiplied by how far he stands from the middle of the map
+	for w in pins:
+		var sum := 0.0
+		for k in 4: if w[1][k] <= .01: w[1][k] = 0.0
+		for k in 4: sum += w[1][k]
+		for k in 4: w[1][k] = w[1][k] / sum
 	for j in H:
 		for i in n.W:
 			var a := Vector3(pins[i][2][0], pins[i][2][1], pins[i][2][2]); var d := Vector3(a.x, 0, a.z).normalized(); var f := j * gap
@@ -66,6 +72,13 @@ func _physics_process(dt0: float) -> void:
 		for i in range(W, N):
 			var c := i % W; var r := i / W; var pv := p[i]; var v := (pv - q[i]) * damp; var gust := .55 + .45 * sin(clock * 2.6 + r * .8 + c * .5) + .30 * sin(clock * 6.3 - r * .7 + c * .9); var air = wd * gust - vel; var f = air * (.62 if cape else .30) * (.4 + r / float(n.H)); if gl and cape: f += Vector3(0, 26.0 * (1.0 - absf(c / (W - 1.0) - .5) * .8), 0) + air * .4
 			q[i] = pv; p[i] = pv + v + grav + f * dt * dt * (1.0 if calm < .5 else .25)
+		# standing or walking upright it wants to fall in even folds behind him; the faster he goes, the freer it is
+		if cape and not gl and calm < .5 and upv.y > .8:
+			var hold := .16 * (1.0 - smoothstep(1.5, 6.0, Vector2(vel.x, vel.z).length()))
+			if hold > .002:
+				for i in range(W, N):
+					var c := i % W; var u := 1.0 - 2.0 * c / (W - 1.0); var fr := (i / W) / (n.H - 1.0); var aim := g + side * u * (.165 + .10 * fr) * kk + back * (.150 + .075 * fr - .05 * absf(u)) * kk; aim.y = n.top[c].y - n.len_[i] * kk * .97
+					p[i] += (aim - p[i]) * hold * smoothstep(0.0, .35, fr)
 		var A := n.A; var B := n.B; var KK := n.K; var nA := A.size(); if n.Lk.size() != nA or absf(n.kkk - kk) > .002: n.Lk = n.L.duplicate(); n.kkk = kk; for k in nA: n.Lk[k] *= kk
 		var LL := n.Lk
 		for it in (2 if cape else 1):
