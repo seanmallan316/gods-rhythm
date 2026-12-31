@@ -25,7 +25,7 @@ func _physics_process(dt: float) -> void:
 	if sea: enemies(h, dt)
 	else: for f in fins: if f.alive() and f.st != "leave": f.st = "leave"; f.t = 0
 	call -= dt; if call < 0: call = randf_range(7, 15); var c: Lumari = pod[randi() % 3]; Snd.at("sfx_dolphin_1", c.global_position, 0, randf_range(.72, .98)); if randf() < .5: Game.fx.ring(Vector3(c.global_position.x, c.top(c.global_position) + .05, c.global_position.z), 2.0)
-	for l in pod: mind(l, h, dt)
+	for l in pod: if not l.puppet: mind(l, h, dt)
 	shine()
 	if not Game.flag("lumari") and here > 3.0 and pod[0].global_position.distance_to(h.global_position) < 11.0 and not Game.story.busy: Game.put("lumari"); Snd.play("sfx_learned_1", -2); Game.hud.found("The Lumari", "Shining friends from the deep. Whenever you sail or swim in the open sea, they watch over you.", "Moralith"); Game.keep()
 func arrive(h: Player) -> void:
@@ -68,7 +68,7 @@ func mind(l: Lumari, h: Player, dt: float) -> void:
 	l.quick = 3.0; l.mat.set_shader_parameter("glow", 1.0 + .5 * float(gift > 5.0))
 	if h.boat:
 		var b: Node3D = h.boat; var f := Vector3(sin(b.face), 0, cos(b.face)); var r := Vector3(f.z, 0, -f.x); var o: Array = [[3.9, 5.2], [-4.2, 3.4], [5.0, -2.2]][l.i]; var w := sin(t * .5 + l.i * 2.0)
-		l.want = b.global_position + r * (o[0] + w * .9) + f * (o[1] + sin(t * .31 + l.i) * 1.6 + b.v * .35); l.want.y = l.top(l.want) - .30 + .62 * sin(t * 2.3 + l.i * 1.9); l.pace = maxf(5.0, absf(b.v) * 1.12 + clampf(l.global_position.distance_to(l.want) * 1.3, 0, 13.0))
+		l.want = b.global_position + r * (o[0] + w * .9) + f * (o[1] + sin(t * .31 + l.i) * 1.6 + minf(absf(b.v) * .11, 2.4)); l.want.y = l.top(l.want) - .30 + .62 * sin(t * 2.3 + l.i * 1.9); l.pace = maxf(5.0, absf(b.v) * 1.12 + clampf(l.global_position.distance_to(l.want) * 1.3, 0, 13.0))
 		if l.next < 0 and absf(b.v) > 5 and l.global_position.distance_to(l.want) < 8.0 and l.global_position.y > s - 1.6: l.next = randf_range(2.4, 5.5); l.leap(randf_range(1.8, 3.2)); l.splash(l.global_position, s, .7); Snd.at("sfx_dolphin_1", l.global_position, -4, randf_range(.9, 1.15)) if randf() < .4 else null
 	else:
 		var a: float = t * (.42 - l.i * .05) * (1.0 if l.i != 1 else -1.0) + l.i * TAU / 3.0; var R: float = 3.6 + l.i * .9 + sin(t * .37 + l.i) * .8; l.want = p + Vector3(cos(a) * R, .3 - l.i * .35 + sin(t * .6 + l.i * 2.0) * .7, sin(a) * R) + Vector3(h.velocity.x, h.velocity.y * .5, h.velocity.z) * .6; l.want.y = minf(l.want.y, l.top(l.want) - .45) if h.dep_now() > 1.75 else l.top(l.want) - .32 + .55 * sin(t * 1.7 + l.i * 2.1); l.pace = 3.4 + h.velocity.length() * 1.05 + clampf(l.global_position.distance_to(l.want) - 2.0, 0, 12.0)

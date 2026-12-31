@@ -71,3 +71,33 @@ static func fin(f: Node3D) -> void:
 		if t < 1.9: var e = a - d * 5.2 + s * 3.4; e.y = y + 1.1; return [e, Vector3(a.x, y, a.z) + d * 2.0, 46.0]
 		var q = h.global_position - d * -4.6 - s * 1.8; q.y = maxf(y, h.global_position.y) + (3.4 if h.boat else 1.9); return [q, Vector3(a.x, y + .2, a.z), 48.0],
 		[[.22, func(): title(MEET.hushfin[0], MEET.hushfin[1])]])
+
+## the first time a hunter of the deep goes for him: he sees who stands guard. It charges, jaws out of the water; one of the Lumari leaps and strikes it down; the others leap beside him
+static func guard(f: Node3D) -> void:
+	if Game.flag("ward_film") or not can(false) or not Game.main.pod.pod[0].visible: return
+	Game.put("ward_film"); Snd.play("scene_sting", 0, 1.1); var h: Player = Game.hero; var b = h.boat; var k := 1.0 if b else .66; if b: b.v = minf(b.v, 9.0)
+	var P: Array = Game.main.pod.pod; var fw := Vector3(sin(b.face), 0, cos(b.face)) if b else Vector3(sin(h.face), 0, cos(h.face)); var w := Vector3(fw.z, 0, -fw.x); if w.dot(f.global_position - h.global_position) < 0.0: w = -w
+	f.puppet = true; f.st = "aim"; for l in P: l.puppet = true; l.prey = null; l.airy = false
+	const T := 2.0; var m := {"t": 0.0, "wet": [false, false, false]}
+	var base := func() -> Vector3: var q: Vector3 = b.global_position if b else h.global_position; q.y = Game.sea.height(q.x, q.z) if b or h.dep_now() < 2.6 else q.y; return q
+	var go_ := func(l, p: Vector3, dt: float, i: int) -> void: # wherever one of them breaks the surface the water flies
+		var a: Vector3 = l.global_position; var s: float = Game.sea.height(p.x, p.z); l.act(p, p - a if p.distance_to(a) < 6.0 else fw, dt); var wet := p.y < s; if wet != m.wet[i]: m.wet[i] = wet; Game.fx.splash(Vector3(p.x, s, p.z), 2.2); Game.fx.ring(Vector3(p.x, s + .05, p.z), 3.0); Snd.at("sfx_splash", p, 0, randf_range(.85, 1.1))
+	roll(5.4, func(t: float) -> Array:
+		var dt: float = clampf(t - m.t, 0.0, .1); m.t = t; var q: Vector3 = base.call(); var up := Vector3.UP
+		if is_instance_valid(f) and dt > 0.0:
+			if t < T:
+				var u := t / T; var y := lerpf(-.12, .55, smoothstep(.45, 1.0, u)); f.act(q + w * lerpf(16.5, 8.6, pow(u, 1.5)) * k + up * y, -w + up * lerpf(0.0, .28, smoothstep(.6, 1.0, u)), dt); if randf() < dt * 40.0: Game.fx.put(1, f.global_position - w * 1.6 + up * .3, -w * 4.0 + Vector3(randf_range(-2, 2), randf_range(1, 4), randf_range(-2, 2)), .16, .05, .7, Color(.93, .99, 1, .9), 10)
+			else: var z := t - T; f.act(q + w * (8.6 + 13.0 * (1.0 - exp(-z * 1.3))) * k + fw * -3.0 * z + up * maxf(.55 + 4.6 * z - 5.6 * z * z, -4.0), -w + up * .3, dt, z * 5.0)
+		if dt > 0.0:
+			var z0 := (t - .95) / (T - .95); var p0 := q + fw * lerpf(11.0, .9, z0) * k + w * lerpf(3.4, 7.6, z0) * k + up * (-1.6 + 6.4 * z0 - 4.0 * z0 * z0) if z0 > 0.0 else q + fw * 11.0 * k + w * 3.4 * k - up * 1.6; go_.call(P[0], p0, dt, 0)
+			for i in [1, 2]: var z1 = (t - 3.05 - .28 * (i - 1)) / 1.25; var sd := 1.0 if i == 1 else -1.0; go_.call(P[i], q + fw * lerpf(-6.5, 7.5, z1) * k + w * sd * 3.9 * k + up * (-1.3 + 4.0 * (2.9 if i == 1 else 3.4) * z1 * (1.0 - z1) if z1 > 0.0 and z1 < 1.0 else -1.3), dt, i)
+		var g: Vector3 = f.global_position if is_instance_valid(f) else q + w * 9.0
+		if t < 1.2: return [q + w * 6.6 * k + fw * 2.2 * k + up * 1.0, g + up * .35, 36.0]
+		if t < 3.0: return [q + w * 10.4 * k + fw * 9.8 * k + up * 1.7, q + w * 5.6 * k + up * 1.5, 47.0]
+		return [q + w * 11.5 * k + fw * 7.5 * k + up * 2.3, q + up * 1.5, 47.0],
+		[[T, func(): Game.slow(.22, .95); Game.fx.hit(P[0].global_position + w, Color(.35, .95, 1), 3.2); Game.fx.put(8, P[0].global_position + w, Vector3.ZERO, 1.4, 7.0, .3, Color(.6, .96, 1, .85), 0, 0, 2.4); Game.fx.motes(P[0].global_position + w, 26, Color(.45, .95, 1), 3.0); Game.fx.splash(P[0].global_position + w - Vector3(0, 1, 0), 3.4); Snd.play("sfx_water_zap", 3); Snd.play("sfx_hit_2", 4, .6); Snd.play("sfx_dolphin_1", 5, 1.2); Game.shake(.5); Game.rumble(.8, .4)],
+		[2.9, func(): title("The Lumari", "No hunter of the deep may touch him")], [3.0, func(): Snd.play("sfx_dolphin_1", 3, .9)]],
+		func(): _after_guard(P, f, base.call()))
+static func _after_guard(P: Array, f, q: Vector3) -> void:
+	for l in P: l.puppet = false
+	if is_instance_valid(f): f.puppet = false; f.hurt(2.0, q, true)

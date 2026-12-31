@@ -12,11 +12,12 @@ func hurt(n: float, from: Vector3, _heavy: bool) -> bool:
 	return true
 func prey() -> Vector3: var h: Player = Game.hero; return h.boat.global_position + Vector3(0, -.7, 0) if h.boat else h.global_position + Vector3(0, .5, 0)
 func _physics_process(dt: float) -> void:
+	if puppet: return
 	var h: Player = Game.hero; var q := prey(); var d := q - global_position; t += dt; fl = maxf(0, fl - dt * 4); stunt -= dt; mat.set_shader_parameter("flash", fl * .5); face = atan2(fwd.x, fwd.z); on = alive() and d.length() < 40.0; rad = 1.1; var sail: float = absf(h.boat.v) if h.boat else 0.0
 	match st:
 		"come": pace = 11.0 + sail; want = q + Vector3(cos(ang), 0, sin(ang)) * 15.0; want.y = top(want) - .5; ang += dt * .3 * side_; if global_position.distance_to(want) < 6.0 or t > 9.0: st = "ring"; t = 0; Film.meet(self)
 		"ring": # round and round, the fin above the water, closer each time
-			pace = 8.0 + sail; ang += dt * .62 * side_; want = q + Vector3(cos(ang), 0, sin(ang)) * maxf(8.0, 14.0 - t * .8); want.y = top(want) - .30 if Game.hero.boat or Game.hero.dep_now() < 2.4 else q.y; if t > 2.6 and Game.main.pod.may_lunge(self): st = "aim"; t = 0; Snd.at("husk_windup", global_position, 2, .5)
+			pace = 8.0 + sail; ang += dt * .62 * side_; want = q + Vector3(cos(ang), 0, sin(ang)) * maxf(8.0, 14.0 - t * .8); want.y = top(want) - .30 if Game.hero.boat or Game.hero.dep_now() < 2.4 else q.y; if t > 2.6 and Game.main.pod.may_lunge(self): st = "aim"; t = 0; Film.guard(self); Snd.at("husk_windup", global_position, 2, .5)
 		"aim": pace = 3.0 + sail; want = q; mat.set_shader_parameter("flash", .25 + .25 * sin(t * 22.0)); if t > 1.0: st = "lunge"; t = 0; bit = false; off = d.normalized() * 7.0; Snd.at("sfx_swing_3", global_position, 0, .6)
 		"lunge":
 			pace = 19.0 + sail; quick = 6.0; want = q + off; if randf() < dt * 30: Game.fx.bubbles(global_position + fwd * 1.5, 2)

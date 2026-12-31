@@ -44,7 +44,9 @@ func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> 
 	if not seen.has("g") and World.under(p.x, p.z) in [0, 2] and p.y - World.h(p.x, p.z) < 1.5: seen.append("g"); fx.leaves(Vector3(p.x, World.h(p.x, p.z) + .3, p.z), 6, Color(.45, .72, .3), .5); Snd.play("sfx_grass_cut_%d" % (1 + randi() % 2), -12); if randf() < .07: main.drop(p, "gem")
 const HUE := {"staff": Color(.40, .88, 1.0), "axe": Color(1, .80, .40), "blade": Color(1, .55, .22), "spear": Color(.36, 1, .84), "hammer": Color(.62, .80, 1)}
 func power() -> float: return 1.0 + num("hone") * .35
-func stop(s: float) -> void: slowm = maxf(slowm, s)
+var slowk := .08
+func stop(s: float) -> void: slowm = maxf(slowm, s); slowk = .08
+func slow(k: float, s: float) -> void: slowm = s; slowk = k
 func shake_tree(t: Array, hard: bool) -> void:
 	var p: Vector3 = t[0]; var bush: bool = t[1] == "bush"; var top := p + Vector3(0, .6 if bush else 5.2 * t[3], 0); stir(top, 1.1 if bush else 2.6); Snd.at("sfx_bush_%d" % (1 + randi() % 2), p, -2); fx.leaves(top, 8 if bush else 16, t[4], .7 if bush else 1.8)
 	if bush:
@@ -65,7 +67,7 @@ func _physics_process(dt: float) -> void:
 	stirs = stirs.filter(func(s): return s[2] > 0); for i in 2: var s = stirs[i] if i < stirs.size() else null; RenderingServer.global_shader_parameter_set("stir%d" % i, Vector4(s[0].x, s[0].y, s[0].z, s[1] * s[2]) if s else Vector4(0, -999, 0, 0))
 func _process(dt: float) -> void:
 	Keys.fade(dt)
-	if slowm > 0: slowm -= dt / maxf(Engine.time_scale, .01); Engine.time_scale = .08 if slowm > 0 else 1.0
+	if slowm > 0: slowm -= dt / maxf(Engine.time_scale, .01); Engine.time_scale = slowk if slowm > 0 else 1.0
 	elif Engine.time_scale != 1.0 and mode == "play": Engine.time_scale = 1.0
 	if mode != "play" or not hero: return
 	fly_bolts(dt)

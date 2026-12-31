@@ -27,6 +27,7 @@ func steer(dt: float, k: Vector2) -> void:
 	elif k.length() > .3 and absf(k.x) > .3 and k.y < .3: to = maxf(v - dt * 3.0, 6.0)
 	# she feels the shallows coming and lets the sail go in time
 	var f := Vector3(sin(face), 0, cos(face)); shoal = false; if v > 9.0: for r in [.5, .9, 1.3]: var q = global_position + f * (6.0 + v * r); if World.h(q.x, q.z) > -1.7: shoal = true
+	if is_instance_valid(Film.now): to = maxf(v, 0.0)
 	if shoal: to = minf(to, 8.0)
 	v = move_toward(v, to, dt * ((16.0 if fair > 0.0 else 9.0) if to > v else 26.0 if shoal else 14.0 if k.y > .3 else 5.0)); turnv = lerpf(turnv, -k.x * lerpf(.5, 1.0, clampf(absf(v) / 8, 0, 1)), 1 - exp(-dt * 1.8)); face = wrapf(face + turnv * dt * (1.0 - .35 * smoothstep(20.0, 48.0, absf(v))), -PI, PI)
 func _physics_process(dt: float) -> void:

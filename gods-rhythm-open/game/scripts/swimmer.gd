@@ -23,3 +23,9 @@ func swim(dt: float) -> void:
 	beat += dt * (3.2 + vel.length() * .95) * (.35 if airy else 1.0); global_position = p; global_basis = Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(-asin(clampf(fwd.y, -.98, .98)), 0, roll))
 	mat.set_shader_parameter("beat", beat); mat.set_shader_parameter("amp", amp * (.75 + clampf(vel.length() * .06, 0, .8))); mat.set_shader_parameter("turn", turn)
 func splash(p: Vector3, s: float, k: float) -> void: Game.fx.splash(Vector3(p.x, s, p.z), k * len * .55); Snd.at("sfx_splash", p, -8 + k * 4, randf_range(.9, 1.15))
+
+## in a film it goes where it is told
+var puppet := false
+func act(p: Vector3, d: Vector3, dt: float, tumble := 0.0) -> void:
+	vel = (p - global_position) / maxf(dt, .004); if d.length() > .001: fwd = d.normalized()
+	beat += dt * 15.0; global_position = p; global_basis = Basis(Vector3.UP, atan2(fwd.x, fwd.z)) * Basis.from_euler(Vector3(-asin(clampf(fwd.y, -.98, .98)) + tumble, 0, tumble * .6)); mat.set_shader_parameter("beat", beat); mat.set_shader_parameter("amp", amp * 1.5); mat.set_shader_parameter("turn", Vector2.ZERO)
