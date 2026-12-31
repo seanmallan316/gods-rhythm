@@ -9,7 +9,7 @@ func _ready() -> void:
 	trail.mesh = tm; tmat = Kit.sm("trail"); trail.material_override = tmat; trail.top_level = true; trail.extra_cull_margin = 9; add_child(trail)
 func put(k: int, p: Vector3, v: Vector3, s0: float, s1: float, life: float, c: Color, g := 0.0, spin := 0.0, drag := 1.0) -> void: a[i] = [k, p, v, s0, s1, life, 0.0, c, g, spin, randf() * TAU if k != 2 else 0.0, randf(), drag]; i = (i + 1) % N
 func rv(s: float) -> Vector3: return Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s))
-func dust(p: Vector3, n: int) -> void: var k := World.under(p.x, p.z); var c: Color = [Color(.62, .66, .42), Color(.72, .60, .45), Color(.60, .52, .34), Color(.95, .97, 1), Color(.93, .84, .64), Color(.72, .70, .70)][k]; for j in n: put(0, p + rv(.25) * Vector3(1, .2, 1) + Vector3(0, .1, 0), rv(1.3) * Vector3(1, .3, 1) + Vector3(0, .7, 0), .25, .95, randf_range(.45, .85), Color(c, .42), -.3, randf_range(-1, 1), 2.4)
+func dust(p: Vector3, n: int) -> void: var k := World.under(p.x, p.z); var c: Color = [Color(.62, .66, .42), Color(.72, .60, .45), Color(.60, .52, .34), Color(.95, .97, 1), Color(.93, .84, .64), Color(.72, .70, .70), Color(.90, .96, 1.0)][clampi(k, 0, 6)]; for j in n: put(0, p + rv(.25) * Vector3(1, .2, 1) + Vector3(0, .1, 0), rv(1.3) * Vector3(1, .3, 1) + Vector3(0, .7, 0), .25, .95, randf_range(.45, .85), Color(c, .42), -.3, randf_range(-1, 1), 2.4)
 func puff(p: Vector3) -> void:
 	put(2, p, Vector3(0, -.6, 0), .5, 2.6, .42, Color(.92, .97, 1, .75))
 	for j in 9: var t := j * TAU / 9 + randf() * .4; put(0, p, Vector3(cos(t) * 2.6, -.4, sin(t) * 2.6), .3, .85, randf_range(.32, .5), Color(.94, .97, 1, .55), 0, 0, 4)

@@ -113,17 +113,19 @@ func try_wall(w: Vector3) -> void:
 	var d := w.normalized(); var r := {}
 	for y in [1.0, .65, .35]:
 		r = ray(global_position + Vector3(0, y, 0), global_position + Vector3(0, y, 0) + d * (.8 if y > .9 else 1.15)); if r and r.normal.y < .72: break
-	if Game.inside and (r.is_empty() or r.normal.y < -.3): # a ledge at the height of his head: he reaches up and pulls himself on
-		var led := ray(global_position + d * .8 + Vector3(0, 2.7, 0), global_position + d * .8 + Vector3(0, 1.0, 0)); clingt += get_physics_process_delta_time()
-		if led and led.normal.y > .7 and led.position.y - global_position.y < 2.35 and (st == "air" or clingt > .22) and ray(global_position + Vector3(0, .3, 0) - d * .3, global_position + Vector3(0, 2.6, 0) - d * .3).is_empty(): clingt = 0; start_heave(led.position); return
+	if Game.inside: # walls are not for climbing in here: only ladders, and ledges he can reach with his hands
+		var led := ray(global_position + d * .8 + Vector3(0, 2.7, 0), global_position + d * .8 + Vector3(0, .45, 0)); clingt += get_physics_process_delta_time()
+		if led and led.normal.y > .7 and led.position.y - global_position.y < 2.35 and (st == "air" or clingt > .22) and ray(global_position + Vector3(0, .3, 0) - d * .3, Vector3(global_position.x, led.position.y + 1.2, global_position.z) - d * .3).is_empty() and ray(led.position + Vector3(0, .1, 0), led.position + Vector3(0, 1.5, 0)).is_empty(): clingt = 0; start_heave(led.position); return
+		if not Game.main.rooms.ladder(global_position): return
 	if r.is_empty() or r.normal.y > .72 or r.normal.y < -.5 or d.dot(-Vector3(r.normal.x, 0, r.normal.z).normalized()) < .55: return
 	if st == "ground": # a low step is heaved over
 		var top := ray(global_position + d * .75 + Vector3(0, 2.4, 0), global_position + d * .75 + Vector3(0, .5, 0)); if top and top.normal.y > .7 and top.position.y - global_position.y < 1.7: start_heave(top.position); return
-		if Keys.move().length() < .8 or Game.inside: return
+		if Keys.move().length() < .8: return
 		clingt += get_physics_process_delta_time(); if clingt < .16: return
 	clingt = 0; wall = r.normal; go("climb"); velocity = Vector3.ZERO; var was := global_position; global_position = r.position + wall * .34 - Vector3(0, 1.0, 0); pop = was - global_position; body.play("climb", .15, 0.0); Snd.play("sfx_climb", -8)
 var clingt := 0.0; var stuck := 0.0
 func climb(dt: float) -> void:
+	if Game.inside and not Game.main.rooms.ladder(global_position): go("air"); return
 	if dep_now() > 1.3 and climbv.y > -.1: enter_water(dep_now()); return
 	var v := Keys.move() if not lock else Vector2.ZERO; var right := Vector3.UP.cross(wall).normalized(); var up := wall.cross(right).normalized(); climbv = climbv.lerp(v, 1 - exp(-dt * 10)); wind -= dt * (.055 * v.length() + .006) * (1.7 if Game.wet() else 1.0); var sp := 2.1; face = atan2(-wall.x, -wall.z)
 	if wind <= 0 or bufroll > 0: bufroll = 0; tired = wind <= 0; go("air"); velocity = wall * 2.5; airt = .3; return
@@ -157,6 +159,7 @@ func enter_water(dep: float) -> void:
 var lastsea := 0.0; var deep := false
 func swim(dt: float, w: Vector3, sea: float) -> void:
 	var dep := sea - global_position.y; var rise := (sea - lastsea) / dt if absf(sea - lastsea) < .2 else 0.0; lastsea = sea; if dep < 1.5 and not Keys.held("roll"): deep = false
+	if dep < -.5: go("air"); velocity += Vector3(sin(face), 0, cos(face)) * 2.0; return   # over the edge of a fall
 	if Keys.held("roll") or dep > 4.5: deep = true
 	var under := deep and dep > 1.75; var fast := (Keys.held("sprint") or Keys.push) and wind > 0 and not tired; var sp := (4.7 if Game.flag("tide") else 3.6) * (1.65 if fast else 1.0)
 	if fast and w.length() > .3: wind -= dt * .11
@@ -168,7 +171,7 @@ func swim(dt: float, w: Vector3, sea: float) -> void:
 	elif under: vy = 1.4 if w.length() < .1 else 0.0
 	if under and w.length() > .2: vy += .5 - sin(maxf(cam.pitch - .42, minf(cam.pitch, 0.0))) * sp * .9
 	var h := w * sp; var g := World.h(global_position.x, global_position.z)
-	if not under and vy >= -0.1: vy = (sea - 1.32 - global_position.y) * 5.0 + rise
+	if not under and vy >= -0.1: vy = (sea - .86 - global_position.y) * 5.0 + rise
 	if absf(global_position.x) > 3000.0 or absf(global_position.z) > 3000.0: h = Vector3(-global_position.x, 0, -global_position.z).normalized() * 3.0; Game.hint("edge", "The current turns you back. Beyond lies only silence.")
 	velocity = velocity.lerp(Vector3(h.x, vy, h.z), 1 - exp(-dt * 3.2)); if not under and vy > -4: velocity.y = lerpf(velocity.y, vy, 1 - exp(-dt * 14))
 	move_and_slide(); if w.length() > .1: turn(atan2(w.x, w.z), 5.0, dt)

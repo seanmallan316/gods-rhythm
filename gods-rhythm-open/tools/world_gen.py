@@ -145,13 +145,36 @@ for a, b, q in ROADS:
 # ------------------------------------------------------------------ rivers: from lake to sea, bed cut below, water a little lower than the banks
 def river(pts, w0, w1, y0, y1, seed):
     pts = np.array(pts, 'f8'); t = np.linspace(0, len(pts) - 1, len(pts) * 40); a = np.stack([np.interp(t, np.arange(len(pts)), pts[:, i]) for i in (0, 1)], 1); s = np.arange(len(a)); a[:, 0] += np.sin(s * .13 + seed) * 11 * np.sin(np.pi * s / len(s)); a[:, 1] += np.cos(s * .11 + seed * 2) * 11 * np.sin(np.pi * s / len(s)); w = np.hanning(27)[1:-1]; w /= w.sum(); a = np.stack([np.convolve(np.pad(a[:, i], 12, 'edge'), w, 'valid') for i in (0, 1)], 1); return a, np.linspace(w0, w1, len(a))
-RV = []
+RV = []; FALLS = []; RMIN = np.full((N, N), 1e9, 'f4')
+def steps(nm, a, y, w, src):
+    """Where a river runs down steeply it falls: level water up to a lip, a sheer drop, a pool. Everything at one point a metre."""
+    q = np.r_[0, np.cumsum(np.hypot(*np.diff(a, axis=0).T))]; s = np.arange(0, q[-1], 1.); a = np.stack([np.interp(s, q, a[:, i]) for i in (0, 1)], 1); y = np.interp(s, q, y); w = np.interp(s, q, w); n = len(s)
+    L_ = next(l for l in lk if l[0] == src); rr = bil(ring(*L_[1:5]).astype('f4'), a[:, 0], a[:, 1]); out = int(np.argmax(rr > 1.12)); y[:out] = np.maximum(y[:out], L_[5] - .06)   # level with its lake until it is truly outside of it
+    g = (y[np.maximum(np.arange(n) - 4, 0)] - y[np.minimum(np.arange(n) + 4, n - 1)]) / 8; on = g > .22; i = 0; Z = []
+    while i < n:
+        if on[i]:
+            j = i
+            while j < n - 1 and on[j + 1:j + 9].any(): j += 1
+            Z.append((i, min(j + 1, n - 1))); i = j + 1
+        else: i += 1
+    lips = []; pool = np.full(n, 1e9)
+    for i, j in Z:
+        D = y[i] - y[j]
+        if D < 1.5 or D > 45: continue
+        k = max(1, int(round(D / 7.))); y0 = y[i]; e = [i + 1 + int(m * (j - i) / k) for m in range(k)]
+        for m, l in enumerate(e):
+            top = y0 - m * D / k; bot = y0 - (m + 1) * D / k; nx = e[m + 1] if m + 1 < k else j + 1
+            if m == 0: y[i:l + 1] = top
+            y[l + 1:nx + 1] = bot; lips.append(l); d = a[min(l + 3, n - 1)] - a[max(l - 3, 0)]; d /= np.hypot(*d); FALLS.append([nm, *np.round([*a[l], *d, w[l], top, bot], 3).tolist()]); pool[l + 1:] = np.minimum(pool[l + 1:], np.arange(n - l - 1))
+    y = np.minimum.accumulate(y); end = np.argmax(y <= .05) if (y <= .05).any() else n; keep = (np.arange(n) < end + 26) * 1.
+    return a, y, w, lips, np.clip(1 - pool / 10., 0, 1), keep
 lkv = {l[0]: l[5] for l in lk}
 for nm, pts, w0, w1, src in [('singing', [(200, 420), (90, 560), (40, 720), (90, 880), (110, 1060), (60, 1230), (40, 1400), (20, 1540)], 7, 15, 'lake'), ('amber', [(760, 830), (820, 960), (900, 1090), (1040, 1180), (1230, 1240), (1440, 1290), (1520, 1340), (1600, 1390)], 5, 9, 'amber'), ('wood', [(-1130, 690), (-1200, 800), (-1330, 860), (-1500, 900), (-1680, 960), (-1800, 1000)], 5, 9, 'wood'), ('high', [(-200, -300), (-90, -180), (20, -40), (60, 90), (130, 190), (220, 260)], 5, 8, 'high'), ('melt', [(-560, -1390), (-690, -1240), (-840, -1150), (-1010, -1080), (-1180, -1040), (-1350, -1000)], 5, 10, 'icelake')]:
-    a, w = river(pts, w0, w1, 0, 0, len(RV)); y = bil(cv2.GaussianBlur(h, (0, 0), 3), a[:, 0], a[:, 1]) - 1.1; y[0] = lkv[src] - .1; y[:8] = np.minimum(y[:8], lkv[src] - .05); end = lkv['lake'] if nm == 'high' else 0.; y = np.minimum.accumulate(y); y = np.maximum(y, end); hy = y.copy(); 
-    for k in range(1, len(y) - 1): pass
-    d = np.full((N, N), 1e9, 'f4'); e = np.zeros((N, N), 'f4'); ww = np.zeros((N, N), 'f4'); ribbon(d, e, a, y, HALF, CELL, 34.); d2 = np.full((N, N), 1e9, 'f4'); ribbon(d2, ww, a, w, HALF, CELL, 34.); r = d / np.maximum(ww, .1); bedy = e - 2.3 * (1 - np.clip(r, 0, 1) ** 2) - .15; bank = e + .55; H = np.where(r < 1.05, np.minimum(h, bedy + .7 * ss(.85, 1.05, r)), h); k = 1 - ss(1.05, 2.5, r); H = np.where((r >= 1.05) & (r < 2.5), mix(H, np.minimum(np.maximum(H, bank), bank + (r - 1.05) * ww * .8), k), H); kk = ss(.05, .7, e) * ss(-2, 8, land); h = np.where(d < 34, mix(np.where(r < 1.05, np.minimum(h, bedy), h) if 1 else h, H, kk), h).astype('f4'); m = (r < 1.08) & (h < e) & (d < 34); LM = np.where(m & (e > .15), np.maximum(LM, e), LM); RV.append((nm, np.column_stack([a, y, w])))
-for n, r, y in [('dock', 0, 0)]: pass
+    a, w = river(pts, w0, w1, 0, 0, len(RV)); y = bil(cv2.GaussianBlur(h, (0, 0), 3), a[:, 0], a[:, 1]) - 1.1; y[0] = lkv[src] - .1; y[:8] = np.minimum(y[:8], lkv[src] - .05); end = lkv['lake'] if nm == 'high' else 0.; y = np.minimum.accumulate(y); y = np.maximum(y, end); a, y, w, lips, pool, keepr = steps(nm, a, y, w, src); w2 = w * (1 + .22 * pool)
+    d = np.full((N, N), 1e9, 'f4'); e = np.zeros((N, N), 'f4'); ww = np.zeros((N, N), 'f4'); ribbon(d, e, a, y, HALF, CELL, 34.); d2 = np.full((N, N), 1e9, 'f4'); ribbon(d2, ww, a, w2, HALF, CELL, 34.); pm = np.zeros((N, N), 'f4'); d2[:] = 1e9; ribbon(d2, pm, a, pool, HALF, CELL, 34.); km = np.zeros((N, N), 'f4'); d2[:] = 1e9; ribbon(d2, km, a, keepr, HALF, CELL, 34.); r = d / np.maximum(ww, .1); RMIN = np.minimum(RMIN, np.where(d < 34, r, 1e9)); bedy = e - (2.3 + 1.9 * pm) * (1 - np.clip(r, 0, 1) ** 2) - .15; bank = e + .55; H = np.where(r < 1.05, np.minimum(h, bedy + .7 * ss(.85, 1.05, r)), h); k = 1 - ss(1.05, 2.5, r); H = np.where((r >= 1.05) & (r < 2.5), mix(H, np.minimum(np.maximum(H, bank), bank + (r - 1.05) * ww * .8), k), H); kk = np.maximum(ss(.05, .7, e) * ss(-2, 8, land), km * (r < 1.05)); h = np.where(d < 34, mix(np.where(r < 1.05, np.minimum(h, bedy), h) if 1 else h, H, kk), h).astype('f4'); m = (r < 1.08) & (h < e) & (d < 34); LM = np.where(m & (e > .15), np.maximum(LM, e), LM); ix = sorted({*range(0, len(a), 5), len(a) - 1, *lips, *[l + 1 for l in lips]}); RV.append((nm, np.column_stack([a, y, w])[ix]))
+# a lake stands inside a rim of its own, also where a river leaves it
+for n_, cx, cz, la, lb, lv in lk:
+    dl = (ring(cx, cz, la, lb) - 1) * min(la, lb); lev = lv + .7 - np.maximum(dl - 4, 0) * .5; h = np.where((dl > -6) & (dl < 26) & (RMIN > 1.12) & (h < lev) & (h > lv - 14) & ~((dl < 0) & (h < lv)), np.maximum(h, lev), h).astype('f4')
 h = np.maximum(h, -110); lo = h.copy()
 # ------------------------------------------------------------------ ground paint
 gz, gx = np.gradient(cv2.GaussianBlur(h, (0, 0), .8), CELL); slope = np.hypot(gx, gz); n1, n2, n3 = fbm(130, 4, 101), fbm(34, 3, 102), fbm(420, 3, 103)
@@ -171,8 +194,8 @@ cv2.imwrite(OUT + '/ground.png', (np.clip(down(G1), 0, 1) * 255).astype('u1')[..
 import shutil; [shutil.copy(OUT + f'/{k}.png', OUT + f'/{k}.bin') for k in ('ground', 'ground2')]   # the game looks these up by hand, so it needs them unsqueezed
 v = np.clip((h - HMIN) / HRANGE * 65535, 0, 65535).round().astype('<u2'); open(OUT + '/height.bin', 'wb').write(v.tobytes()); W = np.where(LM > -900, np.clip((LM - HMIN) / HRANGE * 65535, 1, 65535), 0).round().astype('<u2')[::2, ::2]; open(OUT + '/water.bin', 'wb').write(W.tobytes())
 np.savez_compressed(OUT + '/../world_masks.npz' if 0 else '/tmp/wmasks.npz', h=h, slope=slope.astype('f4'), snow=snow.astype('f4'), sand=sand.astype('f4'), forest=forest.astype('f4'), va=va.astype('f4'), desert=desert.astype('f4'), palms=palms.astype('f4'), dark=dark.astype('f4'), RD=np.minimum(RD, 99).astype('f4'), LM=LM.astype('f4'), near=near.astype('f4'), n1=n1, n2=n2, n3=n3, land=land.astype('f4'), high=high.astype('f4'), mt=mt.astype('f4'))
-js = dict(size=N, cell=CELL, hmin=HMIN, hrange=HRANGE, places={k: [x, round(at(x, z), 2) if 0 else round(float(bil(h, np.array([x]), np.array([z]))[0]), 2), z] for k, (x, z) in P.items()}, lakes=lk, roads=[[a, b, np.round(r, 1).tolist()] for (a, b, _), r in zip(ROADS, RL)], rivers=[[n, np.round(r[::2], 2).tolist()] for n, r in RV]); json.dump(js, open(OUT + '/world.json', 'w'), separators=(',', ':'))
-print({k: v[1] for k, v in js['places'].items()}); print('lakes', lk); print('land share', (h > 0).mean().round(3), 'top', h.max())
+js = dict(size=N, cell=CELL, hmin=HMIN, hrange=HRANGE, places={k: [x, round(at(x, z), 2) if 0 else round(float(bil(h, np.array([x]), np.array([z]))[0]), 2), z] for k, (x, z) in P.items()}, lakes=lk, roads=[[a, b, np.round(r, 1).tolist()] for (a, b, _), r in zip(ROADS, RL)], rivers=[[n, np.round(r, 2).tolist()] for n, r in RV], falls=FALLS); json.dump(js, open(OUT + '/world.json', 'w'), separators=(',', ':'))
+print({k: v[1] for k, v in js['places'].items()}); print('lakes', lk); print('falls', len(FALLS), [(f[0], round(f[1]), round(f[2]), round(f[6] - f[7], 1)) for f in FALLS]); print('land share', (h > 0).mean().round(3), 'top', h.max())
 if PRE:
     s = np.clip(.62 - gx * .55 + gz * .45, .25, 1.25)[..., None]; C = T.copy()
     for w, col in ((litter, '#7a6a34'), (np.clip(sand, 0, 1), '#e3c88c'), (dirt, '#a07a50'), (cob, '#9a93a0'), (desert * ss(.5, .9, slope), '#c0603a'), (ss(.75, 1.2, slope), '#8b8080'), (np.clip(dark, 0, 1), '#4a4260'), (snow, '#f2f6ff')): C = lerp(C, c(col), np.clip(w, 0, 1))

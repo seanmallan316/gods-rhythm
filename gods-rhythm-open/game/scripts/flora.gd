@@ -5,7 +5,15 @@ const LODN := {"pine0": [0, 2], "pine1": [0, 2], "pine2": [0, 2], "snowpine0": [
 const MANY := {"oak": 6, "pine": 3, "snowpine": 3, "palm": 2, "bush": 3}
 ## which leaves a land wears: fresh, oak, deep, sage, gold, rust, rose, violet, snow, berry are 1 0 2 3 4 5 6 7 8 9
 const WEAR := {"Hearthhaven": [6, 0, 1, 4, 0, 7, 6], "The Singing Meadow": [0, 1, 4, 0, 6, 1, 5], "The Whispering Woods": [2, 0, 3, 2, 4, 0], "Amber Vale": [4, 5, 4, 1, 5, 9], "Palm Reach": [1, 0, 3], "The High Table": [3, 0, 7, 1], "Frostcrown": [3, 8, 2], "Frostvil": [8, 3], "The Cold Pass": [3, 8], "Saltwick": [1, 0, 3], "Mirror Lake": [0, 3, 1, 6], "The Old Ruins": [0, 3, 4], "Shrine Isle": [7, 1, 3, 6, 1], "The Hush Fortress": [7, 2], "The Silent Organ": [7, 2], "The Echo Canyons": [5, 4, 3]}
-const TRUNK := {"oak0": [.36, 6.0], "oak1": [.4, 7.0], "oak2": [.32, 5.4], "oak3": [.42, 7.4], "oak4": [.38, 6.3], "oak5": [.5, 8.4], "pine0": [.32, 6.0], "pine1": [.36, 7.6], "pine2": [.28, 5.2], "snowpine0": [.32, 6.0], "snowpine1": [.36, 7.6], "snowpine2": [.28, 5.2], "palm0": [.26, 5.0], "palm1": [.3, 6.4], "dead": [.35, 5.0]}
+## how thick a trunk is, how high one can stand in its crown, and where it leans to (measured on the models themselves)
+const TRUNK := {"oak0": [.36, 5.35], "oak1": [.4, 5.15], "oak2": [.32, 4.15], "oak3": [.42, 6.25], "oak4": [.38, 5.15], "oak5": [.5, 8.85], "pine0": [.32, 6.7], "pine1": [.36, 8.6], "pine2": [.28, 6.9], "snowpine0": [.32, 6.7], "snowpine1": [.36, 8.6], "snowpine2": [.28, 6.9], "palm0": [.27, 4.12, Vector3(0, -.3, 0), Vector3(-.2, 2.0, -.32), Vector3(-.70, 4.0, -1.30)], "palm1": [.30, 5.62, Vector3(0, -.3, 0), Vector3(.22, 3.0, .50), Vector3(.80, 5.5, 1.55)], "dead": [.35, 4.7]}
+func trunk(kind: String, g: float) -> Array:
+	var T: Array = TRUNK[kind]; var P: Array = T.slice(2) if T.size() > 2 else [Vector3(0, -.3, 0), Vector3(0, T[1], 0)]; var o := []
+	for i in P.size() - 1:
+		var a: Vector3 = P[i] * g; var b: Vector3 = P[i + 1] * g; var c := CylinderShape3D.new(); c.radius = T[0] * g; c.height = a.distance_to(b); var y := (b - a).normalized(); var x := y.cross(Vector3.BACK).normalized(); o.append([c, Transform3D(Basis(x, y, x.cross(y)), (a + b) * .5)])
+	if not kind.begins_with("dead"): # the nest in the crown where he can stand
+		var e: Vector3 = P[-1] * g; var n := CylinderShape3D.new(); n.radius = maxf(.55, T[0] * g + .15); n.height = .3; o.append([n, Transform3D(Basis.IDENTITY, Vector3(e.x, T[1] * g - .15, e.z))])
+	return o
 var data: PackedFloat32Array; var head: Dictionary; var kits := {}; var cells := {}; var want: Array = []; var live := {}; var bodies := {}; var at := Vector2i(999, 999); var solid_m: ShaderMaterial; var leaf_m: ShaderMaterial; var rock_m: ShaderMaterial; var sub_m: ShaderMaterial; var far := 1.0; var gone := {}
 func _ready() -> void:
 	var f := FileAccess.open("res://world/scatter.bin", FileAccess.READ); var n := f.get_32(); head = JSON.parse_string(f.get_buffer(n).get_string_from_utf8()); data = f.get_buffer(f.get_length() - 4 - n).to_float32_array(); leaf_m = Kit.leaf; solid_m = Kit.solid_i; rock_m = Kit.rock; sub_m = Kit.leaf_sub
@@ -108,8 +116,10 @@ func firm(k: int) -> void:
 			var kind := vk(e[0], e[1] + i)
 			var s: int = (e[1] + i) * 8; var g := data[s + 4]; var p := Vector3(data[s], data[s + 1], data[s + 2]); if p.y < -12.0 or gone.has(e[1] + i): continue
 			var sh: Shape3D; var t := Transform3D(Basis(Vector3.UP, data[s + 3]), p)
-			if TRUNK.has(kind): sh = CylinderShape3D.new(); sh.radius = TRUNK[kind][0] * g; sh.height = TRUNK[kind][1] * g; t.origin.y += sh.height * .5 - .3
-			elif kind == "shroom": sh = CapsuleShape3D.new(); sh.radius = .22 * g; sh.height = 1.0 * g; t.origin.y += .5 * g
+			if TRUNK.has(kind):
+				for q in trunk(kind, g): ks.append(q[0]); PhysicsServer3D.body_add_shape(b, q[0].get_rid(), t * q[1]); list.append(e[1] + i)
+				continue
+			if kind == "shroom": sh = CapsuleShape3D.new(); sh.radius = .22 * g; sh.height = 1.0 * g; t.origin.y += .5 * g
 			elif kind == "log": sh = CapsuleShape3D.new(); sh.radius = .36 * g; sh.height = 3.4 * g; t = t * Transform3D(Basis(Vector3.FORWARD, PI / 2), Vector3(0, .3 * g, 0))
 			else:
 				if g < .8 and kind == "rock0": continue

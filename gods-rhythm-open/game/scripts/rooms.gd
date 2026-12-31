@@ -16,6 +16,8 @@ func enter(d: Dictionary, abed := false) -> void:
 	node.add_child(Kit.node("in_" + d.id)); var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; var c := CollisionShape3D.new(); c.shape = Kit.tri("in_" + d.id); b.add_child(c); node.add_child(b)
 	# nothing gets out, not even at a corner
 	for w in [[Vector3(size.x * .5 + .5, 3, 0), Vector3(1, 9, 9)], [Vector3(-size.x * .5 - .5, 3, 0), Vector3(1, 9, 9)], [Vector3(0, 3, size.z * .5 + .72), Vector3(20, 9, 1)], [Vector3(0, 3, -size.z * .5 - .72), Vector3(20, 9, 1)], [Vector3(0, -.7, 0), Vector3(20, 1, 9)]]: var k := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = w[1]; k.shape = x; k.position = w[0]; b.add_child(k)
+	# and nothing gets out above: a lid over the whole room, wider than its walls
+	var lid := CollisionShape3D.new(); var lb := BoxShape3D.new(); lb.size = Vector3(size.x + 4, 3, size.z + 4); lid.shape = lb; lid.position = Vector3(0, size.y + 1.5, 0); b.add_child(lid)
 	for l in q.lights: var o := OmniLight3D.new(); o.position = V(l); o.light_color = Color(l[3], l[4], l[5]) / maxf(l[3], maxf(l[4], l[5])); o.light_color = o.light_color.lerp(Color(1, .93, .80), .35); o.light_energy = maxf(l[3], maxf(l[4], l[5])) * 1.05; o.set_meta("e", o.light_energy); o.omni_range = maxf(l[6], 3.2); o.omni_attenuation = 1.1; node.add_child(o); lamps.append(o)
 	if d.id in ["barrow", "vault", "shrine", "armoury", "hollow"]:
 		for o in lamps: o.light_energy *= 1.5; o.set_meta("e", o.light_energy); o.omni_range *= 1.25
@@ -25,6 +27,7 @@ func enter(d: Dictionary, abed := false) -> void:
 	for f in q.flames: fires.append([node.position + V(f), f[3]])
 	var out := Vector3(q.out[0], 0, q.out[1]); var door := node.position + V(q.door); Game.main.life.quest["door"] = {"p": door - out * .5, "r": 1.25, "label": "Go outside", "f": leave, "up": 2.1}
 	var u := MeshInstance3D.new(); var ub := BoxMesh.new(); ub.size = Vector3(size.x + 3, .2, size.z + 3); u.mesh = ub; u.position.y = -.62; var um := StandardMaterial3D.new(); um.albedo_color = Color.BLACK; um.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; u.material_override = um; node.add_child(u)
+	var u2 := MeshInstance3D.new(); u2.mesh = ub; u2.position.y = size.y + .42; u2.material_override = um; node.add_child(u2); entry = door - out * .85 + Vector3(0, .12, 0)
 	var i := 0
 	for z in q.chests:
 		var p := node.position + V(z); var k: String = "in_%s_%d" % [d.key, i]; i += 1; var m := Kit.node("chest", p, 0.0, .8); var l := Kit.node("chestlid", Vector3(0, .48, -.35)); m.add_child(l); add_child(m); props.append(m)
@@ -59,6 +62,19 @@ func buy(k: String) -> void:
 	if k == "cake": Game.put("cakes", Game.num("cakes") + 1); Game.hero.hpmax += 1 if Game.num("cakes") in [1, 3, 6] else 0; Game.hero.hp = Game.hero.hpmax; Game.hud.pulse("life"); Game.hud.toast("Marigold's honey cake. Life full!" if Game.num("cakes") not in [1, 3, 6] else "Baked with love: your life grows a little.")
 	else: Game.put("honed", Game.num("honed") + 1); Game.put("hone", Game.num("hone") + 1); Game.hud.found("Sharpened on Teodor's wheel", "Every blow you strike is stronger.", "staff"); Game.main.life.quest["in_buy"].label = "Sharpen (%d jewels)" % (40 + 30 * Game.num("honed"))
 	Game.keep()
+var entry := Vector3.ZERO
+## is he at a ladder
+func ladder(p: Vector3) -> bool:
+	if not node or not here.has("ladders"): return false
+	var q := p - node.position
+	for l in here.ladders: if absf(q.x - l[0]) < .75 and absf(q.z - 1.14) < 1.25 and q.y < l[1] + .7: return true
+	return false
+## should he ever leave the room without the door, he is set down inside it again
+func mind() -> void:
+	if not Game.inside or busy or not node: return
+	var q := Game.hero.global_position - node.position
+	if absf(q.x) > size.x * .5 + .5 or absf(q.z) > size.z * .5 + 1.0 or q.y < -1.0 or q.y > size.y: Game.hero.velocity = Vector3.ZERO; Game.hero.global_position = entry; Game.hero.go("air"); Game.hero.reset_physics_interpolation(); lost += 1
+var lost := 0
 func thing(k: String, p: Vector3) -> void: var o := Thing.make(k, p); add_child(o); props.append(o)
 func up() -> void: for i in cover.size(): cover[i].visible = i == 1
 func treasure(k: String, m: Node3D, l: Node3D, gift: Dictionary) -> void:
@@ -87,6 +103,7 @@ func clear() -> void:
 func _process(dt: float) -> void:
 	if not node: return
 	if not Game.inside: clear(); return
+	mind()
 	t += dt; for i in lamps.size(): lamps[i].light_energy = float(lamps[i].get_meta("e")) * (.93 + .07 * sin(t * 9.0 + i * 2.0) * sin(t * 5.3 + i))
 	for f in fires: if randf() < dt * 16 * f[1]: Game.fx.put(12, f[0] + Vector3(randf_range(-.14, .14) * f[1], .05, randf_range(-.05, .05)), Vector3(0, .9, 0), .42 * f[1], .08, .55, Color(1, .52, .16, .9), -.6)
 	if randf() < dt * 5: Game.fx.put(12, node.position + Vector3(randf_range(-.5, .5) * size.x, randf_range(.5, 2.6), randf_range(-.45, .45) * size.z), Vector3(randf_range(-.06, .06), .05, 0), .045, .03, 4.0, Color(1, .9, .66, .8), 0)

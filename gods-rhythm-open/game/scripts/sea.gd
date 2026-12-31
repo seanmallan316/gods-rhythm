@@ -1,6 +1,6 @@
 extends Node3D
 ## The sea follows the eye; lakes and rivers lie where the land holds them.
-var mat: ShaderMaterial; var still: ShaderMaterial; var ice: ShaderMaterial; var plane: MeshInstance3D
+var mat: ShaderMaterial; var still: ShaderMaterial; var run_: ShaderMaterial; var ice: ShaderMaterial; var plane: MeshInstance3D
 func _ready() -> void:
 	mat = Kit.sm("water"); still = Kit.sm("water"); still.set_shader_parameter("sea", 0.0); ice = Kit.sm("water"); ice.set_shader_parameter("sea", 0.0); ice.set_shader_parameter("frozen", 1.0); for m in [mat, still, ice]: m.render_priority = -1
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var S := 96; var ring := 74; v.append(Vector3.ZERO)
@@ -8,30 +8,97 @@ func _ready() -> void:
 	for s in S: ix.append_array([0, 1 + s, 1 + (s + 1) % S])
 	for r in ring - 1: for s in S: var a := 1 + r * S + s; var b := 1 + r * S + (s + 1) % S; ix.append_array([a, a + S, b, b, a + S, b + S])
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_INDEX] = ix; var nn := PackedVector3Array(); nn.resize(v.size()); nn.fill(Vector3.UP); A[Mesh.ARRAY_NORMAL] = nn; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); plane = MeshInstance3D.new(); plane.mesh = m; plane.material_override = mat; plane.custom_aabb = AABB(Vector3(-5000, -6, -5000), Vector3(10000, 12, 10000)); plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(plane)
+	fmat = Kit.sm("fall"); smat = Kit.sm("fall"); smat.set_shader_parameter("cling", 1.0); pmat = Kit.sm("fall"); pmat.set_shader_parameter("pool", 1.0); mmat = Kit.sm("mist"); mmat.render_priority = 3; pmat.render_priority = 1; fmat.render_priority = 2; smat.render_priority = 1
 	for l in World.info.lakes: lake(l)
+	for f in World.info.falls: fall(f)
+	run_ = still.duplicate(); run_.set_shader_parameter("flows", 1.0); run_.render_priority = -1
 	for r in World.info.rivers: river(r[1])
 func lake(l: Array) -> void:
 	var v := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var R := 1.35; var nr := 10; var S := 40; v.append(Vector3.ZERO)
-	var edge := []
+	var edge := []; var brink := 9.0; var cut_ := []
 	for s in S:
-		var e := R
+		var e := R; brink = 9.0
+		for q in 80: # never out over the edge of its own waterfall
+			var k := .50 + q * .011; var lv := World.water(l[1] + cos(s * TAU / S) * l[3] * k, l[2] + sin(s * TAU / S) * l[4] * k); if lv != 0.0 and lv < l[5] - .8: brink = k - .012; break
 		for q in 40: var k := .55 + q * .02; var x: float = l[1] + cos(s * TAU / S) * l[3] * k; var z: float = l[2] + sin(s * TAU / S) * l[4] * k; if World.h(x, z) > l[5] + .35: e = k + .02; break
-		if e == R: for q in 40: var k := .60 + q * .02; if World.water(l[1] + cos(s * TAU / S) * l[3] * k, l[2] + sin(s * TAU / S) * l[4] * k) == 0.0: e = k; break
-		edge.append(minf(e, R))
+		for q in 40: # where the land holds no water any more, the lake ends, even if there is higher ground behind
+			var k := .60 + q * .02; if k > e: break
+			if World.water(l[1] + cos(s * TAU / S) * l[3] * k, l[2] + sin(s * TAU / S) * l[4] * k) == 0.0: e = k; break
+		edge.append(minf(minf(e, R), brink)); cut_.append(brink < 8.0)
+	var ed := edge.duplicate(); for s in S: if cut_[s]: for z in [s - 1, (s + 1) % S]: ed[z] = minf(ed[z], edge[s] + .01)
+	edge = ed
 	for r in range(1, nr + 1): for s in S: v.append(Vector3(cos(s * TAU / S) * l[3], 0, sin(s * TAU / S) * l[4]) * edge[s] * r / nr)
 	for s in S: ix.append_array([0, 1 + s, 1 + (s + 1) % S])
 	for r in nr - 1: for s in S: var a := 1 + r * S + s; var b := 1 + r * S + (s + 1) % S; ix.append_array([a, a + S, b, b, a + S, b + S])
-	c.resize(v.size()); c.fill(Color(.5, .5, 0)); add_mesh(v, c, ix, ice if l[0] == "icelake" else still, Vector3(l[1], l[5], l[2]))
+	c.resize(v.size()); c.fill(Color(.5, .5, 0)); var lu := PackedVector2Array(); for q in v: lu.append(Vector2(q.x, q.z))
+	add_mesh(v, c, ix, ice if l[0] == "icelake" else still, Vector3(l[1], l[5], l[2]), lu)
+## a river is a ribbon that runs level from fall to fall. The pattern on it is measured along its own length, so it never stretches however long one plays
 func river(P: Array) -> void:
-	var v := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var n := P.size()
-	for i in n: if P[i][2] < .15 and i > 2 and World.h(P[i][0], P[i][1]) < -.8: n = i; break
+	var n := P.size(); for i in n: if P[i][2] < .06: n = i; break
+	var v := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var run := 0.0; var from := 0
+	var side := func(i: int) -> Vector3: var a: Array = P[maxi(i - 2, 0)]; var b: Array = P[mini(i + 2, P.size() - 1)]; var f := Vector2(b[0] - a[0], b[1] - a[1]).normalized(); return Vector3(-f.y, 0, f.x)
+	var row := func(o: Vector3, s: Vector3, w: float, l: float, fast: float) -> void: # as wide as the banks hold it
+		var m := [1.12, 1.12]
+		for z in 2:
+			var g := -1.0 if z == 0 else 1.0; var f := .86
+			for q in 9: var k := 1.16 - q * .05; var e: Vector3 = o + s * g * w * k; if World.h(e.x, e.z) > o.y - .25: f = k; break
+			m[z] = f
+		for k in 5: var x := lerpf(-m[0], m[1], k / 4.0) * w; v.append(o + s * x); u.append(Vector2(x, l)); c.append(Color(.5, .5, fast))
 	for i in n:
-		var a := Vector3(P[maxi(i - 1, 0)][0], P[maxi(i - 1, 0)][2], P[maxi(i - 1, 0)][1]); var b := Vector3(P[mini(i + 1, n - 1)][0], P[mini(i + 1, n - 1)][2], P[mini(i + 1, n - 1)][1]); var d := b - a; var sl := clampf(-d.y / maxf(Vector2(d.x, d.z).length(), .1), 0, 1.2); var f := Vector2(d.x, d.z).normalized(); var s: Vector3 = Vector3(-f.y, 0, f.x) * P[i][3] * 1.12; var o := Vector3(P[i][0], P[i][2], P[i][1]); var w: float = .28 + sl * .9
-		for k in 5: v.append(o + s * (k / 2.0 - 1.0)); c.append(Color(.5 + f.x * w * .5, .5 + f.y * w * .5, 0))
-		if i: for k in 4: var q := (i - 1) * 5 + k; ix.append_array([q, q + 1, q + 5, q + 1, q + 6, q + 5])
-	add_mesh(v, c, ix, still, Vector3.ZERO)
-func add_mesh(v, c, ix, m, p) -> void:
-	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_COLOR] = c; A[Mesh.ARRAY_INDEX] = ix; var nn := PackedVector3Array(); nn.resize(v.size()); nn.fill(Vector3.UP); A[Mesh.ARRAY_NORMAL] = nn; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); var i := MeshInstance3D.new(); i.mesh = me; i.material_override = m; i.position = p; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i)
+		var o := Vector3(P[i][0], P[i][2], P[i][1]); var s: Vector3 = side.call(i); var st := Vector2(o.x - P[maxi(i - 1, 0)][0], o.z - P[maxi(i - 1, 0)][1]).length(); var dy: float = P[maxi(i - 1, 0)][2] - o.y; run += Vector2(st, dy).length(); var sl := clampf(dy / maxf(st, .1), 0, 2.0)
+		if i and st < 1.6 and dy > 1.0: # a lip: the ribbon ends here, and begins again below, a little behind the falling water
+			from = v.size(); var bk := Vector3(P[i - 1][0], o.y, P[i - 1][1]); row.call(bk + (bk - Vector3(P[maxi(i - 3, 0)][0], o.y, P[maxi(i - 3, 0)][1])).normalized() * -.8, s, P[i][3] * 1.15, run - 2.0, 1.0)
+		elif i > 1 and sl > .55 and dy > 1.2: slide(P, i, side.call(i - 1), s)
+		row.call(o, s, P[i][3], run, clampf(sl * 1.6, 0.0, 1.0)); if v.size() - from >= 10: for k in 4: var q := v.size() - 10 + k; ix.append_array([q, q + 1, q + 5, q + 1, q + 6, q + 5])
+	add_mesh(v, c, ix, run_, Vector3.ZERO, u)
+# ---------------------------------------------------------------- falling water
+var falls := []; var fmat: ShaderMaterial; var smat: ShaderMaterial; var mmat: ShaderMaterial; var pmat: ShaderMaterial
+func fall(F: Array) -> void: # name, x, z, along x, along z, half width, top, foot
+	var o := Vector3(F[1], F[6], F[2]); var d := Vector3(F[3], 0, F[4]); var s := Vector3(-d.z, 0, d.x); var H: float = F[6] - F[7]; var w: float = F[5] * 1.08; var T := sqrt(2.0 * H / 9.8); var NX := 16; var NY := 16
+	var v := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var l := 0.0; var last := Vector2(-1.6, 0)
+	for j in NY + 1:
+		var t := (j - 3) / float(NY - 3); var q := Vector2(-1.6 + j * .62, .03 - .02 * j) if j < 3 else Vector2(.25 + t * T * 1.7, -H * t * t - .02 - .12 * float(j == NY)); l += q.distance_to(last); last = q
+		for i in NX + 1:
+			var x := i / float(NX) * 2.0 - 1.0; var bow := (1.0 - x * x) * .55 * clampf(t, 0, 1) + sin(i * 2.3 + F[1]) * .16 * clampf(t * 2, 0, 1)
+			v.append(o + d * (q.x + bow) + s * x * w * (1.0 + .05 * clampf(t, 0, 1)) + Vector3(0, q.y, 0)); u.append(Vector2(x * w, l)); c.append(Color(x * .5 + .5, clampf(t, 0, 1), 0))
+	for j in NY: for i in NX: var a := j * (NX + 1) + i; ix.append_array([a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1])
+	add_mesh(v, c, ix, fmat, Vector3.ZERO, u)
+	var base := Vector3(o.x, F[7], o.z) + d * (.25 + T * 1.7); disc_(base + Vector3(0, .05, 0) + d * w * .22, w); mist(base, s, d, w, H); falls.append({"p": base, "o": o, "d": d, "s": s, "w": w, "H": H, "t": 0.0})
+## where the land is steep but not sheer the water clings to it, white and quick
+func slide(P: Array, i: int, s0: Vector3, s1: Vector3) -> void:
+	var v := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var NX := 12
+	for j in 5:
+		var t := j / 4.0; var o := Vector3(P[i - 1][0], P[i - 1][2], P[i - 1][1]).lerp(Vector3(P[i][0], P[i][2], P[i][1]), t); var s := s0.lerp(s1, t)
+		for k in NX + 1: var x := k / float(NX) * 2.0 - 1.0; var p: Vector3 = o + s * x * P[i][3] * 1.1; p.y = maxf(p.y, World.h(p.x, p.z)) + .22 + .2 * (1.0 - x * x); v.append(p); u.append(Vector2(x * P[i][3], Vector2(P[i][0], P[i][1]).length() * 0.0 + slid + t * Vector3(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2], P[i][1] - P[i - 1][1]).length())); c.append(Color(x * .5 + .5, .5, 0))
+	slid += Vector3(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2], P[i][1] - P[i - 1][1]).length()
+	for j in 4: for k in NX: var a := j * (NX + 1) + k; ix.append_array([a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1])
+	add_mesh(v, c, ix, smat, Vector3.ZERO, u)
+var slid := 0.0
+func disc_(p: Vector3, r: float) -> void: # the churned pool
+	var v := PackedVector3Array([Vector3.ZERO]); var c := PackedColorArray([Color(0, 0, 0)]); var u := PackedVector2Array([Vector2.ZERO]); var ix := PackedInt32Array(); var S := 28
+	for k in 2: for a in S: var q := Vector3(cos(a * TAU / S), 0, sin(a * TAU / S)) * r * (.6 + .65 * k); v.append(q); c.append(Color(0, (k + 1) * .5, 0)); u.append(Vector2(q.x, q.z))
+	for a in S: var b := (a + 1) % S; ix.append_array([0, 1 + a, 1 + b, 1 + a, 1 + S + a, 1 + b, 1 + b, 1 + S + a, 1 + S + b])
+	add_mesh(v, c, ix, pmat, p, u)
+func mist(p: Vector3, s: Vector3, d: Vector3, w: float, H: float) -> void:
+	var v := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var h := clampf(H * .75, 1.6, 9.0)
+	for k in 3:
+		var q := p + d * (.3 + k * 1.1); var b := v.size(); for z in [[-1, 0], [1, 0], [1, 1], [-1, 1]]: v.append(q + s * z[0] * w * (1.25 + k * .12) + Vector3(0, z[1] * h * (1.0 - k * .16) - .1, 0)); u.append(Vector2(z[0] * .5 + .5, z[1])); c.append(Color(k / 3.0, 0, 0))
+		ix.append_array([b, b + 1, b + 2, b, b + 2, b + 3])
+	add_mesh(v, c, ix, mmat, Vector3.ZERO, u)
+## drops and clouds at the foot of the nearest falls; how loud they are
+func spray(at: Vector3, dt: float) -> float:
+	var loud := 0.0
+	for f in falls:
+		var D: float = f.p.distance_to(at); loud = maxf(loud, clampf(1.0 - (D - f.w) / (38.0 + f.H * 5.0), 0, 1)); if D > 75.0: continue
+		f.t += dt * f.w * (2.2 if Game.quality > .4 else 1.2)
+		while f.t > 1.0:
+			f.t -= 1.0; var q: Vector3 = f.p + f.s * randf_range(-1, 1) * f.w * .95 + f.d * randf_range(-.4, .9)
+			if randf() < .6: Game.fx.put(1, q, f.d * randf_range(.3, 2.2) + f.s * randf_range(-1, 1) + Vector3(0, randf_range(1.6, 3.4) + f.H * .18, 0), randf_range(.06, .14), .03, randf_range(.4, .8), Color(.92, .98, 1, .9), 10)
+			else: Game.fx.put(0, q, f.d * 1.1 + Vector3(randf_range(-.4, .4), randf_range(.5, 1.3), 0), .5, 2.1, randf_range(.9, 1.6), Color(.93, .98, 1, .20), -.2, randf_range(-.5, .5), 1.0)
+	return loud * loud
+func add_mesh(v, c, ix, m, p, u = null) -> void:
+	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_COLOR] = c; A[Mesh.ARRAY_INDEX] = ix; var nn := PackedVector3Array(); nn.resize(v.size()); nn.fill(Vector3.UP); A[Mesh.ARRAY_NORMAL] = nn; if u != null: A[Mesh.ARRAY_TEX_UV] = u
+	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); var i := MeshInstance3D.new(); i.mesh = me; i.material_override = m; i.position = p; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i)
 func follow(p: Vector3) -> void: plane.position = Vector3(snappedf(p.x, 4.0), 0, snappedf(p.z, 4.0))
 ## how high the sea stands at a point, waves and all
 func height(x: float, z: float, storm := 0.0) -> float:
@@ -46,4 +113,7 @@ const W := [[.8, .6, 34.0, .42, 1.25], [-.4, .92, 21.0, .26, 1.6], [.98, -.2, 12
 ## the waves of the picture and the waves things float on keep one clock
 var clk := 0.0
 func _physics_process(dt: float) -> void: clk = fposmod(clk + dt, 3600.0)
-func _process(_dt: float) -> void: mat.set_shader_parameter("clk", clk - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second)
+var loud := 0.0
+func _process(dt: float) -> void:
+	loud = spray(Game.cam.global_position, dt) if Game.cam and Game.fx and not Game.inside else 0.0
+	mat.set_shader_parameter("clk", clk - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second)

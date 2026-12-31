@@ -109,7 +109,7 @@ func asked(dt: float) -> void:
 		if ask.i < ask.n.size(): Snd.note(ask.n[ask.i]); ask.i += 1; ask.t = .62; Game.fx.sparks(World.places.stone + Vector3(0, 3, 0), 12, NC[ask.n[ask.i - 1]], 1.5)
 		else: ask.k = 0
 func audio(h: Player) -> void:
-	var p := h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under; Snd.bed({"amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(u), "amb_waterfall_1": clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7}); Snd.music("explore" if Game.stage >= 1 else "")
+	var p := h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under; Snd.bed({"amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(u), "amb_waterfall_1": maxf(clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7, Game.sea.loud * .95 * (1.0 - .6 * float(u)))}); Snd.music("explore" if Game.stage >= 1 else "")
 	if g > 9e9: return
 # ---------------------------------------------------------------- menus
 func let_loose() -> void: Keys.touch.clear(); Keys.hits.clear(); Keys.stick = Vector2.ZERO; Keys.push = false; stick_id = -1; stickv = Vector2.ZERO; fingers.clear()
@@ -191,7 +191,7 @@ func hud(W: float, H: float, h: Player) -> void:
 		var lo := h.hp <= 4 and h.hp > 0; img("Asa", Vector2(66, 58) + Vector2(0, sin(t * 9) * 1.5 if lo else 0.0), .52 + pl.get("life", 0.0) * .04); strand(Vector2(148, 42), clampf(11.5 * h.hpmax, 130, W * .34), int(h.hpmax), life, 11 + pl.get("life", 0.0) * 5); var gc := Vector2(146, 82); var gk = 1.0 + pl.get("gem", 0.0) * .3; for z in [[12.5, Color(.03, .10, .07)], [10.5, Color(.16, .78, .42)], [6.0, Color(.55, 1, .72)]]: var r: float = z[0] * gk; wedge(PackedVector2Array([gc + Vector2(0, -r), gc + Vector2(r * .74, -r * .1), gc + Vector2(0, r), gc + Vector2(-r * .74, -r * .1)]), z[1])
 		txt(str(Game.gems), Vector2(164, 91), 25 + int(pl.get("gem", 0.0) * 6), Color(.92, 1, .92), fc)
 		compass(W, h)
-		if goalt < 7 or Game.stage and false: var a := smoothstep(0, .5, goalt) * (1 - smoothstep(6, 7, goalt)); var x: String = Game.story.GOALS[Game.stage][0]; (txt(x, Vector2(W * .5, 112), 25, Color(1, .95, .78, a), fb, 1, 7) if not foe_boss() else null)
+		if not foe_boss(): task(W, H)
 	# wind left in him, beside his shoulder
 	var show := h.wind < h.windmax - .01 or h.drown < .98; if show and not Game.cam.is_position_behind(h.global_position): var s := Game.cam.unproject_position(h.global_position + Vector3(0, 1.5, 0)) * (size / Vector2(get_viewport().get_visible_rect().size)) + Vector2(64, 0); var k := h.wind / h.windmax; arc(s, 17, 0, TAU, 30, Color(.05, .05, .1, .75), 9, true); arc(s, 17, -PI / 2, -PI / 2 + TAU * k, 30, (Color(1, .35, .3) if h.tired else Color(.5, 1, .45) if k > .3 else Color(1, .75, .3)), 6, true); if h.drown < .98: arc(s, 27, -PI / 2, -PI / 2 + TAU * h.drown, 30, Color(.5, .85, 1), 5, true)
 	if Game.near and not h.lock: prompt(W, H)
@@ -201,6 +201,18 @@ func hud(W: float, H: float, h: Player) -> void:
 		var k := minf(1, minf(toastt * 3, 1)); var r := Rect2(W * .5 - w * .5 - 24, 122, w + 48, L.size() * 27 + 18); draw_rect(r, Color(.08, .06, .11, .74 * k)); draw_rect(r, Color(GOLD, .6 * k), false, 1.5); for i in L.size(): txt(L[i], Vector2(W * .5, 149 + i * 27), 23, Color(1, .96, .84, k), fb, 1, 0)
 	if hx or ask: helix(W, H)
 	if Keys.mode == "touch" and (not h.lock or hx): touch_ui(W, H, h)
+## what to do now: always in sight under the jewels, and for a moment large when it changes
+func task(W: float, H: float) -> void:
+	var x: String = Keys.say(Game.story.now[0]); if x == "" or Game.stage < 1: return
+	x = x[0].to_upper() + x.substr(1); var y := 128.0; for l in fold(x, 21, W * .19): txt(l, Vector2(58, y), 21, Color(1, .95, .80, .96), fb, 0, 6); y += 24
+	wedge(PackedVector2Array([Vector2(42, 111), Vector2(50, 121), Vector2(42, 131), Vector2(34, 121)]), Color(.16, .06, .04)); wedge(PackedVector2Array([Vector2(42, 114), Vector2(47.5, 121), Vector2(42, 128), Vector2(36.5, 121)]), Color(.98, .55, .16))
+	if goalt < 5.5: var a := smoothstep(0, .5, goalt) * (1 - smoothstep(4.6, 5.5, goalt)); txt(x, Vector2(W * .5, 118), 26, Color(1, .95, .78, a), fb, 1, 7)
+	# a sign over the thing itself
+	var g: Vector3 = Game.story.now[1]; if g == Vector3.INF or Game.inside or Game.cam.shot: return
+	var p: Vector3 = g + Vector3(0, Game.story.now[2], 0); var d: float = g.distance_to(Game.hero.global_position); if d < 2.6 or Game.cam.is_position_behind(p): return
+	var s := Game.cam.unproject_position(p) * (size / Vector2(get_viewport().get_visible_rect().size)); if s.x < 20 or s.x > W - 20 or s.y < 74 or s.y > H - 20: return
+	s.y += sin(t * 3.0) * 4.0; for z in [[13.0, Color(.16, .06, .04, .9)], [10.4, GOLD], [7.4, Color(.98, .42, .16)]]: var r: float = z[0]; wedge(PackedVector2Array([s + Vector2(0, -r), s + Vector2(r * .8, 0), s + Vector2(0, r), s + Vector2(-r * .8, 0)]), z[1])
+	if d > 9.0: txt("%d m" % d, s + Vector2(0, -18), 18, Color(1, .95, .8), fb, 1, 5)
 func compass(W: float, h: Player) -> void: # a band of gold that turns with the eye
 	var w := 330.0; var c := Vector2(W * .5, 34); var y := Game.cam.yaw; var put := func(a: float) -> float: return clampf(wrapf(a, -PI, PI) / 1.5, -1.2, 1.2) * w * .5
 	draw_texture_rect_region(DT, Rect2(c.x - w * .72, 2, w * 1.44, 62), Rect2(0, 0, 128, 128), Color(.02, .03, .08, .34))
@@ -400,7 +412,7 @@ func sheet(W: float, H: float) -> void:
 			var s: Array = Game.story.SONGS[k]; var ok := Game.flag("song_" + k); txt(s[0] if ok else "A song still lost", Vector2(r.position.x + 34, y + 6), 26, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); if ok: txt(s[2], Vector2(r.position.x + 34, y + 36), 23, INK, fb, 0, 0); for i in 6: var c := Vector2(r.end.x - 230 + i * 36, y + 12); disc(c, 15, Color(.2, .1, .05)); disc(c, 13, NC[NL.find(s[1][i])]); txt(s[1][i], c + Vector2(0, 7), 19, Color.WHITE, fc, 1, 0)
 			y += (H - 250) / 6
 	else:
-		var F := [["Asa", ""], ["Marigold", "saltask"], ["Old Teodor", "netask"], ["Pip", "pipdone"], ["The Song Spirit", "stone"], ["The Grey Warden", "camp_warden"], ["Darach", "darach"], ["Captain Isolde Brine", "camp_warden"], ["Bosun Tamsin", "dash"], ["Wick", "glide"], ["Oyo", "camp_warden"], ["The Moralith", "moralith"], ["The Sea Elder", "elder"], ["Neve", "neve"], ["The Rimewing", "rimewing"], ["The Maestro", "camp_maestro"]]; for i in F.size(): var ok: bool = F[i][1] == "" or Game.flag(F[i][1]); var c := Vector2(r.position.x + w * (i % 6 + .5) / 6, 196 + (i / 6) * (H - 260) / 3); img(F[i][0] if ok else "dim " + F[i][0], c, minf(.52, w / 6 / 270)); txt(F[i][0].replace("Captain Isolde Brine", "The Captain") if ok else "?", c + Vector2(0, 74), 18, INK, fb, 1, 0)
+		var F := [["Asa", ""], ["Marigold", "saltask"], ["Old Teodor", "netask"], ["Pip", "pipdone"], ["The Song Spirit", "stone"], ["The Grey Warden", "camp_warden"], ["Darach", "darach"], ["Captain Isolde Brine", "camp_warden"], ["Bosun Tamsin", "dash"], ["Wick", "glide"], ["Oyo", "camp_warden"], ["The Lumari", "lumari"], ["The Moralith", "moralith"], ["The Sea Elder", "elder"], ["Neve", "neve"], ["The Rimewing", "rimewing"], ["The Maestro", "camp_maestro"]]; for i in F.size(): var ok: bool = F[i][1] == "" or Game.flag(F[i][1]); var c := Vector2(r.position.x + w * (i % 6 + .5) / 6, 196 + (i / 6) * (H - 260) / 3); img(F[i][0] if ok else "dim " + F[i][0], c, minf(.52, w / 6 / 270)); txt(F[i][0].replace("Captain Isolde Brine", "The Captain") if ok else "?", c + Vector2(0, 74), 18, INK, fb, 1, 0)
 func draw_credits(W: float, H: float) -> void:
 	cred += get_process_delta_time(); var a := smoothstep(0, 2, cred) * (1 - smoothstep(20, 22, cred)); draw_rect(Rect2(0, 0, W, H), Color(.02, .02, .08, .6 * a)); var L := ["God's Rhythm", "The Open Isles", "", "The isles sing again.", "", "Thank you for playing.", "", "Every shore, peak and song is still yours to find."]; for i in L.size(): txt(L[i], Vector2(W * .5, H * .3 + i * 46), 60 if i == 0 else 32, Color(1, .95, .8, a), fu if i < 2 else fb, 1, 8)
 	if cred > 22: cred = 0

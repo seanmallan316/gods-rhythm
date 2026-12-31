@@ -7,7 +7,7 @@ func _ready() -> void:
 		var q := c.split(":"); var h: Player = Game.hero
 		match q[0]:
 			"tp":
-				h.velocity = Vector3.ZERO; h.go("air"); h.global_position = World.on(float(q[1]), float(q[2]), .3 if q.size() < 4 else float(q[3])); h.reset_physics_interpolation()
+				h.velocity = Vector3.ZERO; h.go("air"); h.global_position = World.on(float(q[1]), float(q[2]), .3 if q.size() < 4 or q[3].begins_with("@") else float(q[3])); if q.size() > 3 and q[3].begins_with("@"): h.global_position.y = float(q[3].substr(1)); h.reset_physics_interpolation()
 				if q.size() < 4 and h.global_position.y < 0:
 					h.global_position.y = 0
 				Game.main.settle(h.global_position); await wait(.1)
@@ -100,6 +100,67 @@ func _ready() -> void:
 					h.cape._process(0.0); var ne = h.cape.nets[0]; var sk0: Skeleton3D = h.cape.sk; var nk: Vector3 = sk0.get_global_transform_interpolated() * sk0.get_bone_global_pose(h.cape.b["neck"]).origin
 					for i in ne.W: var dd: float = ne.out[i].distance_to(nk); if dd > far: far = dd; what = h.st + "/" + h.body.cur
 				print("seam to neck at most %.2f in " % far, what)
+			"monkey": # monkey:sec  in every kind of room: runs, jumps and climbs like mad, trying to get out
+				var seen := {}
+				for d in Game.main.places.doors:
+					if seen.has(d.id): continue
+					seen[d.id] = 1; Game.main.rooms.enter(d); await wait(.3); var R = Game.main.rooms; var l0: int = R.lost; var hi := 0.0; var way := Vector2.RIGHT; var cl := 0; seed(7)
+					for f0 in int(float(q[1]) * 60):
+						if f0 % 50 == 0: way = Vector2.from_angle(randf() * TAU) if randf() < .7 else Vector2(0, -1).rotated(int(randf() * 4) * PI / 2)
+						if f0 % 13 == 0 and randf() < .7: Keys.press("jump")
+						Keys.touch["jump"] = f0 % 26 < 14; h.wind = 1.0; h.tired = false; Keys.stick = way; await get_tree().physics_frame; hi = maxf(hi, h.global_position.y - R.node.position.y); cl += int(h.st == "climb"); R.mind()
+					Keys.stick = Vector2.ZERO; Keys.touch.clear(); print("monkey ", d.id, " highest %.2f of %.2f, climbing %d steps, got out %d times, still inside %s" % [hi, R.size.y, cl, R.lost - l0, Game.inside])
+			"crown": # crown:kind  puts him on top of the nearest tree of that kind
+				var F = Game.main.flora; var bt = null; var bd := 1e9
+				for t0 in F.trees(h.global_position, 400.0): var kd: String = F.vk(t0[1], t0[2]); if kd.begins_with(q[1]) and t0[0].distance_to(h.global_position) < bd: bd = t0[0].distance_to(h.global_position); bt = t0
+				if bt == null: print("no ", q[1])
+				else:
+					var kd: String = F.vk(bt[1], bt[2]); var P: Array = F.TRUNK[kd]; var e: Vector3 = P[-1] if P.size() > 2 else Vector3.ZERO; var row: int = bt[2] * 8; var top: Vector3 = bt[0] + Basis(Vector3.UP, F.data[row + 3]) * Vector3(e.x, 0, e.z) * F.data[row + 4]
+					Game.put_hero(Vector3(top.x, bt[0].y + 14.0, top.z)); await wait(2.2); print("on ", kd, " size %.2f stands %.2f above its foot, crown top %.2f, st=%s, off its middle %.2f" % [F.data[row + 4], h.global_position.y - bt[0].y, P[1] * F.data[row + 4], h.st, Vector2(h.global_position.x - top.x, h.global_position.z - top.z).length()])
+			"age": # age:seconds  lets the picture's own clock run on, as after a long game
+				get_viewport().disable_3d = false; get_tree().paused = true; process_mode = Node.PROCESS_MODE_ALWAYS; var cr := ColorRect.new(); var cs := Shader.new(); cs.code = "shader_type canvas_item; void fragment(){ COLOR = vec4(TIME / 4000.0, 0.0, 0.0, 1.0); }"; var cm := ShaderMaterial.new(); cm.shader = cs; cr.material = cm; cr.size = Vector2(8, 8); cr.z_index = 4000; var cl := CanvasLayer.new(); cl.layer = 99; cl.add_child(cr); add_child(cl)
+				Engine.time_scale = 2000.0; for i in int(float(q[1]) / 33.3): await get_tree().process_frame
+				Engine.time_scale = 1.0; await RenderingServer.frame_post_draw; print("picture clock now at about ", int(get_viewport().get_texture().get_image().get_pixel(3, 3).r * 4000.0), " s"); cl.queue_free(); get_tree().paused = false; get_viewport().disable_3d = true
+			"head": print("head above water ", snappedf(h.body.bone("Head").y - Game.sea.height(h.global_position.x, h.global_position.z), .01), " feet ", snappedf(h.global_position.y - Game.sea.height(h.global_position.x, h.global_position.z), .01), " ", h.body.cur, " ", h.st)
+			"quest": # plays the whole tale: walks to each thing the task names, uses it, and sees whether the tale moves on
+				var st: Node = Game.story; var same := 0; var lim := int(q[1]) if q.size() > 1 else 14
+				while Game.stage < lim and same < 3:
+					await wait(.3); var T0: Array = st.task(); var g: Vector3 = T0[1]; var s0: int = Game.stage; var note_ := ""; h.hp = h.hpmax; h.wind = 1.0
+					if s0 == 2 and Game.flag("train0"):
+						await walk(g + Vector3(2.0, 0, 2.0), 6.0, 1.0)
+						if not Game.flag("train1"):
+							for i in 4: Keys.press("attack"); await wait(.42)
+						else: Keys.touch["attack"] = true; await wait(1.1); Keys.touch.erase("attack"); await wait(2.2)
+						await wait(.8); await hush()
+					elif s0 == 4:
+						note_ = await approach(g, 7.0); await wait(4.6); Keys.touch["helix"] = true; await wait(.6); for i in [1, 2, 0]: Keys.press("n%d" % i); await wait(.7)
+						Keys.touch.erase("helix"); await wait(1.6); await hush(); await wait(1.0); await hush()
+					elif s0 in [5, 13]:
+						h.hpmax = 80.0; h.hp = 80.0; Game.put_hero(World.on(g.x, g.z + 34.0, .3)); await wait(.6); await hush(); Keys.stick = Vector2.ZERO; Game.cam.yaw = 0.0; await fight(60.0); await wait(3.4); await hush(); await wait(1.2); await hush(); h.hpmax = 12.0; h.hp = 12.0
+					elif s0 == 7:
+						if not h.boat: Game.put_hero(st.spots.deck + Vector3(0, 1.6, 0)); await wait(.8); note_ = "near %s" % (Game.near.label if Game.near else "NOTHING"); Keys.press("use"); await wait(.6); note_ += ", aboard %s" % (h.boat != null)
+						if h.boat: Game.boat.global_position = Vector3(760, 0, 1700); await wait(2.0); await hush(26.0); note_ += ", dragon seen %s" % Game.flag("moralith"); Game.boat.global_position = Vector3(1900, 0, 1500); await wait(1.0)
+					elif s0 == 12: Game.put_hero(World.on(World.places.fortress.x, World.places.fortress.z + 30.0, .4)); await wait(1.0); note_ = "walked %s" % (await walk(g, 24.0, 1.9)); Keys.press("use"); await wait(2.2); await hush(); await wait(.8); await hush()
+					elif "ladder" in T0[0]: # really climbs it
+						Game.put_hero(World.on(300, 1134, .3)); Game.cam.yaw = 0.0; await wait(.8); Keys.stick = Vector2(0, -1); var tc := 0.0
+						while tc < 14.0 and h.global_position.y < Game.folk.pip.global_position.y - .6: await wait(.1); tc += .1
+						await wait(.5); Keys.stick = Vector2.ZERO; note_ = "climbed in %.1f s" % tc; await walk(Game.folk.pip.global_position, 4.0, 1.9); Keys.press("use"); await wait(.4); await hush(); await wait(.6); await hush()
+					elif s0 == 11: Game.put_hero(World.on(g.x, g.z + 80.0, .3)); await wait(1.0); note_ = await approach(g, 30.0)
+					else:
+						note_ = await approach(g, 1.9); Keys.press("use"); await wait(.4); await hush(); await wait(.6); await hush()
+					await wait(.5); var T1: Array = st.task(); var ok: bool = Game.stage != s0 or T1[0] != T0[0]; same = 0 if ok else same + 1; print("stage ", s0, "  ", T0[0], "  ", note_, "  -> ", "OK" if ok else "STUCK near=%s st=%s pos=%s goal=%s" % [Game.near.label if Game.near else "-", h.st, h.global_position.snapped(Vector3.ONE * .1), g.snapped(Vector3.ONE * .1)])
+				print("quest ended at stage ", Game.stage, " done ", Game.flag("done"))
+			"hunt": # hunt:waves:how many  sends Hushfins at him and tells how it went
+				var P0 = Game.main.pod
+				for w0 in int(q[1]):
+					h.hp = h.hpmax; h.inv = 0; P0.hunt = 999.0; for i in int(q[2]): P0.spawn(h.global_position, i, int(q[2]))
+					var tm := 0.0; var n0: int = P0.fins.size(); var seen := {}; var lunges := 0; var was := {}
+					while tm < 40.0 and P0.fins.any(func(f): return is_instance_valid(f) and f.alive()):
+						for f in P0.fins: if is_instance_valid(f): seen[f.st] = 1; lunges += int(f.st == "lunge" and was.get(f) != "lunge"); was[f] = f.st
+						await get_tree().physics_frame; tm += 1.0 / 60
+					print("wave ", w0, ": ", n0, " came, all beaten after %.1f s, lunges %d, life %.0f of %.0f, states %s" % [tm, lunges, h.hp, h.hpmax, seen.keys()]); await wait(4.5); print("   left over ", P0.fins.filter(func(f): return is_instance_valid(f)).size(), " foes listed ", Game.foes.filter(func(f): return not is_instance_valid(f)).size(), " broken")
+			"eye": # eye:pitch:zoom  turns to the nearest Hushfin
+				for f in Game.main.pod.fins: if is_instance_valid(f): var d: Vector3 = f.global_position - h.global_position; Game.cam.yaw = atan2(-d.x, -d.z) + .25; Game.cam.pitch = float(q[1]); Game.cam.zoom = float(q[2]); print("fin ", f.st, " at %.1f m, y %.2f" % [d.length(), f.global_position.y - f.top(f.global_position)])
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))
@@ -112,3 +173,33 @@ func _ready() -> void:
 				get_viewport().disable_3d = true
 	print("bot done"); get_tree().quit()
 func wait(s: float) -> void: var n := int(ceil(s * 60)); for i in n: await get_tree().physics_frame
+
+func hush(most := 40.0) -> void: # skips through whatever is being said
+	var tm := 0.0
+	while (Game.story.busy or Game.hero.lock) and tm < most: Game.story.skip = true; Game.hud.type_all(); await wait(.05); tm += .05
+func walk(to: Vector3, most: float, near_: float) -> bool: # on foot, with a jump whenever something is in the way
+	var h: Player = Game.hero; var tm := 0.0; var stuck := 0.0; var up_ := 0.0
+	while tm < most:
+		var d := to - h.global_position; var flat := Vector2(d.x, d.z).length(); if flat < near_ and absf(d.y) < 3.0: Keys.stick = Vector2.ZERO; Keys.touch.clear(); return true
+		var v := Basis(Vector3.UP, -Game.cam.yaw) * Vector3(d.x, 0, d.z).normalized(); if stuck > 1.6: v = v.rotated(Vector3.UP, 1.2 if int(tm) % 2 else -1.2)
+		Keys.stick = Vector2(v.x, v.z); stuck = stuck + 1.0 / 60 if Vector2(h.velocity.x, h.velocity.z).length() < 1.0 else maxf(0.0, stuck - .1); up_ -= 1.0 / 60
+		if stuck > .5 and up_ < -.6 and h.st in ["ground", "swim"]: Keys.press("jump"); up_ = .3
+		Keys.touch["jump"] = up_ > 0; await get_tree().physics_frame; tm += 1.0 / 60
+	Keys.stick = Vector2.ZERO; Keys.touch.clear(); return false
+func approach(g: Vector3, near_: float) -> String: # from some way off, on ground that is not too steep
+	var h: Player = Game.hero; var best := Vector3.INF; var bs := 1e9
+	if g.y - World.h(g.x, g.z) > 5.0: Game.put_hero(g + Vector3(1.2, .4, 0)); await wait(.8)   # up on a tower: the climb has a test of its own
+	else:
+		for k in 16: var p := World.on(g.x + sin(k * TAU / 16) * 24.0, g.z + cos(k * TAU / 16) * 24.0, .3); var s := absf(p.y - g.y) + (60.0 if p.y < 1.2 or World.lake(p.x, p.z) else 0.0) + (1.0 - World.normal(p.x, p.z).y) * 30.0; if s < bs: bs = s; best = p
+		Game.put_hero(best); await wait(.8)
+	var ok := await walk(g, 14.0, near_); await wait(.3); return "walked %s, near %s%s" % ["there" if ok else "NOT THERE (%.1f m off)" % h.global_position.distance_to(g), Game.near.label if Game.near else "NOTHING", "" if Game.near else " {lock %s busy %s inside %s mount %s st %s carry %s tick %.2f}" % [h.lock, Game.story.busy, Game.inside, h.mount, h.st, h.carry, Game.main.life.tick]]
+func fight(most: float) -> void:
+	var h: Player = Game.hero; var tm := 0.0
+	while tm < most:
+		var f = null; for z in Game.foes: if is_instance_valid(z) and z.alive() and (f == null or z.global_position.distance_to(h.global_position) < f.global_position.distance_to(h.global_position)): f = z
+		if Game.story.busy: await hush()
+		if f == null or h.gone or f.global_position.distance_to(h.global_position) > 70: break
+		var d: Vector3 = f.global_position - h.global_position; Game.cam.yaw = atan2(-d.x, -d.z); Keys.stick = Vector2(0, -1) if Vector2(d.x, d.z).length() > f.rad + 1.0 else Vector2.ZERO
+		if Vector2(d.x, d.z).length() < f.rad + 1.6 and int(tm * 60) % 14 == 0: Keys.press("attack")
+		await get_tree().physics_frame; tm += 1.0 / 60.0
+	Keys.stick = Vector2.ZERO

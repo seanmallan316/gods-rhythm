@@ -113,12 +113,12 @@ func find(h: Player, p: Vector3) -> void:
 			for d in Game.main.places.doors: if absf(d.p.x - p.x) < 3.0: N.call(d.p, 1.7, d.label, func(): Game.main.rooms.go_in(d), 2.0)
 			for s in Game.main.places.shrines: N.call(s[1], 3.2, "Rest" if Game.flag("shr_" + s[0]) else "Awaken", rest.bind(s), 2.6)
 			for m in mounts:
-				if m.global_position.distance_to(p) < 5:
-					if m.nm == "The Rimewing":
-						if Game.flag("rimewing"): N.call(m.global_position, 3.6, "Fly", mount.bind(m), 2.4)
-					else: N.call(m.global_position, 4.4, "Talk", func(): Game.story.talk("rimewing"), 3.2)
-				elif m.nm != "Darach" or Game.flag("darach"): N.call(m.global_position, 2.7, "Ride", mount.bind(m), 2.3)
-				else: N.call(m.global_position, 3.2, "Speak softly", func(): Game.story.talk("darach"), 2.6)
+				if m.global_position.distance_to(p) > 5.5: continue
+				if m.nm == "The Rimewing":
+					if Game.flag("rimewing"): N.call(m.global_position, 3.6, "Fly", mount.bind(m), 2.4)
+					else: N.call(m.global_position, 4.6, "Talk", func(): Game.story.talk("rimewing"), 3.2)
+				elif m.nm == "Darach" and not Game.flag("darach"): N.call(m.global_position, 3.2, "Speak softly", func(): Game.story.talk("darach"), 2.6)
+				else: N.call(m.global_position, 2.7, "Ride", mount.bind(m), 2.3)
 			for d in Game.main.places.docks: if Game.stage >= 7 and Game.boat.global_position.distance_to(p) > 40 and d[0].distance_to(p) < 9: N.call(Vector3(d[0].x, p.y, d[0].z), 6.0, "Call the boat", bring.bind(d), 2.0)
 			if Game.boat and Game.stage >= 7 and Game.boat.global_position.distance_to(p) < 6.5: N.call(Vector3(Game.boat.global_position.x, p.y, Game.boat.global_position.z), 6.0, "Board", board, 2.2)
 			for t in Game.things: if is_instance_valid(t) and t.global_position.distance_squared_to(p) < 5 and h.st == "ground": var q: Vector3 = t.global_position; N.call(Vector3(q.x, p.y, q.z), 1.5 if absf(q.y - p.y) < 1.6 else 0.0, "Lift", lift.bind(t), 1.3)

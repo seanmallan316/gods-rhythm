@@ -4,6 +4,8 @@ const N := 3072; const CELL := 2.0; const HALF := 3072.0; const LEVELS := 6
 var hb: PackedByteArray; var wb: PackedByteArray; var bounds: PackedFloat32Array; var info: Dictionary; var places := {}; var ground: Image; var ground2: Image; var tex: ImageTexture
 func _enter_tree() -> void:
 	hb = FileAccess.get_file_as_bytes("res://world/height.bin"); wb = FileAccess.get_file_as_bytes("res://world/water.bin"); bounds = FileAccess.get_file_as_bytes("res://world/bounds.bin").to_float32_array(); info = JSON.parse_string(FileAccess.get_file_as_string("res://world/world.json"))
+	for f in info.falls: for i in range(-1, 2): for j in range(-1, 2): var k := Vector2i(floori(f[1] / 32.0) + i, floori(f[2] / 32.0) + j); if not fallc.has(k): fallc[k] = []
+	for f in info.falls: for i in range(-1, 2): for j in range(-1, 2): fallc[Vector2i(floori(f[1] / 32.0) + i, floori(f[2] / 32.0) + j)].append(f)
 	for k in info.places: var v = info.places[k]; places[k] = Vector3(v[0], v[1], v[2])
 	tex = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RG8, hb)); RenderingServer.global_shader_parameter_set("height_map", tex)
 	for k in ["slope", "ground", "ground2", "wash", "shade"]: var t: Texture2D = load("res://world/%s.png" % k); RenderingServer.global_shader_parameter_set(k + "_map", t); set_meta(k, t)
@@ -15,7 +17,11 @@ func h(x: float, z: float) -> float:
 	return lerpf(lerpf(raw(i, j), raw(i + 1, j), u), lerpf(raw(i, j + 1), raw(i + 1, j + 1), u), v)
 func normal(x: float, z: float, e := 1.0) -> Vector3: return Vector3(h(x - e, z) - h(x + e, z), 2.0 * e, h(x, z - e) - h(x, z + e)).normalized()
 ## the level of still water at a place: a lake, a river, or the sea at 0
+var fallc := {}
 func water(x: float, z: float) -> float:
+	var fk = fallc.get(Vector2i(floori(x / 32.0), floori(z / 32.0)))
+	if fk != null: # close to a fall the level is exact: high up to the lip, low beyond it
+		for f in fk: var dx: float = x - f[1]; var dz: float = z - f[2]; var al: float = dx * f[3] + dz * f[4]; var ac: float = absf(dz * f[3] - dx * f[4]); if al > -9.0 and al < 9.0 and ac < f[5] * 1.15: var l: float = f[6] if al < .4 else f[7]; return 0.0 if l < .06 or h(x, z) > l else l
 	var i := int((x + HALF) * .25); var j := int((z + HALF) * .25); var q := wv(i, j); if q > 0: return q * 0.009765774013885 - 120.0
 	for k in [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]: q = maxi(q, wv(i + k[0], j + k[1]))
 	if q > 0: var l := q * 0.009765774013885 - 120.0; if l > h(x, z) and l - h(x, z) < 6.0: return l

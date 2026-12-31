@@ -165,7 +165,7 @@ func build() -> void:
 	# docks that run out until the water is deep enough
 	for q in [[-70, 1440, 0.0], [1420, 1140, 1.0], [2060, 1190, -1.55], [-2160, -330, .2], [1080, 1640, 0.0], [2170, -1590, -.5]]: dock(Vector2(q[0], q[1]), q[2])
 	put("mill", 860, 420, -.6, 1.7); mills = Node3D.new(); mills.add_child(Kit.node("millsail")); mills.position = World.on(860, 420, 8.2) + Basis(Vector3.UP, -.6) * Vector3(0, 0, 2.75); mills.rotation.y = -.6; mills.scale = Vector3.ONE * .95; add_child(mills); put("lighthouse", 1392, 1010, .9, 1.4)
-	for q in [["lookout", 300, 1120], ["w1", -520, 700], ["w2", 620, 240], ["w3", -1420, 640], ["w4", -20, -420], ["w5", 1250, 260], ["w6", -640, -1180], ["w7", 700, 1240]]: put("watchtower", q[1], q[2], r.randf() * TAU, 1.0); chest("top_" + q[0], q[1] + .6, q[2], "gems", 8, 9.25)
+	for q in [["lookout", 300, 1120], ["w1", -520, 700], ["w2", 620, 240], ["w3", -1420, 640], ["w4", -20, -420], ["w5", 1250, 260], ["w6", -640, -1180], ["w7", 700, 1240]]: put("watchtower", q[1], q[2], 0.0 if q[0] == "lookout" else r.randf() * TAU, 1.0); chest("top_" + q[0], q[1] + .6, q[2], "gems", 8, 9.25)
 	for c in ["ruins", "shrine", "warden", "darach"]: var o := P(c); ring("pillar", o, 15, 8, .1, true, 1.0, .1); ring("pillarb", o, 21, 6, .5, true, 1.0, .5); ring("arch", o, 19, 3, .9, true, 1.15); ring("ruinwall", o, 26, 7, .3, true, 1.1, .4)
 	put("rockarch", 1420, -90, .5, 1.7, true, -2); put("rockarch", 1610, -420, 2.0, 1.4, true, -2); put("rockarch", 1300, -330, 1.2, 1.2, true, -2); put("wreck", 1235, 1560, .8, 1.5); put("wreck", -1560, 1180, 2.2, 1.5); put("wreck", -2090, 1500, .3, 1.5); put("wreck", 1880, 2100, 1.1, 1.5); for i in 9: var a := i * .7; put("icespire", -620 + sin(a) * (165 + i * 6), -1500 + cos(a) * (140 + i * 5), a, r.randf_range(.8, 1.7))
 	fortress(); put("organ", 2330, -1880, 0, 1.0, true, -.95); ring("banner", P("organ"), 56, 12, 0, true, 1.4)
@@ -188,7 +188,7 @@ func dock(at: Vector2, _yaw: float) -> void:
 	var yaw: float = best[2]; var p: Vector2 = best[1]; var d := Vector2(sin(yaw), cos(yaw))
 	while World.h(p.x, p.y) > 1.3: p += d * .5
 	var n := 0; for i in 18: var q := p + d * (i * 3.86 - 2.4); put("dock", q.x, q.y, yaw, 1.0, true, 0, 1.25); n = i; if World.h(q.x, q.y) < -4.2 and i > 4: break
-	var e := p + d * (n * 3.86 + 2.5); docks.append([Vector3(e.x, 0, e.y), yaw]); var l := p - d * 2.6 + Vector2(d.y, -d.x) * 2.2; put("lamp", l.x, l.y, yaw); things(p - d * 4.0, 2.6, 3, ["barrel", "crate"]); cleared.append(Vector3(p.x, p.y, 5.0))
+	var e := p + d * (n * 3.86 + 2.5); docks.append([Vector3(e.x, 0, e.y), yaw, Vector3(p.x, World.h(p.x, p.y), p.y)]); var l := p - d * 2.6 + Vector2(d.y, -d.x) * 2.2; put("lamp", l.x, l.y, yaw); things(p - d * 4.0, 2.6, 3, ["barrel", "crate"]); cleared.append(Vector3(p.x, p.y, 5.0)); cleared.append(Vector3(p.x - d.x * 5.0, p.y - d.y * 5.0, 6.0)); if docks.size() == 1: cleared.append(Vector3(-262, 1290, 5.0))
 var docks := []
 func fortress() -> void:
 	var c := P("fortress"); var y := World.h(c.x, c.y); var S := 5

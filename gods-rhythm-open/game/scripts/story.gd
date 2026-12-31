@@ -11,7 +11,9 @@ func put(i: String, n: String, m: String, h: float, p: Vector3, yaw := 0.0, o :=
 	var f := Folk.make(i, n, m, h, p, yaw); for k in o: f.set(k, o[k])
 	add_child(f); return f
 func people() -> void:
-	var h: Vector3 = World.places.home; spots["ring"] = World.on(h.x - 62, h.z - 58); spots["dock"] = World.on(-66, 1434); spots["elder"] = World.on(2210, 1300); spots["jar"] = World.places.fortress + Vector3(0, 0, -29); for k in World.places: if not spots.has(k): spots[k] = World.places[k]
+	var h: Vector3 = World.places.home; spots["ring"] = World.on(h.x - 62, h.z - 58); var dk: Array = Game.main.places.docks[0]; var dd := Vector3(sin(dk[1]), 0, cos(dk[1])); var ds := Vector3(dd.z, 0, -dd.x); var d0: Vector3 = dk[2]; var u0 := d0 - dd * 5.0; spots["dock"] = World.on(u0.x, u0.z); spots["deck"] = dk[0] - dd * 3.0
+	var a0 := d0 - dd * 2.6 - ds * 2.4; var a1 := d0 - dd * 7.0 + ds * 2.2; var a2: Vector3 = dk[0] - dd * 5.2 + ds * 1.15; salts = [World.on(a0.x, a0.z), World.on(a1.x, a1.z), Vector3(a2.x, 1.33, a2.z)]
+	spots["elder"] = World.on(2210, 1300); spots["jar"] = World.places.fortress + Vector3(0, 0, -29); for k in World.places: if not spots.has(k): spots[k] = World.places[k]
 	spots["icelake"] = Vector3(-560, 40.1, -1440)
 	put("marigold", "Marigold", "marigold", 1.62, World.on(h.x + 7, h.z + 11), 0, {"idle": "idle", "walks": 1.0}); put("teodor", "Old Teodor", "teodor", 1.68, World.on(h.x - 11, h.z - 8), 1, {"walks": 1.5}); put("pip", "Pip", "pip", 1.18, World.on(300, 1120.4, 9.24), 0, {"float_": 0.0})
 	put("spirit", "The Song Spirit", "spirit", 2.3, World.on(-190, 829, 0.0), 0, {"float_": .5, "hid": true}); var d: Vector3 = spots.dock; put("captain", "Captain Isolde Brine", "captain", 1.82, World.on(d.x + 3, d.z - 5), 0, {"hid": true}); put("tamsin", "Bosun Tamsin", "tamsin", 1.78, World.on(d.x - 3.4, d.z - 6), .4, {"hid": true}); put("wick", "Wick", "wick", 1.6, World.on(d.x + 5.6, d.z - 8.6), -.4, {"hid": true}); put("oyo", "Oyo", "oyo", 1.25, World.on(d.x - 6, d.z - 9), .6, {"hid": true})
@@ -22,8 +24,8 @@ func place() -> void: # where each one stands at this point of the tale
 	if s in [4, 5]: f.pip.hid = true
 	elif s >= 6: move("pip", World.on(h.x + 3, h.z - 12)); f.pip.walks = 6.0; f.pip.hid = false
 	f.spirit.hid = not F("stone"); for k in ["captain", "tamsin", "wick", "oyo"]: f[k].hid = s < 6
-	if s == 1: for i in 3: if not F("salt%d" % i): item("salt%d" % i, World.on(-60 + i * 4.5, 1424 - (i % 2) * 3), "Take the sea-salt", "pot", func(): got_salt(i))
-	if s == 1 and not F("net"): item("net", World.on(-262, 1290), "Pick up the net", "banner", got_net, .35)
+	if s == 1 and not F("saltdone"): for i in 3: if not F("salt%d" % i): item("salt%d" % i, salts[i] + Vector3(0, .82, 0), "Take the sea-salt", "saltpot", got_salt.bind(i), 1.15, true)
+	if s == 1 and not F("net"): item("net", World.on(-262, 1290), "Take down the net", "nets", got_net, .85)
 	if s >= 11 and not F("jar"): var c: Vector3 = World.places.fortress; item("jar", Vector3(c.x, c.y + .12, c.z - 29.5), "Open the Song Jar", "jar", jar, 1.0)
 	if s >= 2 and s < 4 or F("staff"): if not F("dummies"): dummies()
 ## he left in the very moment something ended: take it up again
@@ -36,9 +38,12 @@ func resume() -> void:
 	s_on = false
 var s_on := false
 func move(k: String, p: Vector3) -> void: var f: Folk = Game.folk[k]; f.global_position = p; f.home = p; f.goal = p
-func item(k: String, p: Vector3, label: String, mesh: String, f: Callable, s := 1.0) -> void:
+var salts := []
+func item(k: String, p: Vector3, label: String, mesh: String, f: Callable, s := 1.0, crate := false) -> void:
 	if Game.main.life.quest.has(k): return
-	var m := Kit.node(mesh, p + Vector3(0, .3 if mesh == "pot" else 0.0, 0), 0, s); add_child(m); Game.main.life.quest[k] = {"p": p, "r": 2.2, "label": label, "f": f, "node": m}
+	var m := Kit.node(mesh, p, 0, s); add_child(m); Game.main.life.quest[k] = {"p": p - Vector3(0, .8 if crate else 0.0, 0), "r": 2.4, "label": label, "f": f, "node": m, "up": 1.9}
+	if crate: # it stands on a crate of its own, so that no grass can hide it
+		var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; b.position = p - Vector3(0, .41, 0); b.rotation.y = p.x; b.add_child(Kit.node("crate")); var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(.8, .8, .8); c.shape = x; b.add_child(c); add_child(b)
 func take(k: String) -> void:
 	var q = Game.main.life.quest.get(k); if q: q.node.queue_free(); Game.main.life.quest.erase(k)
 	Game.put(k); Snd.play("sfx_treasure", -4); Game.fx.sparks(Game.hero.global_position + Vector3(0, 1.3, 0), 10, Color(1, .9, .5))
@@ -52,10 +57,54 @@ func go(n: int) -> void:
 	if n <= Game.stage: return
 	for q in [[4, "stone", 5], [5, "warden", 6], [8, "elder", 9], [9, "neve", 10], [10, "rimewing", 11]]: if n == q[0] and F(q[1]): n = q[2]
 	Game.stage = n; Snd.play("ui_quest", -2); Game.hud.goal(); place(); Game.keep()
-func goal_at() -> Vector3:
-	var k: String = GOALS[Game.stage][1]; if k == "": return Vector3.INF
-	if Game.stage == 1: return Game.folk.marigold.global_position if not F("saltdone") and (not F("saltask") or F("salt0") and F("salt1") and F("salt2")) else spots.dock if not F("saltdone") else Game.folk.teodor.global_position if not F("netask") or F("net") and not F("netdone") else World.on(-262, 1290) if not F("netdone") else Game.folk.pip.global_position
-	return spots.get(k, Vector3.INF)
+## what is asked of him at this very moment, in plain words, exactly where it is, and how high above it the sign hangs
+var now := ["", Vector3.INF, 2.0]; var nowt := 0.0
+func goal_at() -> Vector3: return now[1]
+func who(k: String) -> Array: var f: Folk = Game.folk[k]; return [f.global_position, f.tall + .7]
+func pip_up() -> Array: # as long as he is below, the sign stands at the foot of the ladder
+	return who("pip") if Game.hero.global_position.y > Game.folk.pip.global_position.y - 2.0 else [World.on(300, 1122.9), 2.4]
+func task() -> Array:
+	var s: int = Game.stage; var L = Game.main.life; var x := ""; var w := [Vector3.INF, 2.0]
+	match s:
+		1:
+			var n := int(F("salt0")) + int(F("salt1")) + int(F("salt2"))
+			if not F("saltask"): x = "Talk to Marigold in the village"; w = who("marigold")
+			elif n < 3:
+				x = "Gather the blue pots of sea-salt by the dock (%d of 3)" % n; var bd := 9e9
+				for i in 3: if not F("salt%d" % i): var d: float = salts[i].distance_to(Game.hero.global_position); if d < bd: bd = d; w = [salts[i], 2.6]
+			elif not F("saltdone"): x = "Bring the salt to Marigold"; w = who("marigold")
+			elif not F("netask"): x = "Talk to Old Teodor in the village"; w = who("teodor")
+			elif not F("net"): x = "Find Teodor's fishing net, west of the village"; w = [World.on(-262, 1290), 3.2]
+			elif not F("netdone"): x = "Bring the net to Old Teodor"; w = who("teodor")
+			else: x = "Climb the ladder of the lookout tower and talk to Pip"; w = pip_up()
+		2:
+			w = who("teodor"); x = "Meet Old Teodor in the training ring"
+			if F("train0") and not F("train1"): x = "In the ring: strike four times in a row ({attack})"; w = [spots.ring, 3.4]
+			elif F("train1"): x = "In the ring: hold {attack}, wait for the glow, let go"; w = [spots.ring, 3.4]
+		3: x = "Pip is calling: climb the ladder of the lookout tower"; w = pip_up()
+		4:
+			x = "Go to the Singing Stone in the meadow"; w = [World.places.stone, 7.0]
+			if Game.hero.global_position.distance_to(World.places.stone) < 14.0: x = "Answer the Stone: hold {helix}. A answers T, C answers G"
+		5: x = "Free the Grey Warden in the Whispering Woods"; w = [World.places.warden, 5.0]
+		6: x = "Talk to Captain Brine at the harbour"; w = who("captain")
+		7:
+			if Game.hero.boat: x = "Sail east to Shrine Isle and find the Sea Elder"; w = who("elder")
+			elif Game.hero.global_position.distance_to(Game.folk.elder.global_position) < 420.0: x = "Talk to the Sea Elder on Shrine Isle"; w = who("elder")
+			else: x = "Board the Refrain at the end of the dock"; w = [Game.boat.global_position, 6.5]
+		8: x = "Talk to the Sea Elder on Shrine Isle"; w = who("elder")
+		9: x = "Go north to Frostcrown. Talk to Neve on the frozen lake"; w = who("neve")
+		10: x = "Climb the Crown and talk to the Rimewing"; w = [Game.griffin.global_position, 4.2]
+		11: x = "Fly west to the Hush Fortress"; w = [World.places.fortress, 9.0]
+		12: x = "Open the Song Jar in the great hall of the Fortress"; w = [L.quest.jar.p if L.quest.has("jar") else spots.jar, 3.2]
+		13: x = "Fly to the Silent Organ in the north-east. Face the Maestro"; w = [World.places.organ, 9.0]
+		14: x = "The isles sing again. Free the silent camps (%d of 21)" % Game.num("freed")
+	return [x, w[0], w[1]]
+var beam_: MeshInstance3D
+## a pillar of soft gold over the goal, to be seen from afar
+func sign_post() -> void:
+	if beam_ == null: beam_ = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); beam_.mesh = q; var m := Kit.sm("beacon"); m.render_priority = 5; beam_.material_override = m; beam_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam_.custom_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 200, 60)); beam_.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(beam_)
+	var g: Vector3 = now[1]; beam_.visible = g != Vector3.INF and not Game.inside and not busy and Game.cam.shot == [] and not Game.hero.gone
+	if beam_.visible: beam_.global_position = g + Vector3(0, now[2] * .35, 0)
 # ---------------------------------------------------------------- speaking
 func say(q: Array, who = null) -> void:
 	busy = true; Game.hero.lock = true; var f0 = null
@@ -225,6 +274,11 @@ func intro() -> void:
 	Game.hero.lock = true; Game.hero.bed = true; Game.stage = 1; place(); var o: Vector3 = Game.main.room.global_position; var S1 := [o + Vector3(.35, 1.75, .95), o + Vector3(-2.1, .62, -1.2), 60.0, 46.0]; Game.cam.position = S1[0]; Game.cam.look_at(S1[1]); Game.cam.shot = S1; keep_shot = S1; await say(v(Z, "7adaed3b 947beb20 2a5b01b9 fa55b252 0a7da3a2")); Game.hero.lock = true; Game.hero.bed = false; Game.main.rooms.up(); Game.hero.body.play("wake", .3, 1.0, .0); await get_tree().create_timer(3.3, false).timeout; keep_shot = []; Game.cam.shot = []; var hp := Game.hero.global_position; Game.hero.body.play("jump", .15, 1.3, .42); var tw := create_tween(); tw.tween_method(func(k: float): Game.hero.global_position = hp.lerp(Vector3(hp.x + .7, 1500.05, hp.z + 1.35), k) + Vector3(0, .35 * sin(k * PI), 0); Game.hero.velocity = Vector3.ZERO, 0.0, 1.0, .5); Game.hero.face = .6; await tw.finished; Game.cam.yaw = 2.2; Game.cam.pitch = .24; Game.hero.lock = false; Game.hud.goal(); Game.hud.toast("Move with the stick, in any direction. Drag to look around. Go outside." if Keys.mode == "touch" else "Move freely in every direction. Look around with the mouse or right stick.", 7); Game.keep()
 func _process(dt: float) -> void:
 	if Game.mode != "play": return
+	nowt -= dt
+	if nowt <= 0.0:
+		nowt = .2; var q := task(); if q[0] != now[0] and now[0] != "": Game.hud.goal()
+		now = q
+	sign_post()
 	t -= dt; if t > 0 or busy: return
 	t = .4; var h: Player = Game.hero; var p := h.global_position; if h.boat and Game.stage == 7 and not F("moralith") and Game.boat.global_position.x > 700 and World.h(p.x, p.z) < -12: serpent()
 	if Game.stage == 7 and p.distance_to(spots.elder) < 260: go(8)

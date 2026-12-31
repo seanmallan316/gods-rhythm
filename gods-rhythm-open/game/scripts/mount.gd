@@ -47,6 +47,11 @@ func alone(dt: float) -> void:
 	if called:
 		goal = p; if d < 3.2: called = false; wait = 20
 	elif wild and nm == "Pony" and d < 11 and tame < 1 and h.spd > 3.4 and h.st == "ground": var a := (global_position - p).normalized() * 34; goal = global_position + Vector3(a.x, 0, a.z); shy = true; wait = 4
+	# whoever has something to tell stays where he is, and a friend waits when one comes near
+	var tale := nm == "The Rimewing" and not Game.flag("rimewing") or nm == "Darach" and not Game.flag("darach")
+	if tale: goal = home; wait = maxf(wait, 1.0); graze_to = 0.0 if d < 14 else graze_to
+	elif nm != "Pony" and d < 9.0 and not called: goal = global_position; wait = maxf(wait, 3.0)
+	if (tale or nm != "Pony") and d < 10.0 and not rider and Vector2(goal.x - global_position.x, goal.z - global_position.z).length() < 1.5: face = lerp_angle(face, atan2(p.x - global_position.x, p.z - global_position.z), 1 - exp(-dt * 1.6))
 	wait -= dt
 	if wait < 0 and not called:
 		shy = false
