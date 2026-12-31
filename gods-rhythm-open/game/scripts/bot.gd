@@ -45,6 +45,44 @@ func _ready() -> void:
 					if Vector2(d.x, d.z).length() < f.rad + 1.6 and int(tm * 60) % 14 == 0: Keys.press("attack")
 					await get_tree().physics_frame; tm += 1.0 / 60.0
 				Keys.stick = Vector2.ZERO; print("mash ", snappedf(tm, .1), " s, life ", h0, " -> ", h.hp, " left ", Game.foes.filter(func(f): return is_instance_valid(f) and f.alive()).size())
+			"rooms": # through every door: does he stand, open every chest, come out on firm ground?
+				for d in Game.main.places.doors:
+					Game.put_hero(World.on(d.p.x + sin(d.face), d.p.z + cos(d.face), .3)); await wait(.2); Game.main.rooms.enter(d); await wait(.5); var fl: float = Game.main.rooms.floor_y; var a := h.global_position.y - fl; var ch := 0; var k0: Array = Game.main.life.quest.keys()
+					for k in k0:
+						if str(k).begins_with("in_") and k != "in_buy": ch += 1; var p: Vector3 = Game.main.life.quest[k].p; var ry := PhysicsRayQueryParameters3D.create(h.global_position + Vector3(0, .9, 0), p + Vector3(0, .9, 0), 8); if get_world_3d().direct_space_state.intersect_ray(ry): print("   chest hidden behind something ", k)
+						if str(k).begins_with("in_"): Game.main.life.quest[k].f.call(); await wait(.1)
+					await wait(1.4); h.lock = false; Game.main.rooms.leave(); await wait(1.0); var qq := h.global_position; print("room ", d.key, " ", d.id, " stood %.2f chests %d gems %d | out st=%s above ground %.2f moved %.1f" % [a, ch, Game.gems, h.st, qq.y - World.h(qq.x, qq.z), Vector2(qq.x - d.p.x, qq.z - d.p.z).length()])
+			"lands": # every shrine and every dock
+				for s in Game.main.places.shrines: var b: Vector3 = Game.main.places.landing(s[1]); Game.put_hero(World.on(b.x, b.z, .4)); await wait(.9); var qq := h.global_position; print("shrine ", s[0], " st=", h.st, " over ground %.2f" % (qq.y - World.h(qq.x, qq.z)), " y %.1f" % qq.y, " from shrine %.1f" % qq.distance_to(s[1]))
+				for d in Game.main.places.docks: Game.put_hero(Vector3(d[0].x, 3.0, d[0].z) - Vector3(sin(d[1]), 0, cos(d[1])) * 4.0); await wait(.9); print("dock ", d[0], " st=", h.st, " y %.2f" % h.global_position.y, " sea bed %.1f" % World.h(d[0].x, d[0].z))
+			"reach": # can each chest, bed and door in every kind of room be walked to?
+				var seen := {}
+				for d in Game.main.places.doors:
+					if seen.has(d.id): continue
+					seen[d.id] = 1; Game.main.rooms.enter(d); await wait(.4); var fl: float = Game.main.rooms.floor_y; var sp := get_world_3d().direct_space_state; var pq := PhysicsShapeQueryParameters3D.new(); var cs := SphereShape3D.new(); cs.radius = .28; pq.shape = cs; pq.collision_mask = 8
+					var o := h.global_position; var open := [Vector2i.ZERO]; var got := {Vector2i.ZERO: 1}
+					while open.size():
+						var c0: Vector2i = open.pop_back()
+						for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+							var c1: Vector2i = c0 + dd; if got.has(c1) or absi(c1.x) > 60 or absi(c1.y) > 60: continue
+							pq.transform = Transform3D(Basis(), Vector3(o.x + c1.x * .2, fl + .75, o.z + c1.y * .2))
+							if sp.intersect_shape(pq, 1).is_empty(): got[c1] = 1; open.append(c1)
+							else: got[c1] = 0
+					var txt := ""
+					for k in Game.main.life.quest:
+						if str(k).begins_with("in_") or k == "door":
+							var z = Game.main.life.quest[k]; var bd := 99.0; for g0 in got: if got[g0]: bd = minf(bd, Vector2(o.x + g0.x * .2 - z.p.x, o.z + g0.y * .2 - z.p.z).length())
+							txt += "  %s %.2f/%.1f %s" % [k, bd, z.r, "ok" if bd < z.r else "NO"]
+					print("reach ", d.id, " cells ", got.values().count(1), txt); Game.main.rooms.leave(); await wait(1.0)
+			"go": # go:x:z[:sec] inside a room, jumping whenever something is in the way
+				var o: Vector3 = Game.main.rooms.node.position if Game.inside else Vector3.ZERO; var to := Vector3(o.x + float(q[1]), 0, o.z + float(q[2])); var tm := 0.0; var stuck := 0.0; var up_ := 0.0
+				while tm < (float(q[3]) if q.size() > 3 else 8.0):
+					var d := to - h.global_position; d.y = 0; if d.length() < .5: break
+					var v := Basis(Vector3.UP, -Game.cam.yaw) * d.normalized(); Keys.stick = Vector2(v.x, v.z); stuck = stuck + 1.0 / 60 if Vector2(h.velocity.x, h.velocity.z).length() < 1.0 else 0.0; up_ -= 1.0 / 60
+					if stuck > .3 and h.st == "ground": print("  blocked by ", range(h.get_slide_collision_count()).map(func(i): return [h.get_slide_collision(i).get_collider().name, h.get_slide_collision(i).get_position() - o, h.get_slide_collision(i).get_normal().snapped(Vector3.ONE * .01)])); Keys.press("jump"); up_ = .4; stuck = 0
+					Keys.touch["jump"] = up_ > 0
+					await get_tree().physics_frame; tm += 1.0 / 60
+				Keys.stick = Vector2.ZERO; Keys.touch.clear(); print("go ", q[1], " ", q[2], " took %.1f" % tm, " at ", (h.global_position - o).snapped(Vector3.ONE * .01), " st=", h.st)
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))

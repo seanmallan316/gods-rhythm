@@ -3,7 +3,7 @@ var terrain; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Pla
 func add(f: String) -> Node3D: var n := Node3D.new(); n.set_script(load("res://scripts/%s.gd" % f)); n.name = f; add_child(n); return n
 func _ready() -> void:
 	if Shot.has("clipview") or Shot.has("modelview"): add("clipview"); return
-	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; shafts = add("shafts"); Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
+	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); grown = Game.quality; sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; shafts = add("shafts"); Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	flora.make_room(places.room_for())
 	life = add("life"); rooms = add("rooms")
@@ -13,26 +13,28 @@ func _ready() -> void:
 	pixels(float(Shot.o.get("px", "0"))); settle(hero.global_position)
 	if Shot.has("play"): await get_tree().process_frame; add("bot")
 ## how fine the picture is drawn. 0: as fine as the screen. 1: broad pixels
+var fine := 0.0
 func pixels(k: float) -> void:
-	var v := get_viewport()
-	if k <= 0: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = 1.0 if Game.quality > .8 else .75; v.msaa_3d = Viewport.MSAA_2X if Game.quality > .5 else Viewport.MSAA_DISABLED
+	fine = k; var v := get_viewport(); var e: float = [1.0, .86, .80, .72, .62, .52][relief]
+	if k <= 0: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = (1.0 if Game.quality > .8 else .75) * e; v.msaa_3d = Viewport.MSAA_2X if Game.quality > .5 and relief < 2 else Viewport.MSAA_DISABLED
 	else: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST; v.msaa_3d = Viewport.MSAA_DISABLED; v.scaling_3d_scale = clampf(lerpf(540, 270, k) / maxf(get_window().size.y, 1), .1, 1.0)
 func settle(p: Vector3) -> void: # the ground must be there before he is
 	terrain.firm(p, true); cam.at = p + Vector3(0, 1.4, 0); world_at(cam.at + Vector3(0, 1, 0), p, true); warm = 3
 func world_at(p: Vector3, h: Vector3, all := false) -> void: RenderingServer.global_shader_parameter_set("cam_at", p); RenderingServer.global_shader_parameter_set("hero", h); terrain.show_at(p); flora.follow(h, all); grass.follow(p.lerp(h, .6)); (shafts.follow(h) if shafts else null); sea.follow(p)
-var slowt := 0.0; var calmt := 0.0; var steps := 0
+var slowt := 0.0; var calmt := 0.0; var relief := 0; var grown := 1.0
+## how much is left out so that the picture runs smoothly. 0: nothing. 5: whatever can be spared
+func ease_to(n: int) -> void:
+	n = clampi(n, 0, 5); relief = n; var q: float = [Game.quality, Game.quality, minf(Game.quality, .42), .36, .30, .30][n]
+	if absf(q - grown) > .01: grown = q; grass.setup(q)
+	var fr: float = lerpf(.5, 1.0, Game.quality) * [1.0, 1.0, .85, .75, .65, .55][n]; if absf(fr - flora.far) > .01: flora.far = fr; flora.at = Vector2i(999, 999)
+	sky.sun.directional_shadow_max_distance = [130.0, 120.0, 100.0, 62.0, 55.0, 40.0][n]; sky.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if n < 4 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	Game.quality_rays = 1.0 if n < 5 else 0.0; pixels(fine)
 ## if the device cannot keep up, draw a little less
 func ease_off(dt: float) -> void:
 	if Shot.has("play") or Game.mode != "play" or get_tree().paused: return
-	calmt += dt; if calmt < 6: return
-	slowt = lerpf(slowt, 1.0 if dt > .040 else 0.0, .02)
-	if slowt > .55 and steps < 4:
-		steps += 1; slowt = 0; calmt = 0
-		match steps:
-				1: get_viewport().scaling_3d_scale *= .84
-				2: grass.setup(minf(Game.quality, .42)); flora.far *= .8; flora.at = Vector2i(999, 999)
-				3: sky.sun.directional_shadow_max_distance = 60.0; get_viewport().scaling_3d_scale *= .84
-				4: grass.setup(.3); sky.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	calmt += dt; if calmt < 5: return
+	slowt = lerpf(slowt, 1.0 if dt > .034 else 0.0, .02)
+	if slowt > .55 and relief < 5: slowt = 0; calmt = 0; ease_to(relief + 1); Game.hud.setv.detail = 1.0 - relief / 5.0
 func _process(dt: float) -> void:
 	if not hero: return
 	ease_off(dt)

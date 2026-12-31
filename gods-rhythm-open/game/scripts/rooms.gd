@@ -17,6 +17,11 @@ func enter(d: Dictionary, abed := false) -> void:
 	# nothing gets out, not even at a corner
 	for w in [[Vector3(size.x * .5 + .5, 3, 0), Vector3(1, 9, 9)], [Vector3(-size.x * .5 - .5, 3, 0), Vector3(1, 9, 9)], [Vector3(0, 3, size.z * .5 + .72), Vector3(20, 9, 1)], [Vector3(0, 3, -size.z * .5 - .72), Vector3(20, 9, 1)], [Vector3(0, -.7, 0), Vector3(20, 1, 9)]]: var k := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = w[1]; k.shape = x; k.position = w[0]; b.add_child(k)
 	for l in q.lights: var o := OmniLight3D.new(); o.position = V(l); o.light_color = Color(l[3], l[4], l[5]) / maxf(l[3], maxf(l[4], l[5])); o.light_color = o.light_color.lerp(Color(1, .93, .80), .35); o.light_energy = maxf(l[3], maxf(l[4], l[5])) * 1.05; o.set_meta("e", o.light_energy); o.omni_range = maxf(l[6], 3.2); o.omni_attenuation = 1.1; node.add_child(o); lamps.append(o)
+	if d.id in ["barrow", "vault", "shrine", "armoury", "hollow"]:
+		for o in lamps: o.light_energy *= 1.5; o.set_meta("e", o.light_energy); o.omni_range *= 1.25
+		if d.id != "hollow": beams()
+		else: # the light in the knot-holes, and of the mushrooms
+			for z in [[-.34, .42], [-.16, .62], [.02, .40], [.20, .60], [.36, .44]]: var l := OmniLight3D.new(); l.position = Vector3(size.x * z[0], size.y * z[1], size.z * .5 - .6); l.light_color = Color(1, .66, .28); l.light_energy = 2.4; l.omni_range = 5.6; l.omni_attenuation = .9; node.add_child(l)
 	for f in q.flames: fires.append([node.position + V(f), f[3]])
 	var out := Vector3(q.out[0], 0, q.out[1]); var door := node.position + V(q.door); Game.main.life.quest["door"] = {"p": door - out * .5, "r": 1.25, "label": "Go outside", "f": leave, "up": 2.1}
 	var u := MeshInstance3D.new(); var ub := BoxMesh.new(); ub.size = Vector3(size.x + 3, .2, size.z + 3); u.mesh = ub; u.position.y = -.62; var um := StandardMaterial3D.new(); um.albedo_color = Color.BLACK; um.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; u.material_override = um; node.add_child(u)
@@ -36,6 +41,16 @@ func enter(d: Dictionary, abed := false) -> void:
 	else: h.global_position = door - out * .85 + Vector3(0, .12, 0); h.face = atan2(-out.x, -out.z)
 	h.go("air"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI if not abed else .6; Game.cam.pitch = .22; Game.cam.at = h.global_position + Vector3(0, 1.2, 0); Game.cam.d2 = 3.0
 	if not d.get("seen", false) and d.id != "asa" and Game.hud: Game.hud.sign_(q.n if not d.has("n") else d.n)
+## the light of the coloured windows, falling into the room
+func beams() -> void:
+	for i in 3:
+		var x = size.x * [-.3, 0.0, .3][i]; var y := size.y * .52; var z := size.z * .5 + .10; var m := MeshInstance3D.new(); var im := ImmediateMesh.new(); var mt := Kit.sm("beam"); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mt)
+		var to := Vector3(1.5, -y + .02, -size.z * .62)
+		for k in 5: # slices side by side, so that the beam has a body
+			var o := (k - 2) * .17; var a := Vector3(x + o, y - .85, z); var b := Vector3(x + o, y + .95, z); var c := b + to * 1.0 + Vector3(o * 1.2, 0, -.7); var e := a + to * .55 + Vector3(o * .8, 0, .2); e.y = .03; c.y = .03
+			for v in [[a, 0, 0], [b, 1, 0], [c, 1, 1], [a, 0, 0], [c, 1, 1], [e, 0, 1]]: im.surface_set_uv(Vector2(v[1], v[2])); im.surface_set_color(Color(k / 4.0, i / 3.0, 0)); im.surface_add_vertex(v[0])
+		im.surface_end(); m.mesh = im; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; node.add_child(m)
+		var l := OmniLight3D.new(); l.position = Vector3(x, 0, z) + Vector3(to.x, .7, to.z) * .8; l.light_color = [Color(1, .62, .42), Color(.55, .72, 1), Color(1, .84, .5)][i]; l.light_energy = .9; l.omni_range = 3.6; node.add_child(l)
 func buy(k: String) -> void:
 	var c := 15 if k == "cake" else 40 + 30 * Game.num("honed")
 	if k == "hone" and (not Game.flag("staff") or Game.num("honed") >= 3): Game.hud.toast("Nothing left here to sharpen."); return

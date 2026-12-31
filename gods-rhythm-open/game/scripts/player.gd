@@ -113,10 +113,13 @@ func try_wall(w: Vector3) -> void:
 	var d := w.normalized(); var r := {}
 	for y in [1.0, .65, .35]:
 		r = ray(global_position + Vector3(0, y, 0), global_position + Vector3(0, y, 0) + d * (.8 if y > .9 else 1.15)); if r and r.normal.y < .72: break
+	if Game.inside and (r.is_empty() or r.normal.y < -.3): # a ledge at the height of his head: he reaches up and pulls himself on
+		var led := ray(global_position + d * .8 + Vector3(0, 2.7, 0), global_position + d * .8 + Vector3(0, 1.0, 0)); clingt += get_physics_process_delta_time()
+		if led and led.normal.y > .7 and led.position.y - global_position.y < 2.35 and (st == "air" or clingt > .22) and ray(global_position + Vector3(0, .3, 0) - d * .3, global_position + Vector3(0, 2.6, 0) - d * .3).is_empty(): clingt = 0; start_heave(led.position); return
 	if r.is_empty() or r.normal.y > .72 or r.normal.y < -.5 or d.dot(-Vector3(r.normal.x, 0, r.normal.z).normalized()) < .55: return
 	if st == "ground": # a low step is heaved over
 		var top := ray(global_position + d * .75 + Vector3(0, 2.4, 0), global_position + d * .75 + Vector3(0, .5, 0)); if top and top.normal.y > .7 and top.position.y - global_position.y < 1.7: start_heave(top.position); return
-		if Keys.move().length() < .8: return
+		if Keys.move().length() < .8 or Game.inside: return
 		clingt += get_physics_process_delta_time(); if clingt < .16: return
 	clingt = 0; wall = r.normal; go("climb"); velocity = Vector3.ZERO; var was := global_position; global_position = r.position + wall * .34 - Vector3(0, 1.0, 0); pop = was - global_position; body.play("climb", .15, 0.0); Snd.play("sfx_climb", -8)
 var clingt := 0.0; var stuck := 0.0

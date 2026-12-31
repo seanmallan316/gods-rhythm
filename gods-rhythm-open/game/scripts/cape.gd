@@ -64,7 +64,7 @@ func _physics_process(dt0: float) -> void:
 		for i in W: var t := sewn(n.pins[i]); p[i] = t; q[i] = t; n.top[i] = t
 		var grav := Vector3(0, -9.6 if calm < .5 else -.7, 0) * dt * dt; var damp := .945 if calm < .5 else .82
 		for i in range(W, N):
-			var c := i % W; var r := i / W; var pv := p[i]; var v := (pv - q[i]) * damp; var gust := .55 + .45 * sin(clock * 2.6 + r * .8 + c * .5) + .30 * sin(clock * 6.3 - r * .7 + c * .9); var air = wd * gust - vel; var f = air * (.95 if cape else .30) * (.4 + r / float(n.H)); if gl and cape: f += Vector3(0, 26.0 * (1.0 - absf(c / (W - 1.0) - .5) * .8), 0) + air * .4
+			var c := i % W; var r := i / W; var pv := p[i]; var v := (pv - q[i]) * damp; var gust := .55 + .45 * sin(clock * 2.6 + r * .8 + c * .5) + .30 * sin(clock * 6.3 - r * .7 + c * .9); var air = wd * gust - vel; var f = air * (.62 if cape else .30) * (.4 + r / float(n.H)); if gl and cape: f += Vector3(0, 26.0 * (1.0 - absf(c / (W - 1.0) - .5) * .8), 0) + air * .4
 			q[i] = pv; p[i] = pv + v + grav + f * dt * dt * (1.0 if calm < .5 else .25)
 		var A := n.A; var B := n.B; var KK := n.K; var nA := A.size(); if n.Lk.size() != nA or absf(n.kkk - kk) > .002: n.Lk = n.L.duplicate(); n.kkk = kk; for k in nA: n.Lk[k] *= kk
 		var LL := n.Lk

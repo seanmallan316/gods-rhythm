@@ -20,6 +20,7 @@ for name, q in H.items():
         if k not in q: continue
         at, nv, ai, ni, U = q[k]; f = np.frombuffer(B, '<f4', nv * 8, at).reshape(-1, 8); u8 = np.frombuffer(B, 'u1', nv * 32, at).reshape(-1, 32); s8 = np.frombuffer(B, 'i1', nv * 32, at).reshape(-1, 32); ix = np.frombuffer(B, '<u4', ni, ai).reshape(-1, 3)
         p = f[:, :3] * U; nn = s8[:, 12:15] / 127.; nn = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-3); c = u8[:, 28:32] / 255.; uv = f[:, 4:6].copy(); kd = np.round(f[:, 6])
+        if name.startswith('in_'): kd[(kd == 8) & (np.abs(nn[:, 1]) < .5)] = 3; kd[kd == 8] = 17; kd[kd == 19] = 3   # inside, smooth old rock and dressed stone: the mossy blocks are for ruins under the sky
         sprout = np.isin(kd, (23, 24, 25, 26)) & (k == 'L') | np.isin(kd, (23, 24, 25)); lf = sprout[ix[:, 0]]
         for part in ('paint', 'leaves'):
             jx = ix[lf] if part == 'leaves' else ix[~lf]

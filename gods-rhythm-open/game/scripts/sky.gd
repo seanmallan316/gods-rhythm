@@ -35,7 +35,7 @@ func paint(at: Vector3) -> void:
 	night = 1.0 - smoothstep(-.20, .06, el)
 	var dusk := (1.0 - day) * (1.0 - night)
 	var na := fposmod(hour - 18.0, 24.0) / 12.0 * PI
-	var md := Vector3(cos(na) * .85, .20 + .46 * clampf(sin(na), 0, 1), -.42).normalized()
+	var md := Vector3(cos(na) * .85, .15 + .18 * clampf(sin(na), 0, 1), -.62).normalized()
 	var st := storm
 	var w := Vector4(day * (1.0 - night), dusk, night, 0) * (1.0 - st)
 	w.w = st; drift = fposmod(Time.get_ticks_msec() * .0000011, 1.0)
@@ -71,7 +71,7 @@ func lens(at: Vector3, c: Dictionary, dusk: float, st: float) -> void:
 	u[2] = cam.near; u[3] = maxf(fd, 1.5); u[4] = dusk; u[5] = st; u[6] = night; u[7] = roomy; u[8] = 1.0 if under > .5 else 0.0; u[9] = fposmod(Time.get_ticks_msec() * .001, 3600.0); u[10] = c.ex; u[11] = sat
 	var vs := cam.get_viewport().get_visible_rect().size; u[15] = vs.x / vs.y
 	var p := cam.global_position + sund * 900.0; var ahead := (-cam.global_basis.z).dot(sund)
-	if ahead > .06 and under < .5 and not Game.inside: var q := cam.unproject_position(p) / vs; u[12] = q.x; u[13] = q.y; u[14] = smoothstep(.06, .45, ahead) * (1.0 - st) * lerpf(1.25, 2.6, night) * Game.quality_rays
+	if ahead > .06 and under < .5 and not Game.inside: var q := cam.unproject_position(p) / vs; u[12] = q.x; u[13] = q.y; u[14] = smoothstep(.06, .45, ahead) * (1.0 - st) * lerpf(1.25, .85, night) * Game.quality_rays
 	u[16] = c.sun.x * .30; u[17] = c.sun.y * .30; u[18] = c.sun.z * .30
 	if under > .5: suns(u, cam, vs)
 	u[36] = flash * .8; u[37] = .60; u[38] = 0.0 if Game.inside else .25 if cam.shot else 1.0; u[39] = 0.0 if Game.inside else 1.0; u[11] = .84 if Game.inside else sat; u[43] = 0.0; post.feed(u)

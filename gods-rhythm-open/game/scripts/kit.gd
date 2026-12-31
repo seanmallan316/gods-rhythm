@@ -1,12 +1,13 @@
 class_name Kit
 ## Every model once, with the paint it wears.
-static var M := {}; static var H := {}; static var solid: ShaderMaterial; static var solid_i: ShaderMaterial; static var rock: ShaderMaterial; static var leaf: ShaderMaterial; static var leaf_sub: ShaderMaterial; static var plain := {}
+static var M := {}; static var H := {}; static var solid: ShaderMaterial; static var slim: ShaderMaterial; static var solid_i: ShaderMaterial; static var rock: ShaderMaterial; static var leaf: ShaderMaterial; static var leaf_sub: ShaderMaterial; static var plain := {}
 static func sm(f: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % f); return m
 static var sculpt: ShaderMaterial
 static func start() -> void:
 	if solid: return
-	solid = sm("paint"); rock = solid; solid_i = solid; leaf = sm("leaves"); leaf_sub = sm("leaves"); leaf_sub.set_shader_parameter("under_sea", 1.0)
-	for k in ["surf_c", "surf_n", "surf_r"]: solid.set_shader_parameter({"surf_c": "surf"}.get(k, k), load("res://tex/%s.webp" % k))
+	solid = sm("paint"); rock = solid; solid_i = solid; slim = sm("slim")
+	leaf = sm("leaves"); leaf_sub = sm("leaves"); leaf_sub.set_shader_parameter("under_sea", 1.0)
+	for k in ["surf_c", "surf_n", "surf_r"]: for q in [solid, slim]: q.set_shader_parameter({"surf_c": "surf"}.get(k, k), load("res://tex/%s.webp" % k))
 	sculpt = solid.duplicate(); sculpt.set_shader_parameter("sculpt", true); sculpt.set_shader_parameter("moss", .25)
 	for m in [leaf, leaf_sub]: m.set_shader_parameter("leaf", load("res://tex/leaves.webp"))
 	for f in ["nature", "built", "old", "boat", "songtree", "stone"]:
@@ -26,7 +27,7 @@ static func rooms() -> void:
 	var s: Node = (load("res://things/rooms.glb") as PackedScene).instantiate()
 	for n in s.find_children("*", "MeshInstance3D", true, false):
 		var me: Mesh = n.mesh
-		for i in me.get_surface_count(): me.surface_set_material(i, leaf if "lea" in str(me.surface_get_material(i).resource_name) else solid)
+		for i in me.get_surface_count(): me.surface_set_material(i, leaf if "lea" in str(me.surface_get_material(i).resource_name) else slim)
 		M[str(n.name)] = me
 	s.free()
 static func mesh(n: String) -> Mesh: return M.get(n)

@@ -3,7 +3,7 @@ extends Control
 const NC := [Color("f0504a"), Color("ffc83c"), Color("4d9ef8"), Color("5cdb73")]; const NL := "ATCG"; const GOLD := Color("f6d27a"); const INK := Color("3a2416"); const SHADE := Color(.05, .03, .08, .85)
 var U: Texture2D; var MD: Texture2D; var ua: Dictionary; var ma: Dictionary; var chart: Texture2D; var arms_i: Texture2D; var fc: Font; var fb: Font; var fu: Font; var t := 0.0; var pl := {}
 var dn := ""; var dx := ""; var dc := 0.0; var dk := 0.0; var toastx := ""; var toastt := 0.0; var card := []; var cardt := 0.0; var menu := ""; var mt := 0.0; var sel := 0; var btn := []; var fadev := 1.0; var fade_to := 0.0; var reg := ""; var regt := 9.0; var regs := {}; var hx := false; var hist := ""; var hxt := 0.0; var ask := {}; var notes := []; var life := 12.0; var goalt := 9.0
-var fingers := {}; var stick_id := -1; var stick0 := Vector2.ZERO; var stickv := Vector2.ZERO; var tb := {}; var mapz := 1.15; var mapo := Vector2.ZERO; var map_from := ""; var shr := ""; var cred := 0.0; var setv := {"pixel": 0.0, "music": .7, "sound": .9, "voice": 1.0, "look": .5, "flip": 0.0, "rich": .55}; var orbit := 0.0; var mouse_on := false; var hov := ""; var drag_look := -1; var pinch := 0.0; var tab := "moves"; var sure := false; var row := ""; var holdt := 0.0
+var fingers := {}; var stick_id := -1; var stick0 := Vector2.ZERO; var stickv := Vector2.ZERO; var tb := {}; var mapz := 1.15; var mapo := Vector2.ZERO; var map_from := ""; var shr := ""; var cred := 0.0; var setv := {"pixel": 0.0, "music": .7, "sound": .9, "voice": 1.0, "look": .5, "flip": 0.0, "rich": .55, "detail": 1.0}; var orbit := 0.0; var mouse_on := false; var hov := ""; var drag_look := -1; var pinch := 0.0; var tab := "moves"; var sure := false; var row := ""; var holdt := 0.0
 func safe() -> void:
 	var a := DisplayServer.get_display_safe_area()
 	var w := DisplayServer.window_get_size()
@@ -15,7 +15,7 @@ func _ready() -> void:
 	apply()
 	if not Shot.has("play") and not Shot.has("shots"): menu = "title"
 	else: fadev = 0
-func apply() -> void: Snd.vol.music = setv.music; Snd.vol.sound = setv.sound; Snd.vol.voice = setv.voice; Game.cam.sens = lerpf(.4, 2.0, setv.look); Game.cam.flip = setv.flip > .5; Game.main.pixels(setv.pixel if not Shot.has("px") else float(Shot.o.px))
+func apply() -> void: Snd.vol.music = setv.music; Snd.vol.sound = setv.sound; Snd.vol.voice = setv.voice; Game.cam.sens = lerpf(.4, 2.0, setv.look); Game.cam.flip = setv.flip > .5; Game.main.ease_to(roundi((1.0 - setv.detail) * 5.0)); Game.main.pixels(setv.pixel if not Shot.has("px") else float(Shot.o.px))
 func store() -> void: var f := FileAccess.open("user://settings.json", FileAccess.WRITE); f.store_string(JSON.stringify(setv)); apply()
 # ---------------------------------------------------------------- pens
 var DT: Texture2D; var PT: Texture2D
@@ -32,6 +32,7 @@ func img(n: String, c: Vector2, s := 1.0, m := Color.WHITE, r := 0.0) -> void:
 func txt(x: String, p: Vector2, sz: int, c: Color, f: Font = null, al := 0, out := 4) -> void:
 	if f == null: f = fb
 	var w := f.get_string_size(x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var q := p - Vector2(w * .5 * al, 0); if out: draw_string_outline(f, q, x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, out, Color(SHADE, SHADE.a * c.a))
+	if not out and c.get_luminance() < .45: draw_string_outline(f, q, x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 3, Color(c, c.a * .75))   # dark ink on paper looks thin without it
 	draw_string(f, q, x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 func wid(x: String, sz: int, f: Font) -> float: return f.get_string_size(x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 func panel(r: Rect2, a := 1.0) -> void: # parchment in a carved frame
@@ -236,7 +237,7 @@ func dialog(W: float, H: float) -> void:
 	var nm := "The Singing Stone" if nar else dn; var nw := wid(nm, 22, fc) + 44; plank(Rect2(r.position.x + tx - 14, y - 22, nw, 38)); txt(nm, Vector2(r.position.x + tx - 14 + nw * .5, y + 4), 22, Color(1, .94, .76), fc, 1); var n := int(dc)
 	for i in L.size():
 		if n <= 0: break
-		var l: String = L[i]; draw_string(fb, Vector2(r.position.x + tx, y + 56 + i * 35), l.left(n), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, INK); n -= l.length() + 1
+		var l: String = L[i]; txt(l.left(n), Vector2(r.position.x + tx, y + 56 + i * 35), sz, INK, fb, 0, 0); n -= l.length() + 1
 	if typed(): var c := Vector2(r.end.x - 32, r.end.y - 26 + sin(t * 4.2) * 3); for k in 2: poly(PackedVector2Array([c + Vector2(-11, -7 + k * 9), c + Vector2(0, 2 + k * 9), c + Vector2(11, -7 + k * 9)]), Color(.62, .36, .10) if k else Color(.86, .60, .22), 5, true)
 func draw_card(W: float, H: float) -> void:
 	var c: Array = card[0]; var a = smoothstep(0, .3, cardt) * (1 - smoothstep(3.8, 4.2, cardt)); var w = minf(W - 80, 620); var L = fold(c[1], 25, w - 170); var h = maxf(120, 66 + L.size() * 29); var r = Rect2((W - w) * .5, H * .20 - (1 - a) * 30, w, h); if a < .02: return
@@ -379,18 +380,21 @@ func sheet(W: float, H: float) -> void:
 	var w := minf(W - 70, 900); var r := Rect2((W - w) * .5, 54, w, H - 140); panel(r); button("back", "Back", Rect2(W * .5 - 80, H - 66, 160, 46), 23)
 	if menu == "settings":
 		txt("Settings", Vector2(W * .5, 104), 40, Color(.45, .2, .06), fu, 1, 0); var y := 126.0
-		for q in [["music", "Music"], ["sound", "Sounds"], ["voice", "Voices"], ["look", "Camera speed"], ["pixel", "Pixel look"], ["flip", "Upside-down look"]]:
+		for q in [["music", "Music"], ["sound", "Sounds"], ["voice", "Voices"], ["look", "Camera speed"], ["detail", "Picture detail"], ["pixel", "Pixel look"], ["flip", "Upside-down look"]]:
 			var b := Rect2(r.position.x + 40, y, w - 80, 56); var l := hot("s_" + q[0], b); if l: draw_rect(b, Color(.9, .6, .2, .22))
 			txt(q[1], b.position + Vector2(12, 36), 26, INK, fb, 0, 0)
 			if q[0] == "flip": txt("On" if setv.flip > .5 else "Off", Vector2(b.position.x + 262, y + 36), 26, Color(.55, .25, .08), fc, 0, 0)
 			else: var x0 := b.position.x + 250; var L := b.size.x - 290; draw_line(Vector2(x0, y + 28), Vector2(x0 + L, y + 28), Color(.35, .2, .1), 8); draw_line(Vector2(x0, y + 28), Vector2(x0 + L * setv[q[0]], y + 28), Color(.9, .62, .2), 5); disc(Vector2(x0 + L * setv[q[0]], y + 28), 14, Color(.25, .12, .05)); disc(Vector2(x0 + L * setv[q[0]], y + 28), 11, GOLD)
 			y += 62
+		txt("Less picture detail runs smoother on a slower phone.", Vector2(W * .5, y + 24), 21, INK, fb, 1, 0)
 		return
 	var tx := r.position.x + 30; for q in [["moves", "Moves"], ["songs", "Songs"], ["friends", "Friends"]]: var b := Rect2(tx, 66, 180, 42); hot("t_" + q[0], b); plank(b, 1.0 if tab == q[0] else 0.0); txt(q[1], b.get_center() + Vector2(0, 8), 22, Color(1, .95, .8), fc, 1); tx += 196
 	var y := 142.0
 	if tab == "moves":
 		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Echo Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down.", "staff"], ["Song Spark", "{spark} throws light. It finds the nearest foe.", "spark"], ["Cloak Glide", "Hold {jump} while falling. Warm winds carry you up.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
-		for m in M: var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); txt(Keys.say(m[1]) if ok else "Not learned yet", Vector2(r.position.x + 250, y), 23, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250) / 10
+		for m in M:
+			var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); var ms := Keys.say(m[1]) if ok else "Not learned yet"; var mz := 23; while mz > 15 and wid(ms, mz, fb) > r.size.x - 280: mz -= 1
+			txt(ms, Vector2(r.position.x + 250, y), mz, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250) / 10
 	elif tab == "songs":
 		for k in Game.story.SONGS:
 			var s: Array = Game.story.SONGS[k]; var ok := Game.flag("song_" + k); txt(s[0] if ok else "A song still lost", Vector2(r.position.x + 34, y + 6), 26, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); if ok: txt(s[2], Vector2(r.position.x + 34, y + 36), 23, INK, fb, 0, 0); for i in 6: var c := Vector2(r.end.x - 230 + i * 36, y + 12); disc(c, 15, Color(.2, .1, .05)); disc(c, 13, NC[NL.find(s[1][i])]); txt(s[1][i], c + Vector2(0, 7), 19, Color.WHITE, fc, 1, 0)

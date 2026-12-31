@@ -25,6 +25,9 @@ static func nintendo() -> bool: var n := Input.get_joy_name(0).to_lower(); retur
 static func name_of(k: String) -> String: var L: Array = LAB.get(k, [k, k, k, k]); return L[0] if mode == "key" else L[3] if mode == "touch" else L[2] if nintendo() else L[1]
 static func say(t: String) -> String:
 	if mode == "touch": for k in LAB: t = t.replace("{%s}" % k, "the %s button" % LAB[k][3] if k != "sprint" else "a far push of the stick")
-	if mode == "touch" and t.length() > 1: t = t[0].to_upper() + t.substr(1)
+	if mode == "touch" and t.length() > 1:
+		var p := t.split(". ")
+		for i in p.size(): if p[i].length() > 1: p[i] = p[i][0].to_upper() + p[i].substr(1)
+		t = ". ".join(p)
 	for k in LAB: t = t.replace("{%s}" % k, name_of(k))
 	return t

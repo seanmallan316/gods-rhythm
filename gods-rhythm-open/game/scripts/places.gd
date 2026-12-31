@@ -15,10 +15,12 @@ func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
 	if n == "lamp": lamps.append(p + Basis(Vector3.UP, ry) * Vector3(.52, 2.08, 0))
 	return p
 var pals := {}
+const SLIM := ["stall0", "stall2", "lamp", "flags", "flagpole", "wash", "nets", "sign", "banner", "totem", "fence"]
 func flush() -> void:
 	for key in batch:
 		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var c := Vector3((key[1].x + .5) * 160, L[0].origin.y, (key[1].y + .5) * 160); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; var big: float = Kit.mesh(key[0]).get_aabb().size.length(); m.visibility_range_end = clampf(big * 95.0, 130.0, 6000.0); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key[0] in SLIM or Game.quality > .4 and str(key[0]).rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
 		add_child(m)
 	batch.clear()
 func firm(p: Vector3) -> void:
