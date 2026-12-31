@@ -16,5 +16,9 @@ float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 
 float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
 // lands that lost their song are drained of colour until it comes back
 vec3 drained(vec3 c, vec3 w) { float k = grey0.w > 0.0 ? 1.0 - smoothstep(grey0.w * .82, grey0.w, distance(w.xz, grey0.xz)) : 0.0; return mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(.86, .92, 1.06), k * .88); }
-vec3 gust(vec2 p, float t) { float a = noise2(p * .021 - wind.xz * t * .55) , b = noise2(p * .09 - wind.xz * t * 1.3); return vec3(wind.x, 0.0, wind.z) * (a * a * 1.5 + b * .35 + .12); }
+// wind.y: how far the air has travelled so far, so that a rising storm never makes the gusts jump
+vec3 gust(vec2 p, float t) { vec2 run = vec2(1.0, .42) * wind.y; float a = noise2(p * .021 - run * .34), b = noise2(p * .09 - run * .95); return vec3(wind.x, 0.0, wind.z) * (a * a * 1.5 + b * .35 + .12); }
 vec3 shoved(vec3 p) { vec3 o = vec3(0.0); for (int i = 0; i < 2; i++) { vec4 s = i == 0 ? stir0 : stir1; float d = distance(p, s.xyz); float r = max(s.w * 2.4, .01); if (s.w > .01 && d < r) o += normalize(p - s.xyz + vec3(0.0, .01, 0.0)) * (1.0 - d / r) * s.w * .55; } return o; }
+// what has walked here a moment ago (scripts/press.gd): which way the stalks were pushed, and how far down
+global uniform sampler2D press_t : filter_linear, repeat_enable;
+vec3 pressed(vec3 o) { vec2 d = abs(o.xz - hero.xz); float e = max(d.x, d.y); if (e > 21.0 || abs(o.y - hero.y) > 7.0) return vec3(0.0); vec4 q = textureLod(press_t, o.xz / 48.0, 0.0); float b = max(0.0, q.b - .05) / .95; vec2 v = (q.rg - .502) * 2.0; b = 1.0 - (1.0 - b) * (1.0 - b) * (1.0 - b * .5); return vec3(v / (length(v) + .12), b * smoothstep(21.0, 18.0, e)); }

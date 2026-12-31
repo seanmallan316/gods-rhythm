@@ -13,7 +13,7 @@ func follow(dt: float) -> void:
 	if lockon and (not is_instance_valid(lockon) or not lockon.alive() or lockon.global_position.distance_to(who.global_position) > 28.0): lockon = null
 	if not who: return
 	still += dt; shk = maxf(0, shk - dt * 1.6); var pad := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); if pad.length() > .16 and not who.lock: turn(pad * pad.length() * dt * 3.1); Keys.mode = "pad"
-	var g := who.get_global_transform_interpolated().origin; var hgt := 1.62; var far2 := dist * zoom
+	var g = who.get_global_transform_interpolated().origin; var hgt := 1.62; var far2 := dist * zoom
 	if who.mount: hgt = 1.7; far2 = 11.5 * zoom if not who.mount.flying() else 17.0 * zoom
 	elif who.boat: hgt = 2.0; far2 = 16.0 * zoom
 	elif Game.inside: hgt = 1.25; far2 = 4.3 * zoom
@@ -26,7 +26,7 @@ func follow(dt: float) -> void:
 	foet -= dt
 	if foet < 0: foet = .25; foe = Game.nearest_foe(g, 13.0, who.face); if who.fightt <= 0 and not (foe and foe.boss and foe.on): foe = null
 	var lead := Vector3.ZERO
-	if foe and is_instance_valid(foe) and not who.mount: var q := foe.global_position - g; lead = Vector3(q.x, clampf(foe.high * .22, .2, .9), q.z) * (.30 if q.length() < 9 else .16); lead.y = clampf(foe.high * .2, .2, .8)
+	if foe and is_instance_valid(foe) and not who.mount: var q = foe.global_position - g; lead = Vector3(q.x, clampf(foe.high * .22, .2, .9), q.z) * (.30 if q.length() < 9 else .16); lead.y = clampf(foe.high * .2, .2, .8)
 	if foe and is_instance_valid(foe) and still > .4 and not who.mount: # if he stands between, walk round until both are seen
 		var fd := atan2(foe.global_position.x - g.x, foe.global_position.z - g.z); var a := angle_difference(yaw, fd); if absf(a) < 1.25: yaw = wrapf(yaw - signf(a if absf(a) > .02 else 1.0) * dt * 1.5 * (1.0 - absf(a) / 1.4), -PI, PI)
 	off = off.lerp(lead, 1 - exp(-dt * 3.0)); g += off
@@ -35,9 +35,9 @@ func follow(dt: float) -> void:
 	if shot: position = position.lerp(shot[0], 1 - exp(-dt * shot[2])); var q := Basis.looking_at((shot[1] - position).normalized()); quaternion = quaternion.slerp(q.get_rotation_quaternion(), 1 - exp(-dt * shot[2])); fov = lerpf(fov, shot[3] if shot.size() > 3 else 34.0, 1 - exp(-dt * 3)); return
 	var mv := Keys.move(); if still > .9 and mv.length() > .3 and not who.lock and who.st != "climb": yaw = wrapf(yaw - mv.x * dt * (1.15 if Keys.mode == "touch" else .75), -PI, PI); if who.boat or who.mount: yaw = lerp_angle(yaw, who.face + PI, dt * 1.1)
 	if who.st == "climb" and still > 1.0: yaw = lerp_angle(yaw, who.face + PI, dt * 1.5)
-	if lockon and is_instance_valid(lockon): var d := lockon.global_position - g; yaw = lerp_angle(yaw, atan2(-d.x, -d.z) + .25, dt * 5); pitch = lerpf(pitch, .24, dt * 3)
+	if lockon and is_instance_valid(lockon): var d = lockon.global_position - g; yaw = lerp_angle(yaw, atan2(-d.x, -d.z) + .25, dt * 5); pitch = lerpf(pitch, .24, dt * 3)
 	if Game.inside and Game.main.rooms.node: within(dt); return
-	var pt := lerpf(pitch, maxf(pitch, .40), smoothstep(0.0, 1.0, leapk)); var v := Vector3(sin(yaw) * cos(pt), sin(pt), cos(yaw) * cos(pt)); var q := PhysicsRayQueryParameters3D.create(at, at + v * (far2 + .4), 1 | 8); q.exclude = [who.get_rid()]; var hit := who.get_world_3d().direct_space_state.intersect_ray(q); var L := far2
+	var pt := lerpf(pitch, maxf(pitch, .40), smoothstep(0.0, 1.0, leapk)); var v := Vector3(sin(yaw) * cos(pt), sin(pt), cos(yaw) * cos(pt)); var q := PhysicsRayQueryParameters3D.create(at, at + v * (far2 + .4), 1 | 8); q.exclude = [who.get_rid()]; var hit = who.get_world_3d().direct_space_state.intersect_ray(q); var L := far2
 	if hit:
 		var sd := v.cross(Vector3.UP).normalized() * .55; var wide := 0
 		for k in [-1.0, 1.0]: var q2 := PhysicsRayQueryParameters3D.create(at + sd * k, at + sd * k + v * (far2 + .4), 1 | 8); if who.get_world_3d().direct_space_state.intersect_ray(q2): wide += 1
@@ -52,7 +52,7 @@ func follow(dt: float) -> void:
 func within(dt: float) -> void:
 	var R = Game.main.rooms; var c: Vector3 = R.node.global_position; var s: Vector3 = R.size * .5 - Vector3(.42, 0, .34); var far2 := 4.3 * zoom
 	var v := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)); var p := at + v * far2; p.x = clampf(p.x, c.x - s.x, c.x + s.x); p.z = clampf(p.z, c.z - s.z, c.z + s.z); p.y = clampf(p.y, c.y + .5, c.y + R.size.y - .62)
-	var q := PhysicsRayQueryParameters3D.create(at, p, 8); var hit := who.get_world_3d().direct_space_state.intersect_ray(q); if hit: p = at + (p - at).normalized() * maxf(at.distance_to(hit.position) - .3, .3)
+	var q := PhysicsRayQueryParameters3D.create(at, p, 8); var hit = who.get_world_3d().direct_space_state.intersect_ray(q); if hit: p = at + (p - at).normalized() * maxf(at.distance_to(hit.position) - .3, .3)
 	var f := Vector2(p.x - at.x, p.z - at.z).length()
 	if f < 2.1: p.y = minf(p.y + (2.1 - f) * .8, c.y + R.size.y - .62); var a := atan2(c.x - at.x, c.z - at.z); yaw = lerp_angle(yaw, a, 1 - exp(-dt * (9.0 if f < 1.7 else 2.4 if still > .35 else .6)))
 	position = position.lerp(p, 1 - exp(-dt * 11)) if position.distance_to(p) < 9 else p; position += Vector3(sin(shk * 91), sin(shk * 77), 0) * shk * .1; look_at(at + Vector3(0, -.05, 0)); fov = lerpf(fov, 56.0, 1 - exp(-dt * 5))

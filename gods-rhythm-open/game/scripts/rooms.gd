@@ -74,7 +74,7 @@ func ladder(p: Vector3) -> bool:
 ## should he ever leave the room without the door, he is set down inside it again
 func mind() -> void:
 	if not Game.inside or busy or not node: return
-	var q := Game.hero.global_position - node.position
+	var q = Game.hero.global_position - node.position
 	if absf(q.x) > size.x * .5 + .5 or absf(q.z) > size.z * .5 + 1.0 or q.y < -1.0 or q.y > size.y: Game.hero.velocity = Vector3.ZERO; Game.hero.global_position = entry; Game.hero.go("air"); Game.hero.reset_physics_interpolation(); lost += 1
 var lost := 0
 func thing(k: String, p: Vector3) -> void: var o := Thing.make(k, p); add_child(o); props.append(o)

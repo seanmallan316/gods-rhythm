@@ -4,6 +4,7 @@ var hour := 9.0; var speed := 24.0 / 1500.0; var storm := 0.0; var storm_to := 0
 # the colour script of the first game: clear day, dusk, night, storm, storm at night
 const MOOD := {"sun": [Vector3(2.95, 2.46, 1.72), Vector3(3.3, 1.42, .62), Vector3(.26, .42, .95), Vector3(.34, .37, .46), Vector3(.10, .13, .24)], "up": [Vector3(.30, .43, .66), Vector3(.30, .25, .50), Vector3(.026, .060, .235), Vector3(.170, .210, .290), Vector3(.050, .062, .115)], "dn": [Vector3(.20, .21, .17), Vector3(.20, .115, .13), Vector3(.016, .030, .110), Vector3(.080, .092, .110), Vector3(.022, .024, .036)], "haze": [Vector3(.36, .72, .88), Vector3(.95, .44, .30), Vector3(.022, .070, .20), Vector3(.150, .215, .250), Vector3(.026, .032, .062)], "fill": [Vector3(.24, .22, .20), Vector3(.26, .18, .14), Vector3(.10, .12, .20), Vector3(.13, .14, .17), Vector3(.075, .085, .13)], "wt": [Vector3(.030, .46, .56), Vector3(.12, .22, .28), Vector3(.012, .070, .14), Vector3(.045, .15, .165), Vector3(.012, .045, .065)], "wd": [Vector3(.004, .085, .20), Vector3(.018, .045, .11), Vector3(.002, .012, .036), Vector3(.008, .030, .045), Vector3(.002, .008, .018)], "ex": [.80, .90, 1.55, 1.22, 1.8]}
 const ROOM := {"sun": Vector3(6.4, 4.5, 2.4), "up": Vector3(.36, .345, .38), "dn": Vector3(.25, .20, .165), "fill": Vector3(.34, .30, .26), "haze": Vector3(.014, .012, .012), "wt": Vector3.ZERO, "wd": Vector3.ZERO, "ex": 1.02}
+var airrun := 0.0
 func hue(k: String, dusk: float, st: float) -> Variant:
 	var M: Array = MOOD[k]
 	return lerp(lerp(lerp(M[0], M[1], dusk), M[2], night), lerp(M[3], M[4], night), st)
@@ -20,6 +21,7 @@ func drops(sn: bool) -> GPUParticles3D:
 	p.process_material = m; var q := QuadMesh.new(); q.size = Vector2(.07, .07) if sn else Vector2(.022, .85); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_color = Color(1, 1, 1, .85) if sn else Color(.75, .86, 1, .34); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED if sn else BaseMaterial3D.BILLBOARD_FIXED_Y; if not sn: var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(1, 1, 1, 0)); gt.gradient = gr; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(.5, .5); gt.fill_to = Vector2(.5, 0); mt.albedo_texture = gt; mt.albedo_color.a = .55
 	mt.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; mt.distance_fade_min_distance = 1.2; mt.distance_fade_max_distance = 6.0; q.material = mt; p.draw_pass_1 = q; p.position.y = 12; add_child(p); return p
 func step(dt: float, at: Vector3, lands: String) -> void:
+	airrun += dt * (.62 + storm * 1.5)
 	hour = fposmod(hour + dt * speed, 24.0); wt -= dt
 	if wt < 0.0 and not forced: wt = randf_range(140, 320); storm_to = 1.0 if randf() < .26 and storm_to < .5 else 0.0
 	storm = move_toward(storm, storm_to, dt * .06); cold = move_toward(cold, 1.0 if lands in ["Frostcrown", "Frostvil"] and World.under(at.x, at.z) == 3 else 0.0, dt * .3); flash = maxf(0, flash - dt * 4.0); pn += 1
@@ -50,7 +52,7 @@ func paint(at: Vector3) -> void:
 	if under > .5:
 		var q := .52 + .48 * exp(-maxf(0, -at.y - 2.0) * .095)
 		c.sun = c.sun * Vector3(.50, .78, .84) * q; c.up = (c.up * Vector3(.62, 1.0, 1.1) + Vector3(.004, .035, .05)) * q; c.dn = (c.dn * Vector3(.3, .9, 1.3) + Vector3(.002, .018, .03)) * q; c.fill = c.fill * Vector3(1.5, 1.9, 2.0)
-	G("pmix", w); G("pdx", Vector4(drift, c.ex, 0, 0)); G("sun_c", c.sun); G("sun_d", ld); G("amb_u", c.up); G("amb_d", c.dn); G("haze_c", c.haze); G("fill_c", c.fill); G("mood", Vector4(dusk, st, roomy, 1.0 if under > .5 else 0.0)); G("air_k", Vector4(lerpf(.40, .62, maxf(st, night * .4)), lerpf(.00055, .0016, st), .5, flash * .8)); G("night", night); wetland = maxf(smoothstep(.35, .8, storm), wetness * .8) * (1.0 - cold) * (1.0 - roomy); G("wet", wetland); G("wind", Vector3(1, 0, .42) * (.62 + storm * 1.5))
+	G("pmix", w); G("pdx", Vector4(drift, c.ex, 0, 0)); G("sun_c", c.sun); G("sun_d", ld); G("amb_u", c.up); G("amb_d", c.dn); G("haze_c", c.haze); G("fill_c", c.fill); G("mood", Vector4(dusk, st, roomy, 1.0 if under > .5 else 0.0)); G("air_k", Vector4(lerpf(.40, .62, maxf(st, night * .4)), lerpf(.00055, .0016, st), .5, flash * .8)); G("night", night); wetland = maxf(smoothstep(.35, .8, storm), wetness * .8) * (1.0 - cold) * (1.0 - roomy); G("wet", wetland); G("wind", Vector3((.62 + storm * 1.5), airrun, .42 * (.62 + storm * 1.5)))
 	sun.light_color = Color.WHITE; sun.light_energy = 1.0; sun.look_at_from_position(Vector3.ZERO, -ld, Vector3.UP)
 	var cold_ := 1.0 if Game.main.lands in ["Frostcrown", "Frostvil", "The Crown"] else .35 if Game.main.lands == "The High Table" else 0.0
 	aur = move_toward(aur, cold_, .006); bow = move_toward(bow, 1.0 if storm < .4 and wetness > .35 and night < .3 else 0.0, .0036); wetness = move_toward(wetness, 1.0 if storm > .6 else 0.0, .0048 if storm > .6 else .001)
@@ -90,7 +92,7 @@ func lens(at: Vector3, c: Dictionary, dusk: float, st: float) -> void:
 var was := []; var went := {}; var wast := 0; var mist := 0.0
 ## where the eye is and was, the air between, and everything that moves by itself: for mist, puddles and the smear of speed
 func eye(u: PackedFloat32Array, cam: Camera3D, c: Dictionary) -> void:
-	var b := cam.global_basis; var ty := tan(deg_to_rad(cam.fov) * .5); var n := [cam.global_position, -b.z, b.x * ty * u[15], b.y * ty]; var now := Time.get_ticks_usec(); var dt := clampf((now - wast) * .000001, .004, .1) if not Shot.has("dir") else 1.0 / 60; wast = now; var h: Player = Game.hero; var hp := h.get_global_transform_interpolated().origin
+	var b := cam.global_basis; var ty := tan(deg_to_rad(cam.fov) * .5); var n := [cam.global_position, -b.z, b.x * ty * u[15], b.y * ty]; var now := Time.get_ticks_usec(); var dt := clampf((now - wast) * .000001, .004, .1) if not Shot.has("dir") else 1.0 / 60; wast = now; var h: Player = Game.hero; var hp = h.get_global_transform_interpolated().origin
 	mist = move_toward(mist, 0.0 if Game.inside or under > .5 else clampf(.16 + .75 * u[4] + .30 * night + .45 * storm + (.35 if Game.main.lands in ["The Whispering Woods", "The Hush Fortress", "The Drowned Choir"] else 0.0) + .5 * clampf(1.0 - absf(hour - 6.8) / 1.6, 0, 1), 0, 1.3), dt * .5)
 	var same: bool = was.size() == 4 and was[0].distance_to(n[0]) < 4.0 and was[1].dot(n[1]) > .8; if not same: was = n
 	var ex := [float(Game.main.relief), wetland, mist if Game.main.relief < 4 else 0.0, hp.y]; for i in 4: var v: Vector3 = n[i]; var p: Vector3 = was[i]; u[44 + i * 4] = v.x; u[45 + i * 4] = v.y; u[46 + i * 4] = v.z; u[47 + i * 4] = ex[i]; u[60 + i * 4] = p.x; u[61 + i * 4] = p.y; u[62 + i * 4] = p.z

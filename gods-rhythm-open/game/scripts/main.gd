@@ -1,9 +1,9 @@
 extends Node3D
-var terrain; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
+var terrain; var press: Press; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
 func add(f: String) -> Node3D: var n := Node3D.new(); n.set_script(load("res://scripts/%s.gd" % f)); n.name = f; add_child(n); return n
 func _ready() -> void:
 	if Shot.has("clipview") or Shot.has("modelview"): add("clipview"); return
-	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); grown = Game.quality; sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; shafts = add("shafts"); Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
+	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); grown = Game.quality; sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; shafts = add("shafts"); press = Press.new(); add_child(press); Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	flora.make_room(places.room_for())
 	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide"); fauna = add("fauna"); wrath = add("wrath")
@@ -41,7 +41,7 @@ func _process(dt: float) -> void:
 	if not hero: return
 	ease_off(dt)
 	if held and ResourceLoader.load_threaded_get_status(held[0]) == ResourceLoader.THREAD_LOAD_LOADED: keepers.append(ResourceLoader.load_threaded_get(held.pop_front()))
-	t += dt; var h := hero.get_global_transform_interpolated().origin; if Game.mode != "title": cam.follow(dt)
+	t += dt; var h = hero.get_global_transform_interpolated().origin; if Game.mode != "title": cam.follow(dt)
 	world_at(cam.global_position, h); lands = World.region(h); var s: float = sea.height(cam.global_position.x, cam.global_position.z, sky.storm); var u := cam.global_position.y < s - .02; if u != under: under = u; sky.under = 1.0 if u else 0.0
 	sky.step(dt, cam.global_position, lands)
 	if under and randf() < dt * 5: Game.fx.bubbles(cam.global_position + Vector3(randf_range(-5, 5), -2, randf_range(-5, 5)), 2)

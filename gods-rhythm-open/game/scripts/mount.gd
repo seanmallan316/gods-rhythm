@@ -42,11 +42,11 @@ func soar(dt: float, w: Vector3, fast: bool) -> void:
 	p.x = clampf(p.x, -3000, 3000); p.z = clampf(p.z, -3000, 3000); var g := maxf(World.h(p.x, p.z), 0.0); if p.y < g + .2: p.y = g + .1; fly_to = 0; ground = true; v = minf(v, 8); Game.fx.dust(p, 14)
 	p.y = minf(p.y, 760); pitch = lerpf(pitch, clampf(-vy * .045, -.6, .6), 1 - exp(-dt * 3)); bank = lerpf(bank, clampf(-turnv * .55, -.75, .75), 1 - exp(-dt * 3)); global_position = p; if fmod(beat, TAU) < dt * 9.5 and vy > -2: Snd.play("sfx_wing", -12, randf_range(.9, 1.1))
 func alone(dt: float) -> void:
-	var h: Player = Game.hero; var p := h.global_position; var d := global_position.distance_to(p); far = d > 90; if d > 260 and not called: return
+	var h: Player = Game.hero; var p = h.global_position; var d := global_position.distance_to(p); far = d > 90; if d > 260 and not called: return
 	if wing and fly_to > .5: fly_to = 0
 	if called:
 		goal = p; if d < 3.2: called = false; wait = 20
-	elif wild and nm == "Pony" and d < 11 and tame < 1 and h.spd > 3.4 and h.st == "ground": var a := (global_position - p).normalized() * 34; goal = global_position + Vector3(a.x, 0, a.z); shy = true; wait = 4
+	elif wild and nm == "Pony" and d < 11 and tame < 1 and h.spd > 3.4 and h.st == "ground": var a = (global_position - p).normalized() * 34; goal = global_position + Vector3(a.x, 0, a.z); shy = true; wait = 4
 	# whoever has something to tell stays where he is, and a friend waits when one comes near
 	var tale := nm == "The Rimewing" and not Game.flag("rimewing") or nm == "Darach" and not Game.flag("darach")
 	if tale: goal = home; wait = maxf(wait, 1.0); graze_to = 0.0 if d < 14 else graze_to

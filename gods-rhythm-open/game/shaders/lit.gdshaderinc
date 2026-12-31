@@ -3,7 +3,14 @@
 global uniform vec3 sun_c; global uniform vec3 sun_d; global uniform vec3 amb_u; global uniform vec3 amb_d; global uniform vec3 haze_c; global uniform vec3 fill_c; global uniform vec4 mood; global uniform vec4 air_k;   // mood: dusk, storm, indoors, under water.  air_k: near haze, far haze, low mist, flash
 global uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D pano_t : filter_linear_mipmap, repeat_enable; global uniform vec4 pmix; global uniform vec4 pdx;
-varying vec3 l_tc; varying vec3 l_an; varying float l_soft; varying float l_thin; varying float l_ro; varying float l_sp;
+// what the paint tells the lamp. Packed into three: a phone hands over no more than about 28 values, 15 of them the engine's own (tools/phone checks it)
+varying vec4 l_1; varying vec4 l_2; varying vec2 l_3;
+#define l_tc l_1.xyz
+#define l_soft l_1.w
+#define l_an l_2.xyz
+#define l_thin l_2.w
+#define l_ro l_3.x
+#define l_sp l_3.y
 float lum(vec3 c) { return dot(c, vec3(.3, .55, .15)); }
 vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
 float ign(vec2 p) { return fract(52.9829 * fract(dot(floor(p), vec2(.06711056, .00583715)))); }

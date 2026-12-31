@@ -56,9 +56,9 @@ func soothe() -> void: # a song does what no blow can
 func may_stroke() -> bool: return st == "calm" and not on and (not proud or friend > 0.0)
 func stroke() -> void:
 	# he steps up to its side, the hand goes where the coat really is
-	var h: Player = Game.hero; var f := Vector3(sin(face), 0, cos(face)); var p := h.global_position; var hl := absf(v3(J.HLd).z) * size; var c := global_position + f * clampf((p - global_position).dot(f), -hl * .6, hl * .8); var o := p - c; o.y = 0.0; var la := Vector3(f.z, 0, -f.x); o = (la * (1.0 if o.dot(la) >= 0.0 else -1.0) + o.normalized() * .25).normalized(); c = global_position + f * clampf((p - global_position).dot(f), -hl * .15, hl * .75); var wd: float = {"cloudwool": .46, "fernhorn": .15, "lanternback": .42, "thornback": .24, "stormhorn": .27, "rimebear": .32}[kind] * size
+	var h: Player = Game.hero; var f := Vector3(sin(face), 0, cos(face)); var p = h.global_position; var hl := absf(v3(J.HLd).z) * size; var c := global_position + f * clampf((p - global_position).dot(f), -hl * .6, hl * .8); var o = p - c; o.y = 0.0; var la := Vector3(f.z, 0, -f.x); o = (la * (1.0 if o.dot(la) >= 0.0 else -1.0) + o.normalized() * .25).normalized(); c = global_position + f * clampf((p - global_position).dot(f), -hl * .15, hl * .75); var wd: float = {"cloudwool": .46, "fernhorn": .15, "lanternback": .42, "thornback": .24, "stormhorn": .27, "rimebear": .32}[kind] * size
 	h.face = atan2(-o.x, -o.z); h.lock = true; h.velocity = Vector3.ZERO; become("calm"); goal = global_position; wait = 3.5; graze_to = 0.0; held_ = 2.0; friend = 45.0; h.poser.pet_at = c + o * wd * .72 + Vector3(0, clampf(high * (.92 if high < 1.0 else .66), .55, 1.45), 0); h.poser.pet_to = 1.0
-	var to := c + o * (wd + .40); to.y = maxf(World.h(to.x, to.z), minf(p.y, World.h(to.x, to.z) + .6)); var tw := create_tween(); tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS); tw.tween_property(h, "global_position", to, .45).set_trans(Tween.TRANS_SINE)
+	var to = c + o * (wd + .40); to.y = maxf(World.h(to.x, to.z), minf(p.y, World.h(to.x, to.z) + .6)); var tw := create_tween(); tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS); tw.tween_property(h, "global_position", to, .45).set_trans(Tween.TRANS_SINE)
 	await get_tree().create_timer(.55, false).timeout; if not is_instance_valid(self) or not is_inside_tree(): h.lock = false; h.poser.pet_to = 0.0; return
 	voice(false, -1); for i in 9: Game.fx.put(7, h.poser.pet_at + Game.fx.rv(.35) + Vector3(0, .25, 0), Vector3(0, .55, 0) + Game.fx.rv(.25), .10, .02, randf_range(.8, 1.5), [Color(1, .55, .65), Color(1, .80, .5)][i % 2], -.2)
 	if kind == "cloudwool": for i in 5: Game.fx.put(0, h.poser.pet_at + Game.fx.rv(.2), Game.fx.rv(.5) + Vector3(0, .5, 0), .12, .4, .9, Color(.96, .92, 1, .8), -.2)
@@ -66,7 +66,7 @@ func stroke() -> void:
 	await get_tree().create_timer(.9, false).timeout; h.poser.pet_to = 0.0; h.lock = false
 func near(d: float) -> bool: return Vector2(Game.hero.global_position.x - global_position.x, Game.hero.global_position.z - global_position.z).length() < d
 func _physics_process(dt: float) -> void:
-	idx += 1; acc += dt; var h: Player = Game.hero; var p := h.global_position; var to := p - global_position; var d := Vector2(to.x, to.z).length(); far = d > 85.0; if d > 40.0 and not on and idx % (3 if d > 70.0 else 2) != 0: return
+	idx += 1; acc += dt; var h: Player = Game.hero; var p = h.global_position; var to = p - global_position; var d := Vector2(to.x, to.z).length(); far = d > 85.0; if d > 40.0 and not on and idx % (3 if d > 70.0 else 2) != 0: return
 	dt = acc; acc = 0.0; tm += dt; peace = maxf(0, peace - dt); friend = maxf(0, friend - dt); warnt -= dt; flash = maxf(0, flash - dt * 5.0); mat.set_shader_parameter("flash", flash * .7)
 	var yaw := atan2(to.x, to.z); var sp := 0.0; var way := face; var run: float = k[4]; var lookh := Vector2.ZERO
 	if on and (h.gone or Game.inside or h.mount != null and d > 14.0 or h.boat != null): rage(false); become("calm")

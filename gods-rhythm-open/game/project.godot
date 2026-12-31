@@ -59,6 +59,10 @@ pmix={"type":"vec4","value":Vector4(1,0,0,0)}
 rift={"type":"vec4","value":Vector4(0,0,0,0)}
 pdx={"type":"vec4","value":Vector4(0,0.8,0,0)}
 air_k={"type":"vec4","value":Vector4(0.42,0.0006,0.5,0)}
+press_t={
+"type": "sampler2D",
+"value": ""
+}
 noise_t={"type":"sampler2D","value":"res://tex/noise.png"}
 hero={"type":"vec3","value":Vector3(0,0,0)}
 cam_at={"type":"vec3","value":Vector3(0,0,0)}

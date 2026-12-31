@@ -8,7 +8,9 @@ func put(k: String, v = 1) -> void: flags[k] = v
 func wet() -> bool: return sky and sky.storm > .5
 func shake(v: float) -> void: if cam: cam.shk = maxf(cam.shk, v)
 func rumble(v: float, s: float) -> void: Input.start_joy_vibration(0, v * .6, v, s); if OS.has_feature("mobile"): Input.vibrate_handheld(int(s * 120))
-func stir(p: Vector3, r: float) -> void: stirs.push_front([p, r, 1.0]); if stirs.size() > 2: stirs.pop_back()
+func stir(p: Vector3, r: float) -> void:
+	stirs.push_front([p, r, 1.0]); if stirs.size() > 2: stirs.pop_back()
+	if main and main.press: main.press.blow(p, r * 1.5, .85)
 func updraft(p: Vector3) -> float:
 	var o := 0.0; for u in updrafts: if Vector2(p.x - u[0].x, p.z - u[0].z).length() < u[1] and p.y < u[0].y + u[2]: o = maxf(o, 11.0)
 	return maxf(o, main.wrath.lift(p)) if main.wrath else o
@@ -23,6 +25,7 @@ func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> 
 	if not seen.has("t"): seen.append("t"); for t in main.flora.trees(p, r * .85): if absf(t[0].y - p.y) < 3: seen.append(t[2]); shake_tree(t, heavy)
 	stir(p, 1.3)
 	if who == hero and main.wilds and not inside: main.wilds.struck(p, r)
+	if who == hero and main.wrath and is_instance_valid(main.wrath.fire): main.wrath.fire.struck(p, r)
 	if not seen.has("g") and World.under(p.x, p.z) in [0, 2] and p.y - World.h(p.x, p.z) < 1.5: seen.append("g"); fx.leaves(Vector3(p.x, World.h(p.x, p.z) + .3, p.z), 6, Color(.45, .72, .3), .5); Snd.play("sfx_grass_cut_%d" % (1 + randi() % 2), -12); if randf() < .07: main.drop(p, "gem")
 const HUE := {"staff": Color(.40, .88, 1.0), "axe": Color(1, .80, .40), "blade": Color(1, .55, .22), "spear": Color(.36, 1, .84), "hammer": Color(.62, .80, 1)}
 func power() -> float: return 1.0 + num("hone") * .35
@@ -36,7 +39,7 @@ func shake_tree(t: Array, hard: bool) -> void:
 	Snd.at("sfx_bonk", p, -4, .8); var k := "t%d" % t[2]; if num(k) < 2 and randf() < (.75 if hard else .4) and t[1] != "dead": flags[k] = num(k) + 1; var kind := "coconut" if t[1] == "palm" else "apple" if str(t[1]).begins_with("oak") else ""; if kind: main.thing(kind, top + Vector3(randf_range(-1, 1), -.8, randf_range(-1, 1)))
 func bump(who, n: Vector3) -> void:
 	var p: Vector3 = who.global_position - n * .6; for t in main.flora.trees(p, 1.3): if t[1] != "bush": shake_tree(t, true); shake(.22); rumble(.5, .1); return
-func drop(h: Player) -> void: var c := h.carry; h.carry = null; h.throwt = -1; if c and is_instance_valid(c): var f := Vector3(sin(h.face), 0, cos(h.face)); c.global_position = h.global_position + f * (.4 + Thing.K[c.kind][0]) + Vector3(0, Thing.K[c.kind][0] + .06, 0); c.reset_physics_interpolation(); c.let_go(Vector3.ZERO)
+func drop(h: Player) -> void: var c = h.carry; h.carry = null; h.throwt = -1; if c and is_instance_valid(c): var f := Vector3(sin(h.face), 0, cos(h.face)); c.global_position = h.global_position + f * (.4 + Thing.K[c.kind][0]) + Vector3(0, Thing.K[c.kind][0] + .06, 0); c.reset_physics_interpolation(); c.let_go(Vector3.ZERO)
 func hurl(h: Player) -> void:
 	var c = h.carry; h.carry = null; if not is_instance_valid(c): return
 	var f := Vector3(sin(h.face), 0, cos(h.face)); var v = f * (15.0 - c.heavy * 4.0) + Vector3(0, 4.4, 0); var b := nearest_foe(h.global_position, 17, h.face); if b: var d: Vector3 = b.global_position + Vector3(0, b.high * .5, 0) - c.global_position; var t := clampf(Vector2(d.x, d.z).length() / 14.0, .12, 1.3); v = d / t + Vector3(0, 4.9 * t, 0)
@@ -59,7 +62,7 @@ func _process(dt: float) -> void:
 func hint(k: String, x: String, s := 5.0) -> void: if not flag("h_" + k): put("h_" + k); hud.toast(x, s)
 func keep() -> void:
 	if mode != "play" or inside and stage < 1: return
-	var p := hero.safe if hero.st != "ground" else hero.global_position
+	var p = hero.safe if hero.st != "ground" else hero.global_position
 	if hero.mount and not hero.mount.flying(): p = hero.mount.global_position
 	elif hero.mount: p = World.on(hero.mount.global_position.x, hero.mount.global_position.z)
 	if hero.boat or World.h(p.x, p.z) < -.6 and p.y < .5: p = shore if shore != Vector3.ZERO else World.on(-66, 1434)
@@ -92,19 +95,22 @@ func wake_up() -> void:
 	hero.hp = maxf(hero.hp, hero.hpmax * .6); hud.toast("The song carried you home.")
 func call_horse() -> void:
 	if not flag("darach") or hero.mount or hero.boat or inside: return
-	Snd.play("sfx_echo", -2, 1.3); var a := cam.yaw + randf_range(-.6, .6); if horse.global_position.distance_to(hero.global_position) > 60: var p := hero.global_position + Vector3(sin(a), 0, cos(a)) * 38; horse.global_position = World.on(p.x, p.z)
+	Snd.play("sfx_echo", -2, 1.3); var a := cam.yaw + randf_range(-.6, .6); if horse.global_position.distance_to(hero.global_position) > 60: var p = hero.global_position + Vector3(sin(a), 0, cos(a)) * 38; horse.global_position = World.on(p.x, p.z)
 	horse.called = true; Snd.at("sfx_horse", horse.global_position, 2)
 func arms() -> Array:
 	var o := ["staff"] if flag("staff") else []; for k in ["axe", "blade", "spear", "hammer"]: if flag("arm_" + k): o.append(k)
 	return o
 func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast({"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[hero.arm], 1.4)
 var bolts := []; var shore := Vector3.ZERO
-func spark() -> void:
+func spark() -> void: # the shepherd's sling: twice round above his head, and away
 	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.mount or hero.boat or hero.st in ["climb", "swim", "glide"]: return
-	hero.sparkcd = .55; hero.fightt = 4; var f := nearest_foe(hero.global_position, 26, hero.face); if f: var d := f.global_position - hero.global_position; hero.face = atan2(d.x, d.z)
-	hero.body.play("cast", .06, 2.6, .5); var p := hero.global_position + Vector3(sin(hero.face), 0, cos(hero.face)) * .7 + Vector3(0, 1.25, 0); bolts.append([p, ((f.global_position + Vector3(0, f.high * .55, 0) - p).normalized() if f else Vector3(sin(hero.face), 0, cos(hero.face))) * 24, 0.0]); Snd.play("sfx_spark", -3); fx.sparks(p, 5, Color(.5, .9, 1))
+	hero.sparkcd = .72; hero.fightt = 4; var f := nearest_foe(hero.global_position, 26, hero.face); if f: var d = f.global_position - hero.global_position; hero.face = atan2(d.x, d.z)
+	hero.body.play("cast", .06, 2.2, .7); Snd.play("sfx_sling", 0); var s := Sling.new(); s.f = f; add_child(s)
+func loose(p: Vector3, f: Node3D) -> void:
+	var v := Vector3(sin(hero.face), .06, cos(hero.face)) * 31.0; if is_instance_valid(f): v = (f.global_position + Vector3(0, f.high * .6, 0) - p).normalized() * 31.0
+	var m := Kit.node("rock0", p, 0, .085) if Kit.M.has("rock0") else Node3D.new(); main.add_child(m); m.global_position = p; bolts.append([p, v, 0.0, m]); fx.dust(p, 2)
 func fly_bolts(dt: float) -> void:
 	for b in bolts.duplicate():
-		b[2] += dt; b[0] += b[1] * dt; fx.put(7, b[0], Vector3.ZERO, .7, .1, .3, Color(.45, .85, 1)); fx.put(11, b[0], Vector3.ZERO, .42, .40, .05, Color(.45, .9, 1)); fx.put(3, b[0], fx.rv(1.6) - b[1] * .12, .07, .02, .3, Color(.7, 1, 1)); var hit_ := false
+		b[2] += dt; b[1].y -= dt * 5.0; b[0] += b[1] * dt; b[3].global_position = b[0]; b[3].rotation += Vector3(17, 9, 5) * dt; fx.put(0, b[0], b[1] * .04, .10, .26, .26, Color(.9, .92, .95, .30), 0, 0, 1.0); var hit_ := false
 		for f in foes + wild.filter(func(w): return not w.on): if is_instance_valid(f) and f.alive() and (f.global_position + Vector3(0, f.high * .5, 0)).distance_to(b[0]) < f.rad + .7: f.hurt(1.5 * power(), hero.global_position, false); hit_ = true
-		if hit_ or b[2] > 1.4 or b[0].y < World.h(b[0].x, b[0].z): bolts.erase(b); fx.sparks(b[0], 12, Color(.5, .9, 1)); Snd.at("sfx_hit_2", b[0], -6)
+		if hit_ or b[2] > 1.6 or b[0].y < World.h(b[0].x, b[0].z): bolts.erase(b); b[3].queue_free(); fx.chips(b[0], 7, Color(.62, .64, .68)); fx.dust(b[0], 3); Snd.at("sfx_hit_2" if hit_ else "sfx_bonk", b[0], -3 if hit_ else -9, 1.25)

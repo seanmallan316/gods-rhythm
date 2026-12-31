@@ -65,7 +65,7 @@ func _ready() -> void:
 			"fauna": await fauna(q)
 			"foes": print("foes ", Game.foes.filter(func(f): return is_instance_valid(f)).map(func(f): return [f.kind, f.st, snappedf(f.hp, .1), snappedf(f.global_position.distance_to(h.global_position), .1)]), " hp ", h.hp)
 			"mash": # walks up to the nearest foe and strikes, until none is left or time is up
-				var tm := 0.0; var h0 := h.hp
+				var tm := 0.0; var h0 = h.hp
 				while tm < float(q[1]):
 					var f = null
 					for z in Game.foes: if is_instance_valid(z) and z.alive() and (f == null or z.global_position.distance_to(h.global_position) < f.global_position.distance_to(h.global_position)): f = z
@@ -76,20 +76,20 @@ func _ready() -> void:
 				Keys.stick = Vector2.ZERO; print("mash ", snappedf(tm, .1), " s, life ", h0, " -> ", h.hp, " left ", Game.foes.filter(func(f): return is_instance_valid(f) and f.alive()).size())
 			"rooms": # through every door: does he stand, open every chest, come out on firm ground?
 				for d in Game.main.places.doors:
-					Game.put_hero(World.on(d.p.x + sin(d.face), d.p.z + cos(d.face), .3)); await wait(.2); Game.main.rooms.enter(d); await wait(.5); var fl: float = Game.main.rooms.floor_y; var a := h.global_position.y - fl; var ch := 0; var k0: Array = Game.main.life.quest.keys()
+					Game.put_hero(World.on(d.p.x + sin(d.face), d.p.z + cos(d.face), .3)); await wait(.2); Game.main.rooms.enter(d); await wait(.5); var fl: float = Game.main.rooms.floor_y; var a = h.global_position.y - fl; var ch := 0; var k0: Array = Game.main.life.quest.keys()
 					for k in k0:
 						if str(k).begins_with("in_") and k != "in_buy": ch += 1; var p: Vector3 = Game.main.life.quest[k].p; var ry := PhysicsRayQueryParameters3D.create(h.global_position + Vector3(0, .9, 0), p + Vector3(0, .9, 0), 8); if get_world_3d().direct_space_state.intersect_ray(ry): print("   chest hidden behind something ", k)
 						if str(k).begins_with("in_"): Game.main.life.quest[k].f.call(); await wait(.1)
-					await wait(1.4); h.lock = false; Game.main.rooms.leave(); await wait(1.0); var qq := h.global_position; print("room ", d.key, " ", d.id, " stood %.2f chests %d gems %d | out st=%s above ground %.2f moved %.1f" % [a, ch, Game.gems, h.st, qq.y - World.h(qq.x, qq.z), Vector2(qq.x - d.p.x, qq.z - d.p.z).length()])
+					await wait(1.4); h.lock = false; Game.main.rooms.leave(); await wait(1.0); var qq = h.global_position; print("room ", d.key, " ", d.id, " stood %.2f chests %d gems %d | out st=%s above ground %.2f moved %.1f" % [a, ch, Game.gems, h.st, qq.y - World.h(qq.x, qq.z), Vector2(qq.x - d.p.x, qq.z - d.p.z).length()])
 			"lands": # every shrine and every dock
-				for s in Game.main.places.shrines: var b: Vector3 = Game.main.places.landing(s[1]); Game.put_hero(World.on(b.x, b.z, .4)); await wait(.9); var qq := h.global_position; print("shrine ", s[0], " st=", h.st, " over ground %.2f" % (qq.y - World.h(qq.x, qq.z)), " y %.1f" % qq.y, " from shrine %.1f" % qq.distance_to(s[1]))
+				for s in Game.main.places.shrines: var b: Vector3 = Game.main.places.landing(s[1]); Game.put_hero(World.on(b.x, b.z, .4)); await wait(.9); var qq = h.global_position; print("shrine ", s[0], " st=", h.st, " over ground %.2f" % (qq.y - World.h(qq.x, qq.z)), " y %.1f" % qq.y, " from shrine %.1f" % qq.distance_to(s[1]))
 				for d in Game.main.places.docks: Game.put_hero(Vector3(d[0].x, 3.0, d[0].z) - Vector3(sin(d[1]), 0, cos(d[1])) * 4.0); await wait(.9); print("dock ", d[0], " st=", h.st, " y %.2f" % h.global_position.y, " sea bed %.1f" % World.h(d[0].x, d[0].z))
 			"reach": # can each chest, bed and door in every kind of room be walked to?
 				var seen := {}
 				for d in Game.main.places.doors:
 					if seen.has(d.id): continue
 					seen[d.id] = 1; Game.main.rooms.enter(d); await wait(.4); var fl: float = Game.main.rooms.floor_y; var sp := get_world_3d().direct_space_state; var pq := PhysicsShapeQueryParameters3D.new(); var cs := SphereShape3D.new(); cs.radius = .28; pq.shape = cs; pq.collision_mask = 8
-					var o := h.global_position; var open := [Vector2i.ZERO]; var got := {Vector2i.ZERO: 1}
+					var o = h.global_position; var open := [Vector2i.ZERO]; var got := {Vector2i.ZERO: 1}
 					while open.size():
 						var c0: Vector2i = open.pop_back()
 						for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -106,8 +106,8 @@ func _ready() -> void:
 			"go": # go:x:z[:sec] inside a room, jumping whenever something is in the way
 				var o: Vector3 = Game.main.rooms.node.position if Game.inside else Vector3.ZERO; var to := Vector3(o.x + float(q[1]), 0, o.z + float(q[2])); var tm := 0.0; var stuck := 0.0; var up_ := 0.0
 				while tm < (float(q[3]) if q.size() > 3 else 8.0):
-					var d := to - h.global_position; d.y = 0; if d.length() < .5: break
-					var v := Basis(Vector3.UP, -Game.cam.yaw) * d.normalized(); Keys.stick = Vector2(v.x, v.z); stuck = stuck + 1.0 / 60 if Vector2(h.velocity.x, h.velocity.z).length() < 1.0 else 0.0; up_ -= 1.0 / 60
+					var d = to - h.global_position; d.y = 0; if d.length() < .5: break
+					var v = Basis(Vector3.UP, -Game.cam.yaw) * d.normalized(); Keys.stick = Vector2(v.x, v.z); stuck = stuck + 1.0 / 60 if Vector2(h.velocity.x, h.velocity.z).length() < 1.0 else 0.0; up_ -= 1.0 / 60
 					if stuck > .3 and h.st == "ground": print("  blocked by ", range(h.get_slide_collision_count()).map(func(i): return [h.get_slide_collision(i).get_collider().name, h.get_slide_collision(i).get_position() - o, h.get_slide_collision(i).get_normal().snapped(Vector3.ONE * .01)])); Keys.press("jump"); up_ = .4; stuck = 0
 					Keys.touch["jump"] = up_ > 0
 					await get_tree().physics_frame; tm += 1.0 / 60
@@ -206,6 +206,13 @@ func _ready() -> void:
 				var t9 := Time.get_ticks_usec(); for i in 24: await RenderingServer.frame_post_draw
 				print("picture ", q[1], " ms ", snappedf((Time.get_ticks_usec() - t9) / 24000.0, .1), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); get_viewport().disable_3d = true
 			"wrath": await wrath(q[1])
+			"blaze": # a fire breaks out near him; blaze:out then puts it out by hand, blaze:rain by prayer
+				if q.size() < 2:
+					var fz := Wildfire.find(h.global_position); print("fire site: ", fz.size() > 0, " trees ", fz[1].size() if fz else 0)
+					if fz: Game.main.wrath.fire = Wildfire.start(fz)
+				else: await blaze(q[1])
+			"foe": # one of them stands before him: foe:kind:distance
+				var fe := Foe.make(q[1], World.on(h.global_position.x + sin(h.face) * float(q[2]), h.global_position.z + cos(h.face) * float(q[2]))); add_child(fe); fe.face = h.face + 2.2
 			"census":
 				var W9 := {}; for n in Game.main.get_children(): W9[str(n.name) if not str(n.name).begins_with("@") else (n.get_script().resource_path.get_file() if n.get_script() else n.get_class())] = n.find_children("*", "", true, false).size()
 				var K9 := W9.keys(); K9.sort_custom(func(a, b): return W9[a] > W9[b]); print("census ", get_tree().get_node_count(), " ", K9.slice(0, 7).map(func(k): return "%s %d" % [k, W9[k]]))
@@ -229,7 +236,7 @@ func hush(most := 40.0) -> void: # skips through whatever is being said
 func walk(to: Vector3, most: float, near_: float) -> bool: # on foot, with a jump whenever something is in the way
 	var h: Player = Game.hero; var tm := 0.0; var stuck := 0.0; var up_ := 0.0
 	while tm < most:
-		var d := to - h.global_position; var flat := Vector2(d.x, d.z).length(); if flat < near_ and absf(d.y) < 3.0: Keys.stick = Vector2.ZERO; Keys.touch.clear(); return true
+		var d = to - h.global_position; var flat := Vector2(d.x, d.z).length(); if flat < near_ and absf(d.y) < 3.0: Keys.stick = Vector2.ZERO; Keys.touch.clear(); return true
 		var v := Basis(Vector3.UP, -Game.cam.yaw) * Vector3(d.x, 0, d.z).normalized(); if stuck > 1.6: v = v.rotated(Vector3.UP, 1.2 if int(tm) % 2 else -1.2)
 		Keys.touch["sprint"] = Game.main.wilds.run.size() > 0; Keys.stick = Vector2(v.x, v.z); stuck = stuck + 1.0 / 60 if Vector2(h.velocity.x, h.velocity.z).length() < 1.0 else maxf(0.0, stuck - .1); up_ -= 1.0 / 60
 		if stuck > .5 and up_ < -.6 and h.st in ["ground", "swim"]: Keys.press("jump"); up_ = .3
@@ -303,12 +310,12 @@ func wrath(what: String) -> void:
 	var X: Node3D = Game.main.wrath; var h: Player = Game.hero; Game.stage = maxi(Game.stage, 5)
 	if what == "chance": # does it come by itself, and only when it may
 		await stand_at(World.on(-190, 1100)); Game.put("staff"); X.wind_t = 1.0; await wait(20.0); print("by itself: storm ", Game.sky.storm_to, " whirlwind ", X.tw.size() > 0, " after ", X.tw.get("aim", "-")); if X.tw: X.calm()
-		await wait(6.0); X.quake_t = .5; await wait(12.0); print("by itself: ground open ", X.open_.keys()); var u0 := Time.get_ticks_usec(); X.carve(3, .5); var u1 := Time.get_ticks_usec(); World.redraw(); var u2 := Time.get_ticks_usec(); X.carve(3, 0.0); Game.main.flora.reland(Vector2(X.rifts[3].x, X.rifts[3].z), 48.0); print("carve ms ", (u1 - u0) / 1000.0, " redraw ms ", (u2 - u1) / 1000.0); return
+		await wait(6.0); X.quake_t = .5; await wait(14.0); print("by itself: ground open ", X.open_.keys()); var u0 := Time.get_ticks_usec(); X.carve(3, .5); var u1 := Time.get_ticks_usec(); World.redraw(); var u2 := Time.get_ticks_usec(); X.carve(3, 0.0); Game.main.flora.reland(Vector2(X.rifts[3].x, X.rifts[3].z), 48.0); print("carve ms ", (u1 - u0) / 1000.0, " redraw ms ", (u2 - u1) / 1000.0); return
 	if what == "songs":
 		var q: Dictionary = X.whole()[0]; await stand_at(X.front(q.i, 60.0)); Game.put("song_winds"); Game.put("song_timber"); Game.put("song_deep"); X.tornado(q.i); await wait(4.0); Game.story.played("winds"); await wait(6.0); print("calmed: saved ", Game.num("saved"), " ruins ", X.ruins(), " tw ", X.tw.size())
 		Game.flags["ruins"] = {str(q.i): 0}; await wait(1.0); var T: Array = Game.main.flora.trees(q.p, 60.0); await stand_at(T[0][0] + Vector3(2, 0, 0)); Game.story.played("timber"); await wait(.5); print("timber gave ", Game.num("wood"))
 		Game.keep(); var R0 := str(Game.flags.ruins); Game.flags.clear(); await wait(1.2); print("cleared: shown ", X.shown, " shut ", Game.main.places.doors.filter(func(d): return d.get("shut", false)).size()); Game.restore(); await wait(1.2); print("restored: shown ", X.shown, " wood ", Game.num("wood"), " ", R0); Game.flags.erase("ruins"); await wait(1.0)
-		var y0 := 0.0; await stand_at(World.on(-190, 1000)); Game.story.played("deep"); await wait(9.0); var k: int = X.open_.keys()[0]; y0 = World.h(X.rifts[k].x, X.rifts[k].z); Game.keep(); Game.flags.clear(); await wait(1.2); var y1: float = World.h(X.rifts[k].x, X.rifts[k].z); Game.restore(); await wait(1.2); var y2: float = World.h(X.rifts[k].x, X.rifts[k].z); print("WRATH songs ", "ok" if Game.num("saved") == 1 and y1 > y0 + 2 and absf(y2 - y0) < .05 else "FAILED", " land open %.1f, closed for a new game %.1f, open again after loading %.1f" % [y0, y1, y2]); return
+		var y0 := 0.0; await stand_at(World.on(-190, 1000)); Game.story.played("deep"); await wait(12.5); var k: int = X.open_.keys()[0]; y0 = World.h(X.rifts[k].x, X.rifts[k].z); Game.keep(); Game.flags.clear(); await wait(1.2); var y1: float = World.h(X.rifts[k].x, X.rifts[k].z); Game.restore(); await wait(1.2); var y2: float = World.h(X.rifts[k].x, X.rifts[k].z); print("WRATH songs ", "ok" if Game.num("saved") == 1 and y1 > y0 + 2 and absf(y2 - y0) < .05 else "FAILED", " land open %.1f, closed for a new game %.1f, open again after loading %.1f" % [y0, y1, y2]); return
 	if what == "wind":
 		var q: Dictionary = X.whole().filter(func(z): return z.pre == (str(Shot.o.get("land", "home"))))[0]; await stand_at(X.front(q.i, 60.0)); X.tornado(q.i); var tm := 0.0; var top := 0.0; var worst := 0.0
 		while X.tw and tm < 90: var u0 := Time.get_ticks_usec(); await get_tree().physics_frame; await get_tree().process_frame; worst = maxf(worst, (Time.get_ticks_usec() - u0) / 1000.0); tm += 1.0 / 60; top = maxf(top, h.global_position.y)
@@ -323,7 +330,7 @@ func wrath(what: String) -> void:
 			print("   wood ", Game.num("wood"), " ruins ", X.ruins(), " rebuilt ", Game.num("rebuilt"))
 		print("WRATH wind ", "ok" if ok and Game.num("rebuilt") > 0 and X.ruins().is_empty() and X.shown.is_empty() else "FAILED", " rebuilt ", Game.num("rebuilt"), " door open ", not Game.main.places.doors.any(func(d): return d.get("shut", false)))
 	else:
-		var k := int(what.substr(5)); var r: Dictionary = X.rifts[k]; await stand_at(X.spot(k, -62.0, 0)); var y0 := World.h(r.x, r.z); X.quake(k); await wait(9.0); print("quake ", k, " ", World.region(r.p), ": land here went from %.1f to %.1f, door at %.1f" % [y0, World.h(r.x, r.z), r.lf])
+		var k := int(what.substr(5)); var r: Dictionary = X.rifts[k]; await stand_at(X.spot(k, -62.0, 0)); var y0 := World.h(r.x, r.z); X.quake(k); await wait(12.5); print("quake ", k, " ", World.region(r.p), ": land here went from %.1f to %.1f, door at %.1f" % [y0, World.h(r.x, r.z), r.lf])
 		await stand_at(X.spot(k, -40.0, 0)); var there := await walk(X.doors[k][1].p, 25.0, 1.5); await wait(.3); print("   walked down ", there, " near ", Game.near.label if Game.near else "NOTHING", " y ", snappedf(h.global_position.y, .1))
 		if Game.near: Game.near.f.call()
 		await wait(3.0); print("   inside ", Game.inside, " ", h.global_position - Game.main.room.global_position if Game.main.room else ""); var c: Vector3 = Game.main.room.global_position; await walk(c + Vector3(2.1, 0, .7), 8.0, .5); await wait(.3); var a := await use("Read"); await wait(.3); await hush(40.0); await wait(3.0); await hush(20.0)
@@ -357,9 +364,20 @@ func fauna(q: PackedStringArray) -> void:
 	Keys.stick = Vector2.ZERO; await wait(.8); said.append("rushed at: %s, now %.0f m away" % [w.st, w.global_position.distance_to(h.global_position)])
 	# he comes quietly
 	F.one(q[1], Vector3(0, 0, 3.2)); w = Game.wild[0]; w.home = w.global_position; await wait(1.2); said.append("quiet: %s, may stroke %s, prompt %s" % [w.st, w.may_stroke(), Game.near.label if Game.near else "-"])
-	if w.may_stroke(): var hp0 := h.hp; h.hp = 5; await w.stroke(); said.append("stroked: life 5 -> %.0f, friend %.0f, free again %s" % [h.hp, w.friend, not h.lock]); h.hp = hp0
-	w.friend = 0.0; h.hp = h.hpmax; w.hurt(1.0, h.global_position, false); await wait(.3); said.append("struck: %s, angry %s, in foes %s" % [w.st, w.on, w in Game.foes]); var seen := {}; var tm := 0.0; var hp1 := h.hp
+	if w.may_stroke(): var hp0 = h.hp; h.hp = 5; await w.stroke(); said.append("stroked: life 5 -> %.0f, friend %.0f, free again %s" % [h.hp, w.friend, not h.lock]); h.hp = hp0
+	w.friend = 0.0; h.hp = h.hpmax; w.hurt(1.0, h.global_position, false); await wait(.3); said.append("struck: %s, angry %s, in foes %s" % [w.st, w.on, w in Game.foes]); var seen := {}; var tm := 0.0; var hp1 = h.hp
 	while tm < 16.0 and w.on: seen[w.st] = seen.get(w.st, 0) + 1; await get_tree().physics_frame; tm += 1.0 / 60.0; if h.gone: break
 	if w.proud: said.append("fought %.0f s, life %.0f -> %.0f, did %s" % [tm, hp1, h.hp, seen.keys()]); h.gone = false; h.hp = h.hpmax; h.go("ground"); w.hurt(99.0, h.global_position, false); await wait(.5); said.append("beaten: %s, angry %s, foes %d" % [w.st, w.on, Game.foes.size()]); await wait(4.0); said.append("later: %s" % w.st)
 	F.one(q[1], Vector3(0, 0, 9)); w = Game.wild[0]; if w.proud: w.hurt(1.0, h.global_position, false); await wait(.5); F.sung(h.global_position); await wait(.4); said.append("song: %s, angry %s" % [w.st, w.on])
 	print("fauna ", " | ".join(said))
+func blaze(how: String) -> void:
+	var W: Wildfire = Game.main.wrath.fire; var h: Player = Game.hero; var g0 := Game.gems; var tb := 0.0
+	while is_instance_valid(Film.now) and tb < 20.0: tb += .1; await wait(.1)
+	print("film over after ", snappedf(tb, .1), " burning ", W.burning(), " locked ", h.lock); tb = 0.0
+	if how == "rain": Game.put("song_still"); Game.story.played("still")
+	await wait(3.0)
+	while not W.out and tb < 60.0:
+		tb += .5; h.hp = h.hpmax
+		if how == "out": for bz in W.B: if not bz.dead: await stand_at(World.on(bz.position.x + bz.r + 1.0, bz.position.z)); h.face = -PI / 2; h.lastface = h.face; Keys.press("attack"); break
+		await wait(.5)
+	await wait(7.0); await hush(); print("FIRE ", how, " ", "ok" if W.out and not h.lock else "FAILED", " after ", tb, " fires ", Game.num("fires"), " jewels +", Game.gems - g0, " animal free ", is_instance_valid(W.beast) and W.beast.global_position.distance_to(W.c) > 1.7)

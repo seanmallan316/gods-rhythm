@@ -8,7 +8,7 @@ const QUILL := ["quill_the_lorekeeper_6bc22e83", "quill_the_lorekeeper_ccc8503f"
 const SCROLL := ["the_first_singer_36eed667", "the_first_singer_c1674129", "the_first_singer_e9111467", "the_first_singer_cc696799", "the_first_singer_0eecee79", "the_first_singer_48bc630d", "the_first_singer_64c47847", "the_first_singer_09bc5de4", "the_first_singer_cd290336", "the_first_singer_0009b69e"]
 const TEACH := {3: "winds", 5: "timber", 9: "deep"}
 const VILLAGE := {"home": "Hearthhaven", "amberh": "Amber Vale", "sea": "Saltwick", "frost": "Frostvil"}
-var houses: Array = []; var shown := {}; var stagen := {}; var rifts: Array = []; var open_ := {}; var doors := {}; var folks := {}; var wind_t := 380.0; var quake_t := 560.0; var tick := 0.0; var t := 0.0; var tw := {}; var logn := {}; var hidn := {}; var busy := false; var tremble := 0.0; var warn := 0.0; var opening := -1
+var houses: Array = []; var shown := {}; var stagen := {}; var rifts: Array = []; var open_ := {}; var doors := {}; var folks := {}; var wind_t := 380.0; var quake_t := 560.0; var tick := 0.0; var t := 0.0; var tw := {}; var logn := {}; var hidn := {}; var busy := false; var tremble := 0.0; var fire: Wildfire; var fire_t := 330.0; var warn := 0.0; var opening := -1
 func F(k: String) -> bool: return Game.flag(k)
 func _ready() -> void:
 	houses = Game.main.places.homes; rifts = JSON.parse_string(FileAccess.get_file_as_string("res://world/rifts.json"))
@@ -18,7 +18,7 @@ func box() -> Node3D: var n := Node3D.new(); add_child(n); return n
 # ---------------------------------------------------------------- every moment
 func _physics_process(dt: float) -> void:
 	if Game.mode != "play": return
-	t += dt; tick -= dt; var h: Player = Game.hero; var p := h.global_position; h.blow = Vector3.ZERO
+	t += dt; tick -= dt; var h: Player = Game.hero; var p = h.global_position; h.blow = Vector3.ZERO
 	if tick < 0: tick = .5; agree(); near(p)
 	if tw: whirl(dt, h, p)
 	if tremble > 0: tremble -= dt; shaking(dt, p)
@@ -28,6 +28,8 @@ func _physics_process(dt: float) -> void:
 	quake_t -= dt
 	if wind_t < 0 and Game.main.wilds.quiet(p): wind_t = randf_range(620, 1100); storm_comes()
 	elif quake_t < 0 and tw.is_empty() and Game.main.wilds.quiet(p): quake_t = randf_range(640, 1150); quake()
+	if not is_instance_valid(fire): fire_t -= dt
+	if fire_t < 0 and tw.is_empty() and tremble <= 0 and Game.sky.storm < .3 and Game.main.lands not in ["Frostcrown", "Frostvil", "The Echo Canyons"] and Game.main.wilds.quiet(p): fire_t = 12.0; var fq := Wildfire.find(p); if fq: fire_t = randf_range(560, 980); fire = Wildfire.start(fq)
 ## what is seen must be what the save says: after loading, after a new beginning, always
 func agree() -> void:
 	var want := {}; for i in rifts.size(): if F("rift_%d" % i): want[i] = 1
@@ -51,7 +53,7 @@ func nearest_rift(p: Vector3) -> void:
 # ---------------------------------------------------------------- the whirlwind
 func whole() -> Array: return houses.filter(func(q): return q.door >= 3 and not ruins().has(str(q.i)))
 func storm_comes() -> void:
-	var p := Game.hero.global_position; var C := []; if ruins().is_empty(): C = whole().filter(func(q): var d: float = q.p.distance_to(p); return d > 60 and d < 900)
+	var p = Game.hero.global_position; var C := []; if ruins().is_empty(): C = whole().filter(func(q): var d: float = q.p.distance_to(p); return d > 60 and d < 900)
 	Game.sky.storm_to = 1.0; Game.sky.wt = 200.0; warn = 16.0; busy = true; Game.hud.toast("The wind turns. The sky goes dark. Something is coming.", 6); Snd.play("amb_wind_2", 2)
 	await get_tree().create_timer(14.0, false).timeout; busy = false
 	if Game.inside or Game.story.busy: wind_t = 40.0; return
@@ -59,7 +61,7 @@ func storm_comes() -> void:
 	C.sort_custom(func(a, b): return a.p.distance_to(p) < b.p.distance_to(p)); tornado(C[randi() % mini(C.size(), 6)].i)
 ## i: which house it is after; -1: it only crosses the wild
 func tornado(i := -1) -> void:
-	Kit.wreck(); var p := Game.hero.global_position; var a: Vector3; var dir: Vector3
+	Kit.wreck(); var p = Game.hero.global_position; var a: Vector3; var dir: Vector3
 	if i >= 0:
 		a = houses[i].p; var n = null; for q in whole(): if q.i != i and q.p.distance_to(a) < 46 and (n == null or q.p.distance_to(a) < n.p.distance_to(a)): n = q
 		dir = (n.p - a) if n else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
@@ -72,7 +74,9 @@ func tornado(i := -1) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2.ONE; mm.mesh = q; mm.instance_count = [420, 110][k]; for j in mm.instance_count: mm.set_instance_transform(j, Transform3D.IDENTITY)
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = Kit.sm("whirl"); m.material_override.set_shader_parameter("mode", k); m.material_override.set_shader_parameter("power", 0.0); m.material_override.render_priority = 4; m.custom_aabb = AABB(Vector3(-70, -20, -70), Vector3(140, 160, 140)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); L.append(m)
 	tw = {"n": n, "L": L, "a": a - dir * 230.0, "b": a + dir * 250.0, "dir": dir, "s": 0.0, "k": 0.0, "end": false, "aim": i, "broke": [], "fly": [], "tr": 0.0, "up": 0.0, "p": a - dir * 230.0}
-	Game.hud.toast("A whirlwind! Stay out of its reach.", 5); Game.sky.storm_to = 1.0
+	Game.sky.storm_to = 1.0
+	if Film.can(): wind_film()
+	else: Game.hud.toast("A whirlwind! Stay out of its reach.", 5)
 func tube() -> ArrayMesh:
 	var v := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var W := 28; var H := 34
 	for j in H + 1: for i in W + 1: v.append(Vector3.ZERO); u.append(Vector2(i / float(W), pow(j / float(H), 1.35)))
@@ -118,6 +122,7 @@ func wreck(q: Dictionary) -> void:
 	tw.broke.append(q.i); var R := ruins(); R[str(q.i)] = 0; Game.flags["ruins"] = R; show_house(q.i, 0); Snd.at("sfx_house_break", q.p, 8); Snd.play("sfx_house_break", -3); Game.shake(.7); Game.rumble(.8, .4); Game.fx.shatter(q.pre + "0x", q.t, tw.dir * 7.0 + Vector3(0, 7.0, 0), 1.0)
 	for i in 12: Game.fx.dust(q.p + Vector3(randf_range(-3, 3), randf_range(0, 3), randf_range(-3, 3)), 3)
 	Game.fx.chips(q.p + Vector3(0, 2, 0), 30, Color(.62, .44, .28)); toss("fence", q.p + Vector3(2, 1, 0)); toss("crate", q.p + Vector3(-2, 1, 0))
+	if Film.can(false) and q.p.distance_to(Game.hero.global_position) < 320.0: wreck_film(q)
 ## a song of quiet skies, or the end of its way
 func calm() -> bool:
 	if tw.is_empty() or tw.end: return false
@@ -136,6 +141,7 @@ func finish_wind() -> void:
 				var g := randf() * TAU; var r := randf_range(9, 34); var v := Vector2(c.x + sin(g) * r + dir.x * 10, c.z + cos(g) * r + dir.z * 10)
 				if World.h(v.x, v.y) < 1.4 or World.lake(v.x, v.y) or World.normal(v.x, v.y).y < .8 or houses.any(func(q): return Vector2(q.p.x - v.x, q.p.z - v.y).length() < 5.5): continue
 				L.append([snappedf(v.x, .1), snappedf(v.y, .1)]); n += 1
+	if Film.can() and houses[B[0]].p.distance_to(Game.hero.global_position) < 450.0: after_film(B[0])
 	Game.flags["logs"] = L; Game.put("owner", "tove" if Game.num("rebuilt") % 2 == 0 else "gorm"); Game.flags.erase("hmet"); if not Game.flags.has("track"): Game.put("track", "s_hilde")
 	Game.hud.toast("%s in %s %s gone. Find Hilde the Carpenter among the ruins." % ["A home" if B.size() == 1 else "Two homes", VILLAGE[houses[B[0]].pre], "is" if B.size() == 1 else "are"], 8); Game.hud.goal(); Game.keep()
 # ---------------------------------------------------------------- the homes: 0 a ruin, 1 a frame, 2 whole
@@ -154,7 +160,7 @@ func stand(f: Folk, p: Vector3, at: Vector3) -> void:
 	if f.id == "s_gorm" and (f.hid or f.home.distance_to(p) > 1.0): var o := f.get_node_or_null("seat"); if o == null: o = Kit.node("stool", Vector3.ZERO); o.name = "seat"; f.add_child(o)
 	if f.hid or f.home.distance_to(p) > 1.0: f.hid = false; f.home = p; f.goal = p; f.global_position = p; f.face = atan2(at.x - p.x, at.z - p.z)
 func people() -> void:
-	var i := first(); var p := Game.hero.global_position
+	var i := first(); var p = Game.hero.global_position
 	if i >= 0 and tw.is_empty():
 		var o: String = Game.flags.get("owner", "tove"); stand(who("s_hilde", "Hilde the Carpenter", "hilde", 1.68), front(i, 7.6, 2.4), front(i, 2)); stand(who("s_tove", "Tove", "tove", 1.66) if o == "tove" else who("s_gorm", "Gorm", "gorm", 1.72), front(i, 6.6, -2.2), front(i, 0))
 	else: for k in ["s_hilde", "s_tove", "s_gorm"]: if folks.has(k) and not folks[k].hid and folks[k].global_position.distance_to(p) > 130: folks[k].hid = true
@@ -185,13 +191,13 @@ func near_rift() -> int:
 	var b := 0; for r in open_: if rifts[r].p.distance_to(Game.hero.global_position) < rifts[b].p.distance_to(Game.hero.global_position) or not open_.has(b): b = r
 	return b
 func build(i: int) -> void:
-	var h: Player = Game.hero; var R := ruins(); var s := int(R[str(i)]); busy = true; h.lock = true; Game.put("wood", Game.num("wood") - NEED); var q: Dictionary = houses[i]; var f := front(i, 13.0, 5.0) + Vector3(0, 4.2, 0); f.y = maxf(f.y, World.h(f.x, f.z) + 2.5); Game.story.keep_shot = [f, q.p + Vector3(0, 2.2, 0), 2.6, 44.0]; Game.cam.shot = Game.story.keep_shot
+	var h: Player = Game.hero; var R := ruins(); var s := int(R[str(i)]); busy = true; Game.hud.film_to = 1.0; h.lock = true; Game.put("wood", Game.num("wood") - NEED); var q: Dictionary = houses[i]; var f := front(i, 13.0, 5.0) + Vector3(0, 4.2, 0); f.y = maxf(f.y, World.h(f.x, f.z) + 2.5); Game.story.keep_shot = [f, q.p + Vector3(0, 2.2, 0), 2.6, 44.0]; Game.cam.shot = Game.story.keep_shot
 	Snd.play("sfx_hammering", 0); for k in 16: await get_tree().create_timer(.24, false).timeout; var c: Vector3 = q.p + Vector3(randf_range(-3, 3), randf_range(.4, 4.2), randf_range(-3, 3)); Game.fx.chips(c, 4, Color(.86, .66, .42)); Game.fx.dust(c, 2); if k == 8: raise(i, s)
 	if s == 0: await Game.story.say([HILDE[2]])
 	else:
-		Game.put("rebuilt", Game.num("rebuilt") + 1); Game.fx.bloom(q.p, 9); Snd.play("sfx_restore_1", 0); var o: String = Game.flags.get("owner", "tove"); for z in ["s_hilde", "s_" + o]: if folks.has(z) and folks[z].body.has("cheer"): folks[z].wavet = 0.0
+		Film.title("A home stands again", VILLAGE[q.pre]); Game.put("rebuilt", Game.num("rebuilt") + 1); Game.fx.bloom(q.p, 9); Snd.play("sfx_restore_1", 0); var o: String = Game.flags.get("owner", "tove"); for z in ["s_hilde", "s_" + o]: if folks.has(z) and folks[z].body.has("cheer"): folks[z].wavet = 0.0
 		await Game.story.say([HILDE[3], OWN[o][1]]); Game.main.wilds.jewels(h.global_position + Vector3(0, 1.3, 0), 20)
-	Game.story.keep_shot = []; Game.cam.shot = []; h.lock = false; busy = false
+	Game.hud.film_to = 0.0; Game.hud.unreel();Game.story.keep_shot = []; Game.cam.shot = []; h.lock = false; busy = false
 	if s == 1:
 		var n := Game.num("rebuilt"); Game.hud.found("A home stands again", "%d rebuilt. The isles will not forget it." % n, "relics"); if n % 2 == 0: Game.main.wilds.give(["vessel", "hone", "shard"][(n / 2 - 1) % 3])
 		if ruins().is_empty(): Game.flags.erase("ruins"); Game.flags.erase("logs"); Game.flags.erase("hid"); if Game.flags.get("track", "") == "s_hilde": Game.flags.erase("track")
@@ -213,11 +219,12 @@ func chop(q: Array, hard: bool) -> void:
 	if hard or Game.hero.arm == "axe" or randf() < .5: Game.put(k, Game.num(k) + 1); Game.fx.chips(q[0] + Vector3(0, 1.2, 0), 10, Color(.8, .6, .38)); add_wood(1)
 # ---------------------------------------------------------------- the earthquake
 func quake(k := -1) -> void:
-	var p := Game.hero.global_position
+	var p = Game.hero.global_position
 	if k < 0: # the nearest place that still sleeps, but not under his feet
 		var b := 1e9; for r in rifts: var d: float = r.p.distance_to(p); if not open_.has(r.i) and d > 58 and d < b: b = d; k = r.i
+	if k >= 0 and rifts[k].p.distance_to(p) < 420.0 and Film.can(): quake_film(k, p); return
 	busy = true; tremble = 7.5; Snd.play("sfx_quake", 2); Game.hud.toast("The ground is moving!", 3.5); await get_tree().create_timer(2.6, false).timeout
-	if k < 0: await get_tree().create_timer(4.0, false).timeout; busy = false; Game.hud.toast("The sleeper turns over, and is still again."); return
+	if k < 0: await get_tree().create_timer(4.0, false).timeout; busy = false; Game.hud.toast("The earth groans, and is still again."); return
 	var r: Dictionary = rifts[k]; var far: bool = r.p.distance_to(p) > 420; Kit.wreck(); if not far: Snd.play("sfx_ground_split", 2)
 	opening = k; open_[k] = {}
 	for s in ([1.0] if far else [.12, .30, .52, .74, .90, 1.0]):
@@ -227,6 +234,41 @@ func quake(k := -1) -> void:
 		await get_tree().create_timer(.42, false).timeout
 	Game.put("rift_%d" % k); opening = -1; settle_(k); World.redraw(); busy = false; if not Game.flags.has("track"): Game.put("track", "s_rift%d" % k)
 	Game.hud.toast("The ground has opened%s. Something glitters down there." % (" near by" if r.p.distance_to(p) < 160 else " in " + World.region(r.p)), 7); Game.hud.goal(); Game.keep()
+## the ground opens before his eyes: at his feet, from high above, and down in the cleft
+func quake_film(k: int, p: Vector3) -> void:
+	busy = true; tremble = 9.0; Snd.play("scene_quake", 4); var r: Dictionary = rifts[k]; Kit.wreck(); var h: Player = Game.hero; var u: Vector3 = r.p - p; u.y = 0; u = u.normalized(); h.face = atan2(u.x, u.z); h.lastface = h.face; var s := u.cross(Vector3.UP); var y0: float = r.p.y
+	for w in Game.wild: if is_instance_valid(w) and not w.on and w.global_position.distance_to(p) < 60.0: w.scare(r.p)
+	var step := func(v: float) -> void:
+		opening = k; carve(k, v); World.redraw(); nearest_rift(Game.hero.global_position); Film.kick(1.7); Game.rumble(.8, .3); for z in 7: Game.fx.dust(spot(k, randf_range(-26, 14), randf_range(-6, 6)), 7); Game.fx.chips(spot(k, randf_range(-22, 12), randf_range(-4, 4)) + Vector3(0, 1.5, 0), 4, Color(.42, .33, .26))
+	var M := [[.3, func(): Film.title("Earthquake", World.region(r.p))], [2.5, func(): open_[k] = {}, true]]; var S := [.10, .22, .36, .50, .64, .78, .90]
+	for z in S.size(): M.append([2.6 + z * .40, step.bind(S[z])])
+	M.append([5.5, func(): quake_done(k), true])
+	Film.roll(10.0, func(t: float) -> Array:
+		if t < 2.4: Film.kick(maxf(Film.now.jolt if is_instance_valid(Film.now) else 0.0, .25 + t * .45)); return [Film.over_land(p + u * 3.1 + s * 1.5 + Vector3(0, .45, 0), .45), p + Vector3(0, 1.15, 0), 52.0]
+		if t < 5.6: var w := (t - 2.4) / 3.2; var q := spot(k, -58.0 + 16.0 * w, 22.0 - 10.0 * w); q.y = y0 + 34.0 - 9.0 * w; return [q, Vector3(r.x, y0 - 3.0, r.z), 50.0]
+		if t < 8.0: var w := smoothstep(5.6, 8.0, t); var q := spot(k, -24.0 + 12.0 * w, 1.2); q.y += 2.4; var g := spot(k, 15.0, 0.0); g.y = r.lf + 2.2; return [q, g, 56.0]
+		var w2 := smoothstep(8.0, 10.0, t); return [Film.over_land(p - u * (5.0 + 1.5 * w2) + s * 1.7 + Vector3(0, 3.4 + 4.6 * w2, 0), 1.2), r.p.lerp(p, .25) + Vector3(0, -1.0, 0), 50.0], M, func(): busy = false; tremble = minf(tremble, 1.0); Game.hud.toast("The ground has opened. Something glitters down there.", 6); Game.hud.goal(); Game.keep())
+func quake_done(k: int) -> void:
+	if opening != k: Snd.play("sfx_ground_split", 2)
+	open_[k] = {}; carve(k, 1.0); Game.put("rift_%d" % k); opening = -1; settle_(k); World.redraw(); Film.kick(2.0); if not Game.flags.has("track"): Game.put("track", "s_rift%d" % k)
+	for z in 16: Game.fx.dust(spot(k, randf_range(-28, 16), randf_range(-6, 6)), 7)
+## it comes down out of the cloud; it eats its way; it finds the houses
+func wind_film() -> void:
+	var h: Player = Game.hero; var p := h.global_position; var d: Vector3 = tw.p - p; d.y = 0; d = d.normalized(); h.face = atan2(d.x, d.z); h.lastface = h.face; var s := d.cross(Vector3.UP); Snd.play("scene_twister", 4); var home: Dictionary = houses[tw.aim] if tw.aim >= 0 else {}
+	Film.roll(8.2 if home else 6.4, func(t: float) -> Array:
+		var c: Vector3 = tw.p if tw else p + d * 80.0; Film.kick(.35 + .35 * smoothstep(1.0, 5.0, t))
+		if t < 2.6: return [Film.over_land(p - d * 5.2 + s * 1.6 + Vector3(0, .9 + t * .5, 0), .7), c.lerp(p, clampf(1.0 - 90.0 / maxf(c.distance_to(p), 90.0), 0.0, .8)) + Vector3(0, 13.0, 0), 58.0]
+		if t < 5.4: var g := (t - 2.6) * .22; return [Film.over_land(c + (s * cos(g) - d * sin(g)) * 33.0 + Vector3(0, 2.4, 0), 2.0), c + Vector3(0, 13.0, 0), 62.0]
+		if home: var fr := front(tw.aim if tw else 0, 19.0 - (t - 5.4), 6.0) + Vector3(0, 3.4, 0); return [Film.over_land(fr, 2.2), home.p + Vector3(0, 5.5, 0), 58.0]
+		return [Film.over_land(p - d * 5.0 - s * 1.5 + Vector3(0, 2.0, 0), .9), c.lerp(p, .3) + Vector3(0, 9.0, 0), 50.0],
+		[[.5, func(): Film.title("A Whirlwind", "It is after %s" % VILLAGE[home.pre] if home else "Stay out of its reach")]], func(): Game.hud.toast("Stay out of its reach!%s" % (" The Song of Quiet Skies can still it." if F("song_winds") else ""), 5))
+func wreck_film(q: Dictionary) -> void:
+	var c: Vector3 = q.p; var e: Vector3 = Film.clear_way(c, 19.0, 4.5, (front(q.i, 10.0) - c).normalized()); var s := e.cross(Vector3.UP)
+	Film.roll(3.2, func(t: float) -> Array: Film.kick(maxf(.9 - t * .2, .2)); return [Film.over_land(c + (e * cos(t * .16) + s * sin(t * .16)) * 19.0 + Vector3(0, 4.5, 0), 2.0), c + Vector3(0, 4.5 + t * .8, 0), 54.0])
+## the quiet afterwards
+func after_film(i: int) -> void:
+	var c: Vector3 = houses[i].p; var ew := Film.clear_way(c, 17.0, 4.0, (front(i, 10.0) - c).normalized()); var a0 := atan2(ew.x, ew.z) - .35; Snd.play("amb_wind_1", -8)
+	Film.roll(5.4, func(t: float) -> Array: var a := a0 + t * .13; return [Film.over_land(c + Vector3(sin(a), 0, cos(a)) * (15.0 + t * 1.1) + Vector3(0, 2.2 + t * 1.5, 0), 1.6), c + Vector3(0, 1.6, 0), 48.0], [[.5, func(): Film.title("It has passed", "%s will need every hand to build again" % VILLAGE[houses[i].pre])]])
 func shaking(dt: float, p: Vector3) -> void:
 	var k := clampf(minf(tremble, 7.5 - tremble) * .6, 0, 1); Game.shake(.20 * k); Game.rumble(.35 * k, .1); if Game.inside: return
 	if randf() < dt * 14: var v := World.on(p.x + randf_range(-14, 14), p.z + randf_range(-14, 14)); Game.fx.dust(v, 3); Game.stir(v, 1.6)
@@ -279,11 +321,11 @@ func read(k: int) -> void:
 	Game.main.wilds.jewels(Game.hero.global_position + Vector3(0, 1.2, 0), 10); Game.hud.goal(); Game.keep()
 # ---------------------------------------------------------------- three songs of theirs
 func sung(k: String) -> void:
-	var p := Game.hero.global_position
+	var p = Game.hero.global_position
 	match k:
-		"winds": if not calm(): Game.sky.storm_to = 0.0; Game.sky.wt = 500.0; Game.hud.toast("The sky clears its throat, and is quiet.")
+		"winds": if not calm(): Game.sky.storm_to = 0.0; Game.sky.wt = 500.0; Game.hud.toast("God clears the sky, and it is quiet.")
 		"timber":
-			var n := 0; if first() < 0: Game.hud.toast("The trees hum along. Nobody needs their wood just now."); return
+			var n := 0; if first() < 0: Game.hud.toast("Nobody needs wood just now."); return
 			for q in Game.main.flora.trees(p, 26.0): if q[1] != "bush" and Game.num("w%d" % q[2]) < 2 and n < 4: Game.put("w%d" % q[2], 2); n += 1; Game.fx.leaves(q[0] + Vector3(0, 4, 0), 14, q[4], 1.6); Game.stir(q[0], 2.0)
 			if n: add_wood(n)
 			else: Game.hud.toast("No tree here has any wood to spare.")
@@ -302,7 +344,7 @@ func journal(id: String) -> Array:
 	for k in open_: if not F("rs_%d" % k): o.append(["s_rift%d" % k, "The opened ground", "Find the scroll in the cave in " + World.region(rifts[k].p), id == "s_rift%d" % k])
 	return o
 func marks() -> Array:
-	var o := []; var p := Game.hero.global_position; if tw: o.append([tw.p, "storm"])
+	var o := []; var p = Game.hero.global_position; if tw: o.append([tw.p, "storm"])
 	for k in logn: if logn[k].global_position.distance_to(p) < 120: o.append([logn[k].global_position, "item"])
 	if first() >= 0 and houses[first()].p.distance_to(p) < 400: o.append([houses[first()].p, "ask"])
 	for k in open_: if not F("rs_%d" % k) and rifts[k].p.distance_to(p) < 260: o.append([rifts[k].p, "find"])

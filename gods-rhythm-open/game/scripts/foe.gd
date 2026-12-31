@@ -1,7 +1,7 @@
 class_name Foe extends CharacterBody3D
 ## The silenced. They are not killed; struck in time, they remember their song.
 const K := {"husk": [1.75, 5.0, 3.3, 1.0, 15.0, 2.0], "sentry": [2.0, 9.0, 4.4, 2.0, 19.0, 2.3], "warden": [2.9, 34.0, 3.2, 2.0, 26.0, 3.2], "wisp": [1.1, 3.0, 4.0, 1.0, 20.0, 9.0], "maestro": [3.1, 60.0, 3.0, 2.0, 60.0, 14.0]}  # height, life, pace, harm, sight, reach
-var kind := "husk"; var body: Body; var hp := 5.0; var mx := 5.0; var st := "idle"; var t := 0.0; var face := 0.0; var home := Vector3.ZERO; var goal := Vector3.ZERO; var high := 1.7; var rad := .45; var cd := 0.0; var free := false; var camp := ""; var struck := false; var fl := 0.0; var boss := false; var mesh: MeshInstance3D; var wmat: ShaderMaterial; var orbs := []; var phase := 0; var stagger := 0.0; var boss_name := ""; var on := false; var clip := ""; var hum := randf() * 9; var sway := 0.0; var side := 0.0; var turn_t := 0.0; var stun := 0.0; var bold := 0.0; var backt := 0.0; var lastret := -1
+var kind := "husk"; var body: Body; var hp := 5.0; var mx := 5.0; var st := "idle"; var t := 0.0; var face := 0.0; var home := Vector3.ZERO; var goal := Vector3.ZERO; var high := 1.7; var rad := .45; var cd := 0.0; var free := false; var camp := ""; var struck := false; var fl := 0.0; var boss := false; var mesh: MeshInstance3D; var wmat: ShaderMaterial; var orbs := []; var phase := 0; var stagger := 0.0; var hold := 0.0; var boss_name := ""; var on := false; var clip := ""; var hum := randf() * 9; var sway := 0.0; var side := 0.0; var turn_t := 0.0; var stun := 0.0; var bold := 0.0; var backt := 0.0; var lastret := -1
 static func make(k: String, p: Vector3, camp_ := "") -> Foe:
 	var f := Foe.new(); f.kind = k; f.camp = camp_; var q: Array = K[k]; f.high = q[0]; f.mx = q[1]; f.hp = q[1]; f.home = p; f.goal = p; f.position = p + Vector3(0, .2, 0); f.face = randf() * TAU; f.boss = k in ["warden", "maestro"]; f.boss_name = {"warden": "The Grey Warden", "maestro": "The Maestro"}.get(k, ""); f.rad = .45 if not f.boss else .8; f.collision_layer = 16; f.collision_mask = 1 | 2 | 8 | 4 | 16; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = f.rad * .8; s.height = maxf(f.high * .95, f.rad * 1.7); c.shape = s; c.position.y = s.height * .5 + .03; f.add_child(c); f.floor_snap_length = .5; f.floor_max_angle = deg_to_rad(52)
 	if k == "wisp": var m: Node3D = (load("res://people/wisp.glb") as PackedScene).instantiate(); f.add_child(m); f.mesh = m.find_children("*", "MeshInstance3D", true, false)[0]; f.wmat = ShaderMaterial.new(); f.wmat.shader = load("res://shaders/person.gdshader"); f.wmat.set_shader_parameter("tex", (f.mesh.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); f.wmat.set_shader_parameter("grey", .55); f.mesh.material_override = f.wmat; m.scale = Vector3.ONE * 1.3 / f.mesh.mesh.get_aabb().size.y; m.position.y = .55
@@ -34,16 +34,18 @@ func release() -> void:
 func see() -> bool:
 	var h: Player = Game.hero; if h.gone or h.lock or Game.inside: return false
 	var d := global_position.distance_to(h.global_position); var r: float = K[kind][4] * (1.5 if on else 1.0) * (.55 if Keys.move().length() < .5 and not on else 1.0); return d < r and h.global_position.distance_to(home) < r * 2.4
-func reach_hit(r: float, arc := .3, dmg := -1.0) -> void: var h: Player = Game.hero; var d := h.global_position - global_position; if Vector2(d.x, d.z).length() < r and absf(d.y) < high and Vector2(d.x, d.z).normalized().dot(Vector2(sin(face), cos(face))) > arc: if h.hit(K[kind][3] if dmg < 0 else dmg, global_position): struck = true
+func reach_hit(r: float, arc := .3, dmg := -1.0) -> void: var h: Player = Game.hero; var d = h.global_position - global_position; if Vector2(d.x, d.z).length() < r and absf(d.y) < high and Vector2(d.x, d.z).normalized().dot(Vector2(sin(face), cos(face))) > arc: if h.hit(K[kind][3] if dmg < 0 else dmg, global_position): struck = true
 func _physics_process(dt: float) -> void:
-	var h: Player = Game.hero; var to := h.global_position - global_position; var d := Vector2(to.x, to.z).length(); if d > 110 and not boss: return
+	var h: Player = Game.hero; var to = h.global_position - global_position; var d := Vector2(to.x, to.z).length(); if d > 110 and not boss: return
 	t += dt; cd = maxf(0, cd - dt); fl = maxf(0, fl - dt * 5); stagger = maxf(0, stagger - dt * 1.5); if kind == "wisp": wisp(dt, h, to, d); return
 	if free: wake(dt, h, d); return
+	if hold > 0.0: hold -= dt; face = lerp_angle(face, atan2(to.x, to.z), dt * 6); body.rotation.y = face; if hold <= 0.0: st = "chase"; t = 0.0
+	if hold > 0.0: return
 	var sp := 0.0; var pace: float = K[kind][2]; var yaw := atan2(to.x, to.z); var R: float = K[kind][5] + rad
 	sway = 0.0; stun = maxf(0, stun - dt * .5); bold = maxf(0, bold - dt); turn_t -= dt
 	match st:
 		"idle":
-			if see(): st = "notice"; t = 0; on = true; Snd.at("husk_alert" if kind != "warden" else "warden_roar_1", global_position, 0); say("scream" if kind == "husk" else "idle", .15, 1.6)
+			if see(): Film.meet(self); st = "notice"; t = 0; on = true; Snd.at("husk_alert" if kind != "warden" else "warden_roar_1", global_position, 0); say("scream" if kind == "husk" else "idle", .15, 1.6)
 			elif t > 3.5 and randf() < dt * .4: goal = home + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)); st = "wander"; t = 0
 			else: say("idle", .4)
 		"wander":
@@ -53,6 +55,7 @@ func _physics_process(dt: float) -> void:
 			if see(): st = "notice"; t = 0; on = true
 		"notice": face = lerp_angle(face, yaw, dt * 7); if t > (.7 if kind == "husk" else .5): st = "chase"; t = 0
 		"chase":
+			if d > 3.5 and not Game.flag("met_" + kind): Film.meet(self)
 			face = lerp_angle(face, yaw, dt * 6)
 			if not see() and t > 2: st = "back"; on = false
 			elif d < R * .85 and cd <= 0 and absf(to.y) < 2.5 and my_turn(): st = "strike"; turn_t = 3.0; t = 0; struck = false; clip = pick(); say(clip, .12, spd(clip), 0.0); Snd.at("husk_windup", global_position, -3, .7 if boss else 1.0)
@@ -97,7 +100,7 @@ func wave_ring(h: Player) -> void:
 		r += 9.0 / 60.0; Game.fx.put(2, p + Vector3(0, .1, 0), Vector3.ZERO, r * 2.0, r * 2.0 + .3, .10, Color(.62, .34, 1.0, .9)); var d := Vector2(h.global_position.x - p.x, h.global_position.z - p.z).length()
 		if not done and absf(d - r) < .45 and h.global_position.y - p.y < .75 and h.global_position.y - p.y > -2.0: if h.hit(2, p): done = true
 func blink_away(h: Player) -> void:
-	Game.fx.hit(global_position + Vector3(0, high * .5, 0), Color(.6, .3, 1), 2.0); var a := atan2(home.x - h.global_position.x, home.z - h.global_position.z) + randf_range(-.8, .8); var q := h.global_position + Vector3(sin(a), 0, cos(a)) * 9.0; if Vector2(q.x - home.x, q.z - home.z).length() > 16.0: q = home
+	Game.fx.hit(global_position + Vector3(0, high * .5, 0), Color(.6, .3, 1), 2.0); var a := atan2(home.x - h.global_position.x, home.z - h.global_position.z) + randf_range(-.8, .8); var q = h.global_position + Vector3(sin(a), 0, cos(a)) * 9.0; if Vector2(q.x - home.x, q.z - home.z).length() > 16.0: q = home
 	global_position = Vector3(q.x, Game.main.life.ground(q.x, q.z) + .1, q.z); reset_physics_interpolation(); Game.fx.hit(global_position + Vector3(0, high * .5, 0), Color(.6, .3, 1), 2.0); Snd.at("sfx_wisp_orb_1", global_position, 2, .6)
 func volley(h: Player) -> void: var n := 5 if hp < mx * .5 else 3; Snd.at("sfx_organ", global_position, 0); for i in n: orb(global_position + Vector3(0, high * .75, 0), (h.global_position + Vector3(0, .9, 0) - global_position - Vector3(0, high * .75, 0)).normalized().rotated(Vector3.UP, (i - (n - 1) * .5) * .22) * 12.0)
 func orb(p: Vector3, v: Vector3) -> void:

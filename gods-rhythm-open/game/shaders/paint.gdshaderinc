@@ -2,7 +2,9 @@
 #include "lit.gdshaderinc"
 #include "sun.gdshaderinc"
 uniform sampler2DArray surf : source_color, filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_n : filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_r : filter_linear_mipmap, repeat_enable; uniform float moss = 1.0; uniform bool sculpt = false; uniform vec4 tint : source_color = vec4(1.0);
-varying vec3 op; varying vec3 on; varying flat int kd; varying vec3 wp; varying float ao0; varying float lit0; varying vec3 vc;
+varying vec3 op; varying vec3 on; varying flat int kd; varying vec3 wp; varying vec3 vc; varying vec2 ao_lit;
+#define ao0 ao_lit.x
+#define lit0 ao_lit.y
 const float SC[20] = { .214, .15, .257, .1875, .15, .12, .15, .29, .214, .138, .164, .31, .29, .209, .333, .257, .214, .128, .15, .164 };
 void vertex() {
 	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); op = VERTEX * sc; on = NORMAL; kd = int(UV2.x + .5); vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a; lit0 = 0.0; if (sculpt) { vc = COLOR.rgb * 1.08; ao0 = .72 + .28 * smoothstep(-.6, .6, NORMAL.y); lit0 = COLOR.a; kd = UV2.x < -.5 ? 21 : int(UV2.x + .5); }

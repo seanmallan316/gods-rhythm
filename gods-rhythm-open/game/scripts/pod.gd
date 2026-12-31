@@ -9,7 +9,7 @@ func _ready() -> void:
 ## out where the sea is the sea: no lake, no river, no wading
 func at_sea() -> bool:
 	var h: Player = Game.hero; if Game.mode != "play" or Game.inside or h.gone or not (h.boat or h.st == "swim"): return false
-	var p := h.global_position; return World.water(p.x, p.z) == 0.0 and World.h(p.x, p.z) < -4.0
+	var p = h.global_position; return World.water(p.x, p.z) == 0.0 and World.h(p.x, p.z) < -4.0
 func may_lunge(f: Hushfin) -> bool:
 	for o in fins: if is_instance_valid(o) and o != f and o.st in ["aim", "lunge"]: return false
 	return not Game.story.busy and not Game.hero.lock
@@ -27,7 +27,7 @@ func _physics_process(dt: float) -> void:
 	call -= dt; if call < 0: call = randf_range(7, 15); var c: Lumari = pod[randi() % 3]; Snd.at("sfx_dolphin_1", c.global_position, 0, randf_range(.72, .98)); if randf() < .5: Game.fx.ring(Vector3(c.global_position.x, c.top(c.global_position) + .05, c.global_position.z), 2.0)
 	for l in pod: mind(l, h, dt)
 	shine()
-	if not Game.flag("lumari") and here > 3.0 and pod[0].global_position.distance_to(h.global_position) < 11.0 and not Game.story.busy: Game.put("lumari"); Snd.play("sfx_learned_1", -2); Game.hud.found("The Lumari", "Spirits of the deep. Whenever you sail or swim in the open sea, they watch over you.", "Moralith"); Game.keep()
+	if not Game.flag("lumari") and here > 3.0 and pod[0].global_position.distance_to(h.global_position) < 11.0 and not Game.story.busy: Game.put("lumari"); Snd.play("sfx_learned_1", -2); Game.hud.found("The Lumari", "Shining friends from the deep. Whenever you sail or swim in the open sea, they watch over you.", "Moralith"); Game.keep()
 func arrive(h: Player) -> void:
 	for l in pod: var q := sea_spot(h.global_position, Game.cam.yaw * -1.0 + PI * .5 + l.i * .5, 22.0 + l.i * 4.0); if q == Vector3.INF: here = .5; return
 	for l in pod: var q := sea_spot(h.global_position, Game.cam.yaw * -1.0 + PI * .5 + l.i * .5, 22.0 + l.i * 4.0); l.global_position = q; l.vel = (h.global_position - q).normalized() * 8.0; l.fwd = l.vel.normalized(); l.visible = true; l.airy = false; l.prey = null; l.reset_physics_interpolation()
@@ -51,9 +51,9 @@ func _dark() -> void:
 	Game.sea.mat.set_shader_parameter("lum3", Vector4(b.global_position.x, 0, b.global_position.z, 1.0 if b.global_position.y > -4.5 else 0.0) if b else Vector4.ZERO)
 ## each of them: beside the boat, about the swimmer, or at the throat of whatever comes for him
 func mind(l: Lumari, h: Player, dt: float) -> void:
-	l.next -= dt; l.cool -= dt; var p := h.global_position; var s := l.top(l.global_position)
+	l.next -= dt; l.cool -= dt; var p = h.global_position; var s := l.top(l.global_position)
 	if l.prey != null and (not is_instance_valid(l.prey) or not l.prey.alive() or l.cool > 0): l.prey = null
-	var air := l.i == 0 and h.drown < .34 and gift <= 0 and h.dep_now() > 1.75; if air: l.prey = null   # his breath comes before the hunt
+	var air = l.i == 0 and h.drown < .34 and gift <= 0 and h.dep_now() > 1.75; if air: l.prey = null   # his breath comes before the hunt
 	if l.prey == null and l.cool <= 0 and not air:
 		var b = null; for f in fins: if f.alive() and f.hunted in [null, l] and (f.st == "lunge" or f.st == "aim" and f.t > .45 or f.st == "ring" and f.t > 7.0): b = f; if f.st in ["aim", "lunge"]: break
 		if b: l.prey = b; b.hunted = l; Snd.at("sfx_dolphin_1", l.global_position, 3, 1.2)
@@ -76,7 +76,7 @@ func mind(l: Lumari, h: Player, dt: float) -> void:
 	l.swim(dt)
 ## the Silence has its own out here. They come seldom, and only far from the shore
 func enemies(h: Player, dt: float) -> void:
-	var p := h.global_position; hunt -= dt
+	var p = h.global_position; hunt -= dt
 	if hunt > 0 or Game.story.busy or h.lock or fins.any(func(f): return f.alive()): return
 	if World.h(p.x, p.z) > -9.0 or Game.flag("done") and randf() < .5: hunt = 6.0; return
 	hunt = randf_range(45, 80); var n := 1 + int(Game.flag("moralith")) + int(randf() < .35); for i in n: spawn(p, i, n)

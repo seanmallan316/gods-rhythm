@@ -283,7 +283,8 @@ func slam_down() -> void:
 ## slipping through a blow at the last moment: the world holds its breath
 func perfect(from: Vector3) -> void:
 	if perf > 0: return
-	perf = 1.2; wind = minf(windmax, wind + .3); inv = maxf(inv, .5); Game.stop(.22 if can("dash") else .12); Snd.play("sfx_aegis", -2); Spell.aegis(self, from); Game.fx.hit(global_position + Vector3(0, 1, 0), Color(.55, .9, 1), 1.1, (global_position - from).normalized()); Game.rumble(.3, .1)
+	perf = 1.2; wind = minf(windmax, wind + .3); inv = maxf(inv, .5); Game.stop(.22 if can("dash") else .12); Snd.play("sfx_parry", 1); Snd.play("sfx_bonk", -8, 1.5); Game.fx.hit(global_position + Vector3(0, 1, 0), Color(.55, .9, 1), 1.1, (global_position - from).normalized()); Game.rumble(.3, .1)
+	for i_ in 16: Game.fx.put(3, global_position + Vector3(0, 1.15, 0) + (from - global_position).normalized() * .6, ((from - global_position).normalized() + Game.fx.rv(.9)) * randf_range(2.0, 6.0), .10, .02, randf_range(.2, .45), Color(1, .86, .52), 9, 0, .4)
 	if can("dash"): boost = 3.0; Game.hud.toast("In time! Your next blow lands twice as hard.", 1.6)
 var boost := 0.0
 func hit(n: float, from: Vector3, soft := false) -> bool:

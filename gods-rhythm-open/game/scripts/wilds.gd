@@ -24,7 +24,7 @@ func _ready() -> void: S = Game.main.places.wild; for q in S: by[q.k] = q; q["p"
 # ---------------------------------------------------------------- waking and sleeping
 func _physics_process(dt: float) -> void:
 	if Game.mode != "play": return
-	t += dt; tick -= dt; here_t -= dt; var h: Player = Game.hero; var p := h.global_position
+	t += dt; tick -= dt; here_t -= dt; var h: Player = Game.hero; var p = h.global_position
 	if tick < 0:
 		tick = .3
 		for q in S:
@@ -70,7 +70,7 @@ func verse(q: Dictionary, gems := 10, from := Vector3.INF) -> void:
 	var nx := 0; for k in MILE: if k > n: nx = k; break
 	Game.hud.found("A Verse of the Great Song", "%d of %d found. %s" % [n, total(), "%d more until the isles give you a gift." % (nx - n) if nx and not MILE.has(n) else ""], "song")
 	if MILE.has(n): give(MILE[n])
-	if n in [8, 30]: await get_tree().create_timer(3.0, false).timeout; if not Game.story.busy: Snd.say("the_song_spirit_a273cb95" if n == 8 else "the_song_spirit_47b90193"); Game.hud.speak("The Song Spirit", Game.story.lines["the_song_spirit_a273cb95" if n == 8 else "the_song_spirit_47b90193"][1]); await get_tree().create_timer(6.5, false).timeout; if not Game.story.busy: Game.hud.speak("", "")
+	if n in [8, 30]: await get_tree().create_timer(3.0, false).timeout; if not Game.story.busy: Snd.say("the_song_spirit_a273cb95" if n == 8 else "the_song_spirit_47b90193"); Game.hud.speak("The Messenger", Game.story.lines["the_song_spirit_a273cb95" if n == 8 else "the_song_spirit_47b90193"][1]); await get_tree().create_timer(6.5, false).timeout; if not Game.story.busy: Game.hud.speak("", "")
 	Game.keep()
 func jewels(p: Vector3, n: int) -> void: for i in mini(n, 40): get_tree().create_timer(.2 + i * .05, false).timeout.connect(func(): Game.main.life.pick("gem", p))
 func give(k: String) -> void:
@@ -182,7 +182,7 @@ func cry(_dt: float, q: Dictionary, L: Dictionary) -> void:
 	L.cry = true; Game.put("qs_q_ambush"); Game.put("track", "q_ambush"); Snd.say(Q.q_ambush.l[0]); Game.hud.speak("Corin the Trader", Game.story.lines[Q.q_ambush.l[0]][1]); await get_tree().create_timer(5.0, false).timeout
 	if not Game.story.busy: Game.hud.speak("", "")
 func goods_at(q: Dictionary, i: int) -> Vector3: return at(q, [-2.7, 2.7, 2.7][i], [-.6, -.6, 1.9][i])
-const GOODS := {"cake": ["Honey cake: life full", 12], "wind": ["Wind in a bottle: climb and glide longer", 45], "chart": ["Trader's chart: marks 4 secrets", 25]}
+const GOODS := {"cake": ["Honey cake: life full", 12], "wind": ["Mountain honey: climb and glide longer", 45], "chart": ["Trader's chart: marks 4 secrets", 25]}
 func buy(k: String) -> void:
 	var c: int = GOODS[k][1]; if Game.gems < c: Game.hud.toast("You need %d jewels. You have %d." % [c, Game.gems]); Snd.play("sfx_bonk", -8); return
 	if k == "chart":
@@ -190,7 +190,7 @@ func buy(k: String) -> void:
 		L.sort_custom(func(a, b): return a.p.distance_to(Game.hero.global_position) < b.p.distance_to(Game.hero.global_position)); for q in L.slice(0, 4): Game.put("wm_" + q.k)
 		Game.hud.toast("Four new places on your map.")
 	elif k == "cake": Game.hero.hp = Game.hero.hpmax; Game.hud.pulse("life"); Game.hud.toast("Life full!")
-	else: if Game.num("bottles") >= 3: Game.hud.toast("Sold out, friend. You carry all the wind I had."); return
+	else: if Game.num("bottles") >= 3: Game.hud.toast("Sold out, friend. That was the last of my honey."); return
 	if k == "wind": Game.put("bottles", Game.num("bottles") + 1); Game.main.life.reward("shard")
 	Game.gems -= c; Snd.play("sfx_jewel_1", 0); Snd.say(Q.q_ambush.l[3]); Game.keep()
 # ---------------------------------------------------------------- foes of the wilds
@@ -271,7 +271,7 @@ func start(q: Dictionary) -> void:
 	for z in q.rings: var v := World.on(z[0], z[1], 1.5); len_ += Vector2(v.x - last.x, v.z - last.z).length(); var m := ringlet(v, atan2(v.x - last.x, v.z - last.z), Color(1, .75, .25)); n.add_child(m); R.append([v, m]); last = v
 	run = {"q": q, "n": n, "R": R, "i": 0, "t": len_ / 7.2 * 1.12 + 6.0, "w": 0.0}; Snd.play("ui_quest", 0); Game.hud.toast("Through the rings, before the wind dies down!", 3)
 func running(dt: float) -> void:
-	run.w += dt; run.t -= dt; var h: Player = Game.hero; var p := h.global_position + Vector3(0, .9, 0); var R: Array = run.R; var v: Vector3 = R[run.i][0]; for j in R.size(): var m: MeshInstance3D = R[j][1]; m.visible = j >= run.i and j < run.i + 4; m.scale = Vector3.ONE * (1.0 + .06 * sin(t * 6.0) if j == run.i else .8); m.material_override.set_shader_parameter("power", 1.6 if j == run.i else .5)
+	run.w += dt; run.t -= dt; var h: Player = Game.hero; var p = h.global_position + Vector3(0, .9, 0); var R: Array = run.R; var v: Vector3 = R[run.i][0]; for j in R.size(): var m: MeshInstance3D = R[j][1]; m.visible = j >= run.i and j < run.i + 4; m.scale = Vector3.ONE * (1.0 + .06 * sin(t * 6.0) if j == run.i else .8); m.material_override.set_shader_parameter("power", 1.6 if j == run.i else .5)
 	Game.hud.clock = run.t
 	if Vector2(v.x - p.x, v.z - p.z).length() < 2.6 and absf(v.y - p.y) < 6.0:
 		Game.fx.sparks(v, 14, Color(1, .85, .4), 1.6); Snd.play("sfx_note_1", -1, pow(1.0595, [0, 2, 4, 5, 7, 9, 11, 12, 14][mini(run.i, 8)])); h.wind = minf(h.windmax, h.wind + .3); run.i += 1
@@ -392,7 +392,7 @@ func tracked() -> Array:
 	return ["%s (%d of %d)" % [Q[id].do, n, N], b, 3.4 if Q[id].item in ["bell", "cairn"] else 1.9]
 ## things worth a mark on the compass: [where, what]
 func marks() -> Array:
-	var o := []; var p := Game.hero.global_position; var id: String = str(Game.flags.get("track", ""))
+	var o := []; var p = Game.hero.global_position; var id: String = str(Game.flags.get("track", ""))
 	if Q.has(id): var q: Dictionary = by[id + "1"]; if active(q): for i in q.get("items", []).size(): if not F("%s_i%d" % [q.k, i]): o.append([World.on(q.items[i][0], q.items[i][1]), "item"])
 	if Game.stage == 1 and Game.flag("saltask") and not Game.flag("saltdone"): for i in 3: if not Game.flag("salt%d" % i): o.append([Game.story.salts[i], "item"])
 	for q in S:
@@ -403,6 +403,7 @@ func marks() -> Array:
 		elif q.t == "shard": o.append([q.p, "shard"])
 		else: o.append([q.p, "find"])
 	if star and star.get("n"): o.append([star.p, "star"])
+	if is_instance_valid(Game.main.wrath.fire) and not Game.main.wrath.fire.out: o.append([Game.main.wrath.fire.c, "star"])
 	return o + Game.main.wrath.marks()
 func journal() -> Array: # [id, title, what to do, tracked]
 	var o := []; var id: String = str(Game.flags.get("track", "")); o.append(["", "The Great Song", Game.story.task()[0], id == ""])

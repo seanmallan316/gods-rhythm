@@ -8,7 +8,7 @@ static func can_see(a: Vector3, b: Vector3) -> bool:
 static func make(v: Vector3) -> Starfall: var s := Starfall.new(); s.goal = v; return s
 func _ready() -> void:
 	var h: Player = Game.hero; p0 = h.global_position; way = goal - p0; way.y = 0; way = way.normalized(); from = goal - way * 430.0 + Vector3(0, 265.0, 0) + way.cross(Vector3.UP) * 40.0; var q := QuadMesh.new(); q.size = Vector2.ONE; tail.mesh = q; mat = Kit.sm("comet"); tail.material_override = mat; tail.custom_aabb = AABB(Vector3(-200, -200, -200), Vector3(400, 400, 400)); tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(tail); lamp.omni_range = 110; lamp.light_color = Color(1, .78, .50); lamp.shadow_enabled = false; add_child(lamp)
-	h.lock = true; h.velocity = Vector3.ZERO; h.inv = 12.0; h.face = atan2(-way.x, -way.z); h.lastface = h.face; roar = AudioStreamPlayer.new(); roar.stream = load("res://audio/sfx/sfx_star_roar.mp3"); roar.volume_db = 3.0 + linear_to_db(Snd.vol.sound + .001); add_child(roar); roar.play(); place(); cut(shot())
+	Game.hud.film_to = 1.0; h.lock = true; h.velocity = Vector3.ZERO; h.inv = 12.0; h.face = atan2(-way.x, -way.z); h.lastface = h.face; roar = AudioStreamPlayer.new(); roar.stream = load("res://audio/sfx/sfx_star_roar.mp3"); roar.volume_db = 3.0 + linear_to_db(Snd.vol.sound + .001); add_child(roar); roar.play(); place(); cut(shot())
 	for w in Game.wild: if is_instance_valid(w) and not w.on and w.global_position.distance_to(goal) < 90.0: get_tree().create_timer(randf_range(1.4, 3.0), false).timeout.connect(func(): if is_instance_valid(w) and not w.on: w.scare(goal))
 func at(t: float) -> Vector3: return from.lerp(goal, pow(clampf(t / F, 0, 1), 1.30))
 func cut(s: Array) -> void: Game.cam.shot = s; Game.cam.position = s[0]; Game.cam.look_at(s[1]); Game.cam.fov = s[3]
@@ -37,7 +37,8 @@ func _process(dt: float) -> void:
 	if down: # the ground cools down slowly
 		hot = maxf(.25, hot - dt * .012); pit.set_shader_parameter("heat", hot * smoothstep(0.0, .15, tm - F)); lamp.light_energy = lerpf(lamp.light_energy, 1.6 * hot, 1 - exp(-dt * 2.4)); lamp.omni_range = lerpf(lamp.omni_range, 16.0, 1 - exp(-dt * 1.2)); smoke -= dt
 		if smoke < 0 and tm < F + 40.0: smoke = .16; Game.fx.put(0, goal + Game.fx.rv(1.8) * Vector3(1, .1, 1), Vector3(.5, randf_range(1.6, 3.0), .2), .8, 3.6, 2.6, Color(.30, .27, .28, .50), -.2)
-func end() -> void: over = true; Game.hero.poser.sky = 0.0; Game.cam.shot = []; Game.hero.lock = false; Game.hero.inv = 1.0; Game.cam.yaw = atan2(-way.x, -way.z); Game.cam.pitch = .16; Game.hud.toast("A star has fallen! Follow the light and reach it before it fades.", 6)
+func end() -> void:
+	over = true; Game.hud.film_to = 0.0; Game.hero.poser.sky = 0.0; Game.cam.shot = []; Game.hero.lock = false; Game.hero.inv = 1.0; Game.cam.yaw = atan2(-way.x, -way.z); Game.cam.pitch = .16; Game.hud.toast("A star has fallen! Follow the light and reach it before it fades.", 6)
 func strike() -> void:
 	down = true; tail.visible = false; tm = F; Snd.play("sfx_star_boom", 5); Snd.play("sfx_slam", 0, .7); Game.hud.white = 1.0; Game.rumble(1.0, .8); lamp.omni_range = 140; lamp.light_energy = 16; lamp.light_color = Color(1, .82, .58); lamp.global_position = goal + Vector3(0, 4, 0); var fx = Game.fx; fx.slam(goal, 12.0); Game.stir(goal, 16.0); add_pit()
 	fx.put(2, goal + Vector3(0, 1.5, 0), Vector3.ZERO, 5.0, 44.0, .60, Color(1, .93, .75, .95)); fx.put(9, goal + Vector3(0, .4, 0), Vector3.ZERO, 2.0, 60.0, 1.3, Color(1, .90, .70, .5)); for i in 3: fx.put(10, goal + Vector3(0, 3.0 + i * 2.0, 0), Vector3(0, 3.0 + i * 2.0, 0), 20.0 - i * 4.0, 5.0, .9 + i * .35, [Color(1, .92, .72), Color(1, .60, .20), Color(1, .34, .08)][i])

@@ -23,7 +23,7 @@ func fly_birds(dt: float, p: Vector3) -> void:
 func near(p: Vector3, r: float) -> bool: return Game.hero.global_position.distance_squared_to(p) < r * r
 func _physics_process(dt: float) -> void:
 	if Game.mode == "title": return
-	var h: Player = Game.hero; var p := h.global_position; tick -= dt; fly_birds(dt, p); do_picks(dt, p); Game.main.places.firm(p)
+	var h: Player = Game.hero; var p = h.global_position; tick -= dt; fly_birds(dt, p); do_picks(dt, p); Game.main.places.firm(p)
 	if tick < 0: tick = .25; wake(p)
 	find(h, p); lights(dt, p)
 func wake(p: Vector3) -> void:
@@ -131,13 +131,13 @@ func find(h: Player, p: Vector3) -> void:
 
 func eat(h: Player) -> void: var t: Thing = h.carry; h.carry = null; Game.things.erase(t); Game.fx.chips(t.global_position, 6, Thing.K[t.kind][5]); t.queue_free(); h.hp = minf(h.hpmax, h.hp + 2); Snd.play("sfx_grass_cut_1", -2, 1.4); Snd.play("sfx_pickup_heart_1", -8); Game.hud.pulse("life")
 func lift(t: Thing) -> void:
-	var h: Player = Game.hero; h.carry = t; h.liftt = .30 + t.heavy * .3; t.held(true); var d := t.global_position - h.global_position; h.face = atan2(d.x, d.z); h.body.play("pickup", .12, 2.6, 1.0); Snd.play("sfx_step_grass_1", -6, .8); if t.heavy > .6: Snd.play("vo_climb_1", -5)
+	var h: Player = Game.hero; h.carry = t; h.liftt = .30 + t.heavy * .3; t.held(true); var d = t.global_position - h.global_position; h.face = atan2(d.x, d.z); h.body.play("pickup", .12, 2.6, 1.0); Snd.play("sfx_step_grass_1", -6, .8); if t.heavy > .6: Snd.play("vo_climb_1", -5)
 	Game.hint("lift", "{attack} throws it. {use} puts it down.")
 const AT := {"barrel": [.36, .10], "crate": [.42, .16], "pot": [.24, .04], "pumpkin": [.26, .02], "stone": [.27, .02], "apple": [.0, .0], "coconut": [.0, .0]}
 func hold(dt: float) -> void:
 	var h: Player = Game.hero; var t = h.carry; if t == null or not is_instance_valid(t): return
 	if h.st in ["climb", "swim", "glide", "hurt", "dead"]: Game.drop(h); return
-	var a := h.body.bone("LeftHand"); var b := h.body.bone("RightHand"); var o: Array = AT[t.kind]; var c: Vector3 = (a + b) * .5 + Vector3(sin(h.face), 0, cos(h.face)) * o[0] + Vector3(0, o[1], 0)
+	var a = h.body.bone("LeftHand"); var b = h.body.bone("RightHand"); var o: Array = AT[t.kind]; var c: Vector3 = (a + b) * .5 + Vector3(sin(h.face), 0, cos(h.face)) * o[0] + Vector3(0, o[1], 0)
 	t.global_position = t.global_position.lerp(c, 1 - exp(-dt * 16)) if h.liftt > 0 else c; t.global_rotation = Vector3(0, h.face, 0)
 func _process(dt: float) -> void: hold(dt)
 func mount(m: Mount) -> void:
@@ -159,12 +159,12 @@ func open(k: String) -> void:
 func reward(k: String) -> void:
 	match k:
 		"vessel": Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Snd.play("sfx_treasure", 0); Game.hud.found("A Heart of the Isles", "Your life grows, and is full again.", "life")
-		"tide": Game.put("tide"); Snd.play("sfx_treasure", 0); Game.hud.found("Breath of the Choir", "You can hold your breath far longer.", "life")
-		"shard": Game.hero.windmax += .12; Snd.play("sfx_treasure", 0); Game.hud.found("Wind in a Bottle", "You can climb, sprint and glide longer.", "wind")
+		"tide": Game.put("tide"); Snd.play("sfx_treasure", 0); Game.hud.found("A Singer's Breath", "You can hold your breath far longer.", "life")
+		"shard": Game.hero.windmax += .12; Snd.play("sfx_treasure", 0); Game.hud.found("Mountain Honey", "Sweet strength. You can climb, sprint and glide longer.", "wind")
 		_: Game.put("arm_" + k); Game.put("staff"); Game.hero.arm = k; Snd.play("sfx_treasure", 0); Game.hud.found({"axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[k], "A new weapon. {weapon} changes what you hold.", k)
 func rest(s: Array) -> void:
 	var k: String = "shr_" + s[0]; var h: Player = Game.hero
-	if not Game.flag(k): Game.put(k); h.hp = h.hpmax; Snd.play("sfx_restore_1", 0); Game.fx.bloom(s[1], 9); Spell.seal(s[1], Color(1, .76, .32), Color(.42, .70, 1), 6.5, 4.0); Game.shake(.2); Game.hud.found("Song Shrine: " + s[0], "You can travel here from the map, and wake here if you fall.", "shrine"); near_wilds(s[1]); Game.keep(); return
+	if not Game.flag(k): Game.put(k); h.hp = h.hpmax; Snd.play("sfx_restore_1", 0); Game.fx.bloom(s[1], 9); Grace.beam(s[1], 3.4, 7.0); Game.shake(.2); Game.hud.found("A place of prayer: " + s[0], "You can travel here from the map, and wake here if you fall.", "shrine"); near_wilds(s[1]); Game.keep(); return
 	h.hp = h.hpmax; h.wind = h.windmax; Game.put("home", s[0]); Snd.play("ui_mend", 0); Game.keep(); Game.hud.rest(s)
 
 ## a shrine that wakes shows him what lies round about
