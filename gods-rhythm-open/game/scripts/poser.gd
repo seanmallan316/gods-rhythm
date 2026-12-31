@@ -1,0 +1,34 @@
+class_name Poser extends SkeletonModifier3D
+## Moves his arms after the clip has spoken: up to the band when something comes out of it, and to the Helix when he plays.
+var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var up := 0.0; var up_to := 0.0
+func _init(b: Body) -> void: body = b
+func _ready() -> void:
+	var sk := get_skeleton()
+	for n in ["Hips", "Head", "neck", "Spine", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]: ix[n] = sk.find_bone(n)
+static func arc(a: Vector3, b: Vector3) -> Quaternion:
+	a = a.normalized(); b = b.normalized()
+	if a.dot(b) < -.9999: return Quaternion(a.cross(Vector3(.3, .5, .8)).normalized(), PI)
+	return Quaternion(a, b)
+func aim(sk: Skeleton3D, i: int, d: Vector3) -> void: # turns a bone until its length lies along d
+	var g := sk.get_bone_global_pose(i); g.basis = Basis(arc(g.basis.y, d)) * g.basis; sk.set_bone_global_pose(i, g)
+## shoulder and elbow so that the wrist comes to lie at p. bend: where the elbow goes. back: where the outside of the wrist looks
+func reach(side: String, p: Vector3, bend: Vector3, w: float, back := Vector3.ZERO) -> void:
+	var sk := get_skeleton(); var a: int = ix[side + "Arm"]; var f: int = ix[side + "ForeArm"]; var h: int = ix[side + "Hand"]; var A := sk.get_bone_global_pose(a).origin; var F := sk.get_bone_global_pose(f).origin; var H := sk.get_bone_global_pose(h).origin; var l1 := A.distance_to(F); var l2 := F.distance_to(H)
+	p = H.lerp(p, w); var d := p - A; var L := clampf(d.length(), absf(l1 - l2) * 1.02 + .001, (l1 + l2) * .995); d = d.normalized(); var old := (F - A) - d * (F - A).dot(d); var pole := (bend - d * bend.dot(d)).normalized(); if old.length() > .0001: pole = old.normalized().slerp(pole, w) if absf(old.normalized().dot(pole)) < .999 else pole
+	var c := (l1 * l1 + L * L - l2 * l2) / (2.0 * l1 * L); aim(sk, a, d * c + pole * sqrt(maxf(0.0, 1.0 - c * c))); aim(sk, f, A + d * L - sk.get_bone_global_pose(f).origin)
+	if back != Vector3.ZERO:
+		var g := sk.get_bone_global_pose(f); var y := g.basis.y.normalized(); var now := (g.basis * Vector3((.8 if side == "Right" else -.8), 0, .55)); now = (now - y * now.dot(y)).normalized(); var to := (back - y * back.dot(y)).normalized(); g.basis = Basis(y, now.signed_angle_to(to, y) * w) * g.basis; sk.set_bone_global_pose(f, g)
+func _process_modification_with_delta(dt: float) -> void:
+	var sk := get_skeleton(); if ix.is_empty() or not body: return
+	var k := sk.global_transform.affine_inverse() * body.global_transform; up = move_toward(up, up_to, dt * (5.5 if up_to > up else 3.4)); var u := smoothstep(0.0, 1.0, up)
+	if play and play.on > 0.0:
+		square(sk, smoothstep(0.0, .25, play.u))
+		play.pose(self, sk, k, dt); var gw := smoothstep(.05, .45, play.u); face(sk, Vector3(play.gaze.x, -play.gaze.y, 1.0).normalized(), gw); return
+	if u > .001: # the right wrist comes up before his chest, the medal to the sky
+		reach("Right", k * Vector3(-.055, 1.02, .285), k.basis * Vector3(-.75, -.62, .10), u, k.basis * Vector3(-.12, .80, .58)); face(sk, Vector3(-.16, -.42, 1.0).normalized(), u * .8)
+## his face turns to where he looks, whatever the clip had in mind. w: how much of it
+func face(sk: Skeleton3D, to: Vector3, w: float) -> void:
+	for q in [["neck", .45], ["Head", 1.0]]: var i: int = ix[q[0]]; var g := sk.get_bone_global_pose(i); var r := Quaternion.IDENTITY.slerp(arc(g.basis.z, to), w * q[1]); g.basis = Basis(r) * g.basis; sk.set_bone_global_pose(i, g)
+	var h: int = ix.Head; var g2 := sk.get_bone_global_pose(h); var x := g2.basis.x.normalized(); g2.basis = Basis(g2.basis.z.normalized(), asin(clampf(x.y, -1, 1)) * w * -1.0) * g2.basis; sk.set_bone_global_pose(h, g2)
+## whatever the clip does with his hips, his chest looks straight ahead
+func square(sk: Skeleton3D, w: float) -> void: var i: int = ix.Hips; var g := sk.get_bone_global_pose(i); var z := g.basis.z; g.basis = Basis(Vector3.UP, -atan2(z.x, z.z) * w) * g.basis; sk.set_bone_global_pose(i, g)

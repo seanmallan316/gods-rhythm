@@ -57,7 +57,7 @@ func strand(p: Vector2, w: float, n: int, on: float, amp := 11.0) -> void: # lif
 func hot(id: String, r: Rect2) -> bool: btn.append([id, r]); return hov == id or btn.size() - 1 == sel and Keys.mode != "touch" and not mouse_on
 # ---------------------------------------------------------------- calls from the tale
 func toast(x: String, s := 4.0) -> void: toastx = Keys.say(x); toastt = s; Snd.play("ui_sail", -10)
-func found(a: String, b: String, ic: String) -> void: card.append([a, Keys.say(b), ic]); if card.size() == 1: cardt = 0; Snd.play("ui_unfold", -4)
+func found(a: String, b: String, ic: String, tn := "") -> void: card.append([a, Keys.say(b), ic, tn]); if card.size() == 1: cardt = 0; Snd.play("ui_unfold", -4)
 func speak(n: String, x: String) -> void: dn = n; dx = x; dc = 0
 func typed() -> bool: return dc >= dx.length()
 func type_all() -> void: dc = dx.length()
@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 	t += dt; mt += dt; var h: Player = Game.hero; if not h: return
 	fadev = move_toward(fadev, fade_to, dt * 1.6); dk = move_toward(dk, 1.0 if dx else 0.0, dt * 5); if dx: dc += dt * 44
 	toastt -= dt if not card and not Game.cam.shot else 0.0; cardt += dt; goalt += dt; for k in pl.keys(): pl[k] = maxf(0, pl[k] - dt * 2.5)
-	life = lerpf(life, h.hp, 1 - exp(-dt * 7)); if card and cardt > 4.2 and not menu: card.pop_front(); cardt = 0; if card: Snd.play("ui_unfold", -6)
+	life = lerpf(life, h.hp, 1 - exp(-dt * 7)); if card and cardt > (6.6 if card[0].size() > 3 and card[0][3] else 4.2) and not menu: card.pop_front(); cardt = 0; if card: Snd.play("ui_unfold", -6)
 	if Input.get_vector("left", "right", "up", "down").length() > .3 and Input.get_connected_joypads().size() and absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_X)) + absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)) > .3: Keys.mode = "pad"
 	if menu: menus(dt)
 	else: play(dt, h)
@@ -85,24 +85,62 @@ func play(dt: float, h: Player) -> void:
 	if not h.lock and Keys.hit("pause"): Keys.eat("pause"); open_menu("pause"); return
 	if not h.lock and Keys.hit("map"): Keys.eat("map"); open_menu("map"); return
 	if ask and ask.k >= 0 and Keys.stick.length() > .7: ask["away"] = ask.get("away", 0.0) + dt; if ask.away > .5: ask = {}; ask_rest = 5.0; Keys.touch.erase("helix")
-	ask_rest -= dt; var want: bool = Game.flag("helix") and (Keys.held("helix") or ask and ask.k >= 0) and not h.gone and h.st in ["ground", "swim"] and Game.story and not Game.story.busy; if want != hx: hx = want; h.lock = hx; hist = "" if hx else hist; Snd.play("ui_key", -8)
+	ask_rest -= dt; var want: bool = Game.flag("helix") and (Keys.held("helix") or ask and ask.k >= 0) and not h.gone and h.st in ["ground", "swim"] and Game.story and not Game.story.busy; if want != hx: hx = want; h.lock = hx; all_songs = false; if hx: hist = ""; wanted_song()
 	if not hx: auto = {}
 	if auto: auto.t -= dt; if auto.t < 0: auto.t = .24; auto.i += 1; note(NL.find(Game.story.SONGS[auto.k][1][auto.i - 1])); if auto and auto.i >= 6: auto = {}
-	if hx: hxt += dt; h.velocity = Vector3.ZERO; h.body.play("cast", .3, .15, .9); for i in 4: if Keys.hit("n%d" % i): Keys.eat("n%d" % i); note(i)
+	near_shot(h, dt)
+	if hx:
+		hxt += dt; h.velocity = Vector3.ZERO
+		if not hview: h.body.play("cast", .3, .15, .9)
+		for i in 4: if Keys.hit("n%d" % i): Keys.eat("n%d" % i); wait_n.append(i)
+		if wait_n and (not hview or h.helix.ready_()): note(wait_n.pop_front())
+		if Keys.hit("spark") and follow and ask.is_empty(): Keys.eat("spark"); press_song("@auto")
+		var dl := Input.is_action_just_pressed("m_left") or Input.is_action_just_pressed("m_up"); var dr := Input.is_action_just_pressed("m_right") or Input.is_action_just_pressed("m_down")
+		for q in [[KEY_LEFT, -1], [KEY_UP, -1], [KEY_RIGHT, 1], [KEY_DOWN, 1]]:
+			var kd := Input.is_physical_key_pressed(q[0]); var new_: bool = kd and not akey.get(q[0], false)
+			dl = dl or new_ and q[1] < 0; dr = dr or new_ and q[1] > 0
+			akey[q[0]] = kd
+		if dl or dr: pick_song(-1 if dl else 1)
+		if h.helix: var T := tune(); h.helix.next = T[0][T[1]] if T[0] and T[1] < T[0].size() and (ask.is_empty() or ask.k >= 0) else -1
+	else: wait_n.clear()
 	if Keys.touch.get("helix", false) and h.st not in ["ground", "swim"]: Keys.touch.erase("helix")
 	for n in notes: n[1] += dt
 	notes = notes.filter(func(n): return n[1] < 1.4)
 	if ask: asked(dt)
 	elif ask_rest < 0 and Game.flag("helix") and not Game.flag("stone") and h.global_position.distance_to(World.places.stone) < 9 and not Game.flag("stone"): ask_stone([0, 3, 1], func(): Game.story.stone_sung())
 	audio(h)
+var akey := {}; var hview := false; var wait_n := []; var hmin := 0.0
+## he plays, and we look at his hands. Where there is room before him the eye comes near; in the water and in a corner it stays where it is
+func near_shot(h: Player, dt: float) -> void:
+	hmin = maxf(0.0, hmin - dt)
+	if hx and not hview and h.st == "ground" and h.is_on_floor() and (not Game.cam.shot) and not h.carry:
+		if h.helix == null: h.helix = HelixPlay.new(h.body); h.poser.play = h.helix
+		var f := room_before(h); hview = true; h.face = f[0]; h.body.rotation.y = f[0]; h.lastface = f[0]; h.helix.far_ = f[1]; h.velocity = Vector3.ZERO; h.helix.open(); var s: Array = h.helix.shot(); Game.cam.position = s[0]; Game.cam.look_at(s[1]); Game.cam.fov = s[3]; hmin = .5
+	if hview:
+		h.lock = true; h.velocity.x = 0; h.velocity.z = 0; h.body.play("breathe", .25)
+		if not hx and hmin <= 0.0: h.helix.close_()
+		if h.helix.on <= 0.0 or not hx and h.helix.u < .30: hview = false; Game.cam.shot = []; h.lock = hx or Game.story.busy; h.helix.close_()
+		else: Game.cam.shot = h.helix.shot()
+## the way he looks where the most room is, as near to where he looks already as can be, and how far off the eye may stand
+func room_before(h: Player) -> Array:
+	var sp := h.get_world_3d().direct_space_state; var o := h.global_position + Vector3(0, 1.1, 0); var best := [h.face, .30]
+	for k in [0.0, .4, -.4, .8, -.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, PI]:
+		var a: float = h.face + k; var L := 9.0
+		for d in [Vector2(0, .1), Vector2(.22, .1), Vector2(-.22, .1), Vector2(0, -.35)]: var v := Basis(Vector3.UP, a) * Vector3(d.x, d.y, 1.4); var q := PhysicsRayQueryParameters3D.create(o + Basis(Vector3.UP, a) * Vector3(d.x, 0, 0), o + v, 1 | 2 | 8 | 16); q.exclude = [h.get_rid()]; var r := sp.intersect_ray(q); if r: L = minf(L, o.distance_to(r.position))
+		if L > 1.35: return [a, .66]
+		if L - .55 > best[1]: best = [a, clampf(L - .55, .36, .66)]
+	return best
 func note(i: int) -> void:
-	Snd.note(i); hist = (hist + NL[i]).right(6); notes.append([i, 0.0]); Game.fx.sparks(Game.hero.global_position + Vector3(0, 1.6, 0), 4, NC[i], .7)
+	if hview: Game.hero.helix.note(i)
+	Snd.note(i); hist = (hist + NL[i]).right(6); notes.append([i, 0.0])
+	if not hview: Game.fx.sparks(Game.hero.global_position + Vector3(0, 1.6, 0), 4, NC[i], .7)
 	if ask and ask.k >= 0:
-		if i == [1, 0, 3, 2][ask.n[ask.k]]:
+		if i == PAIR[ask.n[ask.k]]:
 			ask.k += 1; if ask.k >= ask.n.size(): var f: Callable = ask.f; ask = {}; hx = false; Game.hero.lock = false; Keys.touch.erase("helix"); f.call(); return
-		else: Snd.play("sfx_bonk", -8); toast("Not that one. %s belongs with %s." % [NL[ask.n[ask.k]], NL[[1, 0, 3, 2][ask.n[ask.k]]]], 2.5)
+		else: Snd.play("sfx_bonk", -8); wrong = 1.0
 		return
-	for k in Game.story.SONGS: if hist == Game.story.SONGS[k][1] and Game.flag("song_" + k): hist = ""; hx = false; Game.hero.lock = false; Keys.touch.erase("helix"); Game.story.played(k); return
+	if follow and hist.length() > 1 and tune()[1] == 0: wrong = 1.0; Snd.play("sfx_bonk", -16)
+	for k in Game.story.SONGS: if hist == Game.story.SONGS[k][1] and Game.flag("song_" + k): hist = ""; all_songs = false; follow = "" if follow == k else follow; hx = false; Game.hero.lock = false; Keys.touch.erase("helix"); Game.story.played(k); return
 func asked(dt: float) -> void:
 	ask.t -= dt
 	if ask.k >= 0:
@@ -222,7 +260,7 @@ func _draw() -> void:
 	if cred > 0: draw_credits(W, H)
 	if fadev > 0: draw_rect(Rect2(0, 0, W, H), Color(.02, .02, .05, fadev))
 func hud(W: float, H: float, h: Player) -> void:
-	if not (h.lock and not hx):
+	if not h.lock:
 		var lo := h.hp <= 4 and h.hp > 0; img("Asa", Vector2(66, 58) + Vector2(0, sin(t * 9) * 1.5 if lo else 0.0), .52 + pl.get("life", 0.0) * .04); strand(Vector2(148, 42), clampf(11.5 * h.hpmax, 130, W * .34), int(h.hpmax), life, 11 + pl.get("life", 0.0) * 5); var gc := Vector2(146, 82); var gk = 1.0 + pl.get("gem", 0.0) * .3; for z in [[12.5, Color(.03, .10, .07)], [10.5, Color(.16, .78, .42)], [6.0, Color(.55, 1, .72)]]: var r: float = z[0] * gk; wedge(PackedVector2Array([gc + Vector2(0, -r), gc + Vector2(r * .74, -r * .1), gc + Vector2(0, r), gc + Vector2(-r * .74, -r * .1)]), z[1])
 		txt(str(Game.gems), Vector2(164, 91), 25 + int(pl.get("gem", 0.0) * 6), Color(.92, 1, .92), fc)
 		seen_t -= 1; if seen_t < 0: seen_t = 12; seen = Game.main.wilds.marks()
@@ -299,14 +337,16 @@ func fold(x: String, sz: int, w: float, f: Font = null) -> Array:
 	if l: o.append(l)
 	return o
 func dialog(W: float, H: float) -> void:
-	var w = minf(W - 60, 860); var sz = 30; var nar = dn == "Narrator"; var face = "The Song Spirit" if nar else dn; var pic = ma.has(face); var tx = 178.0 if pic else 34.0; var L = fold(dx, sz, w - tx - 40); var h = maxf(132, L.size() * 35 + 52); var y = H - (h + 34) * ease(dk, .4); var r = Rect2((W - w) * .5, y, w, h); panel(r); var lv = Snd.level(); if pic: img(face, Vector2(r.position.x + 88, r.end.y - 84 - lv * 3), .78 + lv * .02, Color.WHITE, sin(t * 1.1) * .012)
+	var w = minf(W - 60, 860); var sz = 30; var nar = dn == "Narrator"; var face = "The Song Spirit" if nar else dn; var pic = ma.has(face); var tx = 178.0 if pic else 34.0; var L = fold(dx, sz, w - tx - 40); var h = maxf(132, L.size() * 35 + 52); var y = H - (h + 34) * ease(dk, .4); var r = Rect2((W - w) * .5, y, w, h); panel(r); var lv = Snd.level()
+	if "G A C, C A G" in dx: for i in 6: gem_note(Vector2(W * .5 + (i - 2.5) * 66, y - 36), 25, NL.find("GACCAG"[i]), dk, .5 if int(t * 2.6) % 8 == i else 0.0)
+	if pic: img(face, Vector2(r.position.x + 88, r.end.y - 84 - lv * 3), .78 + lv * .02, Color.WHITE, sin(t * 1.1) * .012)
 	var nm := "The Singing Stone" if nar else dn; var nw := wid(nm, 22, fc) + 44; plank(Rect2(r.position.x + tx - 14, y - 22, nw, 38)); txt(nm, Vector2(r.position.x + tx - 14 + nw * .5, y + 4), 22, Color(1, .94, .76), fc, 1); var n := int(dc)
 	for i in L.size():
 		if n <= 0: break
 		var l: String = L[i]; txt(l.left(n), Vector2(r.position.x + tx, y + 56 + i * 35), sz, INK, fb, 0, 0); n -= l.length() + 1
 	if typed(): var c := Vector2(r.end.x - 32, r.end.y - 26 + sin(t * 4.2) * 3); for k in 2: poly(PackedVector2Array([c + Vector2(-11, -7 + k * 9), c + Vector2(0, 2 + k * 9), c + Vector2(11, -7 + k * 9)]), Color(.62, .36, .10) if k else Color(.86, .60, .22), 5, true)
 func draw_card(W: float, H: float) -> void:
-	var c: Array = card[0]; var a = smoothstep(0, .3, cardt) * (1 - smoothstep(3.8, 4.2, cardt)); var w = minf(W - 80, 620); var L = fold(c[1], 25, w - 170); var h = maxf(120, 66 + L.size() * 29); var r = Rect2((W - w) * .5, H * .20 - (1 - a) * 30, w, h); if a < .02: return
+	var c: Array = card[0]; var a = smoothstep(0, .3, cardt) * (1 - smoothstep(3.8, 4.2, cardt - (2.4 if c.size() > 3 and c[3] else 0.0))); var w = minf(W - 80, 620); var L = fold(c[1], 25, w - 170); var tn: String = c[3] if c.size() > 3 else ""; var h = maxf(120, 66 + L.size() * 29) + (66 if tn else 0); var r = Rect2((W - w) * .5, H * .20 - (1 - a) * 30, w, h); if a < .02: return
 	panel(r, a); var o = r.position + Vector2(72, h * .5); disc(o, 48, Color(.10, .16, .32, a))
 	if ma.has(c[2]): img(c[2], o, .5, Color(1, 1, 1, a))
 	else:
@@ -316,40 +356,76 @@ func draw_card(W: float, H: float) -> void:
 		else: img({"song": "clef", "wind": "i_up", "move": "i_jump", "shrine": "relics"}.get(c[2], "i_spark"), o, 2.0 if c[2] != "shrine" else 1.7, Color(1, 1, 1, a))
 		img("ring", o, .49, Color(1, 1, 1, a))
 	txt(c[0], r.position + Vector2(142, 46), 31, Color(.45, .20, .06, a), fu, 0, 0); for i in L.size(): txt(L[i], r.position + Vector2(142, 80 + i * 29), 25, Color(INK, a), fb, 0, 0)
+	for i in tn.length(): gem_note(r.position + Vector2(168 + i * 62, h - 44), 24, NL.find(tn[i]), a, .5 if int(cardt * 3.2) == i + 2 else 0.0)
 func draw_heart(o: Vector2, s: float, c: Color) -> void:
 	for k in [[1.22, Color(.35, .05, .08, c.a)], [1.0, c]]: draw_texture_rect_region(DT, Rect2(o - Vector2(s, s) * k[0] * 1.1, Vector2(s, s) * k[0] * 2.2), Rect2(128, 0, 128, 128), k[1])
+## the notes to press now, left to right, and how many are done. The same letters, colours and order as on the buttons and on the Helix in his hands
+func tune() -> Array:
+	if ask: return [ask.n.map(func(i): return PAIR[i]), maxi(ask.k, 0)]
+	if follow == "": return [[], 0]
+	var s: String = Game.story.SONGS[follow][1]; var k := 0; for n in range(1, 6): if hist.length() >= n and hist.right(n) == s.left(n): k = n
+	return [Array(s.split("")).map(func(c): return NL.find(c)), k]
+const PAIR := [1, 0, 3, 2]; var follow := ""; var all_songs := false; var wrong := 0.0
+func wanted_song() -> void: # what the moment asks for comes first
+	if Game.flag("song_lio") and Game.story.has_method("lio_waits") and Game.story.lio_waits(): follow = "lio"
+	elif Game.flag("song_winds") and Game.main.wrath and Game.main.wrath.tw: follow = "winds"
+	if follow and not Game.flag("song_" + follow): follow = ""
+func known() -> Array:
+	var o := []; for k in Game.story.SONGS: if Game.flag("song_" + k): o.append(k)
+	return o
+## a note as it looks everywhere: its letter on its colour in a gold ring
+func gem_note(p: Vector2, r: float, i: int, a := 1.0, on := 0.0) -> void:
+	disc(p, r * 1.16, Color(.05, .03, .09, .92 * a)); disc(p, r, Color(NC[i].darkened(.12 - on * .12).lerp(Color.WHITE, on * .35), a)); disc(p - Vector2(r * .25, r * .32), r * .55, Color(1, 1, 1, .16 * a)); arc(p, r * 1.07, 0, TAU, 40, Color(GOLD, a), maxf(1.5, r * .09)); txt(NL[i], p + Vector2(0, r * .43), int(r * 1.30), Color(1, 1, 1, a), fc, 1, maxi(3, int(r * .16)))
+## which thing under the thumb it is: the four buttons of a pad as they lie, the right one full; or the key
+func how(p: Vector2, i: int, a := 1.0) -> void:
+	if Keys.mode == "touch": return
+	if Keys.mode == "key": var x := "%s or %d" % [NL[i], i + 1]; txt(x, p + Vector2(0, 7), 19, Color(1, .95, .8, a), fb, 1, 5); return
+	for k in 4: var q: Vector2 = p + [Vector2(0, 11), Vector2(11, 0), Vector2(-11, 0), Vector2(0, -11)][k]; disc(q, 8.2 if k == i else 5.6, Color(1, .93, .7, a) if k == i else Color(1, 1, 1, .28 * a))
+	txt(Keys.name_of(["jump", "roll", "attack", "use"][i]), p + Vector2(30, 7), 19, Color(1, .95, .8, a), fc, 0, 5)
 func helix(W: float, H: float) -> void:
-	var c := Vector2(W * .5, H * .40); var asking: bool = not ask.is_empty()
-	if asking: # the notes of the stone above, an empty place for the partner of each below
-		var n: int = ask.n.size(); var gap := 118.0; var y1 := H * .23; var y2 := y1 + 104.0; var bw := maxf(560, n * gap + 220); draw_texture_rect_region(DT, Rect2(W * .5 - bw * .75, y1 - 120, bw * 1.5, 330), Rect2(0, 0, 128, 128), Color(.02, .03, .10, .80))
-		txt("The Stone sings to you. Listen..." if ask.k < 0 else "Now tap the partner of each note" if Keys.mode == "touch" else "Now play the partner of each note", Vector2(W * .5, y1 - 54), 32, Color(1, .95, .78), fb, 1, 7)
-		for i2 in n:
-			var p := Vector2(W * .5 + (i2 - (n - 1) * .5) * gap, y1); var q := Vector2(p.x, y2); var lit: bool = i2 < ask.i; var now_: bool = ask.k == i2; var m: int = [1, 0, 3, 2][ask.n[i2]]; draw_line(p + Vector2(0, 34), q - Vector2(0, 34), GOLD if ask.k > i2 or now_ else Color(.5, .5, .6, .6), 5)
-			disc(p, 34, Color(.08, .06, .14, .9)); if lit: disc(p, 27, NC[ask.n[i2]]); txt(NL[ask.n[i2]], p + Vector2(0, 11), 31, Color.WHITE, fc, 1)
-			img("ring", p, .37, Color.WHITE if lit else Color(.6, .6, .7)); if now_: disc(q, 46 + 5 * sin(t * 5), Color(1, .85, .4, .38))
-			disc(q, 34, Color(.08, .06, .14, .9))
-			if ask.k > i2: disc(q, 27, NC[m]); txt(NL[m], q + Vector2(0, 11), 31, Color.WHITE, fc, 1)
-			else: txt("?", q + Vector2(0, 11), 31, Color(1, .92, .7, 1.0 if now_ else .4), fc, 1)
-			img("ring", q, .37, Color.WHITE if ask.k >= i2 else Color(.6, .6, .7))
-		for k in 2: # which belongs to which, always in sight
-			var p := Vector2(W * .5 + (k * 2 - 1) * 96, y2 + 82); for z in 2: var i3: int = [[0, 1], [2, 3]][k][z]; var q := p + Vector2((z * 2 - 1) * 34, 0); disc(q, 19, Color(.05, .04, .10)); disc(q, 16.5, NC[i3]); txt(NL[i3], q + Vector2(0, 7), 20, Color.WHITE, fc, 1, 3)
-			draw_line(p - Vector2(13, 0), p + Vector2(13, 0), GOLD, 4)
+	var asking: bool = not ask.is_empty(); var T := tune(); var N: Array = T[0]; var done: int = T[1]; var n := N.size(); wrong = maxf(0.0, wrong - get_process_delta_time() * 3.0)
+	if n:
+		var gap := minf(88.0, (W * .62) / n); var y := 84.0; dusk(Rect2(-90, 0, W + 180, 176), .80)
+		if asking:
+			var x = W * .5 - 60.0 - ask.n.size() * 13.0; txt("The Stone sings", Vector2(x + 34, 40), 26, Color(1, .95, .78), fb, 2, 6); for k in ask.n.size(): if k < ask.i: gem_note(Vector2(x + 62 + k * 34, 32), 12, ask.n[k], .95, float(k == ask.i - 1 and ask.k < 0))
+			txt("and waits for its other half. Play:" if ask.k >= 0 else "Listen...", Vector2(x + 62 + ask.n.size() * 34, 40), 26, Color(1, .95, .78), fb, 0, 6)
+		else: txt(Game.story.SONGS[follow][0], Vector2(W * .5, 34), 30, Color(1, .93, .70), fu, 1, 7)
+		if ask.is_empty() or ask.k >= 0:
+			for i in n:
+				var p := Vector2(W * .5 + (i - (n - 1) * .5) * gap + sin(wrong * 26.0) * wrong * 7.0, y + 6); var past := i < done; var now_ := i == done; if i: draw_line(p - Vector2(gap - 34, 0), p - Vector2(34, 0), Color(GOLD, .9 if i <= done else .35), 4)
+				if now_: disc(p, 46 + 5 * sin(t * 5), Color(1, .88, .45, .42)); draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 44 + 3 * sin(t * 5)), p + Vector2(9, 44 + 3 * sin(t * 5)), p + Vector2(0, 55 + 3 * sin(t * 5))]), Color(1, .9, .5))
+				gem_note(p, 31.0 if now_ else 26.0, N[i], .42 if past else 1.0, .6 if now_ else 0.0)
+				if past: draw_polyline(PackedVector2Array([p + Vector2(-12, 1), p + Vector2(-3, 11), p + Vector2(14, -11)]), Color(.75, 1, .72), 6, true)
 	if not hx: return
-	draw_rect(Rect2(0, H - 200, W, 200), Color(.04, .04, .1, .35)); var want := -1; if asking and ask.k >= 0: want = [1, 0, 3, 2][ask.n[ask.k]]
+	dusk(Rect2(-90, H, W + 180, -190), .72); var want: int = N[done] if n and done < n and (ask.is_empty() or ask.k >= 0) else -1
 	for i in 4:
 		var p := note_at(i, W, H); var on := 0.0; for q in notes: if q[0] == i: on = maxf(on, 1 - q[1] * 2.5)
-		if i == want: disc(p, 74 + 8 * sin(t * 5), Color(1, .88, .45, .55)); arc(p, 60 + 4 * sin(t * 5), 0, TAU, 40, Color(1, .93, .6), 5)
-		disc(p, 50 + on * 8, Color(NC[i], .25 + on * .5)); disc(p, 38, Color(.08, .06, .14)); disc(p, 34, NC[i].darkened(.35 - on * .35)); img("ring", p, .43); txt(NL[i], p + Vector2(0, 12), 34, Color.WHITE, fc, 1); if Keys.mode != "touch": txt(Keys.name_of(["jump", "roll", "attack", "use"][i]) if Keys.mode == "pad" else str(i + 1), p + Vector2(0, 66), 20, Color(1, .95, .8), fc, 1)
-	for i in hist.length(): var p := Vector2(W * .5 + (i - (hist.length() - 1) * .5) * 34, H - 176); disc(p, 13, Color(.05, .03, .08)); disc(p, 11, NC[NL.find(hist[i])])
+		if i == want: disc(p, 60 + 5 * sin(t * 5), Color(1, .88, .45, .50)); arc(p, 52 + 4 * sin(t * 5), 0, TAU, 40, Color(1, .93, .6), 5)
+		disc(p, 48 + on * 12, Color(NC[i], .22 + on * .5)); gem_note(p + Vector2(0, on * 3), 38 - on * 3, i, 1.0, on); how(p + Vector2(0 if Keys.mode == "key" else -10, 74), i)
 	songr.clear(); if asking: return
-	var y := 158.0; var any := false; for k in Game.story.SONGS: any = any or Game.flag("song_" + k)
-	if any: txt("Your songs: tap one to play it" if Keys.mode == "touch" else "Your songs: play the notes in order", Vector2(W - 20, y - 12), 20, Color(1, .95, .8), fb, 2, 6)
-	for k in Game.story.SONGS:
-		if not Game.flag("song_" + k): continue
-		var s: Array = Game.story.SONGS[k]; var r := Rect2(W - 400, y, 384, 42); songr[k] = r; plank(r, .9 if auto.get("k", "") == k else 0.0); txt(s[0].replace("Song of ", ""), Vector2(W - 384, y + 28), 19, Color(1, .94, .78), fc); for i in 6: var c2 := Vector2(W - 206 + i * 32, y + 21); disc(c2, 14, Color(.1, .05, .05)); disc(c2, 12, NC[NL.find(s[1][i])]); txt(s[1][i], c2 + Vector2(0, 5), 15, Color.WHITE, fc, 1, 2)
-		y += minf(47.0, (H - 400.0) / 9.0)
+	var K := known(); if K.is_empty(): txt("Play what you like. People will teach you songs.", Vector2(W * .5, 46), 24, Color(1, .95, .8), fb, 1, 6); return
+	if follow and not all_songs: # one song: play it, let him play it, or look for another
+		var y2 := 186.0; var x2 := W - 232.0; for q in [["@auto", "Play it for me", "spark"], ["@all", "All my songs", "m_down"]]: var r := Rect2(x2, y2, 216, 44); songr[q[0]] = r; plank(r, 1.0 if q[0] == "@auto" and auto else 0.0); txt(q[1] + ("" if Keys.mode == "touch" else "  (%s)" % (Keys.name_of("spark") if q[2] == "spark" else "D-pad" if Keys.mode == "pad" else "arrows")), r.get_center() + Vector2(0, 8), 23 if Keys.mode == "touch" else 18, Color(1, .97, .86), fb, 1, 6); y2 += 54
+		return
+	var rows := K.size(); var hh := minf(44.0, (H - 330.0) / rows); var y := 128.0; txt("Choose a song", Vector2(W - 20, y - 10), 22, Color(1, .95, .8), fb, 2, 6)
+	for k in K:
+		var s: Array = Game.story.SONGS[k]; var r := Rect2(W - 344, y, 328, hh - 4); songr[k] = r; plank(r, 1.0 if follow == k else 0.0); txt(s[0].replace("Song of ", ""), Vector2(W - 330, y + hh * .5 + 5), 17, Color(1, .94, .78), fc); for i in 6: gem_note(Vector2(W - 164 + i * 27, y + hh * .5 - 2), minf(10.0, hh * .28), NL.find(s[1][i]))
+		y += hh
+var dusk_: GradientTexture2D
+func dusk(r: Rect2, a: float) -> void: # the picture gets darker towards its rim, so that what is written there can be read
+	if not dusk_: var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 1)); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(.45, Color(1, 1, 1, .62)); dusk_ = GradientTexture2D.new(); dusk_.gradient = g; dusk_.fill_from = Vector2(0, 0); dusk_.fill_to = Vector2(0, 1); dusk_.width = 8; dusk_.height = 128
+	draw_texture_rect(dusk_, r, false, Color(.02, .02, .08, a))
+func pick_song(d: int) -> void:
+	var K := known(); if K.is_empty() or ask: return
+	follow = K[wrapi(K.find(follow) + d, 0, K.size())] if follow else K[0 if d > 0 else K.size() - 1]; hist = ""; auto = {}; Snd.play("ui_move_1", -6)
+func press_song(k: String) -> void:
+	hist = ""
+	if k == "@auto": auto = {} if auto else {"k": follow, "i": 0, "t": .1}
+	elif k == "@all": all_songs = true; auto = {}
+	else: follow = k; all_songs = false; auto = {}
+	Snd.play("ui_move_1", -6)
 var songr := {}; var auto := {}; var ask_rest := 0.0
-func note_at(i: int, W: float, H: float) -> Vector2: return Vector2(W * .5 + (i - 1.5) * 128, H - 92)
+func note_at(i: int, W: float, H: float) -> Vector2: return Vector2(W * .5 + (i - 1.5) * 128, H - (92 if Keys.mode == "touch" else 108))
 # ---------------------------------------------------------------- fingers
 func touch_ui(W: float, H: float, h: Player) -> void:
 	tb.clear(); var put := func(k: String, p: Vector2, r: float, ic: String, s := 1.0) -> void:
@@ -418,7 +494,7 @@ func finger(i: int, p: Vector2, on: bool) -> void:
 	if on:
 		if Game.story and Game.story.busy: Game.story.skip = true; return
 		if hx: for k in 4: if note_at(k, size.x, size.y).distance_to(p) < 64: note(k); fingers[i] = ["note", p]; return
-		if hx: for k in songr: if songr[k].has_point(p) and auto.is_empty(): auto = {"k": k, "i": 0, "t": .1}; hist = ""; fingers[i] = ["note", p]; return
+		if hx: for k in songr: if songr[k].has_point(p): press_song(k); fingers[i] = ["note", p]; return
 		for k in tb:
 			if tb[k][0].distance_to(p) < tb[k][1] * 1.12:
 					fingers[i] = [k, p]; if k == "helix" and hx: Keys.touch.erase("helix"); return

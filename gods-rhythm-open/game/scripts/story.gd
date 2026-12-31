@@ -84,7 +84,7 @@ func task() -> Array:
 		3: x = "Pip is calling: climb the ladder of the lookout tower"; w = pip_up()
 		4:
 			x = "Go to the Singing Stone in the meadow"; w = [World.places.stone, 7.0]
-			if Game.hero.global_position.distance_to(World.places.stone) < 14.0: x = "Answer the Stone: play the partner of each note. A goes with T, C goes with G"
+			if Game.hero.global_position.distance_to(World.places.stone) < 14.0: x = Keys.say("Answer the Stone: hold {helix} and press the notes it shows you")
 		5: x = "Free the Grey Warden in the Whispering Woods"; w = [World.places.warden, 5.0]
 		6: x = "Talk to Captain Brine at the harbour"; w = who("captain")
 		7:
@@ -114,7 +114,8 @@ func say(q: Array, who = null) -> void:
 		else: id = l; n = lines[l][0] if lines.has(l) else ""; x = lines[l][1] if lines.has(l) else ""
 		for k in Game.folk: Game.folk[k].speaking = Game.folk[k].nm == n; if Game.folk[k].nm == n: f0 = Game.folk[k]
 		if f0: frame_on(f0)
-		var d := Snd.say(id) if id else 0.0; Game.hud.speak(n, Keys.say(x)); var tm := 0.0; skip = false; var max_ := maxf(d + .5, 1.6 + x.length() * .045)
+		var d := Snd.say(id) if id else 0.0; Game.hud.speak(n, Keys.say(x)); var tm := 0.0; if "G A C, C A G" in x and F("song_breath"): Game.hud.follow = "breath"
+		skip = false; var max_ := maxf(d + .5, 1.6 + x.length() * .045)
 		while tm < max_:
 			await get_tree().process_frame; tm += get_process_delta_time()
 			if tm > .2 and (Keys.hit("use") or Keys.hit("jump") or Keys.hit("attack") or skip):
@@ -127,7 +128,7 @@ func frame_on(f: Folk) -> void:
 	var h: Vector3 = Game.hero.global_position; var d := f.global_position - h; d.y = 0; if d.length() > 14: return
 	Game.hero.face = atan2(d.x, d.z); var s := d.normalized().cross(Vector3.UP); var m := h.lerp(f.global_position, .55); var c := m + s * (1.9 + f.tall * .9) - d.normalized() * (1.1 + f.tall * .4) + Vector3(0, f.tall * .55 + .75, 0); c.y = maxf(c.y, World.h(c.x, c.z) + .5); Game.cam.shot = [c, f.global_position + Vector3(0, f.tall * .74, 0) - d.normalized() * .3, 4.0, 40.0]
 func learn(k: String, n: String, how: String) -> void: Game.put(k); Snd.play("sfx_learned_1", 0); Game.hud.found(n, how, "move"); Game.keep()
-func song(k: String) -> void: Game.put("song_" + k); Snd.play("sfx_learned_2", 0); Game.hud.found(SONGS[k][0], "%s. Hold {helix} and play %s." % [SONGS[k][2], " ".join(SONGS[k][1].split(""))], "song"); Game.keep()
+func song(k: String) -> void: Game.put("song_" + k); Snd.play("sfx_learned_2", 0); Game.hud.follow = k; Game.hud.found(SONGS[k][0], "%s. Hold {helix} and press these notes:" % SONGS[k][2], "song", SONGS[k][1]); Game.keep()
 func news(id: String) -> bool:
 	if id.begins_with("q_"): return Game.main.wilds.news(id)
 	if id.begins_with("s_"): return Game.main.wrath.news(id)
@@ -243,7 +244,7 @@ func warden(_f: Foe) -> void:
 func jar() -> void: take("jar"); Snd.play("sfx_chest_1", 0); Snd.play("sfx_restore_1", 0); Game.fx.bloom(Game.hero.global_position, 16); Game.shake(.5); await get_tree().create_timer(1.4, false).timeout; await say([X + "86e82730"]); go(13); Game.hud.toast("The stolen songs fly home. Only the Maestro is left, in the Silent Organ.", 8)
 func boss_near() -> void:
 	if F("bossmet"): return
-	Game.put("bossmet"); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Game.hud.toast("Strike his notes back at him with {attack}." if not F("song_lio") else "You know his daughter's song. Hold {helix} and play T G C C G A.", 8)
+	Game.put("bossmet"); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Game.hud.toast("Strike his notes back at him with {attack}." if not F("song_lio") else "You know his daughter's song. Hold {helix} and press the notes you see.", 8)
 func ending(_f: Foe) -> void: await get_tree().create_timer(2.0, false).timeout; Game.sky.storm_to = 0; await say(["the_maestro_c5870e22", D + "a90d8cba", X + "ed349afa"] if not F("mercy") else [D + "a90d8cba"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
 func serpent() -> void:
 	Game.put("moralith"); busy = true; var b: Node3D = Game.boat; var h: Player = Game.hero; h.lock = true; b.v = minf(b.v, 2.0); Game.sky.forced = true; Game.sky.storm_to = .75
@@ -294,6 +295,7 @@ func _process(dt: float) -> void:
 	if Game.stage >= 13 and not F("done") and p.distance_to(Vector3(2330, p.y, -1866)) < 34: boss_near()
 
 ## Lio's song, played before the Maestro: the fight ends, because there is nothing left to fight for
+func lio_waits() -> bool: return F("bossmet") and Game.stage == 13 and Game.hero.global_position.distance_to(World.places.organ) < 160.0
 func lio() -> void:
 	var f = null; for z in Game.foes: if is_instance_valid(z) and z.kind == "maestro" and z.alive() and z.global_position.distance_to(Game.hero.global_position) < 60: f = z
 	if f == null: Game.hud.toast("A small voice answers, from far under the sea."); return

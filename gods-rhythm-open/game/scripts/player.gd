@@ -1,16 +1,16 @@
 class_name Player extends CharacterBody3D
 ## Asa. He may go anywhere he can see.
 const WALK := 2.3; const RUN := 6.4; const SPRINT := 10.2; const GRAV := 21.0
-var body: Body; var cape: Cape; var st := "ground"; var face := 0.0; var t := 0.0; var hp := 12.0; var hpmax := 12.0; var blow := Vector3.ZERO; var wind := 1.0; var windmax := 1.0; var tired := false; var inv := 0.0; var coy := 0.0; var buf := 0.0; var jumps := 0; var wall := Vector3.ZERO; var fallv := 0.0; var sw := 0; var swt := 0.0; var swbuf := 0.0; var hits := []; var charge := 0.0; var arm := "staff"; var target: Node3D; var carry: Node3D; var liftt := 0.0; var throwt := -1.0; var gone := false; var stepd := 0.0; var safe := Vector3.ZERO; var spd := 0.0; var lean := 0.0; var mount: Node3D; var boat: Node3D; var lock := false; var airt := 0.0; var idle := 0.0; var cam: Node3D; var glidev := 0.0; var fightt := 0.0; var drown := 1.0; var harm := 0.0; var ground_kind := 0; var bufroll := 0.0; var tilt := Vector3.UP; var slow := 1.0; var sparkcd := 0.0; var warp := false; var climbv := Vector2.ZERO; var dive := 0.0; var mantle := -1.0; var m0 := Vector3.ZERO; var m1 := Vector3.ZERO; var bed := false
+var body: Body; var band: Band; var poser: Poser; var helix: HelixPlay; var cape: Cape; var st := "ground"; var face := 0.0; var t := 0.0; var hp := 12.0; var hpmax := 12.0; var blow := Vector3.ZERO; var wind := 1.0; var windmax := 1.0; var tired := false; var inv := 0.0; var coy := 0.0; var buf := 0.0; var jumps := 0; var wall := Vector3.ZERO; var fallv := 0.0; var sw := 0; var swt := 0.0; var swbuf := 0.0; var hits := []; var charge := 0.0; var arm := "staff"; var target: Node3D; var carry: Node3D; var liftt := 0.0; var throwt := -1.0; var gone := false; var stepd := 0.0; var safe := Vector3.ZERO; var spd := 0.0; var lean := 0.0; var mount: Node3D; var boat: Node3D; var lock := false; var airt := 0.0; var idle := 0.0; var cam: Node3D; var glidev := 0.0; var fightt := 0.0; var drown := 1.0; var harm := 0.0; var ground_kind := 0; var bufroll := 0.0; var tilt := Vector3.UP; var slow := 1.0; var sparkcd := 0.0; var warp := false; var climbv := Vector2.ZERO; var dive := 0.0; var mantle := -1.0; var m0 := Vector3.ZERO; var m1 := Vector3.ZERO; var bed := false
 func _ready() -> void:
-	collision_layer = 4; collision_mask = 1 | 2 | 8 | 16; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .30; s.height = 1.6; c.shape = s; c.position.y = .82; add_child(c); body = Body.make("asa", 1.7); add_child(body); cape = Cape.new(body); add_child(cape); floor_max_angle = deg_to_rad(50); floor_snap_length = .45; floor_constant_speed = false; wall_min_slide_angle = deg_to_rad(12); platform_floor_layers = 8; safe = global_position
+	collision_layer = 4; collision_mask = 1 | 2 | 8 | 16; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .30; s.height = 1.6; c.shape = s; c.position.y = .82; add_child(c); body = Body.make("asa", 1.7); add_child(body); cape = Cape.new(body); add_child(cape); band = Band.new(body); poser = Poser.new(body); body.sk.add_child(poser); poser.band = band; floor_max_angle = deg_to_rad(50); floor_snap_length = .45; floor_constant_speed = false; wall_min_slide_angle = deg_to_rad(12); platform_floor_layers = 8; safe = global_position
 func can(k: String) -> bool: return Game.flag(k)
 func armed() -> bool: return Game.flag("staff") and not carry
-func show_arm() -> void:
-	var w := arm if Game.flag("staff") else ""; var on := not (fightt > 0.0 or st == "attack"); if carry or st in ["climb", "swim", "glide"]: on = true
-	if w == "":
-		if body.held: body.hold("")
-	elif not body.held or body.held.get_meta("n") != w or body.held.get_meta("b") != on: body.hold(w, on)
+func show_arm() -> void: # nothing hangs on him: it grows out of the band when there is need of it
+	var w := arm if Game.flag("staff") else ""; var need := fightt > 0.0 or st == "attack"
+	if not need and st == "ground" and not lock: var f = Game.cam.foe; need = f != null and is_instance_valid(f) and f.on and f.global_position.distance_to(global_position) < 9.0
+	if carry or mount or boat or bed or lock and fightt <= 0.0 or gone or st in ["climb", "swim", "glide"] or helix and helix.on > 0.0: need = false
+	band.hold(w if need else "", st == "attack"); poser.up_to = 1.0 if band.cur and band.d < (.75 if band.going > 0 else 1.0) and st == "ground" and spd < 3.0 and not lock else 0.0
 func wish() -> Vector3: var v := Keys.move() if not lock else Vector2.ZERO; var b := Basis(Vector3.UP, cam.yaw); return b * Vector3(v.x, 0, v.y)
 func _physics_process(dt: float) -> void:
 	if warp or gone and st != "dead": return
@@ -68,7 +68,7 @@ func ground(dt: float, w: Vector3) -> void:
 	# legs keep time with the ground
 	idle = 0.0 if spd > .3 or fightt > 0 or lock else idle + dt
 	if carry: body.play("carry" if spd > .3 else "carry", .2, clampf(spd / 1.25, .0, 2.6)) 
-	elif spd < .25: body.play("combatidle" if fightt > 0 and armed() else "breathe" if idle > 9.0 else "idle", .22)
+	elif spd < .25: body.play("combatidle" if fightt > 0 and armed() else "idle" if fmod(idle, 19.0) > 14.9 else "breathe", .22)
 	elif spd < 3.3: body.play("walk", .16, spd / 1.42)
 	elif spd < 7.6: body.play("run", .16, spd / 5.1)
 	else: body.play("sprint", .16, spd / 8.0)
@@ -260,7 +260,7 @@ func step_up(w: Vector3) -> void:
 func finish(dt: float) -> void:
 	if blow != Vector3.ZERO and st in ["ground", "air", "glide", "roll", "attack"]: move_and_collide(blow * dt)
 	perf = maxf(0, perf - dt); boost = maxf(0, boost - dt)
-	if st == "attack" and body.held and not body.held.get_meta("b"): var B := body.blade(); var q: Array = COMBO[sw]; Game.fx.swing(B[0], B[1], swt > q[3] - .16 and swt < q[4] + .04, Game.HUE.get(arm, Color.WHITE))
+	if st == "attack" and body.held and band.d > .8: var B := body.blade(); var q: Array = COMBO[sw]; Game.fx.swing(B[0], B[1], swt > q[3] - .16 and swt < q[4] + .04, Game.HUE.get(arm, Color.WHITE))
 	else: Game.fx.swing(Vector3.ZERO, Vector3.ZERO, false, Color.WHITE)
 	if not Game.inside and not bed and global_position.y < World.h(global_position.x, global_position.z) - 1.3: global_position.y = World.h(global_position.x, global_position.z) + .25; velocity = Vector3.ZERO; go("air"); reset_physics_interpolation()   # never lost under the land
 	wind = clampf(wind, 0, windmax); if liftt > 0 and not carry: liftt -= dt
