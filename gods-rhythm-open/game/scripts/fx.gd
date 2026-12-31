@@ -17,6 +17,15 @@ func splash(p: Vector3, s: float) -> void:
 	ring(p, 1.5 * s)
 	for j in int(14 * s) + 5: var t := randf() * TAU; put(1, p, Vector3(cos(t) * 1.7 * s, randf_range(2.4, 5.4) * sqrt(s), sin(t) * 1.7 * s), randf_range(.08, .17), .04, randf_range(.4, .85), Color(.90, .98, 1, .95), 11)
 	for j in int(5 * s) + 2: put(0, p + rv(.3 * s), Vector3(0, 1.6 * s, 0) + rv(.7), .35, 1.2 * s, .55, Color(.96, 1, 1, .6), 2)
+## he goes in. e: how hard; wide: a ball throws a crown and a column, a blade of a body only a thin thread
+func plunge(p: Vector3, e: float, wide: float, way := Vector3.ZERO) -> void:
+	var n := int(10 + 26 * e * wide); ring(p, .8 + 1.5 * e * wide); put(2, p + Vector3(0, .1, 0), Vector3.ZERO, .5, 2.2 * e * wide + .6, .30, Color(.94, .99, 1, .75))
+	for j in n: var a := j * TAU / n + randf() * .3; var o := Vector3(cos(a), 0, sin(a)); var u := randf_range(.55, 1.0); put(1, p + o * (.25 + .30 * wide), o * u * (1.0 + 3.1 * e * wide) + Vector3(0, (3.2 + 3.4 * e) * u * (.55 + .45 * wide), 0) + way * .25, randf_range(.07, .17) * (.7 + .4 * e), .03, randf_range(.6, 1.2), Color(.92, .98, 1, .95), 11)
+	for j in int(5 + 9 * e * wide): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); put(0, p + o * .3 * wide, o * (.7 + 1.9 * e * wide) * randf() + Vector3(0, 1.0 + 2.6 * e * randf(), 0), .30, (.8 + 1.5 * e) * (.5 + .5 * wide), randf_range(.5, 1.0), Color(.96, 1, 1, .55), 2.4)
+	get_tree().create_timer(.24, false).timeout.connect(func(): # the hole closes and shoots a column up
+		for j in int(6 + 16 * e): var u := randf(); put(1, p + rv(.12 + .16 * wide), Vector3(randf_range(-.4, .4), (3.0 + 5.2 * e) * (.35 + .65 * u), randf_range(-.4, .4)), randf_range(.09, .20) * (.7 + .5 * e), .04, randf_range(.7, 1.4), Color(.94, .99, 1, .95), 11)
+		for j in int(3 + 5 * e): put(0, p + rv(.15), Vector3(0, (1.6 + 3.2 * e) * randf_range(.4, 1), 0), .30, .8 + .7 * e, .8, Color(.96, 1, 1, .5), 3))
+	for j in int(6 + 14 * e): put(6, p - Vector3(0, .3 + randf() * 1.6 * e, 0) + rv(.35), rv(.4) + Vector3(0, .9, 0), randf_range(.04, .14), .18, randf_range(.8, 2.0), Color(.85, 1, 1, .8), -.7)
 func ring(p: Vector3, s: float) -> void:
 	for j in 2: put(9, p + Vector3(0, .05, 0), Vector3.ZERO, .3 + j * .2, (2.0 + j * 1.1) * s, .8 + j * .35, Color(1, 1, 1, .8))
 func leaves(p: Vector3, n: int, c: Color, s := .8) -> void: for j in n: put(4, p + rv(s), rv(1.6) + Vector3(0, 1.0, 0), randf_range(.09, .17), .08, randf_range(1.2, 2.4), c * randf_range(.75, 1.15), 1.4, randf_range(-4, 4), 1.6)

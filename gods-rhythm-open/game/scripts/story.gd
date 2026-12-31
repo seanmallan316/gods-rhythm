@@ -262,7 +262,7 @@ func serpent() -> void:
 	Game.fx.splash(p, 4.0); moral.queue_free(); moral = null; Game.cam.shot = []; h.lock = false; Game.sky.storm_to = 0.0; Game.sky.forced = false; if Game.stage == 7: go(8)
 func played(k: String) -> void: # a whole song from the Helix
 	var h: Player = Game.hero; if not F("song_" + k): return
-	Snd.play("sfx_restore_1", -2); Game.fx.bloom(h.global_position, 5); Game.stir(h.global_position, 2)
+	Snd.play("sfx_restore_1", -2); Game.fx.bloom(h.global_position, 5); Game.stir(h.global_position, 2); Game.main.fauna.sung(h.global_position)
 	match k:
 		"breath": h.velocity.y = 19; h.go("air"); h.lock = false; Game.hud.toast("The wind answers!"); h.body.play("jump", .05, 1.0, .42); Snd.play("amb_wind_1", 0)
 		"mending": h.hp = minf(h.hpmax, h.hp + 6); Game.hud.pulse("life")
@@ -302,3 +302,6 @@ func lio() -> void:
 	f.set_physics_process(false); f.velocity = Vector3.ZERO; f.say("idle", .5); Game.put("mercy"); for o in f.orbs: if is_instance_valid(o[0]): o[0].queue_free()
 	f.orbs.clear(); Game.hero.lock = true; var h: Vector3 = Game.hero.global_position; var d: Vector3 = f.global_position - h; d.y = 0; var s := d.normalized().cross(Vector3.UP); keep_shot = [f.global_position - d.normalized() * 5.0 + s * 2.6 + Vector3(0, 3.2, 0), f.global_position + Vector3(0, 3.0, 0), 2.0, 36.0]; Game.cam.shot = keep_shot; Game.sky.storm_to = 0.0
 	await say(["the_maestro_b618cf8e", "the_maestro_db91f9ac", "the_maestro_11bbe6a5"]); keep_shot = []; Game.cam.shot = []; f.set_physics_process(true); f.hp = 0; f.release()
+
+## small firsts
+func told(k: String) -> void: if not F("told_" + k): Game.put("told_" + k); Game.hud.toast({"splash": "What a splash! Press {roll} in the air to roll up from any height."}.get(k, ""), 4.0)

@@ -34,6 +34,11 @@ func _ready() -> void:
 				var n := 0
 				while (Game.story.busy or h.lock) and n < 900: Game.story.skip = true; Game.hud.type_all(); await wait(.05); n += 1
 				await wait(.3); print(q[0], " ", q[1], " stage ", Game.stage, " after ", n, " lock ", h.lock)
+			"herd":
+				var hc: Vector3 = Game.main.fauna.nearest(q[1]); Game.put_hero(World.on(hc.x + 34, hc.z + 12)); await wait(3.0); var nw := Game.wild.filter(func(w): return w.kind == q[1]); print("herd ", q[1], " at ", hc, " in ", World.region(hc), " alive ", nw.size(), " of ", Game.wild.size()); var m := Vector3.ZERO; for w in nw: m += w.global_position / nw.size()
+				if nw:
+					var a := float(q[2]) if q.size() > 2 else 9.0; nw.sort_custom(func(x, y): return x.global_position.distance_to(h.global_position) < y.global_position.distance_to(h.global_position)); m = nw[mini(1, nw.size() - 1)].global_position; var cp := m + Vector3(a, 0, a * .7); cp.y = maxf(World.h(cp.x, cp.z) + 1.7, m.y + a * .22); Game.cam.shot = [cp, m + Vector3(0, .8, 0), 99, 40]; await wait(.2)
+			"fauna": await fauna(q)
 			"foes": print("foes ", Game.foes.filter(func(f): return is_instance_valid(f)).map(func(f): return [f.kind, f.st, snappedf(f.hp, .1), snappedf(f.global_position.distance_to(h.global_position), .1)]), " hp ", h.hp)
 			"mash": # walks up to the nearest foe and strikes, until none is left or time is up
 				var tm := 0.0; var h0 := h.hp
@@ -318,3 +323,19 @@ func soak(most: float) -> void:
 			if Game.near and randf() < .3 and not h.lock: Game.near.f.call(); await wait(.5); await hush(20.0); if Game.inside: await wait(1.0); seen["room"] = 1; Game.main.rooms.leave(); await wait(2.0)
 			if randf() < .05: Game.keep(); Game.restore(); await wait(1.0)
 	print("SOAK over: ", int(tm), " s, saw ", seen.keys(), " ruins ", X.ruins(), " opened ", X.open_.keys(), " things ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+
+## what the animals do. fauna:kind
+func fauna(q: PackedStringArray) -> void:
+	var h: Player = Game.hero; var F = Game.main.fauna; Game.put("staff"); h.hp = h.hpmax
+	F.one(q[1]); var w: Wild = Game.wild[0]; w.home = w.global_position; w.wait = 99; await wait(.6); var said := [q[1], "stands %.2f over ground" % (w.global_position.y - World.h(w.global_position.x, w.global_position.z))]
+	# he storms up to it
+	var d0 := w.global_position.distance_to(h.global_position); h.spd = 6.0; for i in 50: Game.cam.yaw = atan2(h.global_position.x - w.global_position.x, h.global_position.z - w.global_position.z); Keys.stick = Vector2(0, -1); await get_tree().physics_frame
+	Keys.stick = Vector2.ZERO; await wait(.8); said.append("rushed at: %s, now %.0f m away" % [w.st, w.global_position.distance_to(h.global_position)])
+	# he comes quietly
+	F.one(q[1], Vector3(0, 0, 3.2)); w = Game.wild[0]; w.home = w.global_position; await wait(1.2); said.append("quiet: %s, may stroke %s, prompt %s" % [w.st, w.may_stroke(), Game.near.label if Game.near else "-"])
+	if w.may_stroke(): var hp0 := h.hp; h.hp = 5; await w.stroke(); said.append("stroked: life 5 -> %.0f, friend %.0f, free again %s" % [h.hp, w.friend, not h.lock]); h.hp = hp0
+	w.friend = 0.0; h.hp = h.hpmax; w.hurt(1.0, h.global_position, false); await wait(.3); said.append("struck: %s, angry %s, in foes %s" % [w.st, w.on, w in Game.foes]); var seen := {}; var tm := 0.0; var hp1 := h.hp
+	while tm < 16.0 and w.on: seen[w.st] = seen.get(w.st, 0) + 1; await get_tree().physics_frame; tm += 1.0 / 60.0; if h.gone: break
+	if w.proud: said.append("fought %.0f s, life %.0f -> %.0f, did %s" % [tm, hp1, h.hp, seen.keys()]); h.gone = false; h.hp = h.hpmax; h.go("ground"); w.hurt(99.0, h.global_position, false); await wait(.5); said.append("beaten: %s, angry %s, foes %d" % [w.st, w.on, Game.foes.size()]); await wait(4.0); said.append("later: %s" % w.st)
+	F.one(q[1], Vector3(0, 0, 9)); w = Game.wild[0]; if w.proud: w.hurt(1.0, h.global_position, false); await wait(.5); F.sung(h.global_position); await wait(.4); said.append("song: %s, angry %s" % [w.st, w.on])
+	print("fauna ", " | ".join(said))

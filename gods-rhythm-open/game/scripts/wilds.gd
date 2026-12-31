@@ -126,7 +126,7 @@ func items(q: Dictionary, p: Vector3) -> void:
 func lay(q: Dictionary, i: int, v: Vector3, k: String) -> Node3D:
 	var n := box(); n.position = v; var it: String = Q[q.t].item
 	match it:
-		"cat": var c := Beast.make("purr", .42); n.add_child(c); c.position = v; c.set_meta("cat", 1); n.set_meta("cat", c); c.face = i * 2.1; c.pose(.02); c.global_position = v
+		"cat": var c = Beast.make("purr", .42); n.add_child(c); c.position = v; c.set_meta("cat", 1); n.set_meta("cat", c); c.face = i * 2.1; c.pose(.02); c.global_position = v
 		"bell": stand(n, "bellframe", Vector3.ZERO, i * 1.3); var b := Kit.node("greatbell", Vector3(0, 2.52, 0), i * 1.3); n.add_child(b); n.set_meta("bell", b)
 		"cairn": stand(n, "cairn", Vector3.ZERO, i * 1.1)
 		"fire": stand(n, "firebowl", Vector3.ZERO); if F(k): var f := v + Vector3(0, 1.0, 0); if f not in Game.main.places.fires: Game.main.places.fires.append(f)
@@ -155,17 +155,17 @@ func swing(b: Node3D) -> void:
 		var w := create_tween(); var a := .55; for i in 9: w.tween_property(b, "rotation:x", a * (1 if i % 2 else -1), .34).set_trans(Tween.TRANS_SINE); a *= .72
 func cat_runs(n: Node3D, to: Vector3) -> void:
 	var c: Beast = n.get_meta("cat"); var tm := 0.0
-	while tm < 7.0 and is_instance_valid(n): await get_tree().physics_frame; tm += 1.0 / 60; var d := to - c.global_position; d.y = 0; c.face = lerp_angle(c.face, atan2(d.x, d.z), .12); c.v = 5.0; var q := c.global_position + Vector3(sin(c.face), 0, cos(c.face)) * 5.0 / 60; c.global_position = World.on(q.x, q.z); c.pose(1.0 / 60); if d.length() < 2.5: break
+	while tm < 7.0 and is_instance_valid(n): await get_tree().physics_frame; tm += 1.0 / 60; var d = to - c.global_position; d.y = 0; c.face = lerp_angle(c.face, atan2(d.x, d.z), .12); c.v = 5.0; var q = c.global_position + Vector3(sin(c.face), 0, cos(c.face)) * 5.0 / 60; c.global_position = World.on(q.x, q.z); c.pose(1.0 / 60); if d.length() < 2.5: break
 	if is_instance_valid(n): n.queue_free()
 func cats_home(q: Dictionary, L: Dictionary) -> void:
 	if not done(q) or L.has("cats"): return
-	var C := []; for i in 3: var c := Beast.make("purr", .42); L.n.add_child(c); c.global_position = at(q, sin(i * 2.1) * 1.8, cos(i * 2.1) * 1.8); c.face = i * 2.0; C.append(c)
+	var C := []; for i in 3: var c = Beast.make("purr", .42); L.n.add_child(c); c.global_position = at(q, sin(i * 2.1) * 1.8, cos(i * 2.1) * 1.8); c.face = i * 2.0; C.append(c)
 	L["cats"] = C; L["step"] = stroll.bind(C, q)
 func stroll(dt: float, C: Array, q: Dictionary) -> void:
 	for i in C.size():
-		var c: Beast = C[i]; var a := t * .25 + i * 2.1; var g: Vector3 = folks[q.t].global_position + Vector3(sin(a) * 2.1, 0, cos(a) * 2.1); var d := g - c.global_position; d.y = 0; c.v = lerpf(c.v, clampf(d.length() - .3, 0, 1.4), .1)
+		var c: Beast = C[i]; var a := t * .25 + i * 2.1; var g: Vector3 = folks[q.t].global_position + Vector3(sin(a) * 2.1, 0, cos(a) * 2.1); var d = g - c.global_position; d.y = 0; c.v = lerpf(c.v, clampf(d.length() - .3, 0, 1.4), .1)
 		if d.length() > .2: c.face = lerp_angle(c.face, atan2(d.x, d.z), dt * 4)
-		var z := c.global_position + Vector3(sin(c.face), 0, cos(c.face)) * c.v * dt; c.global_position = World.on(z.x, z.z); c.pose(dt)
+		var z = c.global_position + Vector3(sin(c.face), 0, cos(c.face)) * c.v * dt; c.global_position = World.on(z.x, z.z); c.pose(dt)
 func look_out(v: Vector3) -> void:
 	busy = true; var h: Player = Game.hero; h.lock = true; Snd.play("amb_wind_1", -4); var a0: float = Game.cam.yaw; var tm := 0.0
 	while tm < 5.2: await get_tree().process_frame; tm += get_process_delta_time(); var a := a0 + tm * .62; var c := v + Vector3(sin(a) * 6.0, 4.4, cos(a) * 6.0); c.y = maxf(c.y, World.h(c.x, c.z) + 2.0); Game.cam.shot = [c, v + Vector3(-sin(a) * 60, 2.0, -cos(a) * 60), 3.0, 50.0]

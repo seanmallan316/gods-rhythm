@@ -64,7 +64,7 @@ func _process(dt: float) -> void:
 		var L: float = glow[i] * glow[i] * 1.5 + hum + (.38 + .30 * sin(clock * 5.0) if i == next else 0.0); gm[i].set_shader_parameter("lit", L); pm[i].set_shader_parameter("heat", 0.0); lm[i].set_shader_parameter("heat", 3.2 + L * 2.0); lead += Game.hud.NC[i] * glow[i]
 	var tl: float = maxf(0, v[0]) * -1.0 + maxf(0, v[1]) * -.6 + maxf(0, v[2]) * .6 + maxf(0, v[3]); tilt = tilt.lerp(Vector2(tl, maxf(0, v[0]) + maxf(0, v[1]) + maxf(0, v[2]) + maxf(0, v[3])), 1 - exp(-dt * 14)); place()
 	var g := lead.r + lead.g + lead.b; lampx.light_color = (lead / maxf(g, .01)).lerp(Color.WHITE, .3) if g > .05 else Color(.75, .92, 1); lampx.light_energy = minf(g, 1.6) * .55 + .16 * span(.4, .8, u); lampx.position = hold.position + Vector3(0, .10, .10); skin.set_shader_parameter("glow", lead * .10)
-	gaze = gaze.lerp(Vector2(side * .12 + .03 * sin(clock * .7), .44 + .03 * sin(clock * 1.1) + .05 * tilt.y), 1 - exp(-dt * 6))
+	gaze = gaze.lerp(Vector2(side * .12 + .03 * sin(clock * .7), .60 + .03 * sin(clock * 1.1) + .05 * tilt.y), 1 - exp(-dt * 6))
 ## the Helix itself: out of the band, up in a bow, open
 func place(_first := false) -> void:
 	var wr := wrist_up(); var k := span(.20, .60, u); var bp: Vector3 = body.global_transform.affine_inverse() * Game.hero.band.global_position if Game.hero.band and is_inside_tree() else wr.origin; var a := bp + Vector3(0, .05, .02); var p := a.lerp(REST, k) + Vector3(0, .10 * sin(k * PI), .03 * sin(k * PI)); var s := lerpf(.04, 1.0, ease_back((u - .16) / .40)) if u > .16 else .04

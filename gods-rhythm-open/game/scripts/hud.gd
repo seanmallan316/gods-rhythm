@@ -85,9 +85,10 @@ func play(dt: float, h: Player) -> void:
 	if not h.lock and Keys.hit("pause"): Keys.eat("pause"); open_menu("pause"); return
 	if not h.lock and Keys.hit("map"): Keys.eat("map"); open_menu("map"); return
 	if ask and ask.k >= 0 and Keys.stick.length() > .7: ask["away"] = ask.get("away", 0.0) + dt; if ask.away > .5: ask = {}; ask_rest = 5.0; Keys.touch.erase("helix")
-	ask_rest -= dt; var want: bool = Game.flag("helix") and (Keys.held("helix") or ask and ask.k >= 0) and not h.gone and h.st in ["ground", "swim"] and Game.story and not Game.story.busy; if want != hx: hx = want; h.lock = hx; all_songs = false; if hx: hist = ""; wanted_song()
+	ask_rest -= dt; var want: bool = Game.flag("helix") and (Keys.held("helix") or not fin.is_empty() or ask and ask.k >= 0) and not h.gone and h.st in ["ground", "swim"] and Game.story and not Game.story.busy; if want != hx: hx = want; h.lock = hx; all_songs = false; if hx: hist = ""; wanted_song()
 	if not hx: auto = {}
 	if auto: auto.t -= dt; if auto.t < 0: auto.t = .24; auto.i += 1; note(NL.find(Game.story.SONGS[auto.k][1][auto.i - 1])); if auto and auto.i >= 6: auto = {}
+	if fin: finish(dt)
 	near_shot(h, dt)
 	if hx:
 		hxt += dt; h.velocity = Vector3.ZERO
@@ -101,15 +102,20 @@ func play(dt: float, h: Player) -> void:
 			dl = dl or new_ and q[1] < 0; dr = dr or new_ and q[1] > 0
 			akey[q[0]] = kd
 		if dl or dr: pick_song(-1 if dl else 1)
-		if h.helix: var T := tune(); h.helix.next = T[0][T[1]] if T[0] and T[1] < T[0].size() and (ask.is_empty() or ask.k >= 0) else -1
+		if h.helix and fin.is_empty(): var T := tune(); h.helix.next = T[0][T[1]] if T[0] and T[1] < T[0].size() and (ask.is_empty() or ask.k >= 0) else -1
 	else: wait_n.clear()
 	if Keys.touch.get("helix", false) and h.st not in ["ground", "swim"]: Keys.touch.erase("helix")
 	for n in notes: n[1] += dt
 	notes = notes.filter(func(n): return n[1] < 1.4)
-	if ask: asked(dt)
+	if ask and fin.is_empty(): asked(dt)
 	elif ask_rest < 0 and Game.flag("helix") and not Game.flag("stone") and h.global_position.distance_to(World.places.stone) < 9 and not Game.flag("stone"): ask_stone([0, 3, 1], func(): Game.story.stone_sung())
 	audio(h)
-var akey := {}; var hview := false; var wait_n := []; var hmin := 0.0
+var fin := []; var akey := {}; var hview := false; var wait_n := []; var hmin := 0.0
+## the last note may ring before anything happens
+func finish(dt: float) -> void:
+	fin[0] -= dt; if fin[0] > 0: return
+	var f: Callable = fin[1]; if fin.size() > 2 and follow == fin[2]: follow = ""
+	fin = []; ask = {}; auto = {}; hist = ""; all_songs = false; hx = false; Game.hero.lock = false; Keys.touch.erase("helix"); f.call()
 ## he plays, and we look at his hands. Where there is room before him the eye comes near; in the water and in a corner it stays where it is
 func near_shot(h: Player, dt: float) -> void:
 	hmin = maxf(0.0, hmin - dt)
@@ -131,16 +137,17 @@ func room_before(h: Player) -> Array:
 		if L - .55 > best[1]: best = [a, clampf(L - .55, .36, .66)]
 	return best
 func note(i: int) -> void:
+	if fin: return
 	if hview: Game.hero.helix.note(i)
 	Snd.note(i); hist = (hist + NL[i]).right(6); notes.append([i, 0.0])
 	if not hview: Game.fx.sparks(Game.hero.global_position + Vector3(0, 1.6, 0), 4, NC[i], .7)
 	if ask and ask.k >= 0:
 		if i == PAIR[ask.n[ask.k]]:
-			ask.k += 1; if ask.k >= ask.n.size(): var f: Callable = ask.f; ask = {}; hx = false; Game.hero.lock = false; Keys.touch.erase("helix"); f.call(); return
+			ask.k += 1; if ask.k >= ask.n.size(): fin = [.60, ask.f]; return
 		else: Snd.play("sfx_bonk", -8); wrong = 1.0
 		return
 	if follow and hist.length() > 1 and tune()[1] == 0: wrong = 1.0; Snd.play("sfx_bonk", -16)
-	for k in Game.story.SONGS: if hist == Game.story.SONGS[k][1] and Game.flag("song_" + k): hist = ""; all_songs = false; follow = "" if follow == k else follow; hx = false; Game.hero.lock = false; Keys.touch.erase("helix"); Game.story.played(k); return
+	for k in Game.story.SONGS: if hist == Game.story.SONGS[k][1] and Game.flag("song_" + k): fin = [.60, Game.story.played.bind(k), k]; return
 func asked(dt: float) -> void:
 	ask.t -= dt
 	if ask.k >= 0:
@@ -370,6 +377,7 @@ func wanted_song() -> void: # what the moment asks for comes first
 	if Game.flag("song_lio") and Game.story.has_method("lio_waits") and Game.story.lio_waits(): follow = "lio"
 	elif Game.flag("song_winds") and Game.main.wrath and Game.main.wrath.tw: follow = "winds"
 	if follow and not Game.flag("song_" + follow): follow = ""
+	if follow == "" and known().size() == 1: follow = known()[0]
 func known() -> Array:
 	var o := []; for k in Game.story.SONGS: if Game.flag("song_" + k): o.append(k)
 	return o
@@ -573,7 +581,7 @@ func tasks(r: Rect2, H: float) -> void:
 		txt(s, b.position + Vector2(50, hh * .74), sz, INK, fb, 0, 0); if q[3] and L.size() > 1: txt("The light leads here", Vector2(b.end.x - 14, b.position.y + hh * .34), 17, Color(.62, .26, .06), fb, 2, 0)
 		y += hh
 	if L.size() > 1: txt("Tap a task to follow it." if Keys.mode == "touch" else "Choose a task to follow it.", Vector2(r.get_center().x, y + 16), 18, Color(INK, .8), fb, 1, 0)
-	var W2: Node3D = Game.main.wilds; var C := [["Verses", [Game.num("verses"), W2.total()]], ["Memories", W2.count("echo")], ["Singing stones", W2.count("chime")], ["Wind runs", W2.count("race")], ["Glimmerhares", W2.count("hare")], ["Wrecked carts", W2.count("wagon")], ["People helped", W2.count("q_")], ["Bell shards", W2.count("shard")], ["Old scrolls", [Game.num("scrolls"), 10]], ["Homes rebuilt", [Game.num("rebuilt"), Game.num("rebuilt")]]]; var y0 := r.end.y - 132
+	var W2: Node3D = Game.main.wilds; var C := [["Verses", [Game.num("verses"), W2.total()]], ["Memories", W2.count("echo")], ["Singing stones", W2.count("chime")], ["Wind runs", W2.count("race")], ["Glimmerhares", W2.count("hare")], ["Wrecked carts", W2.count("wagon")], ["People helped", W2.count("q_")], ["Bell shards", W2.count("shard")], ["Old scrolls", [Game.num("scrolls"), 10]], ["Homes rebuilt", [Game.num("rebuilt"), Game.num("rebuilt")]], ["Animals met", [Wild.K.keys().filter(func(k): return Game.flag("met_" + k)).size(), Wild.K.size()]]]; var y0 := r.end.y - 132
 	draw_line(Vector2(r.position.x + 30, y0 - 14), Vector2(r.end.x - 30, y0 - 14), Color(.5, .3, .1, .5), 2)
 	for i in C.size(): var c := Vector2(r.position.x + r.size.x * (i % 5 + .5) / 5, y0 + 24 + (i / 5) * 58); txt("%d / %d" % C[i][1] if i < 9 else str(C[i][1][0]), c, 25, Color(.55, .25, .08), fc, 1, 0); txt(C[i][0], c + Vector2(0, 22), 19, INK, fb, 1, 0)
 ## what the First Singers left behind

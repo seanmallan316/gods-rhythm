@@ -1,7 +1,7 @@
 class_name Cam extends Camera3D
 const LENS := 40.0
 ## Follows him from behind, looks where it is told, never enters the hill.
-var yaw := 0.0; var pitch := .19; var dist := 8.0; var zoom := 1.0; var who: Player; var at := Vector3.ZERO; var d2 := 5.2; var still := 0.0; var shk := 0.0; var shot := []; var sens := 1.0; var flip := false; var lockon: Node3D; var fwd := 0.0; var foe: Node3D; var foet := 0.0; var off := Vector3.ZERO
+var yaw := 0.0; var pitch := .19; var dist := 8.0; var zoom := 1.0; var who: Player; var at := Vector3.ZERO; var d2 := 5.2; var still := 0.0; var shk := 0.0; var shot := []; var sens := 1.0; var flip := false; var lockon: Node3D; var fwd := 0.0; var foe: Node3D; var foet := 0.0; var off := Vector3.ZERO; var leapk := 0.0
 func _ready() -> void: fov = LENS; near = .12; far = 7000; top_level = true; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 func turn(v: Vector2) -> void: yaw = wrapf(yaw - v.x * sens, -PI, PI); pitch = clampf(pitch + v.y * sens * (-1 if flip else 1), -1.15, 1.35); still = 0.0
 ## fixes the eye on the nearest foe, or lets it go
@@ -21,6 +21,8 @@ func follow(dt: float) -> void:
 	elif who.st == "climb": far2 = 9.0 * zoom
 	elif who.fightt > 0 and foe: far2 = (9.6 + clampf(foe.high - 1.8, 0, 2) * 3.2) * zoom
 	elif who.spd > 8 and who.st == "ground": far2 = 9.4 * zoom
+	# he jumps into the water: the eye stays above it and a little back, so that the splash is seen
+	var leap: bool = who.leapw != "" or who.plunge > 0.0; leapk = move_toward(leapk, 1.0 if leap else 0.0, dt * (3.0 if leap else 1.1)); if leap: far2 = maxf(far2, 8.8 * zoom); g.y = maxf(g.y, Game.sea.swell(g.x, g.z) + .15)
 	foet -= dt
 	if foet < 0: foet = .25; foe = Game.nearest_foe(g, 13.0, who.face); if who.fightt <= 0 and not (foe and foe.boss and foe.on): foe = null
 	var lead := Vector3.ZERO
@@ -35,7 +37,7 @@ func follow(dt: float) -> void:
 	if who.st == "climb" and still > 1.0: yaw = lerp_angle(yaw, who.face + PI, dt * 1.5)
 	if lockon and is_instance_valid(lockon): var d := lockon.global_position - g; yaw = lerp_angle(yaw, atan2(-d.x, -d.z) + .25, dt * 5); pitch = lerpf(pitch, .24, dt * 3)
 	if Game.inside and Game.main.rooms.node: within(dt); return
-	var v := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)); var q := PhysicsRayQueryParameters3D.create(at, at + v * (far2 + .4), 1 | 8); q.exclude = [who.get_rid()]; var hit := who.get_world_3d().direct_space_state.intersect_ray(q); var L := far2
+	var pt := lerpf(pitch, maxf(pitch, .40), smoothstep(0.0, 1.0, leapk)); var v := Vector3(sin(yaw) * cos(pt), sin(pt), cos(yaw) * cos(pt)); var q := PhysicsRayQueryParameters3D.create(at, at + v * (far2 + .4), 1 | 8); q.exclude = [who.get_rid()]; var hit := who.get_world_3d().direct_space_state.intersect_ray(q); var L := far2
 	if hit:
 		var sd := v.cross(Vector3.UP).normalized() * .55; var wide := 0
 		for k in [-1.0, 1.0]: var q2 := PhysicsRayQueryParameters3D.create(at + sd * k, at + sd * k + v * (far2 + .4), 1 | 8); if who.get_world_3d().direct_space_state.intersect_ray(q2): wide += 1

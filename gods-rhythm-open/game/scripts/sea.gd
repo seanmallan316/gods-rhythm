@@ -101,7 +101,7 @@ func add_mesh(v, c, ix, m, p, u = null) -> void:
 	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); var i := MeshInstance3D.new(); i.mesh = me; i.material_override = m; i.position = p; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i)
 func follow(p: Vector3) -> void: plane.position = Vector3(snappedf(p.x, 4.0), 0, snappedf(p.z, 4.0))
 ## how high the sea stands at a point, waves and all
-func height(x: float, z: float, storm := 0.0) -> float:
+func swell(x: float, z: float, storm := 0.0) -> float:
 	var l := World.water(x, z); if l != 0.0: return l
 	var dp := -World.h(x, z); var k = smoothstep(.5, 14.0, dp) * (1.0 + (storm if storm > 0.0 or not Game.sky else Game.sky.storm) * 1.6); var o := 0.0; var u := x; var v := z
 	for n in 3:
@@ -109,10 +109,29 @@ func height(x: float, z: float, storm := 0.0) -> float:
 		for w in W: var f: float = TAU / w[2] * (w[0] * u + w[1] * v) - w[4] * clk; o += w[3] * sin(f); dx += w[0] * w[3] * cos(f); dz += w[1] * w[3] * cos(f)
 		u = x - dx * k; v = z - dz * k
 	return o * k
+func height(x: float, z: float, storm := 0.0) -> float: return swell(x, z, storm) + (stirred(x, z) if stir_n > 0 else 0.0)
+## somebody fell in: a crater, a jet, and a ring that runs outwards and lifts all that floats
+var drops: Array = [[0.0, 0.0, 99.0, 0.0], [0.0, 0.0, 99.0, 0.0], [0.0, 0.0, 99.0, 0.0], [0.0, 0.0, 99.0, 0.0]]; var stir_n := 0
+func drop(p: Vector3, e: float) -> void:
+	var o := 0; for i in 4: if drops[i][2] > drops[o][2]: o = i
+	drops[o] = [p.x, p.z, 0.0, e]; stir_n = 4
+func stirred(x: float, z: float) -> float:
+	var o := 0.0
+	for d in drops:
+		var a: float = d[2]; var E: float = d[3]; if a > 7.0 or E < .01: continue
+		var r := Vector2(x - d[0], z - d[1]).length(); var fr := a * 3.1; var w := .7 + a * .50; if r > fr + w * 3.0: continue
+		var q := (r - fr) / w; o += E * .34 * exp(-a * .55) / (1.0 + r * .22) * smoothstep(0.0, .25, a) * exp(-q * q) * cos((r - fr) * 2.7)
+	return o
+func ripple(dt: float) -> void:
+	if stir_n <= 0: return
+	var u := PackedVector4Array(); stir_n = 0
+	for d in drops: d[2] += dt; if d[2] < 7.0 and d[3] > 0.0: stir_n += 1
+	for d in drops: u.append(Vector4(d[0], d[1], d[2], d[3] if d[2] < 7.0 else 0.0))
+	for m in [mat, still, run_]: m.set_shader_parameter("drops", u)
 const W := [[.8, .6, 34.0, .42, 1.25], [-.4, .92, 21.0, .26, 1.6], [.98, -.2, 12.0, .14, 2.1]]
 ## the waves of the picture and the waves things float on keep one clock
 var clk := 0.0
-func _physics_process(dt: float) -> void: clk = fposmod(clk + dt, 3600.0)
+func _physics_process(dt: float) -> void: clk = fposmod(clk + dt, 3600.0); ripple(dt)
 var loud := 0.0
 func _process(dt: float) -> void:
 	loud = spray(Game.cam.global_position, dt) if Game.cam and Game.fx and not Game.inside else 0.0

@@ -1,10 +1,10 @@
 class_name Poser extends SkeletonModifier3D
 ## Moves his arms after the clip has spoken: up to the band when something comes out of it, and to the Helix when he plays.
-var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var up := 0.0; var up_to := 0.0
+var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0
 func _init(b: Body) -> void: body = b
 func _ready() -> void:
 	var sk := get_skeleton()
-	for n in ["Hips", "Head", "neck", "Spine", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]: ix[n] = sk.find_bone(n)
+	for n in ["Hips", "Head", "neck", "Spine", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand", "Spine01", "Spine02", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"]: ix[n] = sk.find_bone(n)
 static func arc(a: Vector3, b: Vector3) -> Quaternion:
 	a = a.normalized(); b = b.normalized()
 	if a.dot(b) < -.9999: return Quaternion(a.cross(Vector3(.3, .5, .8)).normalized(), PI)
@@ -24,6 +24,10 @@ func _process_modification_with_delta(dt: float) -> void:
 	if play and play.on > 0.0:
 		square(sk, smoothstep(0.0, .25, play.u))
 		play.pose(self, sk, k, dt); var gw := smoothstep(.05, .45, play.u); face(sk, Vector3(play.gaze.x, -play.gaze.y, 1.0).normalized(), gw); return
+	clock += dt; pet = move_toward(pet, pet_to, dt * 3.4)
+	if pet > .001: # his hand goes over its coat
+		var w := smoothstep(0.0, 1.0, pet); var q := body.global_transform.affine_inverse() * pet_at; q += Vector3(sin(clock * 4.2) * .07, cos(clock * 4.2) * .025, 0); reach("Right", k * q, k.basis * Vector3(-.7, -.7, 0), w, k.basis * Vector3(-.2, 1.0, .1)); face(sk, (q - Vector3(0, 1.25, 0)).normalized(), w * .7); return
+	if tuck + arrow + swan > .004: leap(sk); return
 	if u > .001: # the right wrist comes up before his chest, the medal to the sky
 		reach("Right", k * Vector3(-.055, 1.02, .285), k.basis * Vector3(-.75, -.62, .10), u, k.basis * Vector3(-.12, .80, .58)); face(sk, Vector3(-.16, -.42, 1.0).normalized(), u * .8)
 ## his face turns to where he looks, whatever the clip had in mind. w: how much of it
@@ -32,3 +36,18 @@ func face(sk: Skeleton3D, to: Vector3, w: float) -> void:
 	var h: int = ix.Head; var g2 := sk.get_bone_global_pose(h); var x := g2.basis.x.normalized(); g2.basis = Basis(g2.basis.z.normalized(), asin(clampf(x.y, -1, 1)) * w * -1.0) * g2.basis; sk.set_bone_global_pose(h, g2)
 ## whatever the clip does with his hips, his chest looks straight ahead
 func square(sk: Skeleton3D, w: float) -> void: var i: int = ix.Hips; var g := sk.get_bone_global_pose(i); var z := g.basis.z; g.basis = Basis(Vector3.UP, -atan2(z.x, z.z) * w) * g.basis; sk.set_bone_global_pose(i, g)
+func lean(sk: Skeleton3D, n: String, a: float) -> void: var i: int = ix[n]; var g := sk.get_bone_global_pose(i); g.basis = Basis(Vector3.RIGHT, a) * g.basis; sk.set_bone_global_pose(i, g)
+func lay(sk: Skeleton3D, n: String, d: Vector3, w: float) -> void: var i: int = ix[n]; var g := sk.get_bone_global_pose(i); g.basis = Basis(Quaternion.IDENTITY.slerp(arc(g.basis.y, d), w)) * g.basis; sk.set_bone_global_pose(i, g)
+## in the air on his way to the water: rolled up small, or wide as a bird, or straight as an arrow
+func leap(sk: Skeleton3D) -> void:
+	var k := sk.global_transform.affine_inverse() * body.model.global_transform; var str := clampf(arrow + swan, 0.0, 1.0); square(sk, clampf(tuck + str, 0.0, 1.0))
+	if tuck > .004:
+		for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, .30 * tuck)
+		lean(sk, "neck", .25 * tuck); lean(sk, "Head", .30 * tuck)
+		for s in [["Right", -1.0], ["Left", 1.0]]: lay(sk, s[0] + "UpLeg", Vector3(.16 * s[1], .62, .80), tuck); lay(sk, s[0] + "Leg", Vector3(-.05 * s[1], -.93, -.36), tuck); lay(sk, s[0] + "Foot", Vector3(0, -.45, .90), tuck); reach(s[0], k * Vector3(.105 * s[1], .80, .44), k.basis * Vector3(.95 * s[1], -.25, .1), tuck, k.basis * Vector3(.35 * s[1], .2, 1.0))
+	if str > .004:
+		for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, -.09 * swan)
+		lean(sk, "Head", -.34 * swan + .10 * arrow)
+		for s in [["Right", -1.0], ["Left", 1.0]]:
+			lay(sk, s[0] + "UpLeg", Vector3(-.055 * s[1], -1.0, -.02 - .10 * swan), str); lay(sk, s[0] + "Leg", Vector3(-.03 * s[1], -1.0, -.05), str); lay(sk, s[0] + "Foot", Vector3(0, -.97, .22), str)
+			var a := Vector3(.40 * s[1], 1.30, -.03); var b := Vector3(.045 * s[1], 1.475, .085); reach(s[0], k * a.lerp(b, arrow / maxf(str, .001)), k.basis * Vector3(.9 * s[1], .3, -.25), str, k.basis * Vector3(.5 * s[1], .3, -.8)); lay(sk, s[0] + "Hand", (k.basis * Vector3(.75 * s[1], .5, 0).lerp(Vector3(-.10 * s[1], 1.0, .05), arrow / maxf(str, .001))).normalized(), str)

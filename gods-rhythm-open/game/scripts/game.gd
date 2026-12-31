@@ -1,6 +1,6 @@
 extends Node
 ## What has happened, and the hands that move the world.
-var main: Node3D; var flags := {}; var sea: Node3D; var sky: Node3D; var fx: Node3D; var hero: Player; var cam: Cam; var hud: Control; var story: Node; var foes: Array = []; var things: Array = []; var folk := {}; var inside := false; var gems := 0; var stage := 0; var near = null; var stirs := []; var mode := "title"; var quality_rays := 1.0; var quality := 1.0; var grey := {}; var played := 0.0; var updrafts := []; var slowm := 0.0; var boat; var horse; var griffin
+var main: Node3D; var flags := {}; var sea: Node3D; var sky: Node3D; var fx: Node3D; var hero: Player; var cam: Cam; var hud: Control; var story: Node; var foes: Array = []; var wild: Array = []; var things: Array = []; var folk := {}; var inside := false; var gems := 0; var stage := 0; var near = null; var stirs := []; var mode := "title"; var quality_rays := 1.0; var quality := 1.0; var grey := {}; var played := 0.0; var updrafts := []; var slowm := 0.0; var boat; var horse; var griffin
 func water_mats() -> Array: return [sea.mat, sea.still, sea.run_, sea.ice] if sea else []
 func flag(k: String) -> bool: return flags.has(k)
 func num(k: String) -> int: return int(flags.get(k, 0))
@@ -18,7 +18,7 @@ func nearest_foe(p: Vector3, r: float, yaw: float) -> Node3D:
 ## a blow sweeping round a point
 func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> void:
 	var some := false
-	for f in foes: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.hit(p.lerp(c, .55), HUE.get(hero.arm, Color(.45, .9, 1)) if not heavy else Color(1, .74, .34), 1.0 if not heavy else 1.55, (f.global_position - who.global_position).normalized()); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
+	for f in foes + wild: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.hit(p.lerp(c, .55), HUE.get(hero.arm, Color(.45, .9, 1)) if not heavy else Color(1, .74, .34), 1.0 if not heavy else 1.55, (f.global_position - who.global_position).normalized()); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
 	for t in things: if is_instance_valid(t) and not seen.has(t) and t.global_position.distance_to(p) < r + .5 and t != hero.carry: seen.append(t); var d: Vector3 = (t.global_position - who.global_position); d.y = .5; t.apply_central_impulse(d.normalized() * t.mass * (6.0 if heavy else 4.0)); t.knock(9.0 if heavy else 6.0); some = true; Snd.at("sfx_bonk", p, -6)
 	if not seen.has("t"): seen.append("t"); for t in main.flora.trees(p, r * .85): if absf(t[0].y - p.y) < 3: seen.append(t[2]); shake_tree(t, heavy)
 	stir(p, 1.3)
@@ -106,5 +106,5 @@ func spark() -> void:
 func fly_bolts(dt: float) -> void:
 	for b in bolts.duplicate():
 		b[2] += dt; b[0] += b[1] * dt; fx.put(7, b[0], Vector3.ZERO, .7, .1, .3, Color(.45, .85, 1)); fx.put(11, b[0], Vector3.ZERO, .42, .40, .05, Color(.45, .9, 1)); fx.put(3, b[0], fx.rv(1.6) - b[1] * .12, .07, .02, .3, Color(.7, 1, 1)); var hit_ := false
-		for f in foes: if is_instance_valid(f) and f.alive() and (f.global_position + Vector3(0, f.high * .5, 0)).distance_to(b[0]) < f.rad + .7: f.hurt(1.5 * power(), hero.global_position, false); hit_ = true
+		for f in foes + wild.filter(func(w): return not w.on): if is_instance_valid(f) and f.alive() and (f.global_position + Vector3(0, f.high * .5, 0)).distance_to(b[0]) < f.rad + .7: f.hurt(1.5 * power(), hero.global_position, false); hit_ = true
 		if hit_ or b[2] > 1.4 or b[0].y < World.h(b[0].x, b[0].z): bolts.erase(b); fx.sparks(b[0], 12, Color(.5, .9, 1)); Snd.at("sfx_hit_2", b[0], -6)

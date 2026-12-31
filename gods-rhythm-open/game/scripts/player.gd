@@ -24,7 +24,7 @@ func _physics_process(dt: float) -> void:
 	if boat: sail(dt); return finish(dt)
 	if bed: body.play("sleep", .1); return finish(dt)
 	if mantle >= 0.0: heave(dt); return finish(dt)
-	if st in ["ground", "air", "glide", "roll", "attack", "hurt"] and dep > 1.15 and velocity.y < 4.0: enter_water(dep)
+	if st in ["ground", "air", "glide", "roll", "attack", "hurt"] and dep > (.20 if leapw and leapq > .5 else 1.15) and velocity.y < 4.0: enter_water(dep)
 	match st:
 		"ground": ground(dt, w)
 		"air": air(dt, w)
@@ -79,9 +79,10 @@ func leap(v: float) -> void:
 func air(dt: float, w: Vector3) -> void:
 	airt += dt; var v := Vector3(velocity.x, 0, velocity.z); var top := maxf(v.length(), RUN * .9); v = v.move_toward(w * top, dt * 15.0); velocity.x = v.x; velocity.z = v.z; velocity.y -= GRAV * dt * (1.0 if velocity.y > 0 and Keys.held("jump") else 1.45); velocity.y = maxf(velocity.y, -46.0); fallv = velocity.y; if w.length() > .1: turn(atan2(w.x, w.z), 6.0, dt)
 	move_and_slide(); if is_on_floor(): land(); return
+	over_water(dt, w)
 	if buf > 0.0:
 		if can("echo") and jumps < 1 and airt > .12: jumps = 1; buf = 0; velocity.y = 7.6; airt = 0; body.play("jump", .05, 1.2, .42); body.model.rotation.x = 0; spin_t = .46; Snd.play("sfx_jump", -6, 1.18); Snd.play("sfx_swing_1", -14, 1.3); Game.fx.puff(global_position + Vector3(0, .3, 0)); return
-	if can("glide") and Keys.held("jump") and velocity.y < -2.0 and airt > .28 and not carry: go("glide"); Snd.play("sfx_cloak", -4); return
+	if can("glide") and Keys.held("jump") and velocity.y < -2.0 and airt > (.28 if leapw == "" else .60) and not carry: go("glide"); Snd.play("sfx_cloak", -4); return
 	if w.length() > .4 and airt > .08 and is_on_wall() and not carry: try_wall(w)
 	if armed() and Keys.hit("attack") and not lock: Keys.eat("attack"); sw = 6; swt = 0.0; hits.clear(); go("attack"); velocity.y = maxf(velocity.y, 3.0) if velocity.y > -6.0 else velocity.y; body.play("jumpatk", .06, 1.7, .9); Snd.play("vo_attack_2", -5); return
 	if velocity.y < -15.0 and airt > .9: body.play("fall", .35)
@@ -155,7 +156,44 @@ func heave(dt: float) -> void:
 # ---------------------------------------------------------------- water
 func enter_water(dep: float) -> void:
 	if carry: Game.drop(self)
-	Game.fx.splash(Vector3(global_position.x, global_position.y + dep, global_position.z), clampf(-velocity.y * .12, .4, 2.0)); Snd.play("sfx_splash", -10 + minf(-velocity.y, 14) * .6); go("swim"); velocity.y *= .35; dive = clampf(-velocity.y * .1, 0, 1.6)
+	var v := maxf(-velocity.y, 0.0); var top := Vector3(global_position.x, global_position.y + dep, global_position.z); var ball := leapw == "ball" and leapq > .5; var blade := leapw == "dive" and leapq > .5
+	# how hard: the height he fell from, and how broad he makes himself
+	var e := clampf(sqrt(v * v / (2.0 * GRAV) / 3.0) * (1.25 if ball else .62 if blade else .80), 0.0, 2.2); go("swim")
+	if v > 3.5:
+		Game.fx.plunge(top, e, 1.0 if ball else .28 if blade else .6, Vector3(velocity.x, 0, velocity.z)); Game.sea.drop(top, e * (.55 if blade else 1.0)); plunge = 2.6; plungek = Vector2(9.0, 4.4) if ball else Vector2(4.2, 2.1) if blade else Vector2(8.0, 3.8); entry = fmod(tumble, TAU); Game.stir(top, 3.0)
+		if ball: Snd.play("sfx_cannonball", -9 + minf(e, 1.6) * 6.0, randf_range(.95, 1.08)); Game.shake(.12 + e * .14); Game.rumble(.4 + e * .25, .22)
+		elif blade: Snd.play("sfx_dive", -6 + e * 4.0, randf_range(.95, 1.05)); Game.shake(.06); Game.rumble(.2, .1)
+		else: Snd.play("sfx_splash", -10 + minf(v, 14) * .6)
+		if v > 7.0: Snd.play("sfx_plunge", -8)
+		velocity.y = -v * (.62 if ball else .90 if blade else .6); dive = 1.0
+		if e > 1.2 and ball: Game.story.told("splash")
+	else: Game.fx.splash(top, clampf(v * .12, .4, 2.0)); Snd.play("sfx_splash", -14 + v * .6); velocity.y *= .35; dive = 0.0; leapw = ""
+var plunge := 0.0; var plungek := Vector2(8, 3); var entry := 0.0; var leapw := ""; var leapq := 0.0; var leap0 := 1.0; var leapt := 0.0; var tumble := 0.0; var lookw := 0.0; var flips := 0.0; var trailb := 0.0
+## is there deep water where he will come down? then he goes in like somebody who enjoys it: from low down rolled up as a ball, from high up like a blade
+func over_water(dt: float, w: Vector3) -> void:
+	lookw -= dt; leapt = maxf(0.0, leapt - dt)
+	if carry or lock or gone or Game.inside: leapw = ""; return
+	if bufroll > 0.0 and leapw == "dive": bufroll = 0.0; leapw = "ball"; Snd.play("sfx_swing_1", -14, 1.3)
+	if lookw <= 0.0:
+		lookw = .07; var q := fall_to(w); var was := leapw
+		if q.is_empty():
+			if leapw: leapw = ""
+		else:
+			leapt = q[0]; var need := 1.5 if leapw == "ball" else 2.1
+			if q[2] < need - .3: leapw = ""
+			elif leapw == "" and q[1] > 1.0 and airt > .05 and velocity.y < 5.0: leapw = "dive" if q[1] > 4.6 and q[2] > 2.3 and bufroll <= 0.0 else "ball"; leap0 = maxf(leapt, .30); leapq = 0.0; tumble = 0.0; flips = 1.0 if leapw == "ball" and leap0 > .72 else 1.0 if q[1] > 15.0 else 0.0; bufroll = 0.0
+			if was == "" and leapw: Snd.play("sfx_swing_1", -13, 1.15); if randf() < .6: Snd.play("vo_jump_%d" % (1 + randi() % 2), -5)
+	if leapw: leapq = clampf(1.0 - leapt / leap0, 0.0, 1.0)
+## where the bow of his flight ends: [seconds, how high above the water, how deep it is], or nothing if it is land or a dock
+func fall_to(w: Vector3) -> Array:
+	var p := global_position; var v := velocity; var h0 := p.y; var tm := 0.0; var sp := get_world_3d().direct_space_state
+	for i in 60:
+		var d := .09; tm += d; v.y = maxf(v.y - GRAV * d * 1.4, -46.0); var n := p + v * d; h0 = maxf(h0, n.y); var s: float = Game.sea.height(n.x, n.z, Game.sky.storm); var g := World.h(n.x, n.z)
+		if n.y < g and g > s - .2: return []
+		if i % 2 == 0 or n.y < s + 2.0: var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, .3, 0), n + Vector3(0, .1, 0), 2 | 8); q.exclude = [get_rid()]; if sp.intersect_ray(q): return []
+		if n.y <= s: return [tm, h0 - s, s - g] if s - g > .3 else []
+		p = n
+	return []
 var lastsea := 0.0; var deep := false
 func swim(dt: float, w: Vector3, sea: float) -> void:
 	var dep := sea - global_position.y; var rise := (sea - lastsea) / dt if absf(sea - lastsea) < .2 else 0.0; lastsea = sea; if dep < 1.5 and not Keys.held("roll"): deep = false
@@ -165,6 +203,7 @@ func swim(dt: float, w: Vector3, sea: float) -> void:
 	if fast and w.length() > .3: wind -= dt * .0055
 	elif not under: wind = minf(windmax, wind + dt * .12); if wind > .5: tired = false
 	if wind <= 0: tired = true
+	if plunge > 0.0: sink(dt, w, sea, dep); return
 	var vy := 0.0
 	if Keys.held("roll") and not lock: vy = -2.6; dive = 1.0
 	elif Keys.held("jump") and not lock: vy = 2.9; dive = maxf(0, dive - dt)
@@ -185,6 +224,24 @@ func swim(dt: float, w: Vector3, sea: float) -> void:
 	if w.length() > .15 or absf(vy) > 1.5 and under: body.play("swim", .3, clampf(a / 1.6, .8, 2.4))
 	else: body.play("swimidle", .4)
 	stepd += a * dt; if stepd > 2.6: stepd = 0; if not under: Snd.play("sfx_splash", -24, 1.5); Game.fx.ring(Vector3(global_position.x, sea + .03, global_position.z), .8)
+## the water takes his fall from him and gives him back, with the same spring that carries the boat
+func sink(dt: float, w: Vector3, sea: float, dep: float) -> void:
+	plunge -= dt; var g := World.h(global_position.x, global_position.z); velocity.y += ((sea - .86 - global_position.y) * plungek.x - velocity.y * plungek.y) * dt
+	if global_position.y - g < 1.1 and velocity.y < 0.0: velocity.y = lerpf(velocity.y, .8, 1 - exp(-dt * 14))
+	var h := Vector3(velocity.x, 0, velocity.z).lerp(w * 3.4 + Vector3(sin(face), 0, cos(face)) * (2.6 if leapw == "dive" else .3), 1 - exp(-dt * 1.5)); velocity.x = h.x; velocity.z = h.z; move_and_slide(); if w.length() > .1: turn(atan2(w.x, w.z), 2.6, dt)
+	trailb -= dt; if trailb < 0 and dep > 1.0: trailb = .05; Game.fx.bubbles(global_position + Vector3(0, .8, 0), 1 + int(velocity.length() * .25))
+	leapq = move_toward(leapq, 0.0, dt * (1.5 if leapw == "dive" else 2.2)); body.play("swim", .5, 1.3) if leapq < .45 else body.play("fall", .3)
+	if velocity.y > -.2 and (dep < 1.25 or dep < 2.0 and w.length() > .3) or plunge <= 0.0: plunge = 0.0; leapw = ""; deep = false; Game.fx.ring(Vector3(global_position.x, sea + .03, global_position.z), 1.1); Snd.play("sfx_splash", -20, 1.35)
+## the poses of the jump, and how far he has turned over
+func airborne(dt: float) -> void:
+	var on := leapw != "" and st in ["air", "swim"]; if not on: leapq = 0.0 if st != "swim" else leapq
+	var ball := on and leapw == "ball"; var blade := on and leapw == "dive"; var q := leapq; var wet := st == "swim"
+	var tk := smoothstep(.02, .30, q) if ball else (smoothstep(.0, .12, q) * (1.0 - smoothstep(.34, .48, q)) if blade and flips > 0.0 and not wet else 0.0); var ar := smoothstep(.55, .86, q) if blade and not wet else smoothstep(.0, .5, q) if blade else 0.0; var sw_ := smoothstep(.0, .25, q) * (1.0 - ar) * (1.0 - tk) if blade and not wet else 0.0
+	poser.tuck = move_toward(poser.tuck, tk, dt * 7.0); poser.arrow = move_toward(poser.arrow, ar, dt * 7.0); poser.swan = move_toward(poser.swan, sw_, dt * 7.0)
+	if wet: tumble = entry * smoothstep(0.0, 1.0, q) if on else move_toward(tumble, 0.0, dt * 6.0)
+	elif ball: tumble = smoothstep(.0, .92, q) * TAU * flips - .30 * smoothstep(.3, .9, q); entry = -.30
+	elif blade: var down := PI - atan2(Vector2(velocity.x, velocity.z).length(), maxf(-velocity.y, 2.0)); tumble = smoothstep(.0, .46, q) * TAU * flips + smoothstep(.10 if flips < 1.0 else .44, .90, q) * down
+	else: tumble = move_toward(fmod(tumble, TAU), 0.0 if fmod(tumble, TAU) < PI else TAU, dt * 9.0); tumble = 0.0 if absf(tumble - TAU) < .01 else tumble
 # ---------------------------------------------------------------- the cloak as a wing
 func glide(dt: float, w: Vector3) -> void:
 	wind -= dt * .018; var f := Vector3(sin(face), 0, cos(face)); if w.length() > .15: turn(atan2(w.x, w.z), 2.0, dt)
@@ -273,9 +330,12 @@ func finish(dt: float) -> void:
 	elif st == "glide": tx = .42; lean = lerpf(lean, clampf(-angle_difference(lastface, face) / maxf(dt, .001) * .25, -.6, .6), 1 - exp(-dt * 4)); tz = lean
 	elif st == "swim": var under := dep_now() > 1.75; var a := velocity.length(); tx = clampf(-velocity.y * .22, -1.1, 1.1) if under and a > .6 else 0.0; by = .55 if body.cur == "swim" else -.12; lean = 0
 	else: lean *= 1 - dt * 6
-	if spin_t > 0: tx += (1.0 - spin_t / .46) * TAU; 
+	airborne(dt)
+	if spin_t > 0: tx += (1.0 - spin_t / .46) * TAU
+	if tumble != 0.0: tx = tumble + tx * (1.0 - leapq); by = 0.0
+	
 	var goal := Quaternion.from_euler(Vector3(tx, 0, tz)); body.model.position = body.model.position.lerp(Vector3(0, by, 0), 1 - exp(-dt * 8))
-	if spin_t > 0: body.model.quaternion = goal; body.model.position = Vector3(0, .8, 0) - goal * Vector3(0, .8, 0)
+	if spin_t > 0 or tumble != 0.0: body.model.quaternion = goal; body.model.position = Vector3(0, .8, 0) - goal * Vector3(0, .8, 0)
 	else: body.model.quaternion = body.model.quaternion.slerp(goal, 1 - exp(-dt * 11))
 	pop = pop.lerp(Vector3.ZERO, 1 - exp(-dt * 12)); if st == "climb": body.model.position = body.global_basis.orthonormalized().inverse() * pop
 	lastface = face; show_arm(); if throwt >= 0: throwt -= dt; if throwt < .16 and carry: Game.hurl(self)
