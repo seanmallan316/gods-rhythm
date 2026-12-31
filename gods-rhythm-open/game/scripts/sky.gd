@@ -14,7 +14,7 @@ func _ready() -> void:
 	sky = Kit.sm("sky"); sky.set_shader_parameter("pano", load("res://tex/sky.webp")); var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_32; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color.WHITE; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.fog_enabled = true; env.fog_density = 0.0; env.fog_sky_affect = 0.0; env.fog_light_energy = 0.0
 	post = Post.new(); var co := Compositor.new(); co.compositor_effects = [post]
-	we = WorldEnvironment.new(); we.environment = env; we.compositor = co; add_child(we); snow = drops(true); for k in 4: swarm(k)
+	we = WorldEnvironment.new(); we.environment = env; we.compositor = co; add_child(we); snow = drops(true); for k in 6: swarm(k)
 func drops(sn: bool) -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = 700 if sn else 900; p.lifetime = 6.0 if sn else .9; p.visibility_aabb = AABB(Vector3(-30, -30, -30), Vector3(60, 60, 60)); p.emitting = false; p.local_coords = false; var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(22, 4, 22); m.direction = Vector3(.2, -1, .1); m.spread = 14.0 if sn else 3.0; m.initial_velocity_min = 1.6 if sn else 19.0; m.initial_velocity_max = 3.0 if sn else 24.0; m.gravity = Vector3(.4, -.4, 0) if sn else Vector3(1, -9, 0); m.scale_min = .5; m.scale_max = 1.2; if sn: m.turbulence_enabled = true; m.turbulence_noise_strength = .8
 	p.process_material = m; var q := QuadMesh.new(); q.size = Vector2(.07, .07) if sn else Vector2(.022, .85); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_color = Color(1, 1, 1, .85) if sn else Color(.75, .86, 1, .34); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED if sn else BaseMaterial3D.BILLBOARD_FIXED_Y; if not sn: var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(1, 1, 1, 0)); gt.gradient = gr; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(.5, .5); gt.fill_to = Vector2(.5, 0); mt.albedo_texture = gt; mt.albedo_color.a = .55
@@ -66,11 +66,13 @@ func paint(at: Vector3) -> void:
 ## rain, its splashes, dust in the light, petals: they fly on the graphics card (swarm.gdshader)
 var sw: Array[MultiMeshInstance3D] = []; const LEAFY := {"Hearthhaven": ["f7b6d2", "fbe3ee"], "The Singing Meadow": ["fbe6a0", "f6a9c4"], "The Whispering Woods": ["7fae4e", "c9b04a"], "Amber Vale": ["e58a2e", "d8482f"], "Shrine Isle": ["c9a4f2", "f2c4e6"], "The Old Ruins": ["a9b45a", "d6b45a"], "Mirror Lake": ["f3c7dd", "ffffff"], "Palm Reach": ["ff9fb8", "ffe08a"], "The Hush Fortress": ["7a62b0", "4c4468"], "The Silent Organ": ["8c78c4", "d8c46a"]}
 func swarm(k: int) -> void:
-	var m := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2.ONE; mm.mesh = q; mm.instance_count = int([1500, 620, 240, 70][k] * lerpf(.5, 1.0, Game.quality)); for i in mm.instance_count: mm.set_instance_transform(i, Transform3D.IDENTITY)
+	var m := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2.ONE; mm.mesh = q; mm.instance_count = int([1500, 620, 240, 70, 1300, 90][k] * lerpf(.5, 1.0, Game.quality)); for i in mm.instance_count: mm.set_instance_transform(i, Transform3D.IDENTITY)
 	m.multimesh = mm; m.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 2999, 19999)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = Kit.sm("swarm"); m.material_override.set_shader_parameter("mode", k); m.material_override.render_priority = 5; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m); sw.append(m)
 func swarms(off: bool, _c: Dictionary) -> void:
 	var wet_ := clampf((storm - .3) * 1.6, 0, 1) * (1.0 - cold); var am := [wet_, wet_, (1.0 - storm) * .9, (1.0 - storm * .4) if LEAFY.has(Game.main.lands) else 0.0]
-	for k in 4: sw[k].visible = not off and am[k] > .02; sw[k].material_override.set_shader_parameter("amount", am[k])
+	var b: Boat = Game.boat; if b: var hy := b.global_position.y - .55; am.append_array([1.0, 1.0] if absf(b.v) > 1.5 and b.global_position.distance_to(Game.hero.global_position) < 120 else [0.0, 0.0])
+	while am.size() < 6: am.append(0.0)
+	for k in 6: sw[k].visible = not off and am[k] > .02; sw[k].material_override.set_shader_parameter("amount", am[k])
 	if LEAFY.has(Game.main.lands): var t: Array = LEAFY[Game.main.lands]; for j in 2: sw[3].material_override.set_shader_parameter(["tint", "tint2"][j], Color.html(t[j]))
 ## what the end of the picture needs to know
 func lens(at: Vector3, c: Dictionary, dusk: float, st: float) -> void:
@@ -84,7 +86,7 @@ func lens(at: Vector3, c: Dictionary, dusk: float, st: float) -> void:
 	if ahead > .06 and under < .5 and not Game.inside: var q := cam.unproject_position(p) / vs; u[12] = q.x; u[13] = q.y; u[14] = smoothstep(.06, .45, ahead) * (1.0 - st) * lerpf(1.25, .85, night) * Game.quality_rays
 	u[16] = c.sun.x * .30; u[17] = c.sun.y * .30; u[18] = c.sun.z * .30
 	if under > .5: suns(u, cam, vs)
-	u[36] = flash * .8; u[37] = .60; u[38] = 0.0 if Game.inside else .25 if cam.shot else 1.0; u[39] = 0.0 if Game.inside else 1.0; u[11] = .84 if Game.inside else sat; u[43] = 0.0; eye(u, cam, c); post.feed(u)
+	u[36] = flash * .8; u[37] = .60; u[38] = 0.0 if Game.inside else .25 if cam.shot else 1.0; u[39] = 0.0 if Game.inside else 1.0; u[11] = .84 if Game.inside else sat; u[43] = 0.0; eye(u, cam, c); film(u); post.feed(u)
 var was := []; var went := {}; var wast := 0; var mist := 0.0
 ## where the eye is and was, the air between, and everything that moves by itself: for mist, puddles and the smear of speed
 func eye(u: PackedFloat32Array, cam: Camera3D, c: Dictionary) -> void:
@@ -104,6 +106,12 @@ func eye(u: PackedFloat32Array, cam: Camera3D, c: Dictionary) -> void:
 		var v: Vector3 = e[1] - went[id]; if v.length() > 3.0 or m > 0 and v.length() < .03: continue
 		u[88 + m * 4] = e[1].x; u[89 + m * 4] = e[1].y; u[90 + m * 4] = e[1].z; u[91 + m * 4] = e[2]; u[112 + m * 4] = v.x; u[113 + m * 4] = v.y; u[114 + m * 4] = v.z; m += 1
 	went = k
+# the film each land is shot on: colour of its shadows, colour of its lights
+const FILM := {"Hearthhaven": ["d8ecff", "fff2d8"], "The Singing Meadow": ["d6f0f4", "fff0cc"], "The Whispering Woods": ["bfeadf", "fff0b8"], "Amber Vale": ["ffd9c8", "ffe6a8"], "Saltwick": ["c8ecff", "fff4e0"], "Palm Reach": ["c4f0f4", "ffeec4"], "The Echo Canyons": ["f0d0e8", "ffdca8"], "Frostcrown": ["c4dcff", "f4faff"], "Frostvil": ["c4dcff", "fff0dc"], "The Cold Pass": ["c4dcff", "f0f8ff"], "The Crown": ["ccd4ff", "fff4e8"], "The High Table": ["d4e4ff", "fff0d8"], "Mirror Lake": ["c4ecf4", "fff2dc"], "The Old Ruins": ["d8e8dc", "fff0c8"], "Shrine Isle": ["e0d4ff", "fff0e4"], "The Hush Fortress": ["d0c4ff", "f4e4ff"], "The Silent Organ": ["ccc4ff", "ffecc8"], "The Drowned Choir": ["b8e8ec", "e8f8f0"]}
+var fs := Color(.86, .94, 1); var fh := Color(1, .95, .86)
+func film(u: PackedFloat32Array) -> void:
+	var f: Array = FILM.get(Game.main.lands, ["d4eaf8", "fff2d8"]); var dusk: float = u[4]; var a := Color.html(f[0]).lerp(Color(.80, .72, 1.0), dusk * .7).lerp(Color(.72, .82, 1.0), night * .7); var b := Color.html(f[1]).lerp(Color(1, .86, .62), dusk * .7).lerp(Color(.92, .96, 1.0), night * .6); if Game.inside: a = Color(.92, .84, 1.0); b = Color(1, .92, .78)
+	fs = fs.lerp(a, .02); fh = fh.lerp(b, .02); u[136] = fs.r; u[137] = fs.g; u[138] = fs.b; u[139] = .95; u[140] = fh.r * 1.03; u[141] = fh.g * 1.03; u[142] = fh.b * 1.03; u[143] = .62
 var blurk := 1.0; var wetland := 0.0
 var sat := 1.0
 # the glare of the sun on the surface, and two places where a wave gathers the light

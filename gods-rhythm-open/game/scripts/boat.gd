@@ -23,6 +23,16 @@ func _physics_process(dt: float) -> void:
 		if absf(v) > 3: Snd.play("sfx_boat_slam", -4); Game.shake(.25)
 		v *= -.25; q = p
 	q.x = clampf(q.x, -2990, 2990); q.z = clampf(q.z, -2990, 2990); var st: float = Game.sky.storm; var a: float = Game.sea.height(q.x + f.x * 2.6, q.z + f.z * 2.6, st); var b: float = Game.sea.height(q.x - f.x * 2.6, q.z - f.z * 2.6, st); var c: float = Game.sea.height(q.x + r.x * 1.2, q.z + r.z * 1.2, st); var d: float = Game.sea.height(q.x - r.x * 1.2, q.z - r.z * 1.2, st); var y := (a + b + c + d) * .25; bv += ((y - q.y) * 34 - bv * 5.0) * dt; q.y += bv * dt; pit = lerpf(pit, -atan2(a - b, 5.2) - clampf(v * .010, 0, .16), 1 - exp(-dt * 4)); roll = lerpf(roll, atan2(d - c, 2.4) * -1.0 - turnv * clampf(v * .035, -.4, .4), 1 - exp(-dt * 3)); global_transform = Transform3D(Basis.from_euler(Vector3(pit, face, roll)).scaled(Vector3.ONE * 1.25), q)
-	if v > 5 and randf() < dt * v * .8: Game.fx.splash(q + f * randf_range(.6, 2.6) + r * (1.75 if randf() < .5 else -1.75), .42 + v * .022)
 	if bv < -2.2 and v > 6 and creak <= 0: creak = 1.2; Snd.play("sfx_boat_slam", -10); Game.fx.splash(q + f * 2.4 + r * 1.9, 1.0); Game.fx.splash(q + f * 2.4 - r * 1.9, 1.0); Game.shake(.12)
-	creak -= dt; Game.sea.mat.set_shader_parameter("boat", Vector4(q.x, q.y, q.z, 1.0)); Game.sea.mat.set_shader_parameter("boat2", Vector4(face, clampf(absf(v) / 13.0, .02, 1.3), 1.0 if visible else 0.0, 0))
+	creak -= dt; Game.sea.mat.set_shader_parameter("boat", Vector4(q.x, q.y, q.z, 1.0)); way(q - f * 2.6, dt); for i in [4, 5]: if Game.sky.sw.size() > i: var w: ShaderMaterial = Game.sky.sw[i].material_override; w.set_shader_parameter("hull", Vector4(q.x, q.y, q.z, face)); w.set_shader_parameter("hull2", Vector4(absf(v), turnv, y, 0))
+	Game.sea.mat.set_shader_parameter("boat2", Vector4(face, clampf(absf(v) / 13.0, .02, 1.3), 1.0 if visible else 0.0, 0))
+
+## the way she came, a mark every few metres: the wake follows it round every bend
+var marks: Array = []; var wake := PackedVector4Array()
+func way(p: Vector3, dt: float) -> void:
+	var s := clampf(absf(v) / 13.0, 0, 1.3); if marks.is_empty() or Vector2(marks[0][0] - p.x, marks[0][1] - p.z).length() > 4.4: marks.push_front([p.x, p.z, s])
+	for m2 in marks: m2[2] = maxf(0.0, m2[2] - dt * .055)
+	while marks.size() > 13: marks.pop_back()
+	wake.resize(14); wake[0] = Vector4(p.x, p.z, 0, s); var l := 0.0; var a := Vector2(p.x, p.z)
+	for i in 13: var e: Array = marks[mini(i, marks.size() - 1)]; var b := Vector2(e[0], e[1]); l += a.distance_to(b); a = b; wake[i + 1] = Vector4(b.x, b.y, l, e[2] if i < marks.size() else 0.0)
+	Game.sea.mat.set_shader_parameter("trail", wake)

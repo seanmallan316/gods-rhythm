@@ -1,7 +1,7 @@
 class_name Post extends CompositorEffect
 ## Runs the end of the picture on the graphics card: copy, glow, beams, then the finished frame.
 var rd: RenderingDevice; var sh: RID; var smp: RID; var ubo: RID; var pipes := {}; var T := {}; var F := {}; var size := Vector2i.ZERO; var nz: RID; var u := PackedFloat32Array(); var lock := Mutex.new(); var sets := {}; var ok := false; var made := []
-const N_ := 136
+const N_ := 144
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT; access_resolved_color = true; access_resolved_depth = true; u.resize(N_)
 	RenderingServer.call_on_render_thread(start.bind((load("res://shaders/post.glsl") as RDShaderFile).get_spirv(), (load("res://tex/noise.png") as Texture2D).get_rid()))
