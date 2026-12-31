@@ -38,6 +38,30 @@ func _ready() -> void:
 				var hc: Vector3 = Game.main.fauna.nearest(q[1]); Game.put_hero(World.on(hc.x + 34, hc.z + 12)); await wait(3.0); var nw := Game.wild.filter(func(w): return w.kind == q[1]); print("herd ", q[1], " at ", hc, " in ", World.region(hc), " alive ", nw.size(), " of ", Game.wild.size()); var m := Vector3.ZERO; for w in nw: m += w.global_position / nw.size()
 				if nw:
 					var a := float(q[2]) if q.size() > 2 else 9.0; nw.sort_custom(func(x, y): return x.global_position.distance_to(h.global_position) < y.global_position.distance_to(h.global_position)); m = nw[mini(1, nw.size() - 1)].global_position; var cp := m + Vector3(a, 0, a * .7); cp.y = maxf(World.h(cp.x, cp.z) + 1.7, m.y + a * .22); Game.cam.shot = [cp, m + Vector3(0, .8, 0), 99, 40]; await wait(.2)
+			"chart": # everything that stands on the isles, for the painter of the map
+				var o := {}
+				for e in Game.main.places.placed:
+					var T: Transform3D = e[1]; var a := Vector3.ZERO; if Kit.M.has(e[0]): a = Kit.M[e[0]].get_aabb().size * T.basis.get_scale()
+					if not o.has(e[0]): o[e[0]] = []
+					o[e[0]].append([snappedf(T.origin.x, .1), snappedf(T.origin.z, .1), snappedf(atan2(T.basis.x.z, T.basis.x.x), .01), snappedf(a.x, .1), snappedf(a.z, .1), snappedf(a.y, .1)])
+				var TR := PackedFloat32Array(); var fam := ["oak", "pine", "snowpine", "palm", "dead", "bush", "rock", "cliff", "crystal", "shroom", "log"]; var FA = Game.main.flora
+				for cell in FA.cells:
+					var land := World.region(World.on((cell % 48 + .5) * 128.0 - 3072.0, (cell / 48 + .5) * 128.0 - 3072.0)); var wear: Array = FA.WEAR.get(land, [0, 1, 4])
+					for en in FA.cells[cell]:
+						var fi: int = fam.find(str(en[0]).rstrip("0123456789")); if fi < 0: continue
+						for ii in en[2]:
+							var sq: int = (en[1] + ii) * 8
+							var hh := hash(Vector2i(int(FA.data[sq] / 24.0), int(FA.data[sq + 2] / 24.0)))
+							if (en[1] + ii) % 3 == 0:
+								hh = hash(en[1] + ii)
+							var pal: int = wear[absi(hh) % wear.size()]
+							TR.append_array([FA.data[sq], FA.data[sq + 2], FA.data[sq + 4], float(fi), float(pal)])
+				var tf := FileAccess.open(dir + "/trees.bin", FileAccess.WRITE); tf.store_buffer(TR.to_byte_array()); tf.close(); print("trees ", TR.size() / 5)
+				var fl := {}; for kk in Game.main.flora.head: fl[kk] = Game.main.flora.head[kk].ch.size()
+				var f := FileAccess.open(dir + "/chart.json", FileAccess.WRITE); f.store_string(JSON.stringify({"placed": o, "flora": fl, "doors": Game.main.places.doors.map(func(d): return [d.id, d.key, d.label, d.p.x, d.p.z]), "docks": Game.main.places.docks.map(func(d): return [d[0].x, d[0].z, d[1], d[2].x, d[2].z]), "spans": Game.main.places.spans.map(func(d): return [d[0].x, d[0].z, d[1].x, d[1].z])})); f.close(); print("chart written")
+			"film": # film:seconds:yaw from:to:pitch from:to  (with --write-movie)
+				get_viewport().disable_3d = false; var ft := 0.0; while ft < float(q[1]): var fu := ft / float(q[1]); fu = fu * fu * (3.0 - 2.0 * fu); Game.cam.yaw = lerpf(float(q[2]), float(q[3]), fu); Game.cam.pitch = lerpf(float(q[4]), float(q[5]), fu); Game.cam.still = 0.0; await get_tree().process_frame; ft += get_process_delta_time()
+				get_viewport().disable_3d = true
 			"fauna": await fauna(q)
 			"foes": print("foes ", Game.foes.filter(func(f): return is_instance_valid(f)).map(func(f): return [f.kind, f.st, snappedf(f.hp, .1), snappedf(f.global_position.distance_to(h.global_position), .1)]), " hp ", h.hp)
 			"mash": # walks up to the nearest foe and strikes, until none is left or time is up

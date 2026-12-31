@@ -2,10 +2,6 @@ extends Node3D
 ## The carpet of the world: many kinds of small growth and litter that exist only round the eye.
 ## kind (see the shader), mesh, how many to a cell, cell size, cells each way, likes, likes2, how patchy, how thick, sway, height band
 const L := [
-	["m", "meadow", 26, 12.0, 4, 0.0, 1.0],
-	["m", "wide", 15, 24.0, 4, 34.0, 1.7],
-	["m", "wide", 12, 40.0, 4, 84.0, 2.7],
-	["m", "fern", 9, 16.0, 3, 0.0, 1.0],
 	["m", "reef", 13, 16.0, 3, 0.0, 1.0],
 	[3, "g_rosette", 88, 16.0, 3, [.9, .8, 0, 0], [.12, .22, .10, 0], .42, .8, .25, [2.0, 900]],
 	[4, "g_pebble", 72, 16.0, 4, [.20, .30, .12, .22], [1.0, .45, .8, .7], .40, .8, 0.0, [-3.0, 900]],
@@ -17,7 +13,7 @@ const L := [
 	[4, "g_drift", 44, 16.0, 4, [0, 0, 1.0, 0], [0, 0, 0, 0], .45, .8, 0.0, [3.0, 900]],
 	[5, "g_thorn", 40, 16.0, 4, [0, 0, 0, 0], [0, 0, 0, 1.0], .42, .8, .1, [2.0, 900]],
 	[5, "g_cactus", 5, 20.0, 5, [0, 0, 0, 0], [0, 0, 1.0, 0], .5, .8, 0.0, [6.0, 900]]]
-var sets := []; var quality := 1.0
+var sets := []; var quality := 1.0; var sward := Sward.new()
 func arr(v: PackedVector3Array, n: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array) -> ArrayMesh:
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = n; if uv.size(): A[Mesh.ARRAY_TEX_UV] = uv
 	A[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
@@ -34,7 +30,8 @@ func cards(n: int, w: float, h: float, u: Rect2) -> ArrayMesh:
 	return arr(v, nn, uv, ix)
 func setup(q: float) -> void:
 	for s in sets: for c in s.cells: c.queue_free()
-	sets.clear(); quality = q; if q <= 0.0: return
+	sets.clear(); quality = q; if not sward.is_inside_tree(): add_child(sward)
+	sward.setup(q); if q <= 0.0: return
 	var id := 0
 	for e in L:
 		id += 1; if q < .4 and (e[0] is String and e[5] == 84.0 or not e[0] is String and e[0] in [5, 6]): continue
@@ -62,7 +59,7 @@ func field(e: Array, id: int, q: float) -> Dictionary:
 	var R: int = e[4]
 	var k := int(round(e[2] * lerpf(.74, 1.0, q)))
 	var n := k * k
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = cards(1, 1.0, 1.0, Rect2(0, 0, 1, 1)); mm.instance_count = n
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = cards(3, 1.0, 1.0, Rect2(0, 0, 1, 1)); mm.instance_count = n
 	var r := RandomNumberGenerator.new(); r.seed = id * 7
 	for i in n: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3((i % k + r.randf()) / k * C, 0, (i / k + r.randf()) / k * C)))
 	mm.custom_aabb = AABB(Vector3(-2, -150, -2), Vector3(C + 4, 700, C + 4))
@@ -79,7 +76,8 @@ func wants(e: Array, x: float, z: float) -> bool:
 	if e[1] in ["g_thorn", "g_cactus"]: var q: Color = World.ground2.get_pixel(clampi(int((x + 3072.0) * .25), 0, 1535), clampi(int((z + 3072.0) * .25), 0, 1535)); return (q.g if e[1] == "g_thorn" else q.r) > .15
 	if e[1] in ["fern", "g_leaves", "g_twig", "g_broad"]: return g.g > .1 or g.b < .5
 	return true
-func follow(p: Vector3) -> void:
+func follow(p: Vector3, all := false) -> void:
+	sward.follow(p, all)
 	for s in sets:
 		var C: float = s.C; var R: int = s.R; var c := Vector2i(floori(p.x / C), floori(p.z / C)); if c == s.at: continue
 		s.at = c; var i := 0

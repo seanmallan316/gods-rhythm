@@ -112,7 +112,6 @@ func find(h: Player, p: Vector3) -> void:
 			for k in chests: if not Game.flag("ch_" + k): N.call(chests[k].global_position, 2.1, "Open", open.bind(k), 1.1)
 			for d in Game.main.places.doors: if absf(d.p.x - p.x) < 3.0 and not d.get("shut", false): N.call(d.p, 1.7, d.label, func(): Game.main.rooms.go_in(d), 2.0)
 			for s in Game.main.places.shrines: N.call(s[1], 3.2, "Rest" if Game.flag("shr_" + s[0]) else "Awaken", rest.bind(s), 2.6)
-			Game.main.fauna.offer(N)
 			for m in mounts:
 				if m.global_position.distance_to(p) > 5.5: continue
 				if m.nm == "The Rimewing":
@@ -126,7 +125,9 @@ func find(h: Player, p: Vector3) -> void:
 		if not Game.inside and Game.main.wilds: Game.main.wilds.offers(p, N)
 		for id in Game.folk: var f: Folk = Game.folk[id]; if f.visible and not f.hid: N.call(f.global_position, 2.8, "Talk", func(): Game.story.talk(id), f.tall + .35)
 		for k in quest: var q: Dictionary = quest[k]; N.call(q.p, q.r, q.label, q.f, q.get("up", 1.4))
+	if Game.near == null and not h.carry and not Game.inside: Game.main.fauna.offer(N)   # an animal waits its turn
 	if Game.near and Keys.hit("use"): Keys.eat("use"); Game.near.f.call()
+
 func eat(h: Player) -> void: var t: Thing = h.carry; h.carry = null; Game.things.erase(t); Game.fx.chips(t.global_position, 6, Thing.K[t.kind][5]); t.queue_free(); h.hp = minf(h.hpmax, h.hp + 2); Snd.play("sfx_grass_cut_1", -2, 1.4); Snd.play("sfx_pickup_heart_1", -8); Game.hud.pulse("life")
 func lift(t: Thing) -> void:
 	var h: Player = Game.hero; h.carry = t; h.liftt = .30 + t.heavy * .3; t.held(true); var d := t.global_position - h.global_position; h.face = atan2(d.x, d.z); h.body.play("pickup", .12, 2.6, 1.0); Snd.play("sfx_step_grass_1", -6, .8); if t.heavy > .6: Snd.play("vo_climb_1", -5)
@@ -162,7 +163,7 @@ func reward(k: String) -> void:
 		_: Game.put("arm_" + k); Game.put("staff"); Game.hero.arm = k; Snd.play("sfx_treasure", 0); Game.hud.found({"axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[k], "A new weapon. {weapon} changes what you hold.", k)
 func rest(s: Array) -> void:
 	var k: String = "shr_" + s[0]; var h: Player = Game.hero
-	if not Game.flag(k): Game.put(k); h.hp = h.hpmax; Snd.play("sfx_restore_1", 0); Game.fx.bloom(s[1], 9); Game.shake(.2); Game.hud.found("Song Shrine: " + s[0], "You can travel here from the map, and wake here if you fall.", "shrine"); near_wilds(s[1]); Game.keep(); return
+	if not Game.flag(k): Game.put(k); h.hp = h.hpmax; Snd.play("sfx_restore_1", 0); Game.fx.bloom(s[1], 9); Spell.seal(s[1], Color(1, .76, .32), Color(.42, .70, 1), 6.5, 4.0); Game.shake(.2); Game.hud.found("Song Shrine: " + s[0], "You can travel here from the map, and wake here if you fall.", "shrine"); near_wilds(s[1]); Game.keep(); return
 	h.hp = h.hpmax; h.wind = h.windmax; Game.put("home", s[0]); Snd.play("ui_mend", 0); Game.keep(); Game.hud.rest(s)
 
 ## a shrine that wakes shows him what lies round about

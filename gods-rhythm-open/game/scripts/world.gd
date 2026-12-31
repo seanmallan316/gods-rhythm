@@ -56,7 +56,9 @@ func region(p: Vector3) -> String:
 	return "The Singing Meadow"
 
 ## the land has changed: tell the graphics card
-func redraw() -> void: tex.update(Image.create_from_data(N, N, false, Image.FORMAT_RG8, hb))
+func redraw() -> void:
+	if Game.main and Game.main.grass: Game.main.grass.sward.clear()
+	tex.update(Image.create_from_data(N, N, false, Image.FORMAT_RG8, hb))
 ## and the tree of squares, which must know how high and low each of them reaches
 func widen(i0: int, j0: int, w: int) -> void:
 	var lo := 1e9; var hi := -1e9; for j in range(j0, j0 + w, 2): for i in range(i0, i0 + w, 2): var v := raw(i, j); lo = minf(lo, v); hi = maxf(hi, v)

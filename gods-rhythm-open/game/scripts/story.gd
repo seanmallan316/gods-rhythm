@@ -262,7 +262,7 @@ func serpent() -> void:
 	Game.fx.splash(p, 4.0); moral.queue_free(); moral = null; Game.cam.shot = []; h.lock = false; Game.sky.storm_to = 0.0; Game.sky.forced = false; if Game.stage == 7: go(8)
 func played(k: String) -> void: # a whole song from the Helix
 	var h: Player = Game.hero; if not F("song_" + k): return
-	Snd.play("sfx_restore_1", -2); Game.fx.bloom(h.global_position, 5); Game.stir(h.global_position, 2); Game.main.fauna.sung(h.global_position)
+	Snd.play("sfx_restore_1", -2); Game.fx.bloom(h.global_position, 5); Spell.seal(h.global_position, {"still": Color(.45, .85, 1), "roots": Color(.55, 1, .45), "deep": Color(1, .62, .30), "winds": Color(.75, .95, 1), "seeing": Color(.85, .62, 1), "mending": Color(1, .55, .62), "timber": Color(.75, .95, .45)}.get(k, Color(1, .74, .30)), Color(.40, .66, 1)); Game.stir(h.global_position, 2); Game.main.fauna.sung(h.global_position)
 	match k:
 		"breath": h.velocity.y = 19; h.go("air"); h.lock = false; Game.hud.toast("The wind answers!"); h.body.play("jump", .05, 1.0, .42); Snd.play("amb_wind_1", 0)
 		"mending": h.hp = minf(h.hpmax, h.hp + 6); Game.hud.pulse("life")

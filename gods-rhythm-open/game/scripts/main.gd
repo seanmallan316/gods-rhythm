@@ -20,7 +20,7 @@ func pixels(k: float) -> void:
 	else: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST; v.msaa_3d = Viewport.MSAA_DISABLED; v.scaling_3d_scale = clampf(lerpf(540, 270, k) / maxf(get_window().size.y, 1), .1, 1.0)
 func settle(p: Vector3) -> void: # the ground must be there before he is
 	terrain.firm(p, true); cam.at = p + Vector3(0, 1.4, 0); world_at(cam.at + Vector3(0, 1, 0), p, true); warm = 3
-func world_at(p: Vector3, h: Vector3, all := false) -> void: RenderingServer.global_shader_parameter_set("cam_at", p); RenderingServer.global_shader_parameter_set("hero", h); terrain.show_at(p); flora.follow(h, all); grass.follow(p.lerp(h, .6)); (shafts.follow(h) if shafts else null); sea.follow(p)
+func world_at(p: Vector3, h: Vector3, all := false) -> void: RenderingServer.global_shader_parameter_set("cam_at", p); RenderingServer.global_shader_parameter_set("hero", h); terrain.show_at(p); flora.follow(h, all); grass.follow(p.lerp(h, .6), all); (shafts.follow(h) if shafts else null); sea.follow(p)
 var slowt := 0.0; var calmt := 0.0; var relief := 0; var grown := 1.0
 ## how much is left out so that the picture runs smoothly. 0: nothing. 5: whatever can be spared
 func ease_to(n: int) -> void:

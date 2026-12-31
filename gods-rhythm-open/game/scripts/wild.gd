@@ -117,7 +117,7 @@ func _physics_process(dt: float) -> void:
 		"slam":
 			way = yaw if tm < .1 else face; rear = lerpf(rear, -.10, 1 - exp(-dt * 22))
 			if tm > .13 and not hit_:
-				hit_ = true; var c := global_position + Vector3(sin(face), 0, cos(face)) * (rad + 1.2); Game.fx.slam(c, 3.4); Snd.at("sfx_slam", c, 0); Snd.at("sfx_ice", c, -2); Game.shake(.35); for i in 14: Game.fx.put(5, c + Game.fx.rv(1.4) * Vector3(1, .2, 1), Game.fx.rv(2.0) + Vector3(0, 4.0, 0), .16, .06, .9, Color(.72, .96, 1), 11, randf_range(-9, 9), .4)
+				hit_ = true; var c := global_position + Vector3(sin(face), 0, cos(face)) * (rad + 1.2); Game.fx.slam(c, 3.4); Spell.ice(c, Vector3(sin(face), 0, cos(face))); Snd.at("sfx_slam", c, 0); Snd.at("sfx_ice", c, -2); Game.shake(.35); for i in 14: Game.fx.put(5, c + Game.fx.rv(1.4) * Vector3(1, .2, 1), Game.fx.rv(2.0) + Vector3(0, 4.0, 0), .16, .06, .9, Color(.72, .96, 1), 11, randf_range(-9, 9), .4)
 				if Vector2(p.x - c.x, p.z - c.z).length() < 2.7 and p.y - c.y < 1.3: h.hit(k[6], global_position)
 			if tm > .5: become("rest")
 		"rest": sp = 0.0; graze_to = .3; mat.set_shader_parameter("glow", Color.BLACK); mat.set_shader_parameter("shine", k[10]); if tm > (1.2 if kind != "rimebear" else 1.4): become("chase"); graze_to = 0.0

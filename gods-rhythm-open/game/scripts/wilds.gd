@@ -330,19 +330,27 @@ func quiet(p: Vector3) -> bool: return not Game.story.busy and not Game.hero.loc
 func sky_falls(dt: float, p: Vector3) -> void:
 	star_t -= dt
 	if star.is_empty():
-		if star_t > 0 or not quiet(p): return
-		star_t = randf_range(150, 260) * (.6 if Game.sky.night > .5 else 1.0)
-		for i in 14:
-			var a: float = Game.cam.yaw + PI + randf_range(-.7, .7); var r := randf_range(45, 85); var v := World.on(p.x + sin(a) * r, p.z + cos(a) * r); if v.y < 2 or World.lake(v.x, v.z) or World.normal(v.x, v.z).y < .8 or absf(v.y - p.y) > 25: continue
-			star = {"p": v, "t": 0.0, "from": v + Vector3(randf_range(-90, 90), 170, randf_range(-90, 90)), "n": null}; Snd.play("sfx_echo", 2, 1.6); break
+		if star_t > 0 or not quiet(p) or Game.near != null or not Game.hud.card.is_empty() or live.keys().any(func(k): return by.has(k) and by[k].t.begins_with("q_") and by[k].p.distance_to(p) < 45.0): return
+		star_t = randf_range(260, 430) * (.65 if Game.sky.night > .5 else 1.0); fall_star(p)
 		return
-	star.t += dt; var v: Vector3 = star.p
-	if star.t < 1.5: var c: Vector3 = star.from.lerp(v, star.t / 1.5); Game.fx.put(7, c + Game.fx.rv(.4), Vector3.ZERO, 2.4, .2, 1.1, Color(.75, .9, 1)); Game.fx.put(7, c + Game.fx.rv(.9), Vector3.ZERO, 1.6, .2, .9, Color(.95, .95, 1)); return
-	if star.n == null: var n := box(); star.n = n; var m := Kit.node("bellshard", v + Vector3(0, .9, 0), 0, 1.7); n.add_child(m); var c := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE; c.mesh = qm; c.material_override = Kit.sm("beacon"); c.custom_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 200, 60)); c.position = v; n.add_child(c); Game.fx.bloom(v, 6); Game.shake(.3); Snd.at("sfx_bloom", v, 6); Game.stir(v, 3); Game.hud.toast("A star has fallen! Reach it before its light fades.", 4)
+	star.t += dt; var v: Vector3 = star.p; if not star.s.down: return
+	if star.n == null: star.t = 0.0
+	if star.n == null: var n := box(); star.n = n; var m := Kit.node("bellshard", v + Vector3(0, .9, 0), 0, 1.7); n.add_child(m); var c := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE; c.mesh = qm; c.material_override = Kit.sm("beacon"); c.custom_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 200, 60)); c.position = v; n.add_child(c); pass
 	if randf() < dt * 12: Game.fx.motes(v + Vector3(0, .8, 0), 1, Color(.75, .9, 1), 1.2)
 	if Game.hero.global_position.distance_to(v) < 2.6:
-		Game.put("stars", Game.num("stars") + 1); Snd.play("sfx_treasure", 0); Game.fx.bloom(v, 5); jewels(v + Vector3(0, 1, 0), 15); Game.hero.hp = minf(Game.hero.hpmax, Game.hero.hp + 4); Game.hero.wind = Game.hero.windmax; Game.hud.toast("Starlight! %d caught so far." % Game.num("stars")); star.n.queue_free(); star = {}; if Game.num("stars") % 5 == 0: give("shard")
-	elif star.t > 75.0: star.n.queue_free(); star = {}
+		Game.put("stars", Game.num("stars") + 1); Snd.play("sfx_treasure", 0); Game.fx.bloom(v, 5); jewels(v + Vector3(0, 1, 0), 15); Game.hero.hp = minf(Game.hero.hpmax, Game.hero.hp + 4); Game.hero.wind = Game.hero.windmax; Game.hud.toast("Starlight! %d caught so far." % Game.num("stars")); star.n.queue_free(); star.s.queue_free(); star = {}; if Game.num("stars") % 5 == 0: give("shard")
+	elif star.t > 110.0: star.n.queue_free(); star.s.queue_free(); star = {}
+## trees in the way would hide it
+func in_wood(a: Vector3, b: Vector3) -> bool:
+	for i in range(1, 8): if not Game.main.flora.trees(a.lerp(b, i / 7.0), 5.0 if i < 7 else 9.0).is_empty(): return true
+	return false
+## a place he can see from where he stands, and down it comes
+func fall_star(p: Vector3) -> bool:
+	for i in 24:
+		var a: float = Game.cam.yaw + PI + randf_range(-.9, .9) * (1.0 + i * .08); var r := randf_range(38, 60); var v := World.on(p.x + sin(a) * r, p.z + cos(a) * r)
+		if v.y < 2 or World.lake(v.x, v.z) or World.normal(v.x, v.z, 3.0).y < .93 or World.normal(v.x, v.z, 7.0).y < .93 or absf(v.y - p.y) > 20 or not Starfall.can_see(p + Vector3(0, 2.2, 0), v + Vector3(0, 2.5, 0)) or not Game.main.places.clear(v.x, v.z, 6.0) or in_wood(p, v): continue
+		var s := Starfall.make(v); add_child(s); star = {"p": v, "t": 0.0, "n": null, "s": s}; return true
+	star_t = 8.0; return false
 func road_life(dt: float, p: Vector3) -> void:
 	if Game.stage < 4 or not Game.flag("staff"): return
 	road_t -= dt; if road_t > 0 or not quiet(p) or Game.hero.mount: return

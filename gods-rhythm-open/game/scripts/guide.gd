@@ -35,32 +35,53 @@ func _process(dt: float) -> void:
 	if job >= 0 and WorkerThreadPool.is_task_completed(job):
 		WorkerThreadPool.wait_for_task_completion(job); job = -1
 		if not ready_: ready_ = true
-		else: P = out; fresh = true
+		else: P = out; lay_new()
 	if not ready_ or Game.mode != "play": return
 	var h: Player = Game.hero; var p := Vector2(h.global_position.x, h.global_position.z); var g: Vector3 = Game.story.goal_at(); var on: bool = Game.hud.setv.get("thread", 1.0) > .5 and g != Vector3.INF and not Game.inside and not h.boat and not Game.main.wilds.run and h.st not in ["glide", "swim", "dive"] and not (h.mount and h.mount.nm == "The Rimewing" and h.mount.global_position.y > World.h(p.x, p.y) + 5) and not Game.story.busy; var near_ := g != Vector3.INF and Vector2(g.x - p.x, g.z - p.y).length() < 7.0
 	tick -= dt
 	if tick < 0 and on and job < 0:
 		tick = .5; if goal.distance_to(g) > 6.0 or P.is_empty() and from.distance_to(p) > 40 or P.size() and off(p) > 26.0: goal = g; from = p; job = WorkerThreadPool.add_task(solve.bind(p, Vector2(g.x, g.z)))
 	show_ = move_toward(show_, 1.0 if on and not near_ and P.size() > 1 else 0.0, dt * 1.4); visible = show_ > .01; if not visible: return
-	mt.set_shader_parameter("power", show_); draw_t -= dt; if draw_t < 0 or fresh: draw_t = .12; fresh = false; ribbon(p)
+	flow(dt, Vector2(p))
 var at_ := 0
 func off(p: Vector2) -> float:
 	var b := 9e9; for i in range(0, P.size(), 2): var d := P[i].distance_to(p); if d < b: b = d; at_ = i
 	return b
-func ribbon(p: Vector2) -> void:
-	im.clear_surfaces(); if P.size() < 2: return
-	off(p); var i := at_; while i < P.size() - 1 and P[i].distance_to(p) < 7.0: i += 1
-	# from just before his feet, bending onto the way
-	var L := PackedVector2Array(); var a := p; var b := P[i]; var run := 0.0; var end := 52.0; var seg := 1.3; var d0 := (b - p).normalized(); a += d0 * 1.6
-	while run < end:
-		var l := a.distance_to(b); if l < seg: i += 1
-		if l < seg and i >= P.size(): break
-		if l < seg: b = P[i]; continue
-		a += (b - a) / l * seg; run += seg; L.append(a)
-	if L.size() < 3: return
-	for k in 3: for j in range(1, L.size() - 1): L[j] = L[j] * .5 + (L[j - 1] + L[j + 1]) * .25
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var n := L.size(); var y0 := Game.hero.global_position.y
+## The thread lies still in the world: every point of it is measured along the way itself, so nothing slides or jumps when he walks. A new way is woven in while the old one fades.
+class Strand:
+	var me := MeshInstance3D.new(); var mt: ShaderMaterial; var c := PackedVector3Array(); var s0 := 0.0; var a := 0.0; var to := 1.0; var end := 0.0
+var strands: Array = []; var mote := 0.0; var clock := 0.0
+func lay_new() -> void:
+	for q in strands: q.to = 0.0
+	if P.size() < 2: return
+	var L := PackedVector2Array(); var d := 0.0; var a := P[0]; L.append(a); var i := 1; var most := 900   # one point to a metre
+	while i < P.size() and L.size() < most:
+		var l := a.distance_to(P[i])
+		if l < 1.0: i += 1
+		else: a += (P[i] - a) / l; L.append(a)
+	if L.size() < 4: return
+	for k in 14:
+		var M2 := L.duplicate(); for j in range(1, L.size() - 1): var w := mini(4, mini(j, L.size() - 1 - j)); M2[j] = (L[j - w] + L[j] * 2.0 + L[j + w]) * .25
+		L = M2
+	var Y := PackedFloat32Array(); for q in L: Y.append(maxf(World.h(q.x, q.y), World.water(q.x, q.y)))
+	for k in 6: for j in range(1, Y.size() - 1): Y[j] = maxf(maxf(World.h(L[j].x, L[j].y), World.water(L[j].x, L[j].y)), (Y[j - 1] + Y[j] * 2.0 + Y[j + 1]) * .25)
+	var st := Strand.new(); for j in L.size(): var fl: float = Y[j] if j > 140 else Game.main.places.floor_y(L[j], Y[j]); st.c.append(Vector3(L[j].x, fl + .92, L[j].y))
+	for k in 5: for j in range(1, st.c.size() - 1): st.c[j].y = maxf(st.c[j].y * .5, (st.c[j - 1].y + st.c[j].y * 2.0 + st.c[j + 1].y) * .25)
+	st.end = st.c.size() - 1.0; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var X := PackedInt32Array(); var n := st.c.size()
 	for j in n:
-		var t := (L[mini(j + 1, n - 1)] - L[maxi(j - 1, 0)]).normalized(); var s := Vector2(-t.y, t.x); var q := L[j]; var f := j / float(n - 1); var y := maxf(World.h(q.x, q.y), World.water(q.x, q.y)); y = Game.main.places.floor_y(q, y) + .55; if j < 5: y = lerpf(maxf(y, y0 + .2), y, j / 5.0)
-		for e in [-1.0, 1.0]: im.surface_set_uv(Vector2(e, j * seg)); im.surface_set_color(Color(1, 1, 1, smoothstep(0.0, .05, f) * smoothstep(1.0, .55, f))); im.surface_add_vertex(Vector3(q.x + s.x * e * .72, y, q.y + s.y * e * .72))
-	im.surface_end()
+		var t := (st.c[mini(j + 1, n - 1)] - st.c[maxi(j - 1, 0)]).normalized(); for e in [-1.0, 1.0]: V.append(st.c[j]); N.append(t); U.append(Vector2(e, j))
+		if j: var o := j * 2; X.append_array([o - 2, o - 1, o, o - 1, o + 1, o])
+	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_NORMAL] = N; A[Mesh.ARRAY_TEX_UV] = U; A[Mesh.ARRAY_INDEX] = X; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, 0); st.me.mesh = m; st.mt = Kit.sm("thread"); st.me.material_override = st.mt; st.me.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; st.me.extra_cull_margin = 2.0; st.me.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(st.me); st.s0 = foot(st, Vector2(Game.hero.global_position.x, Game.hero.global_position.z), true); strands.append(st)
+## how far along he is
+func foot(st: Strand, p: Vector2, wide := false) -> float:
+	var b := st.s0; var bd := 1e9; var i0 := 0 if wide else maxi(0, int(st.s0) - 14); var i1 := mini(st.c.size() - 1, 60 if wide else int(st.s0) + 22)
+	for i in range(i0, i1): var u := Vector2(st.c[i].x, st.c[i].z); var v := Vector2(st.c[i + 1].x, st.c[i + 1].z); var e := v - u; var f := clampf((p - u).dot(e) / maxf(e.length_squared(), .0001), 0, 1); var d := (u + e * f).distance_squared_to(p); if d < bd: bd = d; b = i + f
+	return b
+func flow(dt: float, p: Vector2) -> void:
+	clock += dt; me.visible = false
+	for st: Strand in strands.duplicate():
+		st.a = move_toward(st.a, st.to, dt * (.55 if st.to > 0 else .8)); if st.to <= 0 and st.a <= 0: strands.erase(st); st.me.queue_free(); continue
+		st.s0 = lerpf(st.s0, foot(st, p), 1.0 - exp(-dt * 3.2)); st.mt.set_shader_parameter("s0", st.s0); st.mt.set_shader_parameter("end", st.end); st.mt.set_shader_parameter("power", smoothstep(0.0, 1.0, st.a) * show_)
+	mote -= dt
+	if mote < 0 and strands and strands[-1].a > .5: # a speck of light that floats ahead of him now and then
+		mote = randf_range(.25, .6); var st: Strand = strands[-1]; var j := clampi(int(st.s0 + randf_range(4, 24)), 0, st.c.size() - 2); var d := (st.c[j + 1] - st.c[j]).normalized(); Game.fx.put(7, st.c[j] + Game.fx.rv(.25), d * randf_range(.7, 1.5) + Vector3(0, .12, 0), .045, .012, randf_range(1.6, 2.8), Color(1, .86, .50, .8), -.02, 0, .2)
