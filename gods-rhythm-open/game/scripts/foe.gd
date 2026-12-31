@@ -81,7 +81,10 @@ func strike(dt: float, h: Player, yaw: float, d: float) -> void:
 	else: body.glow = Color.BLACK
 	if k > q[0] and k < q[1]:
 		if kind == "maestro":
-			if not struck: struck = true; (wave_ring(h) if clip == "cast2" and hp < mx * .7 else volley(h))
+			if not struck:
+				struck = true
+				if clip == "cast2" and hp < mx * .7: wave_ring(h)
+				else: volley(h)
 		elif clip == "slam":
 			if not struck: struck = true; Game.fx.slam(global_position + Vector3(sin(face), 0, cos(face)) * 1.6, 6.5); Game.shake(.6); Snd.at("sfx_slam", global_position, 4); if d < 6.5 and h.is_on_floor(): h.hit(3, global_position)
 		else: velocity += Vector3(sin(face), 0, cos(face)) * dt * (26 if kind != "sentry" else 50); if not struck: reach_hit(K[kind][5] + rad)

@@ -7,8 +7,8 @@ func _enter_tree() -> void:
 	for k in info.places: var v = info.places[k]; places[k] = Vector3(v[0], v[1], v[2])
 	tex = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RG8, hb)); RenderingServer.global_shader_parameter_set("height_map", tex)
 	for k in ["slope", "ground", "ground2", "wash", "shade"]: var t: Texture2D = load("res://world/%s.png" % k); RenderingServer.global_shader_parameter_set(k + "_map", t); set_meta(k, t)
-	ground = (load("res://world/ground.png") as Texture2D).get_image(); if ground.is_compressed(): ground.decompress()
-	ground2 = (load("res://world/ground2.png") as Texture2D).get_image(); if ground2.is_compressed(): ground2.decompress()
+	# read as they were painted: what the graphics card holds is squeezed on a phone and cannot be looked up
+	ground = Image.new(); ground.load_png_from_buffer(FileAccess.get_file_as_bytes("res://world/ground.bin")); ground2 = Image.new(); ground2.load_png_from_buffer(FileAccess.get_file_as_bytes("res://world/ground2.bin"))
 func raw(i: int, j: int) -> float: return hb.decode_u16((clampi(j, 0, N - 1) * N + clampi(i, 0, N - 1)) * 2) * 0.009765774013885 - 120.0
 func h(x: float, z: float) -> float:
 	var u := (x + HALF) / CELL; var v := (z + HALF) / CELL; var i := floori(u); var j := floori(v); u -= i; v -= j
