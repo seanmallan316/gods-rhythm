@@ -32,7 +32,7 @@ func img(n: String, c: Vector2, s := 1.0, m := Color.WHITE, r := 0.0) -> void:
 func txt(x: String, p: Vector2, sz: int, c: Color, f: Font = null, al := 0, out := 4) -> void:
 	if f == null: f = fb
 	var w := f.get_string_size(x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var q := p - Vector2(w * .5 * al, 0); if out: draw_string_outline(f, q, x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, out, Color(SHADE, SHADE.a * c.a))
-	if not out and c.get_luminance() < .45: draw_string_outline(f, q, x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 3, Color(c, c.a * .75))   # dark ink on paper looks thin without it
+	if not out and f != fb and c.get_luminance() < .45: draw_string_outline(f, q, x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 3, Color(c, c.a * .75))   # dark ink on paper looks thin without it
 	draw_string(f, q, x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 func wid(x: String, sz: int, f: Font) -> float: return f.get_string_size(x, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 ## a dark board in a gold frame: whatever is written on it can be read against any sky
@@ -540,7 +540,7 @@ func sheet(W: float, H: float) -> void:
 	if menu == "pause":
 		txt("Rest a while", Vector2(W * .5, H * .17), 54, GOLD, fu, 1, 9); var y := H * .25; for q in [["resume", "Resume"], ["map", "Map of the isles"], ["book", "Journal"], ["settings", "Settings"], ["shrine", "Return to a shrine"], ["quit", "Save and quit"]]: button(q[0], q[1], Rect2(W * .5 - 190, y, 380, 54), 24); y += 66
 		return
-	var w := minf(W - 70, 900); var r := Rect2((W - w) * .5, 54, w, H - 140); panel(r); button("back", "Back", Rect2(W * .5 - 80, H - 66, 160, 46), 23)
+	var w := minf(W - 60, 1200.0 if menu == "book" else 900.0); var r := Rect2((W - w) * .5, 54, w, H - 140); panel(r); button("back", "Back", Rect2(W * .5 - 80, H - 66, 160, 46), 23)
 	if menu == "settings":
 		txt("Settings", Vector2(W * .5, 104), 40, Color(.45, .2, .06), fu, 1, 0); var y := 126.0
 		for q in [["music", "Music"], ["sound", "Sounds"], ["voice", "Voices"], ["look", "Camera speed"], ["detail", "Picture detail"], ["pixel", "Pixel look"], ["flip", "Upside-down look"], ["thread", "Guiding light"]]:
@@ -551,21 +551,21 @@ func sheet(W: float, H: float) -> void:
 			y += 54
 		txt("Less picture detail runs smoother on a slower phone.", Vector2(W * .5, y + 24), 21, INK, fb, 1, 0)
 		return
-	var tx := r.position.x + 30; for q in [["tasks", "Tasks"], ["moves", "Moves"], ["songs", "Songs"], ["scrolls", "Scrolls"], ["friends", "Friends"]]: var b := Rect2(tx, 66, 158, 42); hot("t_" + q[0], b); plank(b, 1.0 if tab == q[0] else 0.0); txt(q[1], b.get_center() + Vector2(0, 8), 22, Color(1, .95, .8), fc, 1); tx += 169
+	var tw := (r.size.x - 60) / 5.0; var tx := r.position.x + 30; for q in [["tasks", "Tasks"], ["moves", "Moves"], ["songs", "Songs"], ["scrolls", "Scrolls"], ["friends", "Friends"]]: var b := Rect2(tx, 66, tw - 11, 44); hot("t_" + q[0], b); plank(b, 1.0 if tab == q[0] else 0.0); txt(q[1], b.get_center() + Vector2(0, 9), 25, Color(1, .95, .8), fc, 1); tx += tw
 	var y := 142.0
 	if tab == "tasks": tasks(r, H)
 	elif tab == "moves":
 		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Echo Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down.", "staff"], ["Song Spark", "{spark} throws light. It finds the nearest foe.", "spark"], ["Cloak Glide", "Hold {jump} while falling. Warm winds carry you up.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
 		for m in M:
-			var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); var ms := Keys.say(m[1]) if ok else "Not learned yet"; var mz := 23; while mz > 15 and wid(ms, mz, fb) > r.size.x - 280: mz -= 1
+			var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); var ms := Keys.say(m[1]) if ok else "Not learned yet"; var mz := 27; while mz > 15 and wid(ms, mz, fb) > r.size.x - 280: mz -= 1
 			txt(ms, Vector2(r.position.x + 250, y), mz, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250) / 10
 	elif tab == "scrolls": scrolls(r, H)
 	elif tab == "songs":
 		for k in Game.story.SONGS:
-			var s: Array = Game.story.SONGS[k]; var ok := Game.flag("song_" + k); var dz := 22
-			while dz > 13 and wid(s[2], dz, fb) > r.size.x - 566: dz -= 1
+			var s: Array = Game.story.SONGS[k]; var ok := Game.flag("song_" + k); var dz := 26
+			while dz > 13 and wid(s[2], dz, fb) > r.size.x - 612: dz -= 1
 			txt(s[0] if ok else "A song still lost", Vector2(r.position.x + 34, y + 6), 24, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0)
-			if ok: txt(s[2], Vector2(r.position.x + 300, y + 6), dz, INK, fb, 0, 0)
+			if ok: txt(s[2], Vector2(r.position.x + 352, y + 6), dz, INK, fb, 0, 0)
 			for i in (6 if ok else 0): var c := Vector2(r.end.x - 230 + i * 36, y - 2); disc(c, 15, Color(.2, .1, .05)); disc(c, 13, NC[NL.find(s[1][i])]); txt(s[1][i], c + Vector2(0, 7), 19, Color.WHITE, fc, 1, 0)
 			y += (H - 240) / Game.story.SONGS.size()
 	else:
@@ -583,7 +583,7 @@ func tasks(r: Rect2, H: float) -> void:
 	if L.size() > 1: txt("Tap a task to follow it." if Keys.mode == "touch" else "Choose a task to follow it.", Vector2(r.get_center().x, y + 16), 18, Color(INK, .8), fb, 1, 0)
 	var W2: Node3D = Game.main.wilds; var C := [["Verses", [Game.num("verses"), W2.total()]], ["Memories", W2.count("echo")], ["Singing stones", W2.count("chime")], ["Wind runs", W2.count("race")], ["Glimmerhares", W2.count("hare")], ["Wrecked carts", W2.count("wagon")], ["People helped", W2.count("q_")], ["Bell shards", W2.count("shard")], ["Old scrolls", [Game.num("scrolls"), 10]], ["Homes rebuilt", [Game.num("rebuilt"), Game.num("rebuilt")]], ["Animals met", [Wild.K.keys().filter(func(k): return Game.flag("met_" + k)).size(), Wild.K.size()]]]; var y0 := r.end.y - 132
 	draw_line(Vector2(r.position.x + 30, y0 - 14), Vector2(r.end.x - 30, y0 - 14), Color(.5, .3, .1, .5), 2)
-	for i in C.size(): var c := Vector2(r.position.x + r.size.x * (i % 5 + .5) / 5, y0 + 24 + (i / 5) * 58); txt("%d / %d" % C[i][1] if i < 9 else str(C[i][1][0]), c, 25, Color(.55, .25, .08), fc, 1, 0); txt(C[i][0], c + Vector2(0, 22), 19, INK, fb, 1, 0)
+	for i in C.size(): var c := Vector2(r.position.x + r.size.x * (i % 6 + .5) / 6, y0 + 24 + (i / 6) * 60); txt("%d / %d" % C[i][1] if i != 9 else str(C[i][1][0]), c, 27, Color(.55, .25, .08), fc, 1, 0); txt(C[i][0], c + Vector2(0, 24), 21, INK, fb, 1, 0)
 ## what the First Singers left behind
 func scrolls(r: Rect2, H: float) -> void:
 	var n := Game.num("scrolls"); var y := 140.0; var st := (H - 235.0) / 10.0
