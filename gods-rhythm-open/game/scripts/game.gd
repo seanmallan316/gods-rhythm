@@ -13,7 +13,22 @@ func stir(p: Vector3, r: float) -> void:
 	if main and main.press: main.press.blow(p, r * 1.5, .85)
 func updraft(p: Vector3) -> float:
 	var o := 0.0; for u in updrafts: if Vector2(p.x - u[0].x, p.z - u[0].z).length() < u[1] and p.y < u[0].y + u[2]: o = maxf(o, 11.0)
+	for u in thermals(p): var d := Vector2(p.x - u.x, p.z - u.z).length(); if d < 17.0 and p.y < u.y + 190.0: o = maxf(o, 7.5 * smoothstep(17.0, 9.0, d))
 	return maxf(o, main.wrath.lift(p)) if main.wrath else o
+## warm air that climbs out of the sunny land, always in the same places; leaves and light go up in it
+func thermals(p: Vector3) -> Array:
+	var o := []; if sky.night > .7 or sky.storm > .5: return o
+	var c := Vector2i(floori(p.x / 230.0), floori(p.z / 230.0))
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var q := c + Vector2i(i, j); var a := absf(sin(q.x * 127.1 + q.y * 311.7) * 43758.5453); var b := absf(sin(q.x * 269.5 + q.y * 183.3) * 24634.6345); var v := World.on((q.x + .2 + .6 * fposmod(a, 1.0)) * 230.0, (q.y + .2 + .6 * fposmod(b, 1.0)) * 230.0); if v.y > 2.0: o.append(v)
+	return o
+func thermal_signs(p: Vector3, dt: float) -> void:
+	for u in thermals(p):
+		if Vector2(p.x - u.x, p.z - u.z).length() > 175.0 or randf() > dt * 26.0: continue
+		var a := randf() * TAU; var r := randf_range(4.0, 13.0); var y := randf_range(0.0, 110.0); var c := Vector3(-sin(a), 0, cos(a)) * 5.0 + Vector3(0, 9.0, 0)
+		if randf() < .5: fx.put(4, u + Vector3(cos(a) * r, y, sin(a) * r), c, .34, .30, 3.2, [Color(.95, .78, .30), Color(.62, .80, .32), Color(.95, .55, .25)][randi() % 3], -.5, randf_range(-5, 5), .1)
+		else: fx.put(0, u + Vector3(cos(a) * r, y, sin(a) * r), c * 1.2, .8, 2.6, 2.8, Color(1, .96, .84, .20), 0, 0, .1)
 func nearest_foe(p: Vector3, r: float, yaw: float) -> Node3D:
 	var b: Node3D = null; var bd := 1e9; for f in foes: if is_instance_valid(f) and f.alive(): var d: Vector3 = f.global_position - p; var l := d.length(); if l < r + f.rad and absf(d.y) < 4: var a := absf(angle_difference(yaw, atan2(d.x, d.z))); if a < 1.9 or l < 1.8: if l + a * 1.4 < bd: bd = l + a * 1.4; b = f
 	return b

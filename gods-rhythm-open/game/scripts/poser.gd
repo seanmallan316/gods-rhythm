@@ -1,6 +1,6 @@
 class_name Poser extends SkeletonModifier3D
 ## Moves his arms after the clip has spoken: up to the band when something comes out of it, and to the Helix when he plays.
-var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var sky := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0; var kneel := 0.0; var kneel_to := 0.0
+var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var sky := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0; var wing := 0.0; var wing_to := 0.0; var dive := 0.0; var tilt := 0.0; var dv := 0.0; var kept := {}; var moved := false; var kneel := 0.0; var kneel_to := 0.0
 func _init(b: Body) -> void: body = b
 func _ready() -> void:
 	var sk := get_skeleton()
@@ -18,7 +18,12 @@ func reach(side: String, p: Vector3, bend: Vector3, w: float, back := Vector3.ZE
 	var c := (l1 * l1 + L * L - l2 * l2) / (2.0 * l1 * L); aim(sk, a, d * c + pole * sqrt(maxf(0.0, 1.0 - c * c))); aim(sk, f, A + d * L - sk.get_bone_global_pose(f).origin)
 	if back != Vector3.ZERO:
 		var g := sk.get_bone_global_pose(f); var y := g.basis.y.normalized(); var now := (g.basis * Vector3((.8 if side == "Right" else -.8), 0, .55)); now = (now - y * now.dot(y)).normalized(); var to := (back - y * back.dot(y)).normalized(); g.basis = Basis(y, now.signed_angle_to(to, y) * w) * g.basis; sk.set_bone_global_pose(f, g)
+## after all the bones have found their place the cape is told where they are: it is sewn to what is seen, not to the clip
 func _process_modification_with_delta(dt: float) -> void:
+	work(dt); if ix.is_empty() or not body: return
+	moved = wing > .001 or kneel > .001 or tuck + arrow + swan > .004; if not moved: return
+	var sk := get_skeleton(); for i in sk.get_bone_count(): kept[i] = sk.get_bone_global_pose(i)
+func work(dt: float) -> void:
 	var sk := get_skeleton(); if ix.is_empty() or not body: return
 	var k := sk.global_transform.affine_inverse() * body.global_transform; up = move_toward(up, up_to, dt * (5.5 if up_to > up else 3.4)); var u := smoothstep(0.0, 1.0, up)
 	if play and play.on > 0.0:
@@ -28,6 +33,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	if pet > .001: # his hand goes over its coat
 		var w := smoothstep(0.0, 1.0, pet); var q := body.global_transform.affine_inverse() * pet_at; q += Vector3(sin(clock * 4.2) * .07, cos(clock * 4.2) * .025, 0); reach("Right", k * q, k.basis * Vector3(-.7, -.7, 0), w, k.basis * Vector3(-.2, 1.0, .1)); face(sk, (q - Vector3(0, 1.25, 0)).normalized(), w * .7); return
 	kneel = move_toward(kneel, kneel_to, dt * .85); if kneel > .001: bow(sk, k, smoothstep(0.0, 1.0, kneel)); return
+	wing = move_toward(wing, wing_to, dt * (4.2 if wing_to > wing else 3.0)); if wing > .001: soar(sk, smoothstep(0.0, 1.0, wing), dt); return
 	if tuck + arrow + swan > .004: leap(sk); return
 	if sky > .001: face(sk, Vector3(.10, .62, .80).normalized(), smoothstep(0.0, 1.0, sky)); return
 	if u > .001: # the right wrist comes up before his chest, the medal to the sky
@@ -64,3 +70,11 @@ func bow(sk: Skeleton3D, k: Transform3D, w: float) -> void:
 	var c := sk.get_bone_global_pose(ix.Spine02).origin; var l := sk.get_bone_global_pose(ix.LeftArm).origin.distance_to(sk.get_bone_global_pose(ix.LeftForeArm).origin); var hw := smoothstep(.35, 1.0, w)
 	for s in [["Right", -1.0], ["Left", 1.0]]:
 		reach(s[0], c + f * l * 1.02 + u * l * (-.10 + br * 2.0) + r * l * .10 * s[1], (r * s[1] * .8 - u * .75).normalized(), hw, (r * s[1]).normalized()); lay(sk, s[0] + "Hand", (u * .93 + f * .30 - r * .10 * s[1]).normalized(), hw)
+## flat on the air, arms and legs flung wide; in a dive he draws them in, in a turn the lower hand drops
+func soar(sk: Skeleton3D, w: float, dt: float) -> void:
+	var k := sk.global_transform.affine_inverse() * body.model.global_transform; square(sk, w); dv = lerpf(dv, dive, 1 - exp(-dt * 5.0)); var fl := sin(clock * 19.0) * .010 + sin(clock * 11.3 + 1.0) * .012
+	for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (-.085 + .05 * dv) * w)
+	lean(sk, "neck", (-.38 + .16 * dv) * w); lean(sk, "Head", (-.46 + .20 * dv) * w)
+	for s in [["Right", -1.0], ["Left", 1.0]]:
+		var o: float = s[1]; var t := tilt * o; var spread := 1.0 - .34 * dv; lay(sk, s[0] + "UpLeg", Vector3(.44 * o * spread, -.90, -.05 + fl).normalized(), w); lay(sk, s[0] + "Leg", Vector3(.33 * o * spread, -.94, -.10 - fl).normalized(), w); lay(sk, s[0] + "Foot", Vector3(.20 * o, -.93, -.28).normalized(), w)
+		reach(s[0], k * Vector3((.69 - .16 * dv) * o, 1.42 - .34 * dv + .05 * t, .02 - .07 * t + fl), (k.basis * Vector3(.1 * o, -.35, -.9)).normalized(), w, (k.basis * Vector3(.0, .1, -1.0)).normalized()); lay(sk, s[0] + "Hand", (k.basis * Vector3(.95 * o, .12 - .5 * dv, .02)).normalized(), w)

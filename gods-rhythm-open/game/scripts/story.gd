@@ -198,7 +198,7 @@ func talk(id: String) -> void:
 			if not F("dash"): await say(v("bosun_tamsin_", "8e637de8 b524f5bc f2f4eec0") + ["bosun_tamsin_3f660aeb"]); learn("dash", "Tempo Roll", "Longer safety while you roll."); 
 			else: await say(["bosun_tamsin_66ed2e2d"])
 		"wick":
-			if not F("glide"): await say(v("wick_", "438590dc 56bce9a3 06686b55 4a0409c6") + ["wick_6ffbebb5"]); learn("glide", "Cloak Glide", "Hold {jump} while falling.")
+			if not F("glide"): await say(v("wick_", "438590dc 56bce9a3 06686b55 4a0409c6") + ["wick_6ffbebb5"]); learn("glide", "Squirrel Flight", "Hold {jump} while falling: the cape opens from your wrists to your ankles. Stick back climbs, forward dives.")
 			else: await say(["wick_438590dc"])
 		"oyo": await say(v("oyo_", "e0fc2db9 aa76ada8"))
 		"elder":

@@ -3,7 +3,7 @@ extends Control
 const NC := [Color("f0504a"), Color("ffc83c"), Color("4d9ef8"), Color("5cdb73")]; const NL := "ATCG"; const GOLD := Color("f6d27a"); const INK := Color("1f1008"); const SHADE := Color(.05, .03, .08, .85)
 var U: Texture2D; var MD: Texture2D; var ua: Dictionary; var ma: Dictionary; var chart: Texture2D; var cm: ChartMap; var arms_i: Texture2D; var fc: Font; var fb: Font; var fu: Font; var t := 0.0; var pl := {}
 var dn := ""; var dx := ""; var dc := 0.0; var dk := 0.0; var toastx := ""; var toastt := 0.0; var card := []; var cardt := 0.0; var menu := ""; var mt := 0.0; var sel := 0; var btn := []; var fadev := 1.0; var fade_to := 0.0; var reg := ""; var regt := 9.0; var regs := {}; var hx := false; var hist := ""; var hxt := 0.0; var ask := {}; var notes := []; var life := 12.0; var goalt := 9.0
-var fingers := {}; var stick_id := -1; var stick0 := Vector2.ZERO; var stickv := Vector2.ZERO; var tb := {}; var mapz := 1.15; var mapo := Vector2.ZERO; var map_from := ""; var shr := ""; var cred := 0.0; var setv := {"pixel": 0.0, "music": .7, "sound": .9, "voice": 1.0, "look": .5, "flip": 0.0, "thread": 1.0, "rich": .55, "detail": 1.0}; var orbit := 0.0; var mouse_on := false; var hov := ""; var drag_look := -1; var pinch := 0.0; var tab := "tasks"; var sure := false; var row := ""; var holdt := 0.0
+var fingers := {}; var stick_id := -1; var stick0 := Vector2.ZERO; var stickv := Vector2.ZERO; var tb := {}; var mapz := 1.15; var mapo := Vector2.ZERO; var map_from := ""; var shr := ""; var cred := 0.0; var setv := {"pixel": 0.0, "music": .7, "sound": .9, "voice": 1.0, "look": .5, "flip": 0.0, "fly": 0.0, "thread": 1.0, "rich": .55, "detail": 1.0}; var orbit := 0.0; var mouse_on := false; var hov := ""; var drag_look := -1; var pinch := 0.0; var tab := "tasks"; var sure := false; var row := ""; var holdt := 0.0
 func safe() -> void:
 	var a := DisplayServer.get_display_safe_area()
 	var w := DisplayServer.window_get_size()
@@ -161,7 +161,7 @@ func asked(dt: float) -> void:
 		if ask.i < ask.n.size(): Snd.note(ask.n[ask.i]); ask.i += 1; ask.t = .62; Game.fx.sparks(World.places.stone + Vector3(0, 3, 0), 12, NC[ask.n[ask.i - 1]], 1.5)
 		else: ask.k = 0
 func audio(h: Player) -> void:
-	var p = h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under; Snd.bed({"amb_tornado": Snd.roar * 1.1, "amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(u), "amb_waterfall_1": maxf(clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7, Game.sea.loud * .95 * (1.0 - .6 * float(u)))}); Snd.music("explore" if Game.stage >= 1 else "")
+	var p = h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under; Snd.bed({"amb_tornado": Snd.roar * 1.1, "amb_flight": smoothstep(6.0, 24.0, h.air_v) * 1.1 if h.st == "glide" else 0.0, "amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(u), "amb_waterfall_1": maxf(clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7, Game.sea.loud * .95 * (1.0 - .6 * float(u)))}); Snd.music("explore" if Game.stage >= 1 else "")
 	if g > 9e9: return
 # ---------------------------------------------------------------- menus
 func let_loose() -> void: Keys.touch.clear(); Keys.hits.clear(); Keys.stick = Vector2.ZERO; Keys.push = false; stick_id = -1; stickv = Vector2.ZERO; fingers.clear()
@@ -184,7 +184,7 @@ func menus(dt: float) -> void:
 	if menu == "map":
 		var v := Input.get_vector("left", "right", "up", "down"); mapo -= v * dt * 900; if Input.is_action_just_pressed("jump"): cm.tap(size * .5, 60.0)
 		var z := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y); if absf(z) > .2: cm.zoom(1.0 - z * dt * 1.8, size * .5)
-func nudge(k: String, d: float) -> void: if k.begins_with("s_"): var q := k.substr(2); setv[q] = clampf(setv[q] + d, 0, 1) if q not in ["flip", "thread"] else 1.0 - setv[q]; store(); Snd.play("ui_bead", -8)
+func nudge(k: String, d: float) -> void: if k.begins_with("s_"): var q := k.substr(2); setv[q] = clampf(setv[q] + d, 0, 1) if q not in ["flip", "fly", "thread"] else 1.0 - setv[q]; store(); Snd.play("ui_bead", -8)
 func press(k: String) -> void:
 	Snd.play("ui_select_1", -4)
 	match k:
@@ -553,20 +553,20 @@ func sheet(W: float, H: float) -> void:
 		return
 	var w := minf(W - 60, 1200.0 if menu == "book" else 900.0); var r := Rect2((W - w) * .5, 54, w, H - 140); panel(r); button("back", "Back", Rect2(W * .5 - 80, H - 66, 160, 46), 23)
 	if menu == "settings":
-		txt("Settings", Vector2(W * .5, 104), 40, Color(.45, .2, .06), fu, 1, 0); var y := 126.0
-		for q in [["music", "Music"], ["sound", "Sounds"], ["voice", "Voices"], ["look", "Camera speed"], ["detail", "Picture detail"], ["pixel", "Pixel look"], ["flip", "Upside-down look"], ["thread", "Guiding light"]]:
+		txt("Settings", Vector2(W * .5, 104), 40, Color(.45, .2, .06), fu, 1, 0); var y := 116.0
+		for q in [["music", "Music"], ["sound", "Sounds"], ["voice", "Voices"], ["look", "Camera speed"], ["detail", "Picture detail"], ["pixel", "Pixel look"], ["flip", "Upside-down look"], ["fly", "Upside-down flight"], ["thread", "Guiding light"]]:
 			var b := Rect2(r.position.x + 40, y, w - 80, 52); var l := hot("s_" + q[0], b); if l: draw_rect(b, Color(.9, .6, .2, .22))
 			txt(q[1], b.position + Vector2(12, 36), 26, INK, fb, 0, 0)
-			if q[0] in ["flip", "thread"]: txt("On" if setv[q[0]] > .5 else "Off", Vector2(b.position.x + 262, y + 36), 26, Color(.55, .25, .08), fc, 0, 0)
+			if q[0] in ["flip", "fly", "thread"]: txt("On" if setv[q[0]] > .5 else "Off", Vector2(b.position.x + 262, y + 36), 26, Color(.55, .25, .08), fc, 0, 0)
 			else: var x0 := b.position.x + 250; var L := b.size.x - 290; draw_line(Vector2(x0, y + 28), Vector2(x0 + L, y + 28), Color(.35, .2, .1), 8); draw_line(Vector2(x0, y + 28), Vector2(x0 + L * setv[q[0]], y + 28), Color(.9, .62, .2), 5); disc(Vector2(x0 + L * setv[q[0]], y + 28), 14, Color(.25, .12, .05)); disc(Vector2(x0 + L * setv[q[0]], y + 28), 11, GOLD)
-			y += 54
-		txt("Less picture detail runs smoother on a slower phone.", Vector2(W * .5, y + 24), 21, INK, fb, 1, 0)
+			y += 51
+		txt("Less picture detail runs smoother on a slower phone.", Vector2(W * .5, y + 22), 21, INK, fb, 1, 0)
 		return
 	var tw := (r.size.x - 60) / 5.0; var tx := r.position.x + 30; for q in [["tasks", "Tasks"], ["moves", "Moves"], ["songs", "Songs"], ["scrolls", "Scrolls"], ["friends", "Friends"]]: var b := Rect2(tx, 66, tw - 11, 44); hot("t_" + q[0], b); plank(b, 1.0 if tab == q[0] else 0.0); txt(q[1], b.get_center() + Vector2(0, 9), 25, Color(1, .95, .8), fc, 1); tx += tw
 	var y := 142.0
 	if tab == "tasks": tasks(r, H)
 	elif tab == "moves":
-		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Second Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down.", "staff"], ["Shepherd's Sling", "{spark} slings a smooth stone at the nearest foe.", "spark"], ["Cloak Glide", "Hold {jump} while falling. Warm winds carry you up.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
+		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Second Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down.", "staff"], ["Shepherd's Sling", "{spark} slings a smooth stone at the nearest foe.", "spark"], ["Squirrel Flight", "Hold {jump} while falling. Stick back climbs, forward dives. Swirling leaves show warm air that lifts you.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
 		for m in M:
 			var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); var ms := Keys.say(m[1]) if ok else "Not learned yet"; var mz := 27; while mz > 15 and wid(ms, mz, fb) > r.size.x - 280: mz -= 1
 			txt(ms, Vector2(r.position.x + 250, y), mz, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250) / 10

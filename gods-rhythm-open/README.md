@@ -26,6 +26,9 @@ Ten people with a trouble of their own, eight memories of how the Silence came, 
 ## How the picture is made
 Fittings on walls, carved rocks and broken pieces: `tools/detail.py` -> `things/detail.glb`. Sky light, mirrors and relief: `shaders/lit.gdshaderinc`; brushed metal and light through leaves, ice and skin: `shaders/sun.gdshaderinc`. Coloured air, mist, puddles, glow and motion blur: `shaders/post.glsl` (fed by `scripts/sky.gd`). Rain, splashes, dust and petals: `shaders/swarm.gdshader`. What a slower device leaves out: `ease_to` in `scripts/main.gd`.
 
+## Flying
+Holding jump while falling opens the cape from wrists to ankles, like the skin of a flying squirrel (`skin()` in `scripts/cape.gd`, `soar()` in `scripts/poser.gd`). `glide()` in `scripts/player.gd`: a dive gives speed and winds him up for the climb after it, so diving and climbing in turn gains height. Warm air rises in fixed places by day (`thermals()` in `scripts/game.gd`), shown by swirling leaves.
+
 ## The sanctuary
 Deep in the Whispering Woods: `tools/sanct.py` models it (its plan is at the top of that file), `tools/site.py` levelled the ground for it once, `scripts/sanctuary.gd` brings it to life. In the middle Asa kneels and prays (`bow()` in `scripts/poser.gd`), light comes from above (`scripts/grace.gd`, `shaders/heavenlight.gdshader`), he is healed, and hears Scripture (World English Bible) and a word about the task before him. Asa uses no magic: his songs are praise and prayer, and God answers them. Only the Maestro has dark arts (`scripts/spell.gd`).
 

@@ -2,14 +2,14 @@ shader_type spatial; render_mode ambient_light_disabled, cull_disabled;
 // a smooth sheet through a coarse net of points
 #include "lit.gdshaderinc"
 #include "sun.gdshaderinc"
-uniform vec3 pts[72]; uniform int nx = 7; uniform int ny = 9; uniform bool ring = false; uniform int kind = 0; varying vec3 wp;
+uniform vec3 pts[72]; uniform int nx = 7; uniform int ny = 9; uniform bool ring = false; uniform int kind = 0; uniform float taut = 0.0; varying vec3 wp;
 vec4 cr(float u) { float u2 = u * u, u3 = u2 * u; return vec4(-.5 * u3 + u2 - .5 * u, 1.5 * u3 - 2.5 * u2 + 1.0, -1.5 * u3 + 2.0 * u2 + .5 * u, .5 * u3 - .5 * u2); }
 vec4 cd(float u) { float u2 = u * u; return vec4(-1.5 * u2 + 2.0 * u - .5, 4.5 * u2 - 5.0 * u, -4.5 * u2 + 4.0 * u + .5, 1.5 * u2 - u); }
 int ix(int i) { return ring ? (i + nx) % nx : clamp(i, 0, nx - 1); }
 void vertex() {
 	float s = UV.x * float(ring ? nx : nx - 1), t = UV.y * float(ny - 1); int i = min(int(floor(s)), ring ? nx - 1 : nx - 2), j = min(int(floor(t)), ny - 2); float fu = s - float(i), fv = t - float(j); vec4 a = cr(fu), da = cd(fu), b = cr(fv), db = cd(fv); vec3 P = vec3(0.0), U = vec3(0.0), V = vec3(0.0);
 	for (int r = 0; r < 4; r++) { vec3 q = vec3(0.0), dq = vec3(0.0); int jj = clamp(j + r - 1, 0, ny - 1) * nx; for (int c = 0; c < 4; c++) { vec3 k = pts[jj + ix(i + c - 1)]; q += k * a[c]; dq += k * da[c]; } P += q * b[r]; U += dq * b[r]; V += q * db[r]; }
-	vec3 n = normalize(cross(V, U)); if (kind == 0) { float w = sin(UV.x * 31.0) * .010 * UV.y + sin(UV.x * 57.0 + 1.0) * .004 * UV.y; P += n * w; n = normalize(n - normalize(U) * (cos(UV.x * 31.0) * .30 + cos(UV.x * 57.0 + 1.0) * .18) * UV.y * .8); } else { float w = sin(UV.x * 6.2832 * 15.0) * .010 * UV.y; P += n * w; n = normalize(n - normalize(U) * cos(UV.x * 6.2832 * 15.0) * .42 * UV.y); }
+	vec3 n = normalize(cross(V, U)); if (kind == 0) { float lo = 1.0 - taut * .9, w = (sin(UV.x * 31.0) * .010 * UV.y + sin(UV.x * 57.0 + 1.0) * .004 * UV.y) * lo; P += n * w; n = normalize(n - normalize(U) * (cos(UV.x * 31.0) * .30 + cos(UV.x * 57.0 + 1.0) * .18) * UV.y * .8 * lo); } else { float w = sin(UV.x * 6.2832 * 15.0) * .010 * UV.y; P += n * w; n = normalize(n - normalize(U) * cos(UV.x * 6.2832 * 15.0) * .42 * UV.y); }
 	wp = P; VERTEX = P; NORMAL = n;
 }
 void fragment() {

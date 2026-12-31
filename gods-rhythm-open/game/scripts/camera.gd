@@ -1,7 +1,7 @@
 class_name Cam extends Camera3D
 const LENS := 40.0
 ## Follows him from behind, looks where it is told, never enters the hill.
-var yaw := 0.0; var pitch := .19; var dist := 8.0; var zoom := 1.0; var who: Player; var at := Vector3.ZERO; var d2 := 5.2; var still := 0.0; var shk := 0.0; var shot := []; var sens := 1.0; var flip := false; var lockon: Node3D; var fwd := 0.0; var foe: Node3D; var foet := 0.0; var off := Vector3.ZERO; var leapk := 0.0
+var yaw := 0.0; var pitch := .19; var dist := 8.0; var zoom := 1.0; var who: Player; var at := Vector3.ZERO; var d2 := 5.2; var still := 0.0; var shk := 0.0; var shot := []; var sens := 1.0; var flip := false; var lockon: Node3D; var fwd := 0.0; var foe: Node3D; var foet := 0.0; var off := Vector3.ZERO; var leapk := 0.0; var roll_ := 0.0
 func _ready() -> void: fov = LENS; near = .12; far = 7000; top_level = true; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 func turn(v: Vector2) -> void: yaw = wrapf(yaw - v.x * sens, -PI, PI); pitch = clampf(pitch + v.y * sens * (-1 if flip else 1), -1.15, 1.35); still = 0.0
 ## fixes the eye on the nearest foe, or lets it go
@@ -17,7 +17,7 @@ func follow(dt: float) -> void:
 	if who.mount: hgt = 1.7; far2 = 11.5 * zoom if not who.mount.flying() else 17.0 * zoom
 	elif who.boat: hgt = 2.0; far2 = 16.0 * zoom
 	elif Game.inside: hgt = 1.25; far2 = 4.3 * zoom
-	elif who.st == "glide": far2 = 11.5 * zoom
+	elif who.st == "glide": far2 = (5.2 + who.air_v * .11) * zoom; hgt = .95
 	elif who.st == "climb": far2 = 9.0 * zoom
 	elif who.fightt > 0 and foe: far2 = (9.6 + clampf(foe.high - 1.8, 0, 2) * 3.2) * zoom
 	elif who.spd > 8 and who.st == "ground": far2 = 9.4 * zoom
@@ -33,7 +33,8 @@ func follow(dt: float) -> void:
 	for f in Game.foes: if is_instance_valid(f) and f.body: var a = f.global_position + Vector3(0, f.high * .5, 0); var o := Geometry3D.get_closest_point_to_segment(a, position, who.global_position + Vector3(0, 1, 0)); var hide_: bool = Vector2(o.x - a.x, o.z - a.z).length() < f.rad + .55 and absf(o.y - a.y) < f.high * .75 and o.distance_to(position) < position.distance_to(who.global_position) - 1.2; f.body.veil = move_toward(f.body.veil, .62 if hide_ else 0.0, dt * 3.0)
 	at = at.lerp(g + Vector3(0, hgt, 0), 1 - exp(-dt * 14)) if at.distance_to(g) < 12 else g + Vector3(0, hgt, 0)
 	if shot: position = position.lerp(shot[0], 1 - exp(-dt * shot[2])); var q := Basis.looking_at((shot[1] - position).normalized()); quaternion = quaternion.slerp(q.get_rotation_quaternion(), 1 - exp(-dt * shot[2])); fov = lerpf(fov, shot[3] if shot.size() > 3 else 34.0, 1 - exp(-dt * 3)); return
-	var mv := Keys.move(); if still > .9 and mv.length() > .3 and not who.lock and who.st != "climb": yaw = wrapf(yaw - mv.x * dt * (1.15 if Keys.mode == "touch" else .75), -PI, PI); if who.boat or who.mount: yaw = lerp_angle(yaw, who.face + PI, dt * 1.1)
+	var mv := Keys.move(); if still > .9 and mv.length() > .3 and not who.lock and who.st not in ["climb", "glide"]: yaw = wrapf(yaw - mv.x * dt * (1.15 if Keys.mode == "touch" else .75), -PI, PI); if who.boat or who.mount: yaw = lerp_angle(yaw, who.face + PI, dt * 1.1)
+	if who.st == "glide" and still > .45: yaw = lerp_angle(yaw, who.face + PI, 1 - exp(-dt * 3.4)); pitch = lerpf(pitch, .24 - who.path * .42, 1 - exp(-dt * 2.6))
 	if who.st == "climb" and still > 1.0: yaw = lerp_angle(yaw, who.face + PI, dt * 1.5)
 	if lockon and is_instance_valid(lockon): var d = lockon.global_position - g; yaw = lerp_angle(yaw, atan2(-d.x, -d.z) + .25, dt * 5); pitch = lerpf(pitch, .24, dt * 3)
 	if Game.inside and Game.main.rooms.node: within(dt); return
@@ -46,7 +47,7 @@ func follow(dt: float) -> void:
 	d2 = (lerpf(d2, L, 1 - exp(-dt * 22)) if L > 1.6 else minf(d2, L)) if hit and L < d2 else lerpf(d2, L, 1 - exp(-dt * 3.4)); var p := at + v * d2; var gy := World.h(p.x, p.z) + .75; if p.y < gy and not Game.inside: p.y = gy
 	if not Game.inside: for f in [.3, .55, .8]: var m := at.lerp(p, f); var need: float = World.h(m.x, m.z) + .85 - m.y; if need > 0: p.y += need / f
 	var s: float = Game.sea.height(p.x, p.z) if Game.sea else 0.0; if absf(p.y - s) < .22: p.y = s + .22 if who.dep_now() < 1.75 else s - .3
-	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); fov = lerpf(fov, (54.0 if Game.inside else LENS) + clampf(who.spd - 7, 0, 4) * 1.2 + (6 if who.st == "glide" else 0), 1 - exp(-dt * 4))
+	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); fov = lerpf(fov, (54.0 if Game.inside else LENS) + clampf(who.spd - 7, 0, 4) * 1.2 + (clampf(who.air_v - 8.0, 0.0, 24.0) * .85 if who.st == "glide" else 0.0), 1 - exp(-dt * 4)); roll_ = lerpf(roll_, who.bank * .16 if who.st == "glide" else 0.0, 1 - exp(-dt * 4)); if absf(roll_) > .001: rotate_object_local(Vector3.BACK, -roll_)
 
 ## inside a room the eye slides along the walls and never goes through them; pressed to a wall it swings round to where there is space
 func within(dt: float) -> void:
