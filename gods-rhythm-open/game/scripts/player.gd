@@ -238,6 +238,7 @@ func hurt(dt: float) -> void: swt += dt; velocity.y -= GRAV * dt; velocity.x *= 
 func ride(dt: float, w: Vector3) -> void:
 	velocity = Vector3.ZERO; mount.drive(dt, w); global_position = mount.seat(); face = mount.face; body.play("sit", .2); if (bufroll > 0 or Keys.hit("use")) and not lock and mount.may_leave(): Keys.eat("use"); bufroll = 0; var m := mount; mount = null; m.freed(); go("air"); velocity = Vector3(cos(face), 0, -sin(face)) * 2.4 + Vector3(0, 5, 0)
 func sail(dt: float) -> void:
+	st = "ground"; drown = 1.0
 	boat.steer(dt, Keys.move() if not lock else Vector2.ZERO); global_position = boat.seat(); face = boat.face; velocity = Vector3.ZERO; body.play("combatidle" if false else "idle", .3); if (buf > 0 or Keys.hit("use")) and not lock: Keys.eat("use"); buf = 0; var b := boat; boat = null; b.left(); go("air"); velocity = Vector3(0, 6.5, 0) + Vector3(sin(cam.yaw + PI), 0, cos(cam.yaw + PI)) * 4.0
 func push_things(hard := false) -> void:
 	for i in get_slide_collision_count(): var c := get_slide_collision(i); var o := c.get_collider(); if o is RigidBody3D: var d := -c.get_normal(); d.y = .1 if not hard else .45; o.apply_central_impulse(d * (o.mass * (1.6 if hard else .28) * clampf(spd, 1.0, 7.0) * (1.0 if hard else .35))); if hard and o.has_method("knock"): o.knock(6.0)

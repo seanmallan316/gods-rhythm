@@ -3,6 +3,9 @@ import sys, json, struct, numpy as np
 OUT = sys.argv[1]; D = np.load('/tmp/wmasks.npz'); J = json.load(open(OUT + '/world.json')); N, C = J['size'], J['cell']; H = N * C / 2; rng = np.random.default_rng(5)
 G = {k: D[k] for k in D.files}; P = {k: (v[0], v[2]) for k, v in J['places'].items()}
 def s(k, x, z): return G[k][np.clip(((z + H) / C).astype(int), 0, N - 1), np.clip(((x + H) / C).astype(int), 0, N - 1)]
+def bl(k, x, z):
+    u, v = (x + H) / C, (z + H) / C; i, j = np.clip(np.floor(u).astype(int), 0, N - 2), np.clip(np.floor(v).astype(int), 0, N - 2); u, v = u - i, v - j; g = G[k]; return (g[j, i] * (1 - u) + g[j, i + 1] * u) * (1 - v) + (g[j + 1, i] * (1 - u) + g[j + 1, i + 1] * u) * v
+FOOT = dict(oak0=.55, oak1=.55, oak2=.55, pine0=.45, pine1=.45, snowpine0=.45, snowpine1=.45, palm=.35, bush=.6, rock0=.55, rock1=.8, cliff=2.2, dead=.4, log=.8, crystal=.4, shroom=.2)
 def grid(st, j=.85): a = np.arange(-H + 40, H - 40, st); x, z = np.meshgrid(a, a); x = x + (np.arange(len(a)) % 2)[:, None] * st * .5; return (x + rng.uniform(-.5, .5, x.shape) * st * j).ravel(), (z + rng.uniform(-.5, .5, z.shape) * st * j).ravel()
 hx = lambda t: np.array([int(t[i:i+2], 16) for i in (1, 3, 5)], 'f4') / 255
 PADR = dict(home=74, stone=16, songtree=17, warden=26, darach=15, circle=30, amber=62, mill=20, frostvil=56, ruins=36, lookout=12, shrine=36, fortress=92, organ=66, seavil=52, peak=16, pass_=14, canyon=22, palms=14)
@@ -14,7 +17,7 @@ def free(x, z, road=4.2, extra=0):
 rows = {}
 def put(kind, x, z, size, col, sink=0.):
     if not len(x): return
-    y = s('h', x, z) - sink; rows.setdefault(kind, []).append(np.column_stack([x, y, z, rng.uniform(0, 6.283, len(x)), size, np.broadcast_to(col, (len(x), 3))]).astype('<f4'))
+    y = bl('h', x, z) - sink - np.clip(s('slope', x, z), 0, 1.6) * FOOT.get(kind, 0) * size; rows.setdefault(kind, []).append(np.column_stack([x, y, z, rng.uniform(0, 6.283, len(x)), size, np.broadcast_to(col, (len(x), 3))]).astype('<f4'))
 U = lambda n: rng.random(n)
 pal = dict(green=['#5fa53a', '#79b843', '#4a9440', '#8cc152'], deep=['#2f7a45', '#3a8a4a', '#28684a', '#4a8f3c'], gold=['#e8b43a', '#f0c94e', '#d99a2e'], rust=['#d9632c', '#c8452c', '#e07f34'], rose=['#ec8fb0', '#f2a9c4', '#d977a6'], violet=['#9a78d8', '#b08ce6'], tropic=['#58c06a', '#7ccf5a'], frost=['#e8f1ff', '#dbe9fb'], pine=['#3c7a4c', '#2f6b4a', '#4a8a50'], dry=['#a9a24a', '#c0ac52'], dark=['#5a4a86', '#463c70'])
 def tint(names, n): L = np.array([hx(c) for k in names for c in pal[k]]); return L[rng.integers(0, len(L), n)] * rng.uniform(.9, 1.1, (n, 1))

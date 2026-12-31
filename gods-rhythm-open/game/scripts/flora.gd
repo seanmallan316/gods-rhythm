@@ -4,7 +4,7 @@ const B := 128.0; const RANGES := {"oak0": [62, 170, 1500], "oak1": [62, 170, 15
 const LODN := {"pine0": [0, 2], "pine1": [0, 2], "pine2": [0, 2], "snowpine0": [0, 2], "snowpine1": [0, 2], "snowpine2": [0, 2]}
 const MANY := {"oak": 6, "pine": 3, "snowpine": 3, "palm": 2, "bush": 3}
 ## which leaves a land wears: fresh, oak, deep, sage, gold, rust, rose, violet, snow, berry are 1 0 2 3 4 5 6 7 8 9
-const WEAR := {"Hearthhaven": [6, 0, 1, 4, 0, 7, 6], "The Singing Meadow": [0, 1, 4, 0, 6, 1, 5], "The Whispering Woods": [2, 0, 3, 2, 4, 0], "Amber Vale": [4, 5, 4, 1, 5, 9], "Palm Reach": [1, 0, 3], "The High Table": [3, 0, 7, 1], "Frostcrown": [3, 8, 2], "Shrine Isle": [7, 1, 3, 6, 1], "The Hush Fortress": [7, 2], "The Silent Organ": [7, 2], "The Echo Canyons": [5, 4, 3]}
+const WEAR := {"Hearthhaven": [6, 0, 1, 4, 0, 7, 6], "The Singing Meadow": [0, 1, 4, 0, 6, 1, 5], "The Whispering Woods": [2, 0, 3, 2, 4, 0], "Amber Vale": [4, 5, 4, 1, 5, 9], "Palm Reach": [1, 0, 3], "The High Table": [3, 0, 7, 1], "Frostcrown": [3, 8, 2], "Frostvil": [8, 3], "The Cold Pass": [3, 8], "Saltwick": [1, 0, 3], "Mirror Lake": [0, 3, 1, 6], "The Old Ruins": [0, 3, 4], "Shrine Isle": [7, 1, 3, 6, 1], "The Hush Fortress": [7, 2], "The Silent Organ": [7, 2], "The Echo Canyons": [5, 4, 3]}
 const TRUNK := {"oak0": [.36, 6.0], "oak1": [.4, 7.0], "oak2": [.32, 5.4], "oak3": [.42, 7.4], "oak4": [.38, 6.3], "oak5": [.5, 8.4], "pine0": [.32, 6.0], "pine1": [.36, 7.6], "pine2": [.28, 5.2], "snowpine0": [.32, 6.0], "snowpine1": [.36, 7.6], "snowpine2": [.28, 5.2], "palm0": [.26, 5.0], "palm1": [.3, 6.4], "dead": [.35, 5.0]}
 var data: PackedFloat32Array; var head: Dictionary; var kits := {}; var cells := {}; var want: Array = []; var live := {}; var bodies := {}; var at := Vector2i(999, 999); var solid_m: ShaderMaterial; var leaf_m: ShaderMaterial; var rock_m: ShaderMaterial; var sub_m: ShaderMaterial; var far := 1.0; var gone := {}
 func _ready() -> void:
@@ -31,6 +31,7 @@ func grow(k: int) -> void:
 	var root := Node3D.new(); root.position = Vector3((k % 48 + .5) * B - 3072.0, 0, (k / 48 + .5) * B - 3072.0); live[k] = root
 	var land := World.region(World.on(root.position.x, root.position.z))
 	var wear: Array = WEAR.get(land, [0, 1, 4])
+	var farb := {}
 	for e in cells[k]:
 		var kinds := {}
 		for i in e[2]:
@@ -63,7 +64,14 @@ func grow(k: int) -> void:
 					buf[o + 12] = (p + .5) / 16.0; buf[o + 13] = fposmod(q * .618, 1.0); buf[o + 15] = 1.0
 				else: buf[o + 12] = minf(data[s + 5] * 1.45, 1.2); buf[o + 13] = minf(data[s + 6] * 1.45, 1.2); buf[o + 14] = minf(data[s + 7] * 1.45, 1.2); buf[o + 15] = 1.0
 				lo = minf(lo, y); hi = maxf(hi, y); o += 16
-			for l in R.size():
+			var fam := kind.rstrip("0123456789")
+			var wide: bool = tree and R.size() > 1 and R[-1] >= 1500
+			if wide: # far away one shape stands for all of its family
+				if not farb.has(fam): farb[fam] = [PackedFloat32Array(), 1e9, -1e9, float(R[-2]), kind, 0]
+				var fb: Array = farb[fam]
+				var fbuf: PackedFloat32Array = fb[0]
+				fbuf.append_array(buf); fb[0] = fbuf; fb[1] = minf(fb[1], lo); fb[2] = maxf(fb[2], hi); fb[5] += n
+			for l in (R.size() - 1 if wide else R.size()):
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 				if tree: mm.use_custom_data = true
 				else: mm.use_colors = true
@@ -75,20 +83,33 @@ func grow(k: int) -> void:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 or (l == 1 and R.size() == 3) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if kind in ["fern", "coral", "kelp"]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				root.add_child(m)
+	for fam: String in farb:
+		var fb: Array = farb[fam]
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.M["%s_2" % fb[4]]; mm.instance_count = fb[5]; mm.buffer = fb[0]; mm.custom_aabb = AABB(Vector3(-B * .5 - 6, fb[1] - 5, -B * .5 - 6), Vector3(B + 12, fb[2] - fb[1] + 26, B + 12))
+		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.visibility_range_begin = fb[3] * far + B * .2; m.visibility_range_end = 1500.0 * far + B * .2; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m)
 	add_child(root)
+## nothing wild grows where something was built
+func make_room(spots: Array) -> void:
+	for q: Vector3 in spots: # x, z, how wide
+		var c := Vector2i(floori((q.x + 3072.0) / B), floori((q.y + 3072.0) / B))
+		for j in range(-1, 2):
+			for i in range(-1, 2):
+				for e in cells.get((c.y + j) * 48 + c.x + i, []):
+					for n in e[2]: var s: int = (e[1] + n) * 8; if Vector2(data[s] - q.x, data[s + 2] - q.y).length() < q.z + data[s + 4] * (2.6 if e[0] == "cliff" else .5): gone[e[1] + n] = 1
 ## which of its shapes a plant has
 func vk(k: String, i: int) -> String:
 	var f := k.rstrip("0123456789")
-	return "%s%d" % [f, absi(hash(i)) % int(MANY[f])] if MANY.has(f) else k
+	return "%s%d" % [f, absi(hash(i)) % (int(MANY[f]) if Game.quality > .6 else mini(int(MANY[f]), 3 if f == "oak" else 2))] if MANY.has(f) else k
 func firm(k: int) -> void:
 	var b := PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_set_space(b, get_world_3d().space); PhysicsServer3D.body_set_collision_layer(b, 2); PhysicsServer3D.body_set_collision_mask(b, 0); var ks := []; var list := []; PhysicsServer3D.body_attach_object_instance_id(b, get_instance_id())
 	for e in cells[k]:
-		if not (TRUNK.has(vk(e[0], 0)) or e[0] in ["rock0", "rock1", "cliff", "crystal", "log"]): continue
+		if not (TRUNK.has(vk(e[0], 0)) or e[0] in ["rock0", "rock1", "cliff", "crystal", "log", "shroom"]): continue
 		for i in e[2]:
 			var kind := vk(e[0], e[1] + i)
 			var s: int = (e[1] + i) * 8; var g := data[s + 4]; var p := Vector3(data[s], data[s + 1], data[s + 2]); if p.y < -12.0 or gone.has(e[1] + i): continue
 			var sh: Shape3D; var t := Transform3D(Basis(Vector3.UP, data[s + 3]), p)
 			if TRUNK.has(kind): sh = CylinderShape3D.new(); sh.radius = TRUNK[kind][0] * g; sh.height = TRUNK[kind][1] * g; t.origin.y += sh.height * .5 - .3
+			elif kind == "shroom": sh = CapsuleShape3D.new(); sh.radius = .22 * g; sh.height = 1.0 * g; t.origin.y += .5 * g
 			elif kind == "log": sh = CapsuleShape3D.new(); sh.radius = .36 * g; sh.height = 3.4 * g; t = t * Transform3D(Basis(Vector3.FORWARD, PI / 2), Vector3(0, .3 * g, 0))
 			else:
 				if g < .8 and kind == "rock0": continue

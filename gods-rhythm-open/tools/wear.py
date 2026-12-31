@@ -60,7 +60,7 @@ for back in (0, 1):
     grid(pts, dark, closed=(False, True), ban=('LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'))
 # where the cloth is sewn on: the cape along the shoulders under the scarf, from brooch to brooch behind the neck; the kilt round the belt
 def pins(L, ban=()): o = []; [o.append([[int(q) for q in t], [round(float(q), 4) for q in w], [round(float(q), 4) for q in p]]) for p in L for t, w in [carry(np.asarray(p), 30, ban)]]; return o
-CW, KW = 7, 12; cape = []
+CW, KW = 6, 11; cape = []
 for i in range(CW): a = (i / (CW - 1) - .5) * 2 * 1.98; cape.append([-sin(a) * .158, 1.108 - .030 * abs(sin(a)) ** 2 - .020 * max(0, -cos(a)), -cos(a) * .118 + .004])
 kilt = [[sin(i / KW * 2 * pi) * .158, yb - .008, cos(i / KW * 2 * pi) * .128 + .008] for i in range(KW)]
 f3 = lambda a, k=4: [round(float(x), k) for x in np.asarray(a).reshape(-1)]

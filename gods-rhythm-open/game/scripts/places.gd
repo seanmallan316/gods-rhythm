@@ -32,8 +32,33 @@ func firm(p: Vector3) -> void:
 			add_child(b); near[q] = b
 	for q: Vector2i in near.keys(): if maxi(absi(q.x - k.x), absi(q.y - k.y)) > 3: near[q].queue_free(); near.erase(q)
 func things(c: Vector2, rad: float, n: int, L: Array) -> void: for i in n: var a := r.randf() * TAU; var d := sqrt(r.randf()) * rad; drops.append([L[r.randi() % L.size()], Vector2(c.x + cos(a) * d, c.y + sin(a) * d)])
-func ring(n: String, c: Vector2, rad: float, k: int, off := 0.0, face_in := true, s := 1.0, jit := 0.0) -> void: for i in k: var a := off + i * TAU / k; put(n, c.x + sin(a) * rad, c.y + cos(a) * rad, a + (PI if face_in else 0.0) + r.randf_range(-jit, jit), s * r.randf_range(1 - jit * .3, 1 + jit * .3))
+func ring(n: String, c: Vector2, rad: float, k: int, off := 0.0, face_in := true, s := 1.0, jit := 0.0) -> void:
+	for i in k:
+		var a := off + i * TAU / k; if n in ["pillar", "pillarb", "arch", "ruinwall"] and paved(c.x + sin(a) * rad, c.y + cos(a) * rad): continue
+		put(n, c.x + sin(a) * rad, c.y + cos(a) * rad, a + (PI if face_in else 0.0) + r.randf_range(-jit, jit), s * r.randf_range(1 - jit * .3, 1 + jit * .3))
 ## is it a lane or the square?
+## the flattest spot near by for something with a wide foot
+func flat(x: float, z: float, foot: float, far: float) -> Vector2:
+	var b := Vector2(x, z); var bs := 1e9
+	for r0 in int(far / 2.0) + 1:
+		for k in (1 if r0 == 0 else 12):
+			var q := Vector2(x + sin(k * TAU / 12) * r0 * 2.0, z + cos(k * TAU / 12) * r0 * 2.0); var lo := 1e9; var hi := -1e9
+			for i in 8: var h := World.h(q.x + sin(i * TAU / 8) * foot, q.y + cos(i * TAU / 8) * foot); lo = minf(lo, h); hi = maxf(hi, h)
+			var s := hi - lo + r0 * .05 + (9.0 if lo < 1.0 or World.lake(q.x, q.y) else 0.0) + (3.0 if paved(q.x, q.y) else 0.0); if s < bs: bs = s; b = q
+		if bs < .5: break
+	return b
+## a place to stand beside something
+func landing(p: Vector3) -> Vector3:
+	var b := p + Vector3(0, 0, 4.0); var bs := 1e9
+	for k in 12: var q := World.on(p.x + sin(k * TAU / 12) * 3.6, p.z + cos(k * TAU / 12) * 3.6, .3); var s := absf(q.y - p.y) + (1.0 - World.normal(q.x, q.z).y) * 4.0; if s < bs: bs = s; b = q
+	return b
+func room_for() -> Array:
+	var o := []; for s in shrines: o.append(Vector3(s[1].x, s[1].z, 5.0))
+	for c in chests: o.append(Vector3(c[1].x, c[1].z, 1.6))
+	for d in doors: o.append(Vector3(d.p.x, d.p.z, 4.5))
+	for t in cleared: o.append(t)
+	return o
+var cleared: Array[Vector3] = []
 func paved(x: float, z: float) -> bool:
 	var i := clampi(int((x + 3072.0) * .25), 0, 1535)
 	var j := clampi(int((z + 3072.0) * .25), 0, 1535)
@@ -129,31 +154,39 @@ func chest(k: String, x: float, z: float, gift: String, n := 1, dy := 0.0) -> vo
 	var p := World.on(b.x, b.y, dy); if k == "t9": p = Vector3(x, 40.12, z)
 	chests.append([k, p, gift, n, r.randf() * TAU])
 func camp(k: String, x: float, z: float, who: Array, gift := "gems", tents := true) -> void:
-	camps.append([k, World.on(x, z), who, gift, false]); if tents: put("campfire", x, z); fires.append(World.on(x, z)); put("tent", x + 5, z + 2, -1.8); put("tent", x - 4.4, z + 3.2, 2.0); put("banner", x + 3, z - 4); put("banner", x - 4, z - 3); things(Vector2(x, z), 7, 4, ["crate", "barrel", "pot"])
+	camps.append([k, World.on(x, z), who, gift, false]); if tents: put("campfire", x, z); fires.append(World.on(x, z)); cleared.append(Vector3(x, z, 5.0)); for t in [[5.0, 2.0, -1.8], [-4.4, 3.2, 2.0]]: var u := flat(x + t[0], z + t[1], 2.0, 6.0); (put("tent", u.x, u.y, atan2(x - u.x, z - u.y), 1.0, true, -.12) if u.distance_to(Vector2(x, z)) > 3.4 else null); cleared.append(Vector3(u.x, u.y, 3.0))
+	if tents: put("banner", x + 3, z - 4); put("banner", x - 4, z - 3); things(Vector2(x, z), 7, 4, ["crate", "barrel", "pot"])
 func P(k: String) -> Vector2: var v: Vector3 = World.places[k]; return Vector2(v.x, v.z)
 func build() -> void:
 	village(P("home"), "home", 5, [[17.5, 9], [30, 13], [43, 9]], 4, [6, 0, 1, 4, 6, 7]); village(P("amber"), "amberh", 3, [[17, 8], [29, 11]], 3, [4, 5, 4, 9]); village(P("seavil"), "sea", 3, [[17, 8], [28, 10]], 3, [1, 3, 0]); village(P("frostvil"), "frost", 3, [[17, 8], [28, 9]], 2, [8, 3]); things(P("home"), 40, 16, ["pumpkin", "pot", "crate", "barrel", "stone"]); things(P("amber"), 34, 14, ["pumpkin", "pumpkin", "crate"]); things(P("seavil"), 34, 12, ["barrel", "crate", "coconut"]); things(P("frostvil"), 34, 10, ["barrel", "crate", "stone"])
 	put("the_songtree", -40, 1010, .4, 1.5); put("songcrown", -40, 1010, .4, 1.35, false, 2.2); put("the_stone", -190, 820, 2.6, 1.3); ring("menhir0", P("stone"), 17, 7, .2, true, 1.0, .2); ring("menhir2", P("circle"), 22, 9, 0, true, 1.35, .15); ring("menhir1", P("circle"), 11, 5, .3, true, 1.1, .2)
 	# docks that run out until the water is deep enough
-	for q in [[-70, 1440, 0.0], [1390, 1130, 1.0], [2060, 1190, -1.55], [-2160, -330, .2], [1080, 1640, 0.0], [2170, -1590, -.5], [-420, -870, -2.0]]: dock(Vector2(q[0], q[1]), q[2])
+	for q in [[-70, 1440, 0.0], [1420, 1140, 1.0], [2060, 1190, -1.55], [-2160, -330, .2], [1080, 1640, 0.0], [2170, -1590, -.5]]: dock(Vector2(q[0], q[1]), q[2])
 	put("mill", 860, 420, -.6, 1.7); mills = Node3D.new(); mills.add_child(Kit.node("millsail")); mills.position = World.on(860, 420, 8.2) + Basis(Vector3.UP, -.6) * Vector3(0, 0, 2.75); mills.rotation.y = -.6; mills.scale = Vector3.ONE * .95; add_child(mills); put("lighthouse", 1392, 1010, .9, 1.4)
 	for q in [["lookout", 300, 1120], ["w1", -520, 700], ["w2", 620, 240], ["w3", -1420, 640], ["w4", -20, -420], ["w5", 1250, 260], ["w6", -640, -1180], ["w7", 700, 1240]]: put("watchtower", q[1], q[2], r.randf() * TAU, 1.0); chest("top_" + q[0], q[1] + .6, q[2], "gems", 8, 9.25)
 	for c in ["ruins", "shrine", "warden", "darach"]: var o := P(c); ring("pillar", o, 15, 8, .1, true, 1.0, .1); ring("pillarb", o, 21, 6, .5, true, 1.0, .5); ring("arch", o, 19, 3, .9, true, 1.15); ring("ruinwall", o, 26, 7, .3, true, 1.1, .4)
 	put("rockarch", 1420, -90, .5, 1.7, true, -2); put("rockarch", 1610, -420, 2.0, 1.4, true, -2); put("rockarch", 1300, -330, 1.2, 1.2, true, -2); put("wreck", 1235, 1560, .8, 1.5); put("wreck", -1560, 1180, 2.2, 1.5); put("wreck", -2090, 1500, .3, 1.5); put("wreck", 1880, 2100, 1.1, 1.5); for i in 9: var a := i * .7; put("icespire", -620 + sin(a) * (165 + i * 6), -1500 + cos(a) * (140 + i * 5), a, r.randf_range(.8, 1.7))
 	fortress(); put("organ", 2330, -1880, 0, 1.0, true, -.95); ring("banner", P("organ"), 56, 12, 0, true, 1.4)
-	ring("pillar", P("peak"), 11, 8, 0, true, 1.0); for k in SH: var q: Array = SH[k]; put("shrine", q[0], q[1], 0, 1.0, true, .1); shrines.append([k, World.on(q[0], q[1], .5)])
+	ring("pillar", P("peak"), 11, 8, 0, true, 1.0); for k in SH: var q: Array = SH[k]; var u := flat(q[0], q[1], 3.2, 26.0); put("shrine", u.x, u.y, 0, 1.0, true, .1); shrines.append([k, World.on(u.x, u.y, .5)])
 	cavern("barrow", "door_stone", -790, 1086, PI, "The Barrow of Kings"); cavern("hollow", "door_root", -40, 1022, 0, "The Song Tree's Heart"); cavern("shrine", "door_stone", 2262, 1236, 2.4, "The Shrine of Tides"); cavern("vault", "door_stone", -2118, 1540, -1.0, "The Drowned Vault"); cavern("armoury", "door_iron", -2352, -602, .6, "The Hush Armoury")
 	var h := P("home"); var ring_ := Vector2(h.x - 62, h.y - 58); ring("ringstone", ring_, 9.4, 15, .1, true, 1.1, .3); put("totem", ring_.x, ring_.y - 6.6, 0, 1.15); for q in [[-3.4, -1.6], [3.4, -1.6], [-2.0, 3.0], [2.6, 3.2]]: put("dummy", ring_.x + q[0], ring_.y + q[1], atan2(-q[0], -q[1]), 1.05)
-	put("bench", ring_.x + 7.6, ring_.y + 2.0, -1.8, 1.1); put("lamp", ring_.x - 7.4, ring_.y - 4.2, .4, 1.1); pole_flags(ring_ + Vector2(-8.8, -5), ring_ + Vector2(0, -10)); pole_flags(ring_ + Vector2(0, -10), ring_ + Vector2(8.8, -5))
+	cleared.append(Vector3(ring_.x, ring_.y, 11.0)); put("bench", ring_.x + 7.6, ring_.y + 2.0, -1.8, 1.1); put("lamp", ring_.x - 7.4, ring_.y - 4.2, .4, 1.1); pole_flags(ring_ + Vector2(-8.8, -5), ring_ + Vector2(0, -10)); pole_flags(ring_ + Vector2(0, -10), ring_ + Vector2(8.8, -5))
 	for l in World.info.lakes: if l[0] == "icelake": ice(l)
 	bridges(); treasure(); foes()
-func dock(at: Vector2, yaw: float) -> void:
-	var d := Vector2(sin(yaw), cos(yaw)); var p := at
-	for i in 60:
-		if World.h(p.x, p.y) < 1.3: break
-		p += d * 2
-	var n := 0; for i in 16: var q := p + d * (i * 3.86 - 3); put("dock", q.x, q.y, yaw, 1.0, true, 0, 1.25); n = i; if World.h(q.x, q.y) < -4.2 and i > 5: break
-	var e := p + d * (n * 3.86 + 2.5); docks.append([Vector3(e.x, 0, e.y), yaw]); put("lamp", p.x + d.y * 1.7, p.y - d.x * 1.7, yaw); things(p, 3, 3, ["barrel", "crate"])
+func dock(at: Vector2, _yaw: float) -> void:
+	var best := [1e9, at, 0.0]
+	for k in 24:
+		var a := k * TAU / 24; var d := Vector2(sin(a), cos(a)); var land := -1
+		for i in range(-30, 40):
+			var q := at + d * i * 2.0; var h := World.h(q.x, q.y); if World.lake(q.x, q.y): h = 9.0
+			if h > 1.25: land = i
+			elif land >= -30 and h < -4.4 and land != -1: var s := float(i - land) + absf(land) * .35; if s < best[0]: best = [s, at + d * land * 2.0, a]
+			if h < -4.4 and land != -1: break
+	if best[0] > 60: return
+	var yaw: float = best[2]; var p: Vector2 = best[1]; var d := Vector2(sin(yaw), cos(yaw))
+	while World.h(p.x, p.y) > 1.3: p += d * .5
+	var n := 0; for i in 18: var q := p + d * (i * 3.86 - 2.4); put("dock", q.x, q.y, yaw, 1.0, true, 0, 1.25); n = i; if World.h(q.x, q.y) < -4.2 and i > 4: break
+	var e := p + d * (n * 3.86 + 2.5); docks.append([Vector3(e.x, 0, e.y), yaw]); var l := p - d * 2.6 + Vector2(d.y, -d.x) * 2.2; put("lamp", l.x, l.y, yaw); things(p - d * 4.0, 2.6, 3, ["barrel", "crate"]); cleared.append(Vector3(p.x, p.y, 5.0))
 var docks := []
 func fortress() -> void:
 	var c := P("fortress"); var y := World.h(c.x, c.y); var S := 5
@@ -172,6 +205,7 @@ func ice(l: Array) -> void:
 	var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; var c := CollisionShape3D.new(); var v := PackedVector3Array(); for i in 28: var a := i * TAU / 28; for y in [0.0, -1.0]: v.append(Vector3(cos(a) * l[3] * 1.3, y, sin(a) * l[4] * 1.3))
 	var s := ConvexPolygonShape3D.new(); s.points = v; c.shape = s; b.add_child(c); b.position = Vector3(l[1], l[5] - .02, l[2]); b.set_meta("ice", 1); add_child(b)
 func bridges() -> void:
+	var done: Array[Vector2] = []
 	for rd in World.info.roads:
 		var L: Array = rd[2]
 		var i := 2
@@ -179,17 +213,18 @@ func bridges() -> void:
 			if World.lake(L[i][0], L[i][1]):
 				var a := i
 				while i < L.size() - 2 and World.lake(L[i][0], L[i][1]): i += 1
-				var p := Vector2(L[maxi(a - 1, 0)][0], L[maxi(a - 1, 0)][1]); var q := Vector2(L[i][0], L[i][1]); var m := (p + q) * .5; var ln := p.distance_to(q) + 5; var h := maxf(World.h(p.x, p.y), World.h(q.x, q.y))
-				var t := Transform3D(Basis(Vector3.UP, atan2(q.x - p.x, q.y - p.y)).scaled_local(Vector3(1.4, 1.2, maxf(ln / 12.0, .9))), Vector3(m.x, h - .15, m.y))
-				var key := ["bridge", Vector2i(floori(m.x / 160), floori(m.y / 160))]
-				if not batch.has(key): batch[key] = []
-				batch[key].append(t)
-				var g := Vector2i(floori(m.x / 64), floori(m.y / 64))
-				if not solids.has(g): solids[g] = []
-				solids[g].append(["bridge", t])
+				var p := Vector2(L[maxi(a - 1, 0)][0], L[maxi(a - 1, 0)][1]); var q := Vector2(L[i][0], L[i][1]); var m := (p + q) * .5; var near_ := false
+				for o in done: if o.distance_to(m) < 18.0: near_ = true
+				if near_ or p.distance_to(q) > 58.0: i += 1; continue
+				# each end walks out until it stands on dry ground
+				var u := (q - p).normalized(); for k in 14: if World.lake(p.x, p.y) or World.h(p.x, p.y) < World.water(p.x, p.y) + .4: p -= u
+				for k in 14: if World.lake(q.x, q.y) or World.h(q.x, q.y) < World.water(q.x, q.y) + .4: q += u
+				p -= u * 1.2; q += u * 1.2; m = (p + q) * .5; done.append(m)
+				var A := World.on(p.x, p.y, -.05); var Z := World.on(q.x, q.y, -.05); var d := Z - A; var ln := d.length() + .8; var z := d.normalized(); var x := Vector3.UP.cross(z).normalized(); var y := z.cross(x)
+				lay("bridge", Transform3D(Basis(x * 1.4, y * clampf(ln / 14.0, .8, 1.5), z * maxf(ln / 12.0, .7)), (A + Z) * .5)); cleared.append(Vector3(p.x, p.y, 3.0)); cleared.append(Vector3(q.x, q.y, 3.0))
 			i += 1
 func treasure() -> void:
-	for q in [["t1", -188, 832, "gems", 12], ["t2", -34, 1022, "shard", 4], ["t3", -1088, 668, "axe", 1], ["t4", -812, 1006, "vessel", 1], ["t5", 330, 200, "gems", 25], ["t6", -188, -158, "vessel", 1], ["t7", 1522, -300, "spear", 1], ["t8", 1625, -455, "gems", 20], ["t9", -606, -1452, "vessel", 1], ["t10", 138, -1812, "blade", 1], ["t11", 2286, 1176, "vessel", 1], ["t12", -2330, -600, "hammer", 1], ["t13", 1752, 2054, "gems", 40], ["t14", -1252, 2302, "vessel", 1], ["t15", -1502, -2152, "gems", 40], ["t16", -2148, 1562, "tide", 1], ["t17", 980, 600, "gems", 10], ["t18", 1010, 1500, "gems", 12], ["t19", -905, 172, "gems", 15], ["t20", 90, 1700, "gems", 25], ["t21", 640, 1500, "gems", 25], ["t22", -900, 1500, "vessel", 1], ["t23", 1390, 1003, "gems", 12], ["t24", 74, -716, "gems", 12], ["t25", 420, -80, "gems", 12], ["t26", -1500, 300, "gems", 14], ["t27", 1700, -120, "gems", 18], ["t28", 455, -1480, "gems", 18], ["t29", -300, -1700, "gems", 18], ["t30", 2180, 1260, "gems", 14], ["w1", 1239, 1555, "gems", 30], ["w2", -1556, 1184, "gems", 30], ["w3", -2086, 1496, "gems", 30], ["w4", 1884, 2096, "gems", 30], ["bram", 58, 172, "gems", 60]]: chest(q[0], q[1], q[2], q[3], q[4])
+	for q in [["t1", -188, 832, "gems", 12], ["t2", -34, 1022, "shard", 4], ["t3", -1088, 668, "axe", 1], ["t4", -812, 1006, "vessel", 1], ["t5", 330, 200, "gems", 25], ["t6", -188, -158, "vessel", 1], ["t7", 1522, -300, "spear", 1], ["t8", 1625, -455, "gems", 20], ["t9", -606, -1452, "vessel", 1], ["t10", 128, -1818, "blade", 1], ["t11", 2286, 1176, "vessel", 1], ["t12", -2330, -600, "hammer", 1], ["t13", 1752, 2054, "gems", 40], ["t14", -1252, 2302, "vessel", 1], ["t15", -1502, -2152, "gems", 40], ["t16", -2148, 1562, "tide", 1], ["t17", 980, 600, "gems", 10], ["t18", 1010, 1500, "gems", 12], ["t19", -905, 172, "gems", 15], ["t20", 90, 1700, "gems", 25], ["t21", 640, 1500, "gems", 25], ["t22", -900, 1500, "vessel", 1], ["t23", 1390, 1003, "gems", 12], ["t24", 74, -716, "gems", 12], ["t25", 420, -80, "gems", 12], ["t26", -1500, 300, "gems", 14], ["t27", 1700, -120, "gems", 18], ["t28", 455, -1480, "gems", 18], ["t29", -300, -1700, "gems", 18], ["t30", 2180, 1260, "gems", 14], ["w1", 1239, 1555, "gems", 30], ["w2", -1556, 1184, "gems", 30], ["w3", -2086, 1496, "gems", 30], ["w4", 1884, 2096, "gems", 30], ["bram", 58, 172, "gems", 60]]: chest(q[0], q[1], q[2], q[3], q[4])
 func foes() -> void:
 	for q in [["c1", -420, 900, "husk husk"], ["c2", 120, 660, "husk husk wisp"], ["c3", -700, 560, "husk husk husk"], ["c4", -1200, 720, "husk wisp husk"], ["c5", -1150, 240, "husk husk sentry"], ["c6", 540, 640, "husk husk wisp"], ["c7", 1150, 420, "husk husk sentry"], ["c8", 1240, 780, "husk husk wisp"], ["c9", 760, 1420, "husk husk"], ["c10", -330, -60, "sentry husk husk"], ["c11", 180, -330, "sentry sentry"], ["c12", 1400, -480, "sentry husk husk wisp"], ["c13", 1660, -230, "sentry sentry husk"], ["c14", -120, -1020, "husk husk sentry"], ["c15", -760, -1300, "sentry wisp husk"], ["c16", 350, -1350, "sentry sentry wisp"], ["c17", 2330, 1100, "sentry husk husk"], ["c18", 1790, 2010, "husk husk husk"], ["c19", -1470, -2110, "sentry sentry wisp"], ["c20", 520, -250, "husk wisp wisp"], ["c21", -600, 1230, "husk husk"]]: camp(q[0], q[1], q[2], Array(str(q[3]).split(" ")))
 	var f := P("fortress"); for q in [[-30, 30], [30, 30], [-34, -10], [34, -10], [0, 40], [-14, 8], [16, 6]]: camp("f%d_%d" % [q[0], q[1]], f.x + q[0], f.y + q[1], ["sentry"], "", false)

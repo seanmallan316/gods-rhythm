@@ -1,6 +1,6 @@
 extends Node3D
 ## The ground, drawn as a tree of squares that split where the eye is near, and solid only round those who walk on it.
-const ROOT := 1536.0; const NEAR := 26.0; const TOP := 7
+const ROOT := 1536.0; const NEAR := 36.0; const TOP := 7
 var mesh: ArrayMesh; var mat: ShaderMaterial; var pool: Array[MeshInstance3D] = []; var used := 0; var cam := Vector3.ZERO; var off: PackedInt32Array = []; var solid := {}; var shape_q: Array[Vector2i] = []; var last := Vector3(1e9, 0, 0); var quality := 1.0
 func _ready() -> void:
 	var G := 24; var v := PackedVector3Array(); var ix := PackedInt32Array()

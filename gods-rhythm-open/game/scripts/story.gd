@@ -102,21 +102,21 @@ func talk(id: String) -> void:
 				if not F("saltask"): await say(v(M, "7714a18e 7797e920 45461266")); Game.put("saltask"); Game.hud.goal()
 				elif not F("saltdone"):
 					var c := int(F("salt0")) + int(F("salt1")) + int(F("salt2"))
-					if c < 3: await say([M + "a8bc493a"] if c == 1 else [M + "d37fdeb9"] if c == 2 else [["Marigold", "Three pots of sea-salt, dear. They're stacked by the harbour, south of the village."]])
-					else: await say(v(M, "a17b6a2e 70b7f545 bcebe9d4 ff2d91de") + [["Marigold", "Roll with {roll}, and press {jump} while you're still tumbling. You'll fly twice as far."]]); Game.put("saltdone"); Game.hero.hp = Game.hero.hpmax; Game.hud.pulse("life"); Game.hud.toast("A warm honey roll. Life full!"); learn("leap", "Rolling Leap", "{jump} during a roll."); morning()
+					if c < 3: await say([M + "a8bc493a"] if c == 1 else [M + "d37fdeb9"] if c == 2 else ["marigold_b24a19be"])
+					else: await say(v(M, "a17b6a2e 70b7f545 bcebe9d4 ff2d91de") + ["marigold_1ed0de30"]); Game.put("saltdone"); Game.hero.hp = Game.hero.hpmax; Game.hud.pulse("life"); Game.hud.toast("A warm honey roll. Life full!"); learn("leap", "Rolling Leap", "{jump} during a roll."); morning()
 				else: await say([M + "2f16c803"])
 			elif s == 2: await say([M + "172d09c8"])
 			elif s == 3: await say([M + "642ec5e0"])
 			elif s < 6:
 				await say([M + "f9024909"]); if not F("mend"): Game.put("mend"); song("mending")
 			elif s < 8: await say(v(M, "3635cfe1 89c3c258"))
-			elif s >= 14: await say([["Marigold", ["Listen to that, dear. The kettle is singing in tune again.", "Sit, sit! You saved the whole world on one honey roll. Have two.", "Everyone is humming. Even Teodor, and he only knows the one song."][nth(id) % 3]]])
+			elif s >= 14: await say([["marigold_9af2904b", "marigold_06419418", "marigold_30bbbec4"][nth(id) % 3]])
 			else: await say(v(M, ["13b0bc00", "06768729", "e794d259"][nth(id) % 3]))
 		"teodor":
 			if s == 1:
-				if not F("netask"): await say([T + "f1155278", ["Old Teodor", "I've lost my good net. Left it drying west of the village, and with this silence I couldn't even hear it flap."], ["Old Teodor", "Find it for an old man? It's out in the tall grass, on the west side."]]); Game.put("netask"); Game.hud.goal()
+				if not F("netask"): await say([T + "f1155278", "old_teodor_f9286730", "old_teodor_c4357242"]); Game.put("netask"); Game.hud.goal()
 				elif not F("netdone"):
-					if not F("net"): await say([["Old Teodor", "Tall grass, west of the village. You'll see it hanging from its pole."]])
+					if not F("net"): await say(["old_teodor_e4a2b481"])
 					else: await say(v(T, "842ef2b3 94ba3756")); Game.put("netdone"); morning()
 				else: await say([T + "04a72ba2"])
 			elif s == 2:
@@ -125,26 +125,26 @@ func talk(id: String) -> void:
 			elif s == 3: await say([T + "277fa5ae"])
 			elif s < 6: await say([T + "99caa9ff"])
 			elif s < 8: await say(v(T, "6aedb2d9 36c0531e"))
-			elif s >= 14: await say([["Old Teodor", ["Four beats, clean as rain. I could not have taught it better. Well. I did teach it.", "The isles are awake, and so are my knees. I can hear them, too."][nth(id) % 2]]])
+			elif s >= 14: await say([["old_teodor_a52423d6", "old_teodor_ea753f4d"][nth(id) % 2]])
 			else: await say([T + "8f2d79c3"])
 		"pip":
 			if s == 1:
-				if not F("pipdone"): await say(v(P, "92d50c8e 3fc9e6e2 78cbdd89 c20d2271 2723ba5d 1dd8efcc") + [["Pip", "Press {jump} again while you're already in the air. BOING! Grandpa says it's impossible. Grandpa can't hear the air."]]); Game.put("pipdone"); learn("echo", "Echo Leap", "{jump} again in the air."); morning()
+				if not F("pipdone"): await say(v(P, "92d50c8e 3fc9e6e2 78cbdd89 c20d2271 2723ba5d 1dd8efcc") + ["pip_00d62e61"]); Game.put("pipdone"); learn("echo", "Echo Leap", "{jump} again in the air."); morning()
 				else: await say([P + "0674c623"])
 			elif s == 2: await say([P + "5c509810"])
 			elif s == 3: await taken()
 			elif s < 8: await say(v(P, "528357a0 c83647b4"))
-			elif s >= 14: await say([["Pip", ["You did it! You did it! I heard the whole sky go DING!", "Race you to the lookout. I'm allowed up there again!"][nth(id) % 2]]])
+			elif s >= 14: await say([["pip_937eec0e", "pip_4b4ee6c3"][nth(id) % 2]])
 			else: await say(v(P, "b1a0daf4" if nth(id) % 2 else "637b082e"))
 		"spirit": await say([S + "da29d250"])
 		"captain":
 			if s == 6: await say(v(C, "dcc0c116 c35482f4 767a237a 0bda025e ccb83ccc 8279b6bd")); go(7); Game.hud.toast("The Refrain is yours. Go to the end of the dock and climb aboard.", 7)
 			else: await say([C + "843ea410"])
 		"tamsin":
-			if not F("dash"): await say(v("bosun_tamsin_", "8e637de8 b524f5bc f2f4eec0") + [["Bosun Tamsin", "Roll right through a blow, on the beat. Nothing can lay a finger on you mid-tumble."]]); learn("dash", "Tempo Roll", "Longer safety while you roll."); 
+			if not F("dash"): await say(v("bosun_tamsin_", "8e637de8 b524f5bc f2f4eec0") + ["bosun_tamsin_3f660aeb"]); learn("dash", "Tempo Roll", "Longer safety while you roll."); 
 			else: await say(["bosun_tamsin_66ed2e2d"])
 		"wick":
-			if not F("glide"): await say(v("wick_", "438590dc 56bce9a3 06686b55 4a0409c6") + [["Wick", "Next time you're falling, hold {jump} and spread that cloak. You'll float down like a feather. Just... don't tell the Captain about the crow's nest."]]); learn("glide", "Cloak Glide", "Hold {jump} while falling.")
+			if not F("glide"): await say(v("wick_", "438590dc 56bce9a3 06686b55 4a0409c6") + ["wick_6ffbebb5"]); learn("glide", "Cloak Glide", "Hold {jump} while falling.")
 			else: await say(["wick_438590dc"])
 		"oyo": await say(v("oyo_", "e0fc2db9 aa76ada8"))
 		"elder":
@@ -157,10 +157,10 @@ func talk(id: String) -> void:
 			else: await say([N + ["f1cd0b31", "fc090834", "e277a6cf", "647ecb53"][nth(id) % 4]])
 		"rimewing": await say(v(RW, "b1be03ba fb454110 96d8e4de a7b8973c 59c137b9 275c60d4")); Game.put("rimewing"); Snd.play("sfx_griffin", 0); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.hud.found("The Rimewing", "He will carry you anywhere. {use} beside him to fly.", "The Rimewing"); if Game.stage in [9, 10]: go(11)
 		"darach": Game.put("darach"); Snd.play("sfx_horse", 0); Game.fx.bloom(Game.horse.global_position, 4); Game.hud.found("Darach", "The spirit of wood and leaf. Call him anywhere with {call}.", "Darach"); Game.keep()
-		"wwoman": await say([["Hesta of Amber Vale", ["The leaves turned gold the day the songs stopped, and never fell. Pretty, isn't it? Makes me want to cry.", "There's a mill west of here. On a windy day you can glide clean across the vale from its hill.", "Grey things camp by the roads now. Free them, and the colour comes back. I've seen it."][nth(id) % 3]]])
-		"wman": await say([["Old Bram", ["Ride up into the red canyons and the hot wind will lift you like a kite, if you've a cloak to catch it.", "My father buried something by the Mirror Lake falls. Never told us where. Behind the water, I'd wager."][nth(id) % 2]]])
-		"salt1": await say([["Saltwick Sailor", ["Five isles lie out there, friend, and not a song on any of them. Mind the rocks.", "See a wreck on the beach? There's always something left behind in a wreck."][nth(id) % 2]]])
-		"frost1": await say([["Frostvil Watchman", ["The road to the Crown is steep, but nothing with wings lives higher than what lives up there.", "The lake never thaws, yet something under the ice was singing. I'm not mad. I heard it."][nth(id) % 2]]])
+		"wwoman": await say([["hesta_336a6f7c", "hesta_02891185", "hesta_0dfb2a18"][nth(id) % 3]])
+		"wman": await say([["bram_32170a79", "bram_8a27789b"][nth(id) % 2]])
+		"salt1": await say([["sailor_cf199455", "sailor_94ad1094"][nth(id) % 2]])
+		"frost1": await say([["watchman_47c5dcc2", "watchman_893a2bbc"][nth(id) % 2]])
 func morning() -> void:
 	if Game.stage == 1 and F("saltdone") and F("netdone") and F("pipdone"): go(2)
 	else: Game.hud.goal(); Game.keep()
@@ -173,7 +173,7 @@ func blow(n: int) -> void: # strokes in the ring
 	if Game.stage != 2 or not F("train0") or busy or Game.hero.global_position.distance_to(spots.ring) > 15.0: return
 	if n == 5 and not F("train1"): Game.hud.toast("A fine whirl! But first show four blows, one after the other.", 4); return
 	if n >= 4 and not F("train1"): Game.put("train1"); Snd.say(T + "cf3a366d"); Game.hud.toast("Now hold {attack}, wait for the glow, and let go: a full whirl!", 7)
-	if n == 5 and F("train1"): Game.put("train2"); await get_tree().create_timer(1.0, false).timeout; await say(v(T, "f2ddc694 d12ebf12 464d9cd5 781427df e35f66fb") + [["Old Teodor", "Walk up to any cliff and keep going. Hands and feet will do the rest. Just mind your breath, up there."]]); go(3)
+	if n == 5 and F("train1"): Game.put("train2"); await get_tree().create_timer(1.0, false).timeout; await say(v(T, "f2ddc694 d12ebf12 464d9cd5 781427df e35f66fb") + ["old_teodor_f0316622"]); go(3)
 func freed(f: Foe) -> void:
 	if f.kind == "warden": Game.put("camp_warden"); warden(f); return
 	if f.kind == "maestro": Game.put("camp_maestro"); ending(f); return
@@ -190,7 +190,7 @@ func jar() -> void: take("jar"); Snd.play("sfx_chest_1", 0); Snd.play("sfx_resto
 func boss_near() -> void:
 	if F("bossmet"): return
 	Game.put("bossmet"); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Game.hud.toast("Strike his notes back at him with {attack}.", 6)
-func ending(_f: Foe) -> void: await get_tree().create_timer(2.0, false).timeout; Game.sky.storm_to = 0; await say([["The Maestro", "...no. The silence was meant to last."], D + "a90d8cba", X + "ed349afa"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
+func ending(_f: Foe) -> void: await get_tree().create_timer(2.0, false).timeout; Game.sky.storm_to = 0; await say(["the_maestro_c5870e22", D + "a90d8cba", X + "ed349afa"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
 func serpent() -> void:
 	Game.put("moralith"); busy = true; var b: Node3D = Game.boat; var h: Player = Game.hero; h.lock = true; b.v = minf(b.v, 2.0); Game.sky.forced = true; Game.sky.storm_to = .75
 	var f := Vector3(sin(b.face), 0, cos(b.face)); var r := Vector3(f.z, 0, -f.x); var p := b.global_position + f * 36.0 + r * 7.0; p.y = 0

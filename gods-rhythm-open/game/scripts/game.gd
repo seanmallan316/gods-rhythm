@@ -80,7 +80,7 @@ func dismount() -> void:
 func put_hero(p: Vector3) -> void: dismount(); hero.velocity = Vector3.ZERO; hero.global_position = p; hero.safe = p; hero.go("air"); hero.mantle = -1; hero.reset_physics_interpolation(); main.settle(p); if main.places: main.places.firm(p)
 func wake_up() -> void:
 	inside = false; main.life.quest.erase("door"); hero.lock = false
-	var b := World.on(-196, 1304, .4); var bd := 9e9; for s in main.places.shrines: if flag("shr_" + s[0]): var d: float = s[1].distance_to(hero.global_position); if d < bd: bd = d; b = s[1] + Vector3(0, 0, 4.4)
+	var b := World.on(-196, 1304, .4); var bd := 9e9; for s in main.places.shrines: if flag("shr_" + s[0]): var d: float = s[1].distance_to(hero.global_position); if d < bd: bd = d; b = main.places.landing(s[1])
 	hero.gone = false; hero.hp = maxf(hero.hp, maxf(6, hero.hpmax * .6)); hero.inv = 3; put_hero(World.on(b.x, b.z, .4)); for f in foes: if is_instance_valid(f): f.on = false; if f.alive(): f.hp = f.mx; f.st = "back"; (f.body.set("glow", Color.BLACK) if f.body else null)
 	hero.hp = maxf(hero.hp, hero.hpmax * .6); hud.toast("The song carried you home.")
 func call_horse() -> void:

@@ -39,6 +39,7 @@ func region(p: Vector3) -> String:
 	if Vector2(p.x + 1250, p.z - 2300).length() < 260: return "The Far Spire"
 	if Vector2(p.x + 1500, p.z + 2150).length() < 300: return "Gull Rock"
 	if p.y < 1.0 and h(p.x, p.z) < -8.0: return "The Open Sea"
+	for q in [["Saltwick", 1330, 1080, 170], ["The Old Ruins", -820, 1010, 110], ["Mirror Lake", 330, 330, 210], ["The Cold Pass", 80, -700, 110], ["Frostvil", -330, -1290, 120]]: if Vector2(p.x - q[1], p.z - q[2]).length() < q[3]: return q[0]
 	if p.z < -880: return "Frostcrown"
 	if Vector2(p.x - 1500, p.z + 300).length() < 620: return "The Echo Canyons"
 	if Vector2((p.x - 60) * .87, p.z + 130).length() < 600: return "The High Table"

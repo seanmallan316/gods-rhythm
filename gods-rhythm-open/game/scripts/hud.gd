@@ -162,7 +162,7 @@ func near_shrine(w: Vector3) -> Array:
 	return b
 func travel(s: Array) -> void:
 	if s.is_empty() or Game.inside or Game.hero.lock: return
-	close_menu(); Snd.play("sfx_echo", 0); fade_to = 1; await get_tree().create_timer(.75).timeout; Game.put_hero(World.on(s[1].x, s[1].z + 4.4, .3)); Game.fx.bloom(s[1], 6); fade_to = 0
+	close_menu(); Snd.play("sfx_echo", 0); fade_to = 1; await get_tree().create_timer(.75).timeout; Game.put_hero(Game.main.places.landing(s[1])); Game.fx.bloom(s[1], 6); fade_to = 0
 func draw_map() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(.80, .74, .62)); var a := map_pt(Vector3(-3072, 0, -3072)); var b := map_pt(Vector3(3072, 0, 3072)); draw_texture_rect(chart, Rect2(a, b - a), false); var P = Game.main.places
 	for n in [["Hearthhaven", -150, 1330], ["The Singing Meadow", -190, 900], ["The Whispering Woods", -1060, 480], ["The High Table", 60, -160], ["Mirror Lake", 330, 330], ["Amber Vale", 980, 640], ["Saltwick", 1330, 1080], ["Palm Reach", 1080, 1540], ["The Echo Canyons", 1540, -300], ["Frostcrown", -250, -1330], ["The Crown", 130, -1900], ["Shrine Isle", 2280, 1180], ["The Hush Fortress", -2330, -560], ["The Drowned Choir", -2150, 1560], ["The Silent Organ", 2330, -1880], ["Palm Islet", 1750, 2050], ["The Far Spire", -1250, 2300], ["Gull Rock", -1500, -2150]]: var q := map_pt(Vector3(n[1], 0, n[2])); txt(n[0], q + Vector2(0, 30), int(17 + 6 * mapz), Color(.99, .95, .84), fu, 1, 6)

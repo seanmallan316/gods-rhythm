@@ -48,7 +48,7 @@ func wake(p: Vector3) -> void:
 	for c in P.chests:
 		var d: float = c[1].distance_to(p); var k: String = c[0]
 		if d < 90 and not chests.has(k):
-			var m := Kit.node("chest", c[1], c[4]); var l := Kit.node("chestlid", Vector3(0, .48, -.35)); m.add_child(l); add_child(m); chests[k] = m; if Game.flag("ch_" + k): l.rotation.x = -1.9
+			var m := Kit.node("chest", c[1], c[4]); var l := Kit.node("chestlid", Vector3(0, .48, -.35)); m.add_child(l); var bd := StaticBody3D.new(); bd.collision_layer = 8; bd.collision_mask = 0; var bc := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.0, .8, .7); bc.shape = bx; bc.position.y = .4; bd.add_child(bc); m.add_child(bd); add_child(m); chests[k] = m; if Game.flag("ch_" + k): l.rotation.x = -1.9
 		elif d > 130 and chests.has(k): chests[k].queue_free(); chests.erase(k)
 	# the land nearest to him that is still silent
 	var b = null; var bd := 260.0

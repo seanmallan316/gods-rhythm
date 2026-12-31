@@ -9,9 +9,9 @@ float micro(vec2 w, float d) {
 	float m = (noise2(w * .9) - .5) * .17 + (noise2(w * 2.3 + 5.0) - .5) * .085; m *= 1.0 - .55 * smoothstep(.3, .7, G.r); m += smoothstep(.3, .6, cob) * (textureLod(surf_n, vec3(w * .27, 15.0), 1.0).b - .5) * .10; m += smoothstep(.5, .9, G.b) * (noise2(w * .35) - .4) * .22; return (m - .02) * k;
 }
 void vertex() {
-	vec3 o = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[0].xyz); vec2 g = VERTEX.xz * 24.0; float r = 26.0 * s / 12.0; vec2 w = o.xz + VERTEX.xz * s; float d = distance(vec3(w.x, h_at(ivec2(round((w + W_HALF) / W_CELL))), w.y), cam_at);
+	vec3 o = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[0].xyz); vec2 g = VERTEX.xz * 24.0; float r = 36.0 * s / 12.0; vec2 w = o.xz + VERTEX.xz * s; float d = distance(vec3(w.x, h_at(ivec2(round((w + W_HALF) / W_CELL))), w.y), cam_at);
 	float k = s > 1500.0 ? 0.0 : smoothstep(r * .72, r * .98, d); vec2 f = fract(g * .5 + .001); vec2 m = step(.4, f); vec2 w2 = o.xz + (g - m) / 24.0 * s; float h = mix(h_lin(w) + micro(w, d), h_lin(w2) + micro(w2, d), k); w = mix(w, w2, k);
-	wp = vec3(w.x, h, w.y); VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; NORMAL = vec3(0.0, 1.0, 0.0);
+	wp = vec3(w.x, h, w.y); VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; vec3 sl0 = textureLod(slope_map, w_uv(w), 0.0).rgb; NORMAL = normalize(vec3(sl0.r * 2.0 - 1.0, max(sl0.b, .1), sl0.g * 2.0 - 1.0));
 }
 struct Lay { vec3 c; vec3 n; };   // colour, and slope x, slope z, height
 Lay lay(float l, vec2 w, float sc, float nr) {
