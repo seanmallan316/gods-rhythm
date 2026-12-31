@@ -104,7 +104,7 @@ var beam_: MeshInstance3D
 ## a pillar of soft gold over the goal, to be seen from afar
 func sign_post() -> void:
 	if beam_ == null: beam_ = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); beam_.mesh = q; var m := Kit.sm("beacon"); m.render_priority = 5; beam_.material_override = m; beam_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam_.custom_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 200, 60)); beam_.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(beam_)
-	var g: Vector3 = now[1]; beam_.visible = g != Vector3.INF and not Game.inside and not busy and Game.cam.shot == [] and not Game.hero.gone
+	var g: Vector3 = now[1]; beam_.visible = g != Vector3.INF and not Game.inside and not busy and Game.cam.shot == [] and not Game.hero.gone and not Game.main.under and not Game.main.sunk
 	if beam_.visible: beam_.global_position = g + Vector3(0, now[2] * .35, 0)
 # ---------------------------------------------------------------- speaking
 func say(q: Array, who = null) -> void:
