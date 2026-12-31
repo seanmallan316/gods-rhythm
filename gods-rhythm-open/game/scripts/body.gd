@@ -8,7 +8,7 @@ static func make(n: String, height: float) -> Body:
 	if clips.is_empty(): clips = JSON.parse_string(FileAccess.get_file_as_string("res://people/clips.json"))
 	var b := Body.new(); b.who = n; b.tall = height; b.model = (load("res://people/%s.glb" % n) as PackedScene).instantiate(); b.add_child(b.model); b.ap = b.model.find_child("AnimationPlayer"); b.sk = b.model.find_children("*", "Skeleton3D", true, false)[0]; var lo := 9.0; var hi := -9.0
 	for m in b.model.find_children("*", "MeshInstance3D", true, false):
-		var s: Mesh = m.mesh; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); var o: BaseMaterial3D = s.surface_get_material(0); q.set_shader_parameter("tex", o.albedo_texture); if n in ["warden", "sentry", "darro", "maestro"]: q.set_shader_parameter("metal", .45 if n == "maestro" else 1.0)
+		var s: Mesh = m.mesh; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); var o: BaseMaterial3D = s.surface_get_material(0); q.set_shader_parameter("tex", o.albedo_texture); if n in ["warden", "sentry", "darro", "maestro", "brannoc"]: q.set_shader_parameter("metal", .45 if n == "maestro" else 1.0)
 		m.material_override = q; b.mats.append(q); m.extra_cull_margin = 2.0; var a := s.get_aabb(); lo = minf(lo, a.position.y); hi = maxf(hi, a.end.y)
 	var k := height / maxf(hi - lo, .01); if k > 20: k *= .01
 	b.model.scale = Vector3.ONE * (height / 1.7 if n == "asa" or k > 20 or k <= 0 or absf(hi - lo - 1.7) < .02 else k); for n2 in b.ap.get_animation_list(): var an := b.ap.get_animation(n2); an.loop_mode = Animation.LOOP_LINEAR if clips[n].get(n2, {}).get("loop", 0) else Animation.LOOP_NONE
