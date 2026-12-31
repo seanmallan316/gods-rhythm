@@ -386,6 +386,7 @@ func finish(dt: float) -> void:
 	if st == "ground" and spd > .6 and is_on_floor(): stepd += spd * dt; var L := .78 if spd < 3.3 else 1.45 if spd < 7.6 else 1.95; if stepd > L: stepd = 0; foot()
 	var gy := World.h(global_position.x, global_position.z); if global_position.y < gy - 2.5 and not Game.inside and st not in ["climb", "swim"] and mantle < 0.0 and ray(global_position + Vector3(0, .5, 0), Vector3(global_position.x, gy + 1.0, global_position.z), 1).is_empty(): global_position.y = gy + .5; velocity = Vector3.ZERO
 func foot() -> void:
-	ground_kind = World.under(global_position.x, global_position.z); var d := dep_now(); if d > .1: Snd.play("sfx_splash", -22 + d * 6, randf_range(1.2, 1.6)); Game.fx.splash(Vector3(global_position.x, global_position.y + d, global_position.z), .25); return
+	ground_kind = World.under(global_position.x, global_position.z); if ground_kind < 5 and Game.main.road.on(global_position): ground_kind = 5
+	var d := dep_now(); if d > .1: Snd.play("sfx_splash", -22 + d * 6, randf_range(1.2, 1.6)); Game.fx.splash(Vector3(global_position.x, global_position.y + d, global_position.z), .25); return
 	var wood: bool = global_position.y - World.h(global_position.x, global_position.z) > .4; var n := "wood_%d" % (1 + randi() % 2) if wood else "stone_%d" % (1 + randi() % 3) if ground_kind == 5 else "grass_%d" % (1 + randi() % 4); Snd.play("sfx_step_" + n, -15 + spd * .5, randf_range(.9, 1.12) * (.8 if ground_kind == 3 else 1.0)); if spd > 7 or ground_kind in [3, 4] and spd > 4: Game.fx.dust(global_position, 2)
 var lastface := 0.0

@@ -6,7 +6,7 @@ varying vec3 wp;
 // small rises that only the near ground shows
 float micro(vec2 w, float d) {
 	float k = smoothstep(46.0, 22.0, d) * fine; if (k < .01 || roofed(w)) return 0.0; vec2 uv = w_uv(w); vec4 G = textureLod(ground_map, uv, 0.0); float cob = textureLod(ground2_map, uv, 0.0).b;
-	float m = (noise2(w * .9) - .5) * .17 + (noise2(w * 2.3 + 5.0) - .5) * .085; m *= 1.0 - .55 * smoothstep(.3, .7, G.r); m += smoothstep(.3, .6, cob) * (textureLod(surf_n, vec3(w * .27, 15.0), 1.0).b - .5) * .10; m += smoothstep(.5, .9, G.b) * (noise2(w * .35) - .4) * .22; return (m - .02) * k;
+	float m = (noise2(w * .9) - .5) * .17 + (noise2(w * 2.3 + 5.0) - .5) * .085; m *= 1.0 - .92 * smoothstep(.25, .6, G.r); m += smoothstep(.3, .6, cob) * (textureLod(surf_n, vec3(w * .27, 15.0), 1.0).b - .5) * .10; m += smoothstep(.5, .9, G.b) * (noise2(w * .35) - .4) * .22; return (m - .02 * (1.0 - smoothstep(.25, .6, G.r))) * k;
 }
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[0].xyz); vec2 g = VERTEX.xz * 24.0; float r = 36.0 * s / 12.0; vec2 w = o.xz + VERTEX.xz * s; float d = distance(vec3(w.x, h_at(ivec2(round((w + W_HALF) / W_CELL))), w.y), cam_at);
