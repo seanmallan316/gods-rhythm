@@ -29,7 +29,7 @@ func follow(dt: float) -> void:
 	if foe and is_instance_valid(foe) and not who.mount: var q = foe.global_position - g; lead = Vector3(q.x, clampf(foe.high * .22, .2, .9), q.z) * (.30 if q.length() < 9 else .16); lead.y = clampf(foe.high * .2, .2, .8)
 	if foe and is_instance_valid(foe) and still > .4 and not who.mount: # if he stands between, walk round until both are seen
 		var fd := atan2(foe.global_position.x - g.x, foe.global_position.z - g.z); var a := angle_difference(yaw, fd); if absf(a) < 1.25: yaw = wrapf(yaw - signf(a if absf(a) > .02 else 1.0) * dt * 1.5 * (1.0 - absf(a) / 1.4), -PI, PI)
-	off = off.lerp(lead, 1 - exp(-dt * 3.0)); g += off
+	off = off.lerp(lead, 1 - exp(-dt * 3.0)); g += off; if who.st == "glide": g += who.velocity * .058
 	for f in Game.foes: if is_instance_valid(f) and f.body: var a = f.global_position + Vector3(0, f.high * .5, 0); var o := Geometry3D.get_closest_point_to_segment(a, position, who.global_position + Vector3(0, 1, 0)); var hide_: bool = Vector2(o.x - a.x, o.z - a.z).length() < f.rad + .55 and absf(o.y - a.y) < f.high * .75 and o.distance_to(position) < position.distance_to(who.global_position) - 1.2; f.body.veil = move_toward(f.body.veil, .62 if hide_ else 0.0, dt * 3.0)
 	at = at.lerp(g + Vector3(0, hgt, 0), 1 - exp(-dt * 14)) if at.distance_to(g) < 12 else g + Vector3(0, hgt, 0)
 	if shot: position = position.lerp(shot[0], 1 - exp(-dt * shot[2])); var q := Basis.looking_at((shot[1] - position).normalized()); quaternion = quaternion.slerp(q.get_rotation_quaternion(), 1 - exp(-dt * shot[2])); fov = lerpf(fov, shot[3] if shot.size() > 3 else 34.0, 1 - exp(-dt * 3)); return
@@ -47,7 +47,7 @@ func follow(dt: float) -> void:
 	d2 = (lerpf(d2, L, 1 - exp(-dt * 22)) if L > 1.6 else minf(d2, L)) if hit and L < d2 else lerpf(d2, L, 1 - exp(-dt * 3.4)); var p := at + v * d2; var gy := World.h(p.x, p.z) + .75; if p.y < gy and not Game.inside: p.y = gy
 	if not Game.inside: for f in [.3, .55, .8]: var m := at.lerp(p, f); var need: float = World.h(m.x, m.z) + .85 - m.y; if need > 0: p.y += need / f
 	var s: float = Game.sea.height(p.x, p.z) if Game.sea else 0.0; if absf(p.y - s) < .22: p.y = s + .22 if who.dep_now() < 1.75 else s - .3
-	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); fov = lerpf(fov, (54.0 if Game.inside else LENS) + clampf(who.spd - 7, 0, 4) * 1.2 + (clampf(who.air_v - 8.0, 0.0, 24.0) * .85 if who.st == "glide" else 0.0), 1 - exp(-dt * 4)); roll_ = lerpf(roll_, who.bank * .16 if who.st == "glide" else 0.0, 1 - exp(-dt * 4)); if absf(roll_) > .001: rotate_object_local(Vector3.BACK, -roll_)
+	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); fov = lerpf(fov, (54.0 if Game.inside else LENS) + clampf(who.spd - 7, 0, 4) * 1.2 + (clampf(who.air_v - 8.0, 0.0, 34.0) * .80 if who.st == "glide" else 0.0), 1 - exp(-dt * 4)); roll_ = lerpf(roll_, who.bank * .16 if who.st == "glide" else 0.0, 1 - exp(-dt * 4)); if absf(roll_) > .001: rotate_object_local(Vector3.BACK, -roll_)
 
 ## inside a room the eye slides along the walls and never goes through them; pressed to a wall it swings round to where there is space
 func within(dt: float) -> void:

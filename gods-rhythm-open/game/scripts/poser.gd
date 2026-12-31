@@ -1,6 +1,6 @@
 class_name Poser extends SkeletonModifier3D
 ## Moves his arms after the clip has spoken: up to the band when something comes out of it, and to the Helix when he plays.
-var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var sky := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0; var wing := 0.0; var wing_to := 0.0; var dive := 0.0; var tilt := 0.0; var dv := 0.0; var kept := {}; var moved := false; var kneel := 0.0; var kneel_to := 0.0
+var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var sky := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0; var wing := 0.0; var wing_to := 0.0; var dive := 0.0; var tilt := 0.0; var fold := 0.0; var dv := 0.0; var kept := {}; var moved := false; var kneel := 0.0; var kneel_to := 0.0
 func _init(b: Body) -> void: body = b
 func _ready() -> void:
 	var sk := get_skeleton()
@@ -72,9 +72,9 @@ func bow(sk: Skeleton3D, k: Transform3D, w: float) -> void:
 		reach(s[0], c + f * l * 1.02 + u * l * (-.10 + br * 2.0) + r * l * .10 * s[1], (r * s[1] * .8 - u * .75).normalized(), hw, (r * s[1]).normalized()); lay(sk, s[0] + "Hand", (u * .93 + f * .30 - r * .10 * s[1]).normalized(), hw)
 ## flat on the air, arms and legs flung wide; in a dive he draws them in, in a turn the lower hand drops
 func soar(sk: Skeleton3D, w: float, dt: float) -> void:
-	var k := sk.global_transform.affine_inverse() * body.model.global_transform; square(sk, w); dv = lerpf(dv, dive, 1 - exp(-dt * 5.0)); var fl := sin(clock * 19.0) * .010 + sin(clock * 11.3 + 1.0) * .012
+	var k := sk.global_transform.affine_inverse() * body.model.global_transform; square(sk, w); dv = lerpf(dv, dive, 1 - exp(-dt * 5.0)); var q := smoothstep(0.0, 1.0, fold); var fl := sin(clock * 19.0) * .010 + sin(clock * 11.3 + 1.0) * .012
 	for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (-.085 + .05 * dv) * w)
-	lean(sk, "neck", (-.38 + .16 * dv) * w); lean(sk, "Head", (-.46 + .20 * dv) * w)
+	lean(sk, "neck", (-.38 + .16 * dv + .10 * q) * w); lean(sk, "Head", (-.46 + .20 * dv + .12 * q) * w)
 	for s in [["Right", -1.0], ["Left", 1.0]]:
-		var o: float = s[1]; var t := tilt * o; var spread := 1.0 - .34 * dv; lay(sk, s[0] + "UpLeg", Vector3(.44 * o * spread, -.90, -.05 + fl).normalized(), w); lay(sk, s[0] + "Leg", Vector3(.33 * o * spread, -.94, -.10 - fl).normalized(), w); lay(sk, s[0] + "Foot", Vector3(.20 * o, -.93, -.28).normalized(), w)
-		reach(s[0], k * Vector3((.69 - .16 * dv) * o, 1.42 - .34 * dv + .05 * t, .02 - .07 * t + fl), (k.basis * Vector3(.1 * o, -.35, -.9)).normalized(), w, (k.basis * Vector3(.0, .1, -1.0)).normalized()); lay(sk, s[0] + "Hand", (k.basis * Vector3(.95 * o, .12 - .5 * dv, .02)).normalized(), w)
+		var o: float = s[1]; var t := tilt * o; var spread := (1.0 - .34 * dv) * (1.0 - .84 * q); lay(sk, s[0] + "UpLeg", Vector3(.44 * o * spread, -.90, -.05 + fl).normalized(), w); lay(sk, s[0] + "Leg", Vector3(.33 * o * spread, -.94, -.10 - fl).normalized(), w); lay(sk, s[0] + "Foot", Vector3(.20 * o * (1.0 - .8 * q), -.93, -.28).normalized(), w)
+		reach(s[0], k * Vector3((.69 - .16 * dv) * o, 1.42 - .34 * dv + .05 * t, .02 - .07 * t + fl).lerp(Vector3(.235 * o, .80, -.07 + fl), q), (k.basis * Vector3(.1 * o, -.35, -.9)).normalized(), w, (k.basis * Vector3(.0, .1, -1.0)).normalized()); lay(sk, s[0] + "Hand", (k.basis * Vector3(.95 * o, .12 - .5 * dv, .02).lerp(Vector3(.02 * o, -1.0, -.06), q)).normalized(), w)

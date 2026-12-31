@@ -58,7 +58,7 @@ func skin(at: Transform3D, n: Net) -> PackedVector3Array:
 		var dn := (kl - hips).normalized()
 		for i in W * H: var t0 := sewn(n.pins[i % W]); var ra := t0 - hips; ra = (ra - dn * ra.dot(dn)).normalized(); o[i] = t0 + (dn + ra * .16).normalized() * n.len_[i] * kk * .96 + ra * sin(clock * 21.0 + i * 1.7) * .006 * (i / W)
 		return o
-	var hv := kk; var mid := [Vector3.ZERO, neck.lerp(chest, .55), chest.lerp(hips, .12), chest.lerp(hips, .62), hips - axis * .04 * hv, hips.lerp(kl, .50), hips.lerp(kl, .98), kl.lerp((al + ar) * .5, .80)]; var E := [[], []]; tips.clear()
+	var hv := kk; var mid := [Vector3.ZERO, neck.lerp(chest, .55), chest.lerp(hips, .12), chest.lerp(hips, .62), hips - axis * .04 * hv, hips.lerp(kl, .50), hips.lerp(kl, .98), kl.lerp((al + ar) * .5, .80)]; var E := [[], []]; tips.clear(); var fo: float = poser.fold if poser else 0.0
 	for z in 2:
 		var S: String = ["Left", "Right"][z]; var A: Vector3 = P.call(S + "Arm"); var F: Vector3 = P.call(S + "ForeArm"); var D: Vector3 = P.call(S + "Hand"); D += (D - F).normalized() * .05 * hv; var K: Vector3 = al if z == 0 else ar; var inw := (D - K).cross(back).normalized(); if inw.dot(hips - (D + K) * .5) < 0.0: inw = -inw
 		E[z] = [Vector3.ZERO, A.lerp(F, .72), D]; for q in [.24, .48, .72, .90, 1.0]: E[z].append(D.lerp(K, q) + inw * (sin(q * PI) * .050 - .085 * q) * hv + back * .055 * q * hv)
@@ -67,7 +67,7 @@ func skin(at: Transform3D, n: Net) -> PackedVector3Array:
 		o[i] = sewn(n.pins[i]); var u := 1.0 - 2.0 * i / (W - 1.0); var au := absf(u)
 		for r in range(1, H):
 			var v := r / (H - 1.0); var e: Vector3 = E[0 if u > 0.0 else 1][r]; var c: Vector3 = mid[r] + back * (.115 - .03 * v) * hv; var full := (1.0 - au * au) * sin(minf(1.0, v * 1.15 + .1) * PI) * .11 + (1.0 - absf(au - .6) * 2.0) * sin(v * PI) * .05; var rip := sin(v * 10.0 - clock * 23.0 + u * 3.5) * .012 * au + sin(v * 17.0 - clock * 37.0 - u * 5.0) * .006 * v
-			o[r * W + i] = c.lerp(e, pow(au, .92)) + back * (full * (1.0 - .45 * (poser.dv if poser else 0.0)) + rip) * hv + back * (.018 + .095 * smoothstep(.42, .72, v) * (1.0 - .45 * smoothstep(.88, 1.0, v)) * (1.0 - pow(au, 5.0))) * hv
+			o[r * W + i] = c.lerp(e, pow(au, .92)) + back * (full * (1.0 - .45 * (poser.dv if poser else 0.0)) * (1.0 - .8 * fo) + rip * (1.0 + 1.6 * fo * v) + sin(u * 10.0) * .016 * fo * sin(v * PI)) * hv + back * (.018 + .095 * smoothstep(.42, .72, v) * (1.0 - .45 * smoothstep(.88, 1.0, v)) * (1.0 - pow(au, 5.0))) * hv
 	return o
 func sewn(w: Array) -> Vector3:
 	var o := Vector3.ZERO; var v := Vector3(w[2][0], w[2][1], w[2][2]); for k in 4: if w[1][k] > .001: o += (X[int(w[0][k])] * v) * w[1][k]

@@ -211,7 +211,7 @@ func _ready() -> void:
 				if h.st != "glide": Keys.touch.jump = true; await wait(.5); Keys.touch.clear(); await wait(.15)
 				var so := h.global_position; var ts := 0.0; var hi_ := -1e9; var lo_ := 1e9; var vm := 0.0
 				while ts < float(q[2]):
-					var ph_ := fmod(ts, 4.6); Keys.stick = {"straight": Vector2.ZERO, "back": Vector2(0, 1), "forward": Vector2(0, -1), "left": Vector2(-1, 0), "rhythm": Vector2(0, -1) if ph_ < 1.6 else Vector2(0, 1)}[q[1]]; await get_tree().physics_frame; ts += 1.0 / 60; hi_ = maxf(hi_, h.global_position.y); lo_ = minf(lo_, h.global_position.y); vm = maxf(vm, h.air_v)
+					var ph_ := fmod(ts, 4.6); Keys.stick = {"straight": Vector2.ZERO, "back": Vector2(0, 1), "forward": Vector2(0, -1), "drop": Vector2(0, -1) if ts < 1.7 else Vector2.ZERO, "falcon": Vector2(0, -1) if fmod(ts, 5.6) < 1.5 else Vector2(0, 1), "left": Vector2(-1, 0), "rhythm": Vector2(0, -1) if ph_ < 1.6 else Vector2(0, 1)}[q[1]]; await get_tree().physics_frame; ts += 1.0 / 60; hi_ = maxf(hi_, h.global_position.y); lo_ = minf(lo_, h.global_position.y); vm = maxf(vm, h.air_v)
 					if h.st != "glide": break
 				Keys.stick = Vector2.ZERO; print("SOAR %s %.1f s: height %+.1f (most %+.1f, least %+.1f), far %.0f, fastest %.0f, now %.1f, state %s, wind %.2f, turned %.1f" % [q[1], ts, h.global_position.y - so.y, hi_ - so.y, lo_ - so.y, Vector2(h.global_position.x - so.x, h.global_position.z - so.z).length(), vm, h.air_v, h.st, h.wind, h.face])
 			"blaze": # a fire breaks out near him; blaze:out then puts it out by hand, blaze:rain by prayer

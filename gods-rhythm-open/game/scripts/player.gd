@@ -165,7 +165,7 @@ func enter_water(dep: float) -> void:
 		elif blade: Snd.play("sfx_dive", -6 + e * 4.0, randf_range(.95, 1.05)); Game.shake(.06); Game.rumble(.2, .1)
 		else: Snd.play("sfx_splash", -10 + minf(v, 14) * .6)
 		if v > 7.0: Snd.play("sfx_plunge", -8)
-		velocity.y = -v * (.62 if ball else .90 if blade else .6); dive = 1.0
+		velocity.y = -minf(v, 24.0) * (.62 if ball else .90 if blade else .6); dive = 1.0
 		if e > 1.2 and ball: Game.story.told("splash")
 	else: Game.fx.splash(top, clampf(v * .12, .4, 2.0)); Snd.play("sfx_splash", -14 + v * .6); velocity.y *= .35; dive = 0.0; leapw = ""
 var plunge := 0.0; var plungek := Vector2(8, 3); var entry := 0.0; var leapw := ""; var leapq := 0.0; var leap0 := 1.0; var leapt := 0.0; var tumble := 0.0; var lookw := 0.0; var flips := 0.0; var trailb := 0.0
@@ -245,10 +245,10 @@ func airborne(dt: float) -> void:
 # ---------------------------------------------------------------- the cloak as a wing
 ## the cape between his wrists and his ankles: he flies like a flying squirrel. Speed is what carries him: down gives it, up takes it.
 ## A dive winds him up for the climb that follows, so that down and up, in rhythm, take him higher and higher.
-var air_v := 0.0; var path := 0.0; var bank := 0.0; var surge := .5; var stalled := false; var warm := 0.0; var skim := 0.0; var eddy := 0.0
+var air_v := 0.0; var path := 0.0; var bank := 0.0; var surge := .5; var stalled := false; var warm := 0.0; var skim := 0.0; var eddy := 0.0; var fold := 0.0; var folded := false
 func open_wings() -> void:
-	go("glide"); buf = 0.0; var hv := Vector2(velocity.x, velocity.z).length(); air_v = clampf(Vector2(hv, velocity.y * .8).length(), 9.0, 26.0); path = clampf(atan2(velocity.y, maxf(hv, 3.0)), -.95, .35); surge = .5; stalled = false; warm = 0.0; bank = 0.0
-	Snd.play("sfx_wing_open", 1); Game.rumble(.25, .12); Game.fx.puff(global_position + Vector3(0, .9, 0)); Game.hint("squirrel", "You can let go of {jump}: the cape stays open. Pull the stick back to climb, push it forward to dive. Dive, then climb, again and again, and you rise higher. {roll} folds the cape.", 11)
+	go("glide"); buf = 0.0; var hv := Vector2(velocity.x, velocity.z).length(); air_v = clampf(Vector2(hv, velocity.y * .8).length(), 9.0, 26.0); path = clampf(atan2(velocity.y, maxf(hv, 3.0)), -.95, .35); surge = .5; stalled = false; warm = 0.0; bank = 0.0; fold = 0.0; folded = false
+	Snd.play("sfx_wing_open", 1); Game.rumble(.25, .12); Game.fx.puff(global_position + Vector3(0, .9, 0)); Game.hint("squirrel", "You can let go of {jump}: the cape stays open. Pull the stick back to climb, push it forward and he tucks his arms in and drops fast. Dive, then climb, again and again, and you rise higher. {roll} folds the cape.", 11)
 func fold_wings() -> void: go("air"); buf = 0.0; bufroll = 0.0; airt = 0.0; Snd.play("sfx_cloak", -5)
 func glide(dt: float, w: Vector3) -> void:
 	airt += dt; var s := Keys.move() if not lock else Vector2.ZERO; var up := s.y * (-1.0 if Game.hud.setv.get("fly", 0.0) > .5 else 1.0); if absf(up) < .22: up = 0.0
@@ -256,18 +256,29 @@ func glide(dt: float, w: Vector3) -> void:
 	if air_v < 6.8: stalled = true
 	elif air_v > 9.5: stalled = false
 	if stalled: to = minf(to, -.28)
+	# stick well forward: arms in to his sides, the cape shuts and he drops like a falcon; it opens again before the ground, but not over deep water
+	var low := false; var deep: bool = Game.sea.height(global_position.x, global_position.z) - World.h(global_position.x, global_position.z) > 4.0
+	if folded or up < -.45: var fall := velocity.normalized() * (4.0 + air_v * .42); low = not deep and (global_position.y - World.h(global_position.x + fall.x, global_position.z + fall.z) < 5.0 + maxf(0.0, -velocity.y) * .34 or not ray(global_position + Vector3(0, .8, 0), global_position + fall, 1).is_empty())
+	var shut := airt > .25 and not low and (up < -.25 if folded else up < -.45)
+	if shut != folded:
+		folded = shut; Snd.play("sfx_cloak" if shut else "sfx_wing_open", -1 if shut else 2, 1.15 if shut else 1.0); Game.rumble(.2 if shut else .4, .10)
+		if not shut and air_v > 20.0: Game.shake(.12); Game.fx.puff(global_position + Vector3(0, .9, 0))
+	fold = move_toward(fold, 1.0 if folded else 0.0, dt * (5.0 if folded else 4.2))
+	if folded: to = -1.30
+	elif low: to = maxf(to, -.22)
 	if wind <= 0.0: to = minf(to, -.16); tired = true
 	if global_position.y > 740.0: to = minf(to, -.06)
-	path = move_toward(path, to, dt * 1.9 * clampf(air_v / 13.0, .55, 1.5)); var on := up > .2 and path > .05 and surge > 0.0 and wind > 0.0 and not stalled
+	path = move_toward(path, to, dt * (1.9 + 1.3 * fold + (1.8 if low else 0.0)) * clampf(air_v / 13.0, .55, 1.5)); var on := up > .2 and path > .05 and surge > 0.0 and wind > 0.0 and not stalled
 	if path < -.35: surge = minf(1.0, surge + dt * .55)
 	if on: surge = maxf(0.0, surge - dt * .36)
-	air_v = clampf(air_v + (-14.0 * sin(path) - .0097 * air_v * air_v + (12.0 if on else 0.0)) * dt, 5.0, 32.0); wind -= dt * (.006 + (.016 if on else 0.0)) * (1.0 if lift <= 0.0 else .2)
-	bank = lerpf(bank, s.x, 1 - exp(-dt * 4.2)); face = wrapf(face - bank * dt * 1.75 * clampf(14.0 / air_v, .62, 1.25), -PI, PI); var f := Vector3(sin(face), 0, cos(face)); velocity = f * cos(path) * air_v + Vector3(0, sin(path) * air_v + warm, 0); move_and_slide(); spd = air_v; fallv = -3.0
+	air_v = clampf(air_v + (-(14.0 + 10.0 * fold) * sin(path) - lerpf(.0097, .0045, fold) * air_v * air_v + (12.0 if on else 0.0)) * dt, 5.0, 48.0); wind -= dt * (.006 + (.016 if on else 0.0)) * (1.0 if lift <= 0.0 else .2)
+	bank = lerpf(bank, s.x, 1 - exp(-dt * 4.2)); face = wrapf(face - bank * dt * 1.75 * clampf(14.0 / air_v, .62, 1.25), -PI, PI); var f := Vector3(sin(face), 0, cos(face)); velocity = f * cos(path) * air_v + Vector3(0, sin(path) * air_v + warm * (1.0 - fold), 0); move_and_slide(); spd = air_v; fallv = -3.0
 	global_position.x = clampf(global_position.x, -3000, 3000); global_position.z = clampf(global_position.z, -3000, 3000); body.play("armsopen", .2, .0, 1.35); if body.cur == "armsopen": body.ap.speed_scale = 0
 	var p := global_position; var sea := Game.sea.height(p.x, p.z) as float; skim -= dt; eddy -= dt
 	if p.y - sea < 1.5 and p.y > sea - .3 and air_v > 9.0 and skim < 0.0: skim = .07; Game.fx.splash(Vector3(p.x, sea, p.z) + f * .4, .55); Game.fx.ring(Vector3(p.x, sea + .03, p.z), 1.6); Snd.at("sfx_splash", p, -20, 1.5)
 	if air_v > 15.0 and eddy < 0.0: eddy = .035; for q in cape.tips: Game.fx.put(0, q, velocity * .06, .05, .20, .55, Color(1, 1, 1, .30 * smoothstep(15.0, 26.0, air_v)), 0, 0, 1.0)
 	Game.thermal_signs(p, dt)
+	if fold > .6 and deep and p.y - sea < 1.0: leapw = "dive"; leapq = 1.0 # straight in, hands first
 	if is_on_floor():
 		var v := air_v; fallv = -3.0 - maxf(0.0, -sin(path) * v - 13.0) * .9; land(); velocity = f * minf(v, 11.0); if v > 12.5 and st == "ground": start_roll(f)
 		return
@@ -364,10 +375,10 @@ func finish(dt: float) -> void:
 	
 	var goal := Quaternion.from_euler(Vector3(tx, 0, tz)); body.model.position = body.model.position.lerp(Vector3(0, by, 0), 1 - exp(-dt * 8))
 	if spin_t > 0 or tumble != 0.0: body.model.quaternion = goal; body.model.position = Vector3(0, .8, 0) - goal * Vector3(0, .8, 0)
-	else: body.model.quaternion = body.model.quaternion.slerp(goal, 1 - exp(-dt * 11))
-	var flying := st == "glide"; poser.wing_to = 1.0 if flying else 0.0; poser.dive = clampf(-path * 1.1, 0.0, 1.0) if flying else 0.0; poser.tilt = bank if flying else 0.0
+	elif st != "glide": body.model.quaternion = body.model.quaternion.slerp(goal, 1 - exp(-dt * 11))
+	var flying := st == "glide"; poser.wing_to = 1.0 if flying else 0.0; poser.dive = clampf(-path * 1.1, 0.0, 1.0) if flying else 0.0; poser.fold = fold if flying else 0.0; poser.tilt = bank if flying else 0.0
 	if flying or poser.wing > .02: # he lies on the air: nose where he flies, leaning into the turn
-		var wg := smoothstep(0.0, 1.0, poser.wing); var lie := Quaternion(Vector3(0, 0, 1), bank * .95) * Quaternion(Vector3.RIGHT, 1.40 - path * .92); body.model.quaternion = body.model.quaternion.slerp(Quaternion.IDENTITY.slerp(lie, wg), 1 - exp(-dt * 14)); body.model.position = Vector3(0, .85, 0) - body.model.quaternion * Vector3(0, .85, 0)
+		var wg := smoothstep(0.0, 1.0, poser.wing); var lie := Quaternion(Vector3(0, 0, 1), bank * .95) * Quaternion(Vector3.RIGHT, 1.32 - path * (.86 + .06 * fold)); body.model.quaternion = body.model.quaternion.slerp(Quaternion.IDENTITY.slerp(lie, wg), 1 - exp(-dt * 14)); body.model.position = Vector3(0, .85, 0) - body.model.quaternion * Vector3(0, .85, 0)
 	pop = pop.lerp(Vector3.ZERO, 1 - exp(-dt * 12)); if st == "climb": body.model.position = body.global_basis.orthonormalized().inverse() * pop
 	lastface = face; show_arm(); if throwt >= 0: throwt -= dt; if throwt < .16 and carry: Game.hurl(self)
 	if liftt > 0 and carry: liftt -= dt
