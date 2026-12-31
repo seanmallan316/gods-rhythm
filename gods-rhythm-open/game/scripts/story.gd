@@ -1,7 +1,7 @@
 extends Node
 ## The quest, told with the first game's own recordings, across the whole of the isles.
 const GOALS := [["", ""], ["Help the village: Marigold, Old Teodor and Pip", "home"], ["Meet Old Teodor in the training ring", "ring"], ["Pip is calling from the lookout tower", "lookout"], ["Find the Singing Stone in the meadow", "stone"], ["Free the Grey Warden in the Whispering Woods", "warden"], ["Follow the singing to the harbour", "dock"], ["Ask the Sea Elder on Shrine Isle, to the east, before you face the Fortress", "shrine"], ["Speak with the Sea Elder", "elder"], ["Cross the Cold Pass to Frostcrown. Something glows in the frozen lake", "icelake"], ["Climb the Crown and find the Rimewing", "peak"], ["The songs are locked in the Hush Fortress, far to the west", "fortress"], ["Open the Song Jar in the fortress", "jar"], ["The Silent Organ, in the north-east. Face the Maestro", "organ"], ["The isles sing again. Explore freely", ""]]
-const SONGS := {"breath": ["Song of Breath", "GACCAG", "Turns the wind: a gust lifts you skyward"], "roots": ["Song of Roots", "ACTTCA", "Wakes seeds, and heals the land"], "still": ["Song of Still Waters", "CCGGTA", "Calms sea and storm"], "morning": ["Song of Morning", "TAGGAT", "Brings the sun"], "mending": ["Song of Mending", "GGAATC", "Heals you"], "seeing": ["Song of Seeing", "ATCGCA", "Shows hidden treasure on your map"], "lio": ["Lio's Song", "TGCCGA", "A daughter's voice, for one who has forgotten it"]}
+const SONGS := {"breath": ["Song of Breath", "GACCAG", "Turns the wind: a gust lifts you skyward"], "roots": ["Song of Roots", "ACTTCA", "Wakes seeds, and heals the land"], "still": ["Song of Still Waters", "CCGGTA", "Calms sea and storm"], "morning": ["Song of Morning", "TAGGAT", "Brings the sun"], "mending": ["Song of Mending", "GGAATC", "Heals you"], "seeing": ["Song of Seeing", "ATCGCA", "Shows hidden treasure on your map"], "lio": ["Lio's Song", "TGCCGA", "A daughter's voice, for one who has forgotten it"], "winds": ["Song of Quiet Skies", "TTGGAC", "Lays a whirlwind to rest, and clears the sky"], "timber": ["Song of Timber", "ATGATG", "Trees near by give you their wood"], "deep": ["Song of Deep Stone", "GGCATC", "Wakes the ground, and opens what lies hidden"]}
 var L := {}; var lines := {}; var busy := false; var skip := false; var spots := {}; var hits := 0; var t := 0.0; var moral: Node3D
 func v(p: String, s: String) -> Array: return Array(s.split(" ")).map(func(k): return p + k)
 const M := "marigold_"; const T := "old_teodor_"; const P := "pip_"; const C := "captain_isolde_brine_"; const E := "the_sea_elder_"; const S := "the_song_spirit_"; const X := "the_maestro_"; const D := "the_moralith_"; const RW := "the_rimewing_"; const N := "neve_"; const Z := "narrator_"
@@ -130,6 +130,7 @@ func learn(k: String, n: String, how: String) -> void: Game.put(k); Snd.play("sf
 func song(k: String) -> void: Game.put("song_" + k); Snd.play("sfx_learned_2", 0); Game.hud.found(SONGS[k][0], "%s. Hold {helix} and play %s." % [SONGS[k][2], " ".join(SONGS[k][1].split(""))], "song"); Game.keep()
 func news(id: String) -> bool:
 	if id.begins_with("q_"): return Game.main.wilds.news(id)
+	if id.begins_with("s_"): return Game.main.wrath.news(id)
 	var s: int = Game.stage
 	match id:
 		"marigold": return s == 1 and not F("saltdone") and (not F("saltask") or F("salt0") and F("salt1") and F("salt2")) or s == 5 and not F("mend")
@@ -146,6 +147,7 @@ func nth(k: String) -> int: vis[k] = vis.get(k, -1) + 1; return vis[k]
 func talk(id: String) -> void:
 	if busy: return
 	if id.begins_with("q_"): Game.main.wilds.talk(id); return
+	if id.begins_with("s_"): Game.main.wrath.talk(id); return
 	var s: int = Game.stage; var f = Game.folk.get(id); if f: f.said += 1
 	match id:
 		"marigold":
@@ -267,6 +269,7 @@ func played(k: String) -> void: # a whole song from the Helix
 		"morning": create_tween().tween_property(Game.sky, "hour", 32.5 if Game.sky.hour > 8.5 else 8.5, 4.0); Game.hud.toast("Morning light answers your song.")
 		"roots": Game.hud.toast("The ground stirs."); for i in 3: Game.main.life.pick("gem", h.global_position + Vector3(0, .5, 0))
 		"lio": lio()
+		"winds", "timber", "deep": Game.main.wrath.sung(k)
 		"seeing": Game.put("see"); Game.hud.toast("Treasures glimmer on your map.")
 func stone_sung() -> void:
 	Game.hero.lock = true; Game.put("stone"); Game.folk.spirit.hid = false; Snd.play("sfx_restore_1", 0); Game.fx.bloom(World.places.stone, 20); await get_tree().create_timer(1.0, false).timeout; await say(v(S, "c93b76d0 6adebbd4 da29d250")); song("breath"); learn("spark", "Song Spark", "{spark} sends light from the staff."); go(5 if Game.stage >= 4 else Game.stage)

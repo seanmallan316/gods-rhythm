@@ -16,6 +16,7 @@ func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
 		var kg := [n + "_g", Vector2i(floori(x / 56.0), floori(z / 56.0))]; if not batch.has(kg): batch[kg] = []
 		batch[kg].append(t)
 	batch[key].append(t); if pal >= 0: pals[p] = pal
+	if WD.has(n): last_t = t
 	if solid:
 		var q := Vector2i(floori(x / 64.0), floori(z / 64.0)); if not solids.has(q): solids[q] = []
 		solids[q].append([n, t])
@@ -25,7 +26,7 @@ var pals := {}; var placed := []
 const SLIM := ["stall0", "stall2", "lamp", "flags", "flagpole", "wash", "nets", "sign", "banner", "totem", "fence"]
 func flush() -> void:
 	for key in batch:
-		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var fit := str(key[0]).ends_with("_g"); var ce := 56.0 if fit else 160.0; var c := Vector3((key[1].x + .5) * ce, L[0].origin.y, (key[1].y + .5) * ce); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
+		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var fit := str(key[0]).ends_with("_g"); var ce := 56.0 if fit else 160.0; var c := Vector3((key[1].x + .5) * ce, L[0].origin.y, (key[1].y + .5) * ce); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); spots["%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)]] = [mm, i, Transform3D(L[i].basis, L[i].origin - c), L[i], key[0]]; mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; var big: float = Kit.mesh(key[0]).get_aabb().size.length(); m.visibility_range_end = clampf(big * 95.0, 130.0, 6000.0); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; if fit: m.visibility_range_end = (105.0 if big < 25.0 else 190.0) * lerpf(.45, 1.0, Game.quality); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key[0] in SLIM or Game.quality > .4 and str(key[0]).trim_suffix("_g").rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
@@ -89,6 +90,7 @@ func door_of(pre: String, k: int, p: Vector2, b: Basis, ry: float, g: float) -> 
 	var n := doors.size()
 	var id: String = ["asa", "kitchen", "workshop"][n] if n < 3 else {"home": ["kitchen", "workshop", "hut"], "amberh": ["hut", "kitchen", "workshop"], "sea": ["workshop", "hut", "kitchen"], "frost": ["lodge", "hut", "lodge"]}[pre][n % 3]
 	var nm: String = ["Your own house", "Marigold's Kitchen", "Teodor's Workshop"][n] if n < 3 else ["A quiet house", "A warm house", "A weaver's house", "A fisher's house", "An old house"][n % 5]
+	homes.append({"i": homes.size(), "n": "%s%d" % [pre, k], "pre": pre, "t": last_t, "p": last_t.origin, "door": n, "face": ry})
 	doors.append({"id": id, "key": "h%d" % n if n else "home", "p": World.on(p.x + o.x, p.y + o.z), "face": ry, "n": nm, "label": "Go home" if n == 0 else "Enter"})
 ## a doorway in a mound of its own
 func cavern(id: String, model: String, x: float, z: float, ry: float, nm: String) -> void:
@@ -284,3 +286,28 @@ func gentle(x: float, z: float, r: float, far: float) -> Vector2:
 		var a := i * 2.39996; var d := far * sqrt((i + 1) / 40.0); var q := Vector2(x + sin(a) * d, z + cos(a) * d); if World.h(q.x, q.y) < 1.5 or World.lake(q.x, q.y): continue
 		var s := spread(q.x, q.y, r) + d * .06; if s < bs: bs = s; b = q
 	return b
+
+## where each thing stands in its crowd, so that a storm can take it and people can put it back
+var spots := {}; var homes: Array = []; var last_t := Transform3D.IDENTITY; const LOOSE := ["fence", "stall0", "stall2", "flags", "flagpole", "crates", "pumpkins", "wash", "sign", "bench", "potplant", "banner", "nets"]
+func show_spot(k: String, on: bool) -> void:
+	if not spots.has(k): return
+	var e: Array = spots[k]; e[0].set_instance_transform(e[1], e[2] if on else Transform3D(Basis.from_scale(Vector3.ONE * .0001), e[2].origin - Vector3(0, 400, 0)))
+	if on or solids.has(cell64(e[3].origin)): resolid(e[3], e[4], e[4] if on else "", e[4] if not on else "")
+func cell64(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))
+func loose(c: Vector3, r: float) -> Array:
+	var o := []; for k in spots: var e: Array = spots[k]; if e[4] in LOOSE and Vector2(e[3].origin.x - c.x, e[3].origin.z - c.z).length() < r: o.append(k)
+	return o
+var solid0 := {}
+## changes what is solid at a place
+func resolid(t: Transform3D, base: String, now_: String, _was := "") -> void:
+	var q := cell64(t.origin); if not solids.has(q): return
+	var id := "%s|%.1f|%.1f" % [base, t.origin.x, t.origin.z]; var L: Array = solids[q]
+	for i in range(L.size() - 1, -1, -1): if L[i][1].origin.distance_to(t.origin) < .05 and (L[i][0] == base or L[i][0] == base + "_r" or L[i][0] == base + "_f"): solid0[id] = 1; L.remove_at(i)
+	if now_ != "" and solid0.has(id): L.append([now_, t])
+	if near.has(q): near[q].queue_free(); near.erase(q)
+## a home as it is now: whole, "_r" or "_f"
+func swap(h: Dictionary, s: String) -> void:
+	var t: Transform3D = h.t; var k := "%d|%d" % [roundi(t.origin.x * 10), roundi(t.origin.z * 10)]
+	for n in [h.n, h.n + "_g"]: if spots.has(n + "|" + k): var e: Array = spots[n + "|" + k]; e[0].set_instance_transform(e[1], e[2] if s == "" else Transform3D(Basis.from_scale(Vector3.ONE * .0001), e[2].origin - Vector3(0, 400, 0)))
+	resolid(t, h.n, h.n + s); if s == "" and not solid0.has("%s|%.1f|%.1f" % [h.n, t.origin.x, t.origin.z]): pass
+	doors[h.door]["shut"] = s != ""

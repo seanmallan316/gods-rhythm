@@ -11,7 +11,7 @@ func rumble(v: float, s: float) -> void: Input.start_joy_vibration(0, v * .6, v,
 func stir(p: Vector3, r: float) -> void: stirs.push_front([p, r, 1.0]); if stirs.size() > 2: stirs.pop_back()
 func updraft(p: Vector3) -> float:
 	var o := 0.0; for u in updrafts: if Vector2(p.x - u[0].x, p.z - u[0].z).length() < u[1] and p.y < u[0].y + u[2]: o = maxf(o, 11.0)
-	return o
+	return maxf(o, main.wrath.lift(p)) if main.wrath else o
 func nearest_foe(p: Vector3, r: float, yaw: float) -> Node3D:
 	var b: Node3D = null; var bd := 1e9; for f in foes: if is_instance_valid(f) and f.alive(): var d: Vector3 = f.global_position - p; var l := d.length(); if l < r + f.rad and absf(d.y) < 4: var a := absf(angle_difference(yaw, atan2(d.x, d.z))); if a < 1.9 or l < 1.8: if l + a * 1.4 < bd: bd = l + a * 1.4; b = f
 	return b
@@ -32,6 +32,7 @@ func shake_tree(t: Array, hard: bool) -> void:
 	if bush:
 		if randf() < .3 and not flags.has("b%d" % t[2]): flags["b%d" % t[2]] = 1; main.drop(top, "gem")
 		return
+	if main.wrath: main.wrath.chop(t, hard)
 	Snd.at("sfx_bonk", p, -4, .8); var k := "t%d" % t[2]; if num(k) < 2 and randf() < (.75 if hard else .4) and t[1] != "dead": flags[k] = num(k) + 1; var kind := "coconut" if t[1] == "palm" else "apple" if str(t[1]).begins_with("oak") else ""; if kind: main.thing(kind, top + Vector3(randf_range(-1, 1), -.8, randf_range(-1, 1)))
 func bump(who, n: Vector3) -> void:
 	var p: Vector3 = who.global_position - n * .6; for t in main.flora.trees(p, 1.3): if t[1] != "bush": shake_tree(t, true); shake(.22); rumble(.5, .1); return

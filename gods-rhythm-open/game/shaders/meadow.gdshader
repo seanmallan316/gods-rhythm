@@ -9,7 +9,7 @@ const vec3 RF[5] = { vec3(1.1, 1.0, 1.0), vec3(1.0, 1.02, .9), vec3(.78, .66, 1.
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; vec2 w = o.xz, uv = w_uv(w); vec4 G = textureLod(ground_map, uv, 0.0); vec3 H = textureLod(ground2_map, uv, 0.0).rgb, sl = textureLod(slope_map, uv, 0.0).rgb, sd = textureLod(shade_map, uv, 0.0).rgb; float h = h_lin(w), d = distance(vec3(w.x, h, w.y), cam_at), r = hash12(w * 1.7 + seed), r2 = hash12(w * 3.1 + seed + 5.0), r3 = hash12(w * 5.3 + seed + 9.0);
 	float dr = textureLod(noise_t, w * .034 + .2, 0.0).r * .62 + textureLod(noise_t, w * .105, 0.0).g * .38; float lit = max(G.g, sd.g * .8), snow = smoothstep(.2, .5, G.b), sand = smoothstep(.3, .6, G.a), path = smoothstep(.22, .55, G.r), cob = smoothstep(.12, .42, H.b), dark = clamp(H.g, 0.0, 1.0), red = H.r;
-	float lush = lit * .06 + sd.b * .10; float ok = dr + lush - lit * .17 - max(0.0, sd.r - .25) * .12 - path * .50 - cob * .34 - sand * .10 - snow * 1.2 - dark * 1.2 - red * .16; float k = smoothstep(.40, .64, ok), keep = step(.36 + r * .10, ok) + step(r, .10) * step(ok, .36) * step(path + cob + snow, .2);
+	float lush = lit * .06 + sd.b * .10; float ok = - 2.4 * cleft(w) + dr + lush - lit * .17 - max(0.0, sd.r - .25) * .12 - path * .50 - cob * .34 - sand * .10 - snow * 1.2 - dark * 1.2 - red * .16; float k = smoothstep(.40, .64, ok), keep = step(.36 + r * .10, ok) + step(r, .10) * step(ok, .36) * step(path + cob + snow, .2);
 	keep *= step(.74, sl.b) * smoothstep(1.7, 2.6, h); if (kind == 1) keep = step(r, max(lit, .10) * smoothstep(.42, .60, dr + lit * .2)) * step(path + cob + snow + sand, .3) * step(.72, sl.b) * smoothstep(1.7, 2.6, h);
 	if (kind == 2) { keep = step(.42 + r * .2, dr) * step(h, -1.6) * step(-40.0, h); k = r2; }
 	keep *= roofed(w) ? 0.0 : 1.0;

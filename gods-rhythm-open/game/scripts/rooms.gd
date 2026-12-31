@@ -1,12 +1,12 @@
 extends Node3D
 ## Behind every door there is a room. One stands at a time, high above the land it belongs to.
 var info: Dictionary; var at: Dictionary; var node: Node3D; var here := {}; var busy := false; var lamps: Array[OmniLight3D] = []; var fires := []; var t := 0.0; var size := Vector3(8, 4, 5); var cover: Array[MeshInstance3D] = []; var floor_y := 0.0; var props := []
-func _ready() -> void: info = JSON.parse_string(FileAccess.get_file_as_string("res://things/rooms.json"))
+func _ready() -> void: info = JSON.parse_string(FileAccess.get_file_as_string("res://things/rooms.json")); info.merge(JSON.parse_string(FileAccess.get_file_as_string("res://things/rift.json")))
 func V(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 ## d: which room, what its treasures are called, where the door stands outside and which way it looks
 func go_in(d: Dictionary) -> void:
 	if busy or Game.hero.lock: return
-	busy = true; Game.hero.lock = true; Snd.play("sfx_door_wood" if d.id not in ["barrow", "vault", "shrine", "armoury"] else "sfx_door_stone", 0); Game.hud.fade(1); await get_tree().create_timer(.7, false).timeout
+	busy = true; Game.hero.lock = true; Snd.play("sfx_door_wood" if d.id not in ["barrow", "vault", "shrine", "armoury", "rift0", "rift1", "rift2"] else "sfx_door_stone", 0); Game.hud.fade(1); await get_tree().create_timer(.7, false).timeout
 	enter(d); Game.hero.lock = false; Game.hud.fade(0); busy = false
 func enter(d: Dictionary, abed := false) -> void:
 	clear(); var q: Dictionary = info[d.id]; at = d; here = q; size = V(q.size)
@@ -19,6 +19,8 @@ func enter(d: Dictionary, abed := false) -> void:
 	# and nothing gets out above: a lid over the whole room, wider than its walls
 	var lid := CollisionShape3D.new(); var lb := BoxShape3D.new(); lb.size = Vector3(size.x + 4, 3, size.z + 4); lid.shape = lb; lid.position = Vector3(0, size.y + 1.5, 0); b.add_child(lid)
 	for l in q.lights: var o := OmniLight3D.new(); o.position = V(l); o.light_color = Color(l[3], l[4], l[5]) / maxf(l[3], maxf(l[4], l[5])); o.light_color = o.light_color.lerp(Color(1, .93, .80), .35); o.light_energy = maxf(l[3], maxf(l[4], l[5])) * 1.05; o.set_meta("e", o.light_energy); o.omni_range = maxf(l[6], 3.2); o.omni_attenuation = 1.1; node.add_child(o); lamps.append(o)
+	if q.has("scroll"): for o in lamps: o.light_energy *= 1.7; o.set_meta("e", o.light_energy); o.omni_range *= 1.25
+	if q.has("scroll"): Game.main.wrath.dress(node, d, q)
 	if d.id in ["barrow", "vault", "shrine", "armoury", "hollow"]:
 		for o in lamps: o.light_energy *= 1.5; o.set_meta("e", o.light_energy); o.omni_range *= 1.25
 		if d.id != "hollow": beams()

@@ -24,6 +24,17 @@ static func start() -> void:
 			if f == "detail" and nm.contains("_s"): S[nm.rsplit("_s", true, 1)[0]].append([me, n.position])
 			M[nm] = me
 		s.free()
+## what is left after a storm, and what lies under the ground: fetched when it is first needed
+static func wreck() -> void:
+	if M.has("woodlog"): return
+	var s: Node = (load("res://things/ruin.glb") as PackedScene).instantiate()
+	for n in s.find_children("*", "MeshInstance3D", true, false):
+		var me: Mesh = n.mesh; var nm := str(n.name)
+		for i in me.get_surface_count(): me.surface_set_material(i, slim if nm.begins_with("in_") else solid)
+		if nm.contains("_s"): var k := nm.rsplit("_s", true, 1)[0]; if not S.has(k): S[k] = []
+		if nm.contains("_s"): S[nm.rsplit("_s", true, 1)[0]].append([me, n.position])
+		M[nm] = me
+	s.free()
 ## the rooms are only fetched when the first door opens
 static func rooms() -> void:
 	var s: Node = (load("res://things/rooms.glb") as PackedScene).instantiate()

@@ -176,6 +176,11 @@ func _ready() -> void:
 				get_viewport().disable_3d = false; for i in 6: await RenderingServer.frame_post_draw
 				var t9 := Time.get_ticks_usec(); for i in 24: await RenderingServer.frame_post_draw
 				print("picture ", q[1], " ms ", snappedf((Time.get_ticks_usec() - t9) / 24000.0, .1), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); get_viewport().disable_3d = true
+			"wrath": await wrath(q[1])
+			"census":
+				var W9 := {}; for n in Game.main.get_children(): W9[str(n.name) if not str(n.name).begins_with("@") else (n.get_script().resource_path.get_file() if n.get_script() else n.get_class())] = n.find_children("*", "", true, false).size()
+				var K9 := W9.keys(); K9.sort_custom(func(a, b): return W9[a] > W9[b]); print("census ", get_tree().get_node_count(), " ", K9.slice(0, 7).map(func(k): return "%s %d" % [k, W9[k]]))
+			"soak": await soak(float(q[1]))
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))
@@ -263,3 +268,53 @@ func wild(kind: String, a: int, b: int) -> void:
 					await stand_at(W2.folks[q.t].global_position + Vector3(0, 0, 1.6)); await use("Talk"); await wait(.2); await hush(); await wait(.6)
 		var ok: bool = why == "" and (q.t == "rest" or W2.done(q)); good += int(ok); print("wild ", q.k, " ok" if ok else " FAILED" + why, "  verses ", Game.num("verses"))
 	print("WILD ", kind, " ", good, " of ", all)
+
+## a storm from beginning to end, or an earthquake and what lies under it, as a player would live through them
+func wrath(what: String) -> void:
+	var X: Node3D = Game.main.wrath; var h: Player = Game.hero; Game.stage = maxi(Game.stage, 5)
+	if what == "chance": # does it come by itself, and only when it may
+		await stand_at(World.on(-190, 1100)); Game.put("staff"); X.wind_t = 1.0; await wait(20.0); print("by itself: storm ", Game.sky.storm_to, " whirlwind ", X.tw.size() > 0, " after ", X.tw.get("aim", "-")); if X.tw: X.calm()
+		await wait(6.0); X.quake_t = .5; await wait(12.0); print("by itself: ground open ", X.open_.keys()); var u0 := Time.get_ticks_usec(); X.carve(3, .5); var u1 := Time.get_ticks_usec(); World.redraw(); var u2 := Time.get_ticks_usec(); X.carve(3, 0.0); Game.main.flora.reland(Vector2(X.rifts[3].x, X.rifts[3].z), 48.0); print("carve ms ", (u1 - u0) / 1000.0, " redraw ms ", (u2 - u1) / 1000.0); return
+	if what == "songs":
+		var q: Dictionary = X.whole()[0]; await stand_at(X.front(q.i, 60.0)); Game.put("song_winds"); Game.put("song_timber"); Game.put("song_deep"); X.tornado(q.i); await wait(4.0); Game.story.played("winds"); await wait(6.0); print("calmed: saved ", Game.num("saved"), " ruins ", X.ruins(), " tw ", X.tw.size())
+		Game.flags["ruins"] = {str(q.i): 0}; await wait(1.0); var T: Array = Game.main.flora.trees(q.p, 60.0); await stand_at(T[0][0] + Vector3(2, 0, 0)); Game.story.played("timber"); await wait(.5); print("timber gave ", Game.num("wood"))
+		Game.keep(); var R0 := str(Game.flags.ruins); Game.flags.clear(); await wait(1.2); print("cleared: shown ", X.shown, " shut ", Game.main.places.doors.filter(func(d): return d.get("shut", false)).size()); Game.restore(); await wait(1.2); print("restored: shown ", X.shown, " wood ", Game.num("wood"), " ", R0); Game.flags.erase("ruins"); await wait(1.0)
+		var y0 := 0.0; await stand_at(World.on(-190, 1000)); Game.story.played("deep"); await wait(9.0); var k: int = X.open_.keys()[0]; y0 = World.h(X.rifts[k].x, X.rifts[k].z); Game.keep(); Game.flags.clear(); await wait(1.2); var y1: float = World.h(X.rifts[k].x, X.rifts[k].z); Game.restore(); await wait(1.2); var y2: float = World.h(X.rifts[k].x, X.rifts[k].z); print("WRATH songs ", "ok" if Game.num("saved") == 1 and y1 > y0 + 2 and absf(y2 - y0) < .05 else "FAILED", " land open %.1f, closed for a new game %.1f, open again after loading %.1f" % [y0, y1, y2]); return
+	if what == "wind":
+		var q: Dictionary = X.whole().filter(func(z): return z.pre == (str(Shot.o.get("land", "home"))))[0]; await stand_at(X.front(q.i, 60.0)); X.tornado(q.i); var tm := 0.0; var top := 0.0; var worst := 0.0
+		while X.tw and tm < 90: var u0 := Time.get_ticks_usec(); await get_tree().physics_frame; await get_tree().process_frame; worst = maxf(worst, (Time.get_ticks_usec() - u0) / 1000.0); tm += 1.0 / 60; top = maxf(top, h.global_position.y)
+		await wait(1.0); print("slowest moment ms ", snappedf(worst, .1)); print("wind over after %.0f s; ruins %s logs %d hidden %d felled, hp %.0f, highest %.0f" % [tm, X.ruins(), Game.flags.get("logs", []).size(), Game.flags.get("hid", []).size(), h.hp, top]); var ok := true
+		while X.first() >= 0 and ok:
+			var i: int = X.first(); await stand_at(X.folks.s_hilde.global_position + Vector3(0, 0, 1.5)); await use("Talk"); await wait(.2); await hush(60.0); await wait(.8)
+			while X.first() >= 0 and Game.num("wood") < X.NEED:
+				var g: Array = X.tracked("s_hilde"); if g.is_empty(): print("   NO WAY TO WOOD"); ok = false; break
+				var w0 := Game.num("wood"); await stand_at(g[1] + (Vector3(1.4, 0, 0) if not X.logn else Vector3.ZERO)); await wait(.3)
+				if Game.num("wood") == w0: h.face = atan2(g[1].x - h.global_position.x, g[1].z - h.global_position.z); for z in 4: Keys.press("attack"); await wait(.5)
+				if Game.num("wood") == w0: print("   no wood at ", g); tries += 1; if tries > 6: ok = false; break
+			print("   wood ", Game.num("wood"), " ruins ", X.ruins(), " rebuilt ", Game.num("rebuilt"))
+		print("WRATH wind ", "ok" if ok and Game.num("rebuilt") > 0 and X.ruins().is_empty() and X.shown.is_empty() else "FAILED", " rebuilt ", Game.num("rebuilt"), " door open ", not Game.main.places.doors.any(func(d): return d.get("shut", false)))
+	else:
+		var k := int(what.substr(5)); var r: Dictionary = X.rifts[k]; await stand_at(X.spot(k, -62.0, 0)); var y0 := World.h(r.x, r.z); X.quake(k); await wait(9.0); print("quake ", k, " ", World.region(r.p), ": land here went from %.1f to %.1f, door at %.1f" % [y0, World.h(r.x, r.z), r.lf])
+		await stand_at(X.spot(k, -40.0, 0)); var there := await walk(X.doors[k][1].p, 25.0, 1.5); await wait(.3); print("   walked down ", there, " near ", Game.near.label if Game.near else "NOTHING", " y ", snappedf(h.global_position.y, .1))
+		if Game.near: Game.near.f.call()
+		await wait(3.0); print("   inside ", Game.inside, " ", h.global_position - Game.main.room.global_position if Game.main.room else ""); var c: Vector3 = Game.main.room.global_position; await walk(c + Vector3(2.1, 0, .7), 8.0, .5); await wait(.3); var a := await use("Read"); await wait(.3); await hush(40.0); await wait(3.0); await hush(20.0)
+		var L: Dictionary = Game.main.life.quest; var key := "in_rift%d_0" % k; h.global_position = c + Vector3(3.1, .75, -2.3); await wait(.4); var up_ := await walk(L[key].p if L.has(key) else c, 12.0, 1.2); await wait(.3); var b := await use("Open"); await wait(.5); Game.main.rooms.leave(); await wait(2.0)
+		print("WRATH quake ", k, " ", "ok" if there and a and b and not Game.inside and Game.flag("rs_%d" % k) else "FAILED", " out at ", h.global_position.snapped(Vector3.ONE * .1), " scrolls ", Game.num("scrolls"), " climbed ", up_)
+var tries := 0
+
+## lives in the isles for a while and lets everything happen that happens by chance
+func soak(most: float) -> void:
+	var X: Node3D = Game.main.wrath; var h: Player = Game.hero; Game.stage = maxi(Game.stage, 6); var tm := 0.0; var seen := {}; var sp := ["home", "amber", "seavil", "frostvil", "stone", "lake", "ruins", "circle"]
+	for k in ["winds", "timber", "deep", "breath"]: Game.put("song_" + k)
+	while tm < most:
+		var p: Vector3 = World.places[sp[randi() % sp.size()]]; h.hp = h.hpmax; await hush(20.0); await stand_at(World.on(p.x + randf_range(-70, 70), p.z + randf_range(-70, 70))); X.wind_t = minf(X.wind_t, 60.0); X.quake_t = minf(X.quake_t, 90.0); Game.main.wilds.star_t = minf(Game.main.wilds.star_t, 40.0); Game.main.wilds.road_t = minf(Game.main.wilds.road_t, 50.0)
+		for i in 6:
+			await walk(h.global_position + Vector3(randf_range(-30, 30), 0, randf_range(-30, 30)), 4.0, 2.0); tm += 4.0; if X.tw: seen["wind"] = 1; if randf() < .12: Game.story.played("winds")
+			if X.tremble > 0: seen["quake"] = 1
+			if int(tm) % 60 < 4: print("   soak ", int(tm), " ", seen.keys())
+			if Game.main.wilds.star: seen["star"] = 1
+			if Game.foes.any(func(f): return is_instance_valid(f) and f is Foe and f.camp == "w_road"): seen["ambush"] = 1
+			if randf() < .06: Game.story.played(["timber", "deep", "breath"][randi() % 3])
+			if Game.near and randf() < .3 and not h.lock: Game.near.f.call(); await wait(.5); await hush(20.0); if Game.inside: await wait(1.0); seen["room"] = 1; Game.main.rooms.leave(); await wait(2.0)
+			if randf() < .05: Game.keep(); Game.restore(); await wait(1.0)
+	print("SOAK over: ", int(tm), " s, saw ", seen.keys(), " ruins ", X.ruins(), " opened ", X.open_.keys(), " things ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))

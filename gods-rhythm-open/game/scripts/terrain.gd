@@ -45,3 +45,8 @@ func firm(p: Vector3, now := false) -> void:
 				var q := k + Vector2i(i, j)
 				if not solid.has(q): tile(q); made += 1; if made > 1 and not now and r > 0: return
 	for q: Vector2i in solid.keys(): if maxi(absi(q.x - k.x), absi(q.y - k.y)) > 3: solid[q].queue_free(); solid.erase(q)
+
+## ground that has moved must be made solid anew
+func forget(c: Vector2, r: float) -> void:
+	last = Vector3(1e9, 0, 0)
+	for q: Vector2i in solid.keys(): if absf(q.x * 64.0 + 32.0 - c.x) < r + 34.0 and absf(q.y * 64.0 + 32.0 - c.y) < r + 34.0: solid[q].queue_free(); solid.erase(q)

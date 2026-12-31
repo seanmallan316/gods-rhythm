@@ -110,7 +110,7 @@ func find(h: Player, p: Vector3) -> void:
 	else:
 		if not Game.inside:
 			for k in chests: if not Game.flag("ch_" + k): N.call(chests[k].global_position, 2.1, "Open", open.bind(k), 1.1)
-			for d in Game.main.places.doors: if absf(d.p.x - p.x) < 3.0: N.call(d.p, 1.7, d.label, func(): Game.main.rooms.go_in(d), 2.0)
+			for d in Game.main.places.doors: if absf(d.p.x - p.x) < 3.0 and not d.get("shut", false): N.call(d.p, 1.7, d.label, func(): Game.main.rooms.go_in(d), 2.0)
 			for s in Game.main.places.shrines: N.call(s[1], 3.2, "Rest" if Game.flag("shr_" + s[0]) else "Awaken", rest.bind(s), 2.6)
 			for m in mounts:
 				if m.global_position.distance_to(p) > 5.5: continue

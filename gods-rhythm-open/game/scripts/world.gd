@@ -54,3 +54,14 @@ func region(p: Vector3) -> String:
 	if Vector2(p.x - 1080, p.z - 1400).length() < 420: return "Palm Reach"
 	if Vector2(p.x - 920, p.z - 620).length() < 560: return "Amber Vale"
 	return "The Singing Meadow"
+
+## the land has changed: tell the graphics card
+func redraw() -> void: tex.update(Image.create_from_data(N, N, false, Image.FORMAT_RG8, hb))
+## and the tree of squares, which must know how high and low each of them reaches
+func widen(i0: int, j0: int, w: int) -> void:
+	var lo := 1e9; var hi := -1e9; for j in range(j0, j0 + w, 2): for i in range(i0, i0 + w, 2): var v := raw(i, j); lo = minf(lo, v); hi = maxf(hi, v)
+	var o := 0
+	for l in LEVELS:
+		var n := 128 >> l; var c := 24 << l
+		for y in range(j0 / c, (j0 + w) / c + 1): for x in range(i0 / c, (i0 + w) / c + 1): if x < n and y < n: var q := o + (y * n + x) * 2; bounds[q] = minf(bounds[q], lo); bounds[q + 1] = maxf(bounds[q + 1], hi)
+		o += n * n * 2

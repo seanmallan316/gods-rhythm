@@ -375,7 +375,8 @@ func struck(p: Vector3, r: float) -> void:
 	for q in S: if q.t == "q_bells" and active(q): for i in q.items.size(): if Vector2(q.items[i][0] - p.x, q.items[i][1] - p.z).length() < r + 1.2 and not F("%s_i%d" % [q.k, i]): take(q, i); return
 # ---------------------------------------------------------------- for the signs, the compass, the journal and the map
 func tracked() -> Array:
-	var id: String = str(Game.flags.get("track", "")); if id == "" or not Q.has(id): return []
+	var id: String = str(Game.flags.get("track", "")); if id.begins_with("s_"): return Game.main.wrath.tracked(id)
+	if id == "" or not Q.has(id): return []
 	var q: Dictionary = by[id + "1"]; if done(q): return []
 	if id == "q_ambush": return [Q[id].back if F("camp_w_ambush") else Q[id].do, q.p, 2.6]
 	var n := got(q); var N: int = q.items.size(); if n >= N: return [Q[id].back, folks[id].global_position if folks.has(id) else q.p, Q[id].h + .7]
@@ -394,8 +395,8 @@ func marks() -> Array:
 		elif q.t == "shard": o.append([q.p, "shard"])
 		else: o.append([q.p, "find"])
 	if star and star.get("n"): o.append([star.p, "star"])
-	return o
+	return o + Game.main.wrath.marks()
 func journal() -> Array: # [id, title, what to do, tracked]
 	var o := []; var id: String = str(Game.flags.get("track", "")); o.append(["", "The Great Song", Game.story.task()[0], id == ""])
 	for q in S: if Q.has(q.t) and active(q): var n := got(q); o.append([q.t, Q[q.t].n, Q[q.t].back if q.has("items") and n >= q.items.size() or q.t == "q_ambush" and F("camp_w_ambush") else Q[q.t].do + (" (%d of %d)" % [n, q.items.size()] if q.has("items") else ""), id == q.t])
-	return o
+	return o + Game.main.wrath.journal(id)

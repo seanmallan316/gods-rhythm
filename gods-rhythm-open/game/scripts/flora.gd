@@ -133,3 +133,29 @@ func trees(p: Vector3, r: float) -> Array:
 		for i in range(-1, 2):
 			for e in cells.get((c.y + j) * 48 + c.x + i, []): if TRUNK.has(vk(e[0], 0)) or e[0] == "bush": for q in e[2]: var s: int = (e[1] + q) * 8; var v := Vector3(data[s], data[s + 1], data[s + 2]); if Vector2(v.x - p.x, v.z - p.z).length() < r and absf(v.y - p.y) < 14.0 and not gone.has(e[1] + q): o.append([v, e[0], e[1] + q, data[s + 4], Color(data[s + 5], data[s + 6], data[s + 7])])
 	return o
+
+## one tree less
+func fell(i: int) -> void: gone[i] = 2; anew(Vector2(data[i * 8], data[i * 8 + 2]))
+var stale := {}
+func anew(c: Vector2) -> void: stale[int(floori((c.y + 3072.0) / B) * 48 + floori((c.x + 3072.0) / B))] = 1
+func _process(_dt: float) -> void: # one patch of forest at a time, so that nothing stutters
+	for k in stale:
+		stale.erase(k); if live.has(k): live[k].queue_free(); live.erase(k); grow(k)
+		if bodies.has(k): PhysicsServer3D.free_rid(bodies[k][0]); bodies.erase(k)
+		return
+var stood := {}
+## the land under the plants has moved: they move along, and what stood in the cleft is gone
+func reland(c: Vector2, r: float, back := false) -> void:
+	var o := Vector2i(floori((c.x + 3072.0) / B), floori((c.y + 3072.0) / B))
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+				var k := (o.y + j) * 48 + o.x + i; var hit := false
+				for e in cells.get(k, []):
+					for n in e[2]:
+							var s: int = (e[1] + n) * 8; if absf(data[s] - c.x) > r or absf(data[s + 2] - c.y) > r: continue
+							var id: int = e[1] + n; if not stood.has(id): stood[id] = data[s + 1]
+							hit = true; var y := World.h(data[s], data[s + 2]); if back: data[s + 1] = stood[id]; if gone.get(id, 0) == 3: gone.erase(id)
+							if back: continue
+							if y < stood[id] - .9 and not gone.has(id): gone[id] = 3
+							data[s + 1] = stood[id] + (y - stood[id])
+				if hit: stale[k] = 1

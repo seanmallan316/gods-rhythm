@@ -26,6 +26,9 @@ Ten people with a trouble of their own, eight memories of how the Silence came, 
 ## How the picture is made
 Fittings on walls, carved rocks and broken pieces: `tools/detail.py` -> `things/detail.glb`. Sky light, mirrors and relief: `shaders/lit.gdshaderinc`; brushed metal and light through leaves, ice and skin: `shaders/sun.gdshaderinc`. Coloured air, mist, puddles, glow and motion blur: `shaders/post.glsl` (fed by `scripts/sky.gd`). Rain, splashes, dust and petals: `shaders/swarm.gdshader`. What a slower device leaves out: `ease_to` in `scripts/main.gd`.
 
+## Storms and earthquakes
+`scripts/wrath.gd` runs both. A whirlwind (`shaders/twister.gdshader`, `shaders/whirl.gdshader`) takes one or two homes, fences and trees; Hilde the Carpenter rebuilds with wood that is gathered. An earthquake carves one of the ten places in `world/rifts.json` (`tools/rifts.py`) into the height map while the game runs; below lies a cave with a scroll. Ruins, frames, pieces and caves: `tools/ruin.py` -> `things/ruin.glb`, `things/rift.json`. What has happened is kept in the save (`ruins`, `logs`, `hid`, `rift_N`, `rs_N`).
+
 ## Build
 `tools/build_apk.sh <version> <code> <out.apk>` makes the test app (needs Godot 4.8 with its export templates, and the Android SDK). The test key is only for test builds; the store key must never be put in this repository. A Windows preset is in `game/export_presets.cfg`.
 
