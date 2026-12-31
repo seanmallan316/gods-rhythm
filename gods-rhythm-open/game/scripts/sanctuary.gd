@@ -20,14 +20,19 @@ func _ready() -> void:
 	var bp := at(sin(BROOK) * 12.8, -.1, -cos(BROOK) * 12.8); var bd := (global_position - bp); bd.y = 0; bd = bd.normalized(); Game.main.sea.falls.append({"p": bp, "o": bp + Vector3(0, .5, 0), "d": bd, "s": Vector3(-bd.z, 0, bd.x), "w": .5, "H": .6, "t": 0.0, "k": .42})
 	Game.main.life.quest["sanct"] = {"p": at(0, DAIS, 0), "r": 5.2, "label": "Kneel and pray", "f": pray, "up": 2.0}
 func build() -> void:
-	body = Node3D.new(); add_child(body); J = JSON.parse_string(FileAccess.get_file_as_string("res://things/sanct.json")); var s: Node = (load("res://things/sanct.glb") as PackedScene).instantiate(); var stone: ShaderMaterial = Kit.solid.duplicate(); stone.set_shader_parameter("moss", 1.25); var floor_: ShaderMaterial = stone.duplicate(); floor_.set_shader_parameter("moss", .75); var M := {}
+	body = Node3D.new(); add_child(body); J = JSON.parse_string(FileAccess.get_file_as_string("res://things/sanct.json")); var s: Node = (load("res://things/sanct.glb") as PackedScene).instantiate(); var stone: ShaderMaterial = Kit.solid.duplicate(); stone.set_shader_parameter("moss", 1.25); stone.set_shader_parameter("ancient", 1.0); var floor_: ShaderMaterial = stone.duplicate(); floor_.set_shader_parameter("moss", .75); var M := {}; var seat := {}
 	for n in s.find_children("*", "MeshInstance3D", true, false):
 		var me: Mesh = n.mesh; for i in me.get_surface_count(): me.surface_set_material(i, Kit.leaf if "lea" in str(me.surface_get_material(i).resource_name) else floor_ if str(n.name) in ["sn_floor", "sn_dais"] else stone)
-		M[str(n.name)] = me
+		M[str(n.name)] = me; seat[str(n.name)] = n.position
 	s.free()
 	for k in M:
 		if k in ["sn_stop", "sn_stem", "sn_stumpy"]: continue
-		var m := MeshInstance3D.new(); m.mesh = M[k]; m.name = k; m.extra_cull_margin = 2.0; if k in ["sn_growth", "sn_floor", "sn_dais"] or k == "sn_wood" and Game.quality < .8: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := MeshInstance3D.new(); m.mesh = M[k]; m.name = k; m.position = seat[k]; m.extra_cull_margin = 2.0; var sn: String = k.trim_prefix("sn_near").trim_prefix("sn_far")
+		if J.sec.has(sn): # broken stones near by, plain ones far away
+			var R: float = J.sec[sn].far[3] + lerpf(9.0, 24.0, clampf((Game.quality - .3) / .7, 0, 1))
+			if k.begins_with("sn_near"): m.visibility_range_end = R; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Game.quality < .4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			else: m.visibility_range_begin = R
+		if k in ["sn_growth", "sn_floor", "sn_dais"] or k == "sn_wood" and Game.quality < .8: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k == "sn_growth": m.visibility_range_end = 130.0
 		body.add_child(m)
 	for z in [["sn_stem", 0], ["sn_stumpy", 1]]:

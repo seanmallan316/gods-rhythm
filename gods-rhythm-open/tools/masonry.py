@@ -80,7 +80,7 @@ def relief(name, P, Cv, Lv, F):
                                     for t in range(n): A_, B_, D_, E_ = j * n + t, j * n + (t + 1) % n, (j + 1) * n + t, (j + 1) * n + (t + 1) % n; I += [[A_, D_, B_], [B_, D_, E_]]
                                 I += [[2 * n + t, 3 * n, 2 * n + (t + 1) % n] for t in range(n)]; I = np.array(I); fn = np.cross(V[I[:, 1]] - V[I[:, 0]], V[I[:, 2]] - V[I[:, 0]]); vn = np.zeros_like(V); [np.add.at(vn, I[:, j], fn) for j in range(3)]; vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-9
                                 if vn[-1, ax] * sg < 0: vn = -vn; I = I[:, ::-1]
-                                near = sel[np.nanargmin(np.where(np.isnan(z0), 9, np.abs(z0 - z)))]; o[0].append(V); o[1].append(vn); o[2].append(np.column_stack([np.tile(np.clip(Cv[F[near]].mean(0) * s['tone'], 0, 1), (len(V), 1)), ao])); o[3].append(np.tile([float(k), 0.], (len(V), 1))); o[4].append(I + base); base += len(V)
+                                near = sel[np.nanargmin(np.where(np.isnan(z0), 9, np.abs(z0 - z)))]; o[0].append(V); o[1].append(vn); o[2].append(np.column_stack([np.tile(np.clip(Cv[F[near]].mean(0) * s['tone'], 0, 1), (len(V), 1)), ao])); o[3].append(np.tile([k + (base * 7 // 3 % 26) / 60., 0.], (len(V), 1))); o[4].append(I + base); base += len(V)
     if base:
         O = [np.concatenate(z) for z in o]
         total[name] = len(O[4]); vs = np.repeat(np.arange(len(o[0])), [len(v) for v in o[0]]); mid = np.array([v[-1] for v in o[0]]); cell = np.zeros((len(mid), 3), int) if len(O[4]) < 22000 else np.floor(mid / [14., 12., 14.]).astype(int); u, w = np.unique(cell, axis=0, return_inverse=True); w = w.ravel()

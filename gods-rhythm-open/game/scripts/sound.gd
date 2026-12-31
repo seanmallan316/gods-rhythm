@@ -47,7 +47,8 @@ func deck(n: String): for d in decks: if d.n == n and n: return d
 func music(n: String, fin := 2.5, fout := 2.5) -> void:
 	if n == song: return
 	for d in decks: if d.n == song: d.out = fout
-	song = n; if n == "": return
+	song = n; if Shot.has("play"): print("MUSIC -> ", n)
+	if n == "": return
 	var d = deck(n); if d == null: d = decks[0]; for e in decks: if e.v < d.v or e.n == "" and d.n != "": d = e
 	d["in"] = fin; if d.n == n: return
 	if d.n and d.p.playing: kept[d.n] = [d.p.get_playback_position(), Time.get_ticks_msec()]

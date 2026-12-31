@@ -23,10 +23,10 @@ def crack(p, ang, L, w, lev=0): # goes its way in short straight breaks, thins o
 layers = []; PT = []
 def free(): # as far as can be from where the others began
     c = r.uniform(0, W, (24, 2)); d = [min([np.hypot(*((np.abs(z - q) + W / 2) % W - W / 2)) for q in PT[-60:]] + [1e9]) for z in c]; PT.append(c[int(np.argmax(d))]); return PT[-1]
-for cnt, L, w in ((8, 1000, 8.), (17, 460, 4.2), (60, 190, 2.1)):
+for cnt, L, w in ((8, 1000, 6.), (17, 460, 3.2), (60, 190, 1.9)):
     tmp = np.zeros((W, W), 'f4'); [crack(free(), r.uniform(0, 6.283), L * r.uniform(.5, 1.3), w * r.uniform(.6, 1.2)) for _ in range(cnt)]; layers.append(tmp.copy())
 C = [down(z) for z in layers]; soft = lambda z, s: cv2.GaussianBlur(np.pad(z, 32, 'wrap'), (0, 0), s)[32:-32, 32:-32]
-ck = np.clip(C[0] * 1.25 + C[1] + C[2] * .6, 0, 1); groove = np.clip(soft(C[0], 2.6) * 1.5 + soft(C[1], 1.7) * 1.1 + soft(C[2], .9) * .6, 0, 1)
+ck = np.clip(C[0] * 1.25 + C[1] + C[2] * .6, 0, 1); groove = np.clip(soft(C[0], 1.15) * 1.15 + soft(C[1], .8) * 1.0 + soft(C[2], .6) * .7 + soft(C[0], 5.) * .55, 0, 1)
 # flakes: the skin has come away in flat pieces with sharp edges, mostly where a crack runs
 from scipy.spatial import cKDTree
 def cells(n, seed, warp):
