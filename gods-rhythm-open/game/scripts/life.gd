@@ -33,15 +33,15 @@ func wake(p: Vector3) -> void:
 		if d < 62 and not made.has(k):
 			var y := ground(v.x, v.y); if y < .3: made[k] = null; continue
 			var t := Thing.make(q[0], Vector3(v.x, y, v.y)); add_child(t); made[k] = t
-		elif d > 90 and made.has(k):
+		elif made.has(k) and (made[k].global_position.distance_to(p) if is_instance_valid(made[k]) else d) > 90:
 			var t = made[k]; if is_instance_valid(t) and t != Game.hero.carry: Game.things.erase(t); t.queue_free()
 			if not is_instance_valid(t) or t != Game.hero.carry: made.erase(k)
 	for c in P.camps:
 		var k: String = "camp_" + c[0]; var d: float = c[1].distance_to(p); if Game.flag(k): continue
 		if d < 95 and not made.has(k):
-			if c[0] == "maestro" and Game.stage < 13 or c[0] == "warden" and Game.stage < 5 and not Game.flag("staff"): continue
+			if c[0] == "maestro" and Game.stage < 13 or c[0] == "warden" and Game.stage < 5: continue
 			made[k] = []; var i := 0
-			for w in c[2]: var a = i * TAU / c[2].size() + .8; var r := 0.0 if c[2].size() == 1 else 4.6; var f := Foe.make(w, World.on(c[1].x + cos(a) * r, c[1].z + sin(a) * r), c[0]); add_child(f); made[k].append(f); i += 1
+			for w in c[2]: var a = i * TAU / c[2].size() + .8; var r := 0.0 if c[2].size() == 1 else 4.6; var fp := Vector3(c[1].x + cos(a) * r, 0, c[1].z + sin(a) * r); fp.y = ground(fp.x, fp.z); var f := Foe.make(w, fp, c[0]); add_child(f); made[k].append(f); i += 1
 		elif d > 150 and made.has(k):
 			for f in made[k]: if is_instance_valid(f): Game.foes.erase(f); f.queue_free()
 			made.erase(k)
@@ -57,6 +57,7 @@ func wake(p: Vector3) -> void:
 	if greyto.x != greynow.x: if greynow.w < 1: greynow = Vector4(greyto.x, greyto.y, greyto.z, 1.0)
 	n += 1
 var greyto := Vector4.ZERO; var greynow := Vector4.ZERO
+func under(v: Vector3) -> float: var g := World.h(v.x, v.z) if not Game.inside else 1500.0; var a := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(v + Vector3(0, .5, 0), Vector3(v.x, minf(g, v.y) - .5, v.z), 8)); return maxf(g, a.position.y) if a else g
 func ground(x: float, z: float) -> float:
 	if Game.inside: var y: float = Game.hero.global_position.y; var a := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y + 1.2, z), Vector3(x, 1499, z), 8)); return a.position.y if a else 1500.0
 	var g := World.h(x, z); var q := PhysicsRayQueryParameters3D.create(Vector3(x, g + 2.0, z), Vector3(x, g - .5, z), 8); var r := get_world_3d().direct_space_state.intersect_ray(q); return maxf(g, r.position.y) if r else g
@@ -93,7 +94,7 @@ func do_picks(dt: float, p: Vector3) -> void:
 		var m: MeshInstance3D = q[0]; q[3] += dt; m.rotation.y += dt * 3; var c := p + Vector3(0, .8, 0); var d := m.global_position.distance_to(c)
 		if q[3] > .55 and d < 3.4: m.global_position = m.global_position.move_toward(c, dt * (6 + 10 * (3.4 - d)))
 		else:
-			q[2].y -= 14 * dt; m.global_position += q[2] * dt; var g := maxf(ground(m.global_position.x, m.global_position.z), Game.sea.height(m.global_position.x, m.global_position.z)) + .3
+			q[2].y -= 14 * dt; m.global_position += q[2] * dt; var g := maxf(under(m.global_position), Game.sea.height(m.global_position.x, m.global_position.z)) + .3
 			if m.global_position.y < g: m.global_position.y = g; q[2] = q[2] * .4; q[2].y = absf(q[2].y) if absf(q[2].y) > 1 else 0.0
 		if q[3] > .5 and d < .6:
 			picks.erase(q); m.queue_free()
@@ -118,7 +119,8 @@ func find(h: Player, p: Vector3) -> void:
 					else: N.call(m.global_position, 4.4, "Talk", func(): Game.story.talk("rimewing"), 3.2)
 				elif m.nm != "Darach" or Game.flag("darach"): N.call(m.global_position, 2.7, "Ride", mount.bind(m), 2.3)
 				else: N.call(m.global_position, 3.2, "Speak softly", func(): Game.story.talk("darach"), 2.6)
-			if Game.boat and Game.boat.global_position.distance_to(p) < 6.5: N.call(Vector3(Game.boat.global_position.x, p.y, Game.boat.global_position.z), 6.0, "Board", board, 2.2)
+			for d in Game.main.places.docks: if Game.stage >= 7 and Game.boat.global_position.distance_to(p) > 40 and d[0].distance_to(p) < 9: N.call(Vector3(d[0].x, p.y, d[0].z), 6.0, "Call the boat", bring.bind(d), 2.0)
+			if Game.boat and Game.stage >= 7 and Game.boat.global_position.distance_to(p) < 6.5: N.call(Vector3(Game.boat.global_position.x, p.y, Game.boat.global_position.z), 6.0, "Board", board, 2.2)
 			for t in Game.things: if is_instance_valid(t) and t.global_position.distance_squared_to(p) < 5 and h.st == "ground": var q: Vector3 = t.global_position; N.call(Vector3(q.x, p.y, q.z), 1.5 if absf(q.y - p.y) < 1.6 else 0.0, "Lift", lift.bind(t), 1.3)
 		for id in Game.folk: var f: Folk = Game.folk[id]; if f.visible and not f.hid: N.call(f.global_position, 2.8, "Talk", func(): Game.story.talk(id), f.tall + .35)
 		for k in quest: var q: Dictionary = quest[k]; N.call(q.p, q.r, q.label, q.f, q.get("up", 1.4))
@@ -127,18 +129,20 @@ func eat(h: Player) -> void: var t: Thing = h.carry; h.carry = null; Game.things
 func lift(t: Thing) -> void:
 	var h: Player = Game.hero; h.carry = t; h.liftt = .30 + t.heavy * .3; t.held(true); var d := t.global_position - h.global_position; h.face = atan2(d.x, d.z); h.body.play("pickup", .12, 2.6, 1.0); Snd.play("sfx_step_grass_1", -6, .8); if t.heavy > .6: Snd.play("vo_climb_1", -5)
 	Game.hint("lift", "{attack} throws it. {use} puts it down.")
+const AT := {"barrel": [.36, .10], "crate": [.42, .16], "pot": [.24, .04], "pumpkin": [.26, .02], "stone": [.27, .02], "apple": [.0, .0], "coconut": [.0, .0]}
 func hold(dt: float) -> void:
 	var h: Player = Game.hero; var t = h.carry; if t == null or not is_instance_valid(t): return
 	if h.st in ["climb", "swim", "glide", "hurt", "dead"]: Game.drop(h); return
-	var a := h.body.bone("LeftHand"); var b := h.body.bone("RightHand"); var c := (a + b) * .5 + Vector3(sin(h.face), 0, cos(h.face)) * .06; if h.liftt <= 0 and h.throwt < 0: c = h.global_position + Vector3(0, 1.98 + Thing.K[t.kind][0] * .6 + sin(h.t * 9) * .02 * h.spd / 4, 0) + Vector3(sin(h.face), 0, cos(h.face)) * .05 if t.heavy > .3 else c
-	t.global_position = t.global_position.lerp(c, 1 - exp(-dt * 16)); t.global_rotation = Vector3(0, h.face, 0)
+	var a := h.body.bone("LeftHand"); var b := h.body.bone("RightHand"); var o: Array = AT[t.kind]; var c: Vector3 = (a + b) * .5 + Vector3(sin(h.face), 0, cos(h.face)) * o[0] + Vector3(0, o[1], 0)
+	t.global_position = t.global_position.lerp(c, 1 - exp(-dt * 16)) if h.liftt > 0 else c; t.global_rotation = Vector3(0, h.face, 0)
 func _process(dt: float) -> void: hold(dt)
 func mount(m: Mount) -> void:
-	var h: Player = Game.hero; h.mount = m; m.rider = true; m.called = false; m.graze_to = 0; Snd.play("sfx_horse" if not m.wing else "sfx_griffin", -4)
+	var h: Player = Game.hero; h.mount = m; h.spd = 0; m.rider = true; m.called = false; m.graze_to = 0; Snd.play("sfx_horse" if not m.wing else "sfx_griffin", -4)
 	if m.wing: Game.hint("fly", "{jump} rises, look down to dive, {sprint} to race. {roll} leaps off.", 6)
 	elif m.nm == "Pony": m.tame = 1; m.wild = false; Game.hint("ride", ("Push far to gallop" if Keys.mode == "touch" else "{sprint} to gallop") + ", {jump} leaps. {roll} gets off.", 6)
 	else: Game.hint("ride2", "Darach comes whenever you call: {call}.", 6)
-func board() -> void: Game.hero.boat = Game.boat; Snd.play("sfx_sail", -4); Game.hint("sail", "Push up to fill the sail, left and right to steer. {sprint} catches a gust. {jump} leaps off.", 7); Game.story.aboard()
+func bring(d: Array) -> void: var b = Game.boat; Snd.play("sfx_sail", 0); Game.fx.splash(d[0], 1.6); b.v = 0; b.manned = false; b.face = d[1]; b.global_position = d[0] + Vector3(sin(d[1]), 0, cos(d[1])) * 1.0 + Vector3(cos(d[1]), 0, -sin(d[1])) * 3.6; Game.hud.toast("The Refrain comes when you whistle.")
+func board() -> void: Game.hero.boat = Game.boat; Game.hero.spd = 0; Snd.play("sfx_sail", -4); Game.hint("sail", "Push up to fill the sail, left and right to steer. {sprint} catches a gust. {jump} leaps off.", 7); Game.story.aboard()
 func open(k: String) -> void:
 	Game.put("ch_" + k); var m: Node3D = chests[k]; var l: Node3D = m.get_child(0); create_tween().tween_property(l, "rotation:x", -1.9, .5).set_trans(Tween.TRANS_BACK); Snd.play("sfx_chest_1", 0); Game.fx.sparks(m.global_position + Vector3(0, .8, 0), 14, Color(1, .85, .4)); var c: Array = []
 	for q in Game.main.places.chests: if q[0] == k: c = q

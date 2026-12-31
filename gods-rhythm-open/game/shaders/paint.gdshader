@@ -2,11 +2,11 @@ shader_type spatial; render_mode ambient_light_disabled, cull_disabled;
 // Everything built or made of stone. colour = tint, alpha = how open it lies to the sky, uv2.x = what it is made of
 #include "lit.gdshaderinc"
 #include "sun.gdshaderinc"
-uniform sampler2DArray surf : source_color, filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_n : filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_r : filter_linear_mipmap, repeat_enable; uniform float moss = 1.0; uniform vec4 tint : source_color = vec4(1.0);
-varying vec3 op; varying vec3 on; varying flat int kd; varying vec3 wp; varying float ao0; varying vec3 vc;
+uniform sampler2DArray surf : source_color, filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_n : filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_r : filter_linear_mipmap, repeat_enable; uniform float moss = 1.0; uniform bool sculpt = false; uniform vec4 tint : source_color = vec4(1.0);
+varying vec3 op; varying vec3 on; varying flat int kd; varying vec3 wp; varying float ao0; varying float lit0; varying vec3 vc;
 const float SC[20] = { .214, .15, .257, .1875, .15, .12, .15, .29, .214, .138, .164, .31, .29, .209, .333, .257, .214, .128, .15, .164 };
 void vertex() {
-	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); op = VERTEX * sc; on = NORMAL; kd = int(UV2.x + .5); vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a;
+	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); op = VERTEX * sc; on = NORMAL; kd = int(UV2.x + .5); vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a; lit0 = 0.0; if (sculpt) { vc = COLOR.rgb * 1.08; ao0 = .72 + .28 * smoothstep(-.6, .6, NORMAL.y); lit0 = COLOR.a; kd = UV2.x < -.5 ? 21 : int(UV2.x + .5); }
 	if (kd == 28) { vec2 W = gust(o.xz, TIME).xz; float a = COLOR.a, os = sin(TIME * 3.1 + o.x * 3.8 + o.y * 1.8) * .6 + sin(TIME * 5.3 + o.x * 6.7) * .4; o.xz += (W * .30 + vec2(0.0, 1.0) * os * (.06 + .12 * length(W))) * a; o.y += length(W) * a * .09 * (1.6 + os); o += shoved(o) * (.3 + a) * .8; VERTEX = (inverse(MODEL_MATRIX) * vec4(o, 1.0)).xyz; ao0 = 1.0; }
 	wp = o;
 }
@@ -30,6 +30,7 @@ void fragment() {
 	else if (kd == 29) { vec3 V = VIEW; vec3 vn = normalize(MN * n); if (dot(vn, V) < 0.0) { n = -n; vn = -vn; } vec3 g = lin(min(vc, vec3(1.2))); float fr = pow(1.0 - max(0.0, dot(vn, V)), 2.0), a = texture(noise_t, (wp.xy - V.xy * .61) * .47 + wp.z * .36).r, b2 = texture(noise_t, (wp.xy - V.xy * 1.4) * .74 + .4).g, fa = .5 + .5 * dot(wn0, normalize(vec3(-.5, .7, .5))); c = g * (.16 + .75 * fa * fa + .9 * smoothstep(.48, .72, a * .6 + b2 * .4)) + vec3(.8, .95, 1.0) * (fr * .35 + .5 * smoothstep(.80, .95, fa)); em = .34; ro = .12; sp = 3.0; }
 	else if (kd == 28) { c = lin(vc) * (.93 + .07 * sin(UV.x * 60.0) * sin(UV.y * 60.0)); soft = .55; thin = .5; ro = .95; sp = .2; cloth = 1.0; }
 	else { c = lin(min(vc, vec3(1.0))) * max(1.0, max(vc.r, max(vc.g, vc.b))); if (kd == 22) { em = 1.0; c *= mix(.16, mix(1.15, 1.05, mood.z), max(night, max(mood.y * .8, max(mood.z * .7, mood.x * .85)))); } else { ro = .6; soft = .2; ao = mix(.4, 1.0, ao0); } }
+	em = max(em, lit0 * mix(.12, .8, night));
 	vec3 vn = normalize(MN * n); if (cloth > .5 && dot(vn, VIEW) < 0.0) vn = -vn; vec3 wn = normalize((INV_VIEW_MATRIX * vec4(vn, 0.0)).xyz);
 	c = drained(c, wp); matter(soft, thin, ro, sp); NORMAL = vn; ALBEDO = c; ROUGHNESS = 1.0; float cl = clouds(wp); AO = 1.0; EMISSION = c * around(wn, ao, soft) + c * em * 3.0 + c * fill_c * .22 * ao; if (kd == 26) EMISSION += c * (mix(amb_d, amb_u, wn.y * .5 + .5) * 1.4 + haze_c * .3); FOG = air(wp); FOG.a *= 1.0 - em * .5; ALBEDO *= mix(1.0, cl, 1.0 - mood.z) * mix(.62, 1.0, ao);
 }

@@ -95,7 +95,7 @@ h = np.ascontiguousarray(h); em = (mt * .9 + high * .5 + .35 * coast + cn * .5).
 PADS = [('home', 84, 5.0), ('stone', 26, None), ('songtree', 30, None), ('warden', 46, None), ('darach', 40, None), ('circle', 44, None), ('amber', 74, None), ('mill', 26, None), ('frostvil', 70, None), ('ruins', 60, None), ('lookout', 20, None), ('shrine', 54, None), ('fortress', 128, 20), ('organ', 122, 112), ('seavil', 66, 4.4), ('peak', 24, None), ('pass_', 26, None), ('canyon', 36, None), ('palms', 40, 3.2)]
 def at(x, z): return float(h[int((z + HALF) / CELL), int((x + HALF) / CELL)])
 for n, r, y in PADS:
-    x, z = P[n]; d = np.hypot(X - x, Z - z) * (1 + fbm(80, 2, 99) * .22); y = y if y is not None else float(np.median(h[d < r * .6])); k = 1 - ss(r * .72, r * 1.55, d); h = mix(h, y + (h - y) * (.06 if n in ('fortress', 'organ', 'peak') else .20), k)
+    x, z = P[n]; d = np.hypot(X - x, Z - z) * (1 + fbm(80, 2, 99) * .22); y = y if y is not None else float(np.median(h[d < r * .6])); k = 1 - ss(r * .72, r * 1.55, d); h = mix(h, y + (h - y) * (0. if n == 'organ' else .015 if n == 'fortress' else .06 if n == 'peak' else .20), k)
 # the organ stands in an amphitheatre of broken peaks
 od = np.hypot(X - 2330, Z + 1880); an = np.clip((-(Z + 1880) / np.maximum(od, 1) + .35) * 1.4, 0, 1); h = (h + 78 * np.exp(-((od - 152) / 34) ** 2) * an * (.55 + .75 * np.clip(fbm(58, 4, 83, ridged=True), 0, 1.2))).astype('f4')
 # ------------------------------------------------------------------ roads that find their own way

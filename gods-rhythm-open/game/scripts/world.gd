@@ -16,10 +16,15 @@ func h(x: float, z: float) -> float:
 func normal(x: float, z: float, e := 1.0) -> Vector3: return Vector3(h(x - e, z) - h(x + e, z), 2.0 * e, h(x, z - e) - h(x, z + e)).normalized()
 ## the level of still water at a place: a lake, a river, or the sea at 0
 func water(x: float, z: float) -> float:
-	var i := clampi(int((x + HALF) * .25), 0, 1535); var j := clampi(int((z + HALF) * .25), 0, 1535); var q := wb.decode_u16((j * 1536 + i) * 2); return q * 0.009765774013885 - 120.0 if q > 0 else 0.0
-func lake(x: float, z: float) -> bool: return wb.decode_u16((clampi(int((z + HALF) * .25), 0, 1535) * 1536 + clampi(int((x + HALF) * .25), 0, 1535)) * 2) > 0
+	var i := int((x + HALF) * .25); var j := int((z + HALF) * .25); var q := wv(i, j); if q > 0: return q * 0.009765774013885 - 120.0
+	for k in [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]: q = maxi(q, wv(i + k[0], j + k[1]))
+	if q > 0: var l := q * 0.009765774013885 - 120.0; if l > h(x, z) and l - h(x, z) < 6.0: return l
+	return 0.0
+func wv(i: int, j: int) -> int: return wb.decode_u16((clampi(j, 0, 1535) * 1536 + clampi(i, 0, 1535)) * 2)
+func lake(x: float, z: float) -> bool: return water(x, z) != 0.0
 ## what is underfoot: 0 grass 1 path 2 leaves 3 snow 4 sand 5 stone
 func under(x: float, z: float) -> int:
+	if x > -780 and x < -460 and z > -1625 and z < -1375 and lake(x, z): return 6
 	if normal(x, z).y < .72: return 5
 	var c := ground.get_pixel(clampi(int((x + HALF) * ground.get_width() / 6144.0), 0, ground.get_width() - 1), clampi(int((z + HALF) * ground.get_height() / 6144.0), 0, ground.get_height() - 1)); if c.b > .5: return 3
 	if c.a > .5: return 4

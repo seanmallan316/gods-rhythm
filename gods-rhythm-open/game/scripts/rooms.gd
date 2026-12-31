@@ -24,16 +24,26 @@ func enter(d: Dictionary, abed := false) -> void:
 	for z in q.chests:
 		var p := node.position + V(z); var k: String = "in_%s_%d" % [d.key, i]; i += 1; var m := Kit.node("chest", p, 0.0, .8); var l := Kit.node("chestlid", Vector3(0, .48, -.35)); m.add_child(l); add_child(m); props.append(m)
 		if Game.flag(k): l.rotation.x = -1.9
-		else: Game.main.life.quest[k] = {"p": p, "r": 1.5, "label": "Open", "f": treasure.bind(k, m, l, z[3]), "up": 1.0}
+		else: Game.main.life.quest[k] = {"p": p, "r": 1.5, "label": "Open", "f": treasure.bind(k, m, l, z[3] if k != "in_shrine_1" else {"seeing": 1}), "up": 1.0}
 	if not Game.flag("rm_" + d.key):
 		for z in q.pots: thing("pot", node.position + V(z))
 		for z in q.crates: thing("crate", node.position + V(z))
+	if d.key == "h1": Game.main.life.quest["in_buy"] = {"p": node.position + Vector3(.1, 0, -1.25), "r": 1.5, "label": "Honey cake (15 jewels)", "f": buy.bind("cake"), "up": 1.5}
+	if d.key == "h2": Game.main.life.quest["in_buy"] = {"p": node.position + Vector3(3.6, 0, -1.4), "r": 1.6, "label": "Sharpen (%d jewels)" % (40 + 30 * Game.num("honed")), "f": buy.bind("hone"), "up": 1.5}
 	Game.inside = true; var h: Player = Game.hero; h.velocity = Vector3.ZERO; h.visible = true
 	if d.id == "asa": for n in ["in_blanket0", "in_blanket"]: var m := Kit.node(n); node.add_child(m); cover.append(m); m.visible = (n == "in_blanket0") == abed
 	if abed: h.global_position = node.position + V(q.bed) + Vector3(-.12, .05, 0); h.face = PI / 2
 	else: h.global_position = door - out * .85 + Vector3(0, .12, 0); h.face = atan2(-out.x, -out.z)
 	h.go("air"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI if not abed else .6; Game.cam.pitch = .22; Game.cam.at = h.global_position + Vector3(0, 1.2, 0); Game.cam.d2 = 3.0
 	if not d.get("seen", false) and d.id != "asa" and Game.hud: Game.hud.sign_(q.n if not d.has("n") else d.n)
+func buy(k: String) -> void:
+	var c := 15 if k == "cake" else 40 + 30 * Game.num("honed")
+	if k == "hone" and (not Game.flag("staff") or Game.num("honed") >= 3): Game.hud.toast("Nothing left here to sharpen."); return
+	if Game.gems < c: Game.hud.toast("You need %d jewels. You have %d." % [c, Game.gems]); Snd.play("sfx_bonk", -8); return
+	Game.gems -= c; Snd.play("sfx_jewel_1", 0); Snd.play("sfx_treasure", -6)
+	if k == "cake": Game.put("cakes", Game.num("cakes") + 1); Game.hero.hpmax += 1 if Game.num("cakes") in [1, 3, 6] else 0; Game.hero.hp = Game.hero.hpmax; Game.hud.pulse("life"); Game.hud.toast("Marigold's honey cake. Life full!" if Game.num("cakes") not in [1, 3, 6] else "Baked with love: your life grows a little.")
+	else: Game.put("honed", Game.num("honed") + 1); Game.put("hone", Game.num("hone") + 1); Game.hud.found("Sharpened on Teodor's wheel", "Every blow you strike is stronger.", "staff"); Game.main.life.quest["in_buy"].label = "Sharpen (%d jewels)" % (40 + 30 * Game.num("honed"))
+	Game.keep()
 func thing(k: String, p: Vector3) -> void: var o := Thing.make(k, p); add_child(o); props.append(o)
 func up() -> void: for i in cover.size(): cover[i].visible = i == 1
 func treasure(k: String, m: Node3D, l: Node3D, gift: Dictionary) -> void:
@@ -43,6 +53,7 @@ func treasure(k: String, m: Node3D, l: Node3D, gift: Dictionary) -> void:
 		match what:
 			"gems": for i in mini(n, 40): get_tree().create_timer(.15 + i * .05, false).timeout.connect(func(): if Game.inside: L.pick("gem", p))
 			"heart": L.reward("vessel")
+			"seeing": Game.story.song("seeing")
 			"hone": Game.put("hone", Game.num("hone") + 1); Snd.play("sfx_treasure", 0); Game.hud.found("A whetstone of song", "Every blow you strike is stronger.", "staff")
 			"arm": L.reward(str(gift[g]))
 	Game.keep()

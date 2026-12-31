@@ -8,6 +8,7 @@ global uniform sampler2D shade_map : filter_linear_mipmap, repeat_disable;
 const float W_HALF = 3072.0; const float W_CELL = 2.0;
 float h_at(ivec2 p) { vec2 q = texelFetch(height_map, clamp(p, ivec2(0), ivec2(3071)), 0).rg; return (q.r * 255.0 + q.g * 65280.0) / 65535.0 * 640.0 - 120.0; }
 float h_lin(vec2 w) { vec2 p = (w + W_HALF) / W_CELL; ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y); }
+bool roofed(vec2 w) { return abs(w.x + 2330.0) < 15.6 && abs(w.y + 582.0) < 12.6 || distance(w, vec2(2330.0, -1866.0)) < 29.5; }
 vec2 w_uv(vec2 w) { return (w + W_HALF + 1.0) / (W_HALF * 2.0); }
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }

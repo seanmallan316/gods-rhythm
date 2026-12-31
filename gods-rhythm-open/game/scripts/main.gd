@@ -1,13 +1,14 @@
 extends Node3D
-var terrain; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var t := 0.0; var lands := ""; var under := false; var warm := 0
+var terrain; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
 func add(f: String) -> Node3D: var n := Node3D.new(); n.set_script(load("res://scripts/%s.gd" % f)); n.name = f; add_child(n); return n
 func _ready() -> void:
 	if Shot.has("clipview") or Shot.has("modelview"): add("clipview"); return
-	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
+	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; shafts = add("shafts"); Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	life = add("life"); rooms = add("rooms")
 	if ResourceLoader.exists("res://scripts/hud.gd"): var l := CanvasLayer.new(); add_child(l); var h := Control.new(); h.set_script(load("res://scripts/hud.gd")); l.add_child(h); Game.hud = h
 	if ResourceLoader.exists("res://scripts/story.gd"): var s := Node.new(); s.set_script(load("res://scripts/story.gd")); add_child(s); Game.story = s
+	for k in ["husk", "sentry", "warden", "maestro", "wisp"]: ResourceLoader.load_threaded_request("res://people/%s.glb" % k); held.append("res://people/%s.glb" % k)
 	pixels(float(Shot.o.get("px", "0"))); settle(hero.global_position)
 	if Shot.has("play"): await get_tree().process_frame; add("bot")
 ## how fine the picture is drawn. 0: as fine as the screen. 1: broad pixels
@@ -17,7 +18,7 @@ func pixels(k: float) -> void:
 	else: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST; v.msaa_3d = Viewport.MSAA_DISABLED; v.scaling_3d_scale = clampf(lerpf(540, 270, k) / maxf(get_window().size.y, 1), .1, 1.0)
 func settle(p: Vector3) -> void: # the ground must be there before he is
 	terrain.firm(p, true); cam.at = p + Vector3(0, 1.4, 0); world_at(cam.at + Vector3(0, 1, 0), p, true); warm = 3
-func world_at(p: Vector3, h: Vector3, all := false) -> void: RenderingServer.global_shader_parameter_set("cam_at", p); RenderingServer.global_shader_parameter_set("hero", h); terrain.show_at(p); flora.follow(h, all); grass.follow(p.lerp(h, .6)); sea.follow(p)
+func world_at(p: Vector3, h: Vector3, all := false) -> void: RenderingServer.global_shader_parameter_set("cam_at", p); RenderingServer.global_shader_parameter_set("hero", h); terrain.show_at(p); flora.follow(h, all); grass.follow(p.lerp(h, .6)); (shafts.follow(h) if shafts else null); sea.follow(p)
 var slowt := 0.0; var calmt := 0.0; var steps := 0
 ## if the device cannot keep up, draw a little less
 func ease_off(dt: float) -> void:
@@ -34,6 +35,7 @@ func ease_off(dt: float) -> void:
 func _process(dt: float) -> void:
 	if not hero: return
 	ease_off(dt)
+	if held and ResourceLoader.load_threaded_get_status(held[0]) == ResourceLoader.THREAD_LOAD_LOADED: keepers.append(ResourceLoader.load_threaded_get(held.pop_front()))
 	t += dt; var h := hero.get_global_transform_interpolated().origin; if Game.mode != "title": cam.follow(dt)
 	world_at(cam.global_position, h); lands = World.region(h); var s: float = sea.height(cam.global_position.x, cam.global_position.z, sky.storm); var u := cam.global_position.y < s - .02; if u != under: under = u; sky.under = 1.0 if u else 0.0
 	sky.step(dt, cam.global_position, lands)

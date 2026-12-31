@@ -27,11 +27,12 @@ func _physics_process(dt: float) -> void:
 		flung -= dt
 		for f in Game.foes:
 			if is_instance_valid(f) and f.alive() and (f.global_position + Vector3(0, f.high * .5, 0)).distance_to(global_position) < f.rad + K[kind][0] + .45:
-				f.hurt(1.0 + heavy * 3.0, global_position - linear_velocity, heavy > .5); Game.fx.sparks(global_position, 12, Color(1, .8, .4)); Game.stop(.06); flung = 0; if K[kind][2] < 50: smash()
-			else: linear_velocity *= -.3
-			return
+				f.hurt(1.0 + heavy * 3.0, global_position - linear_velocity, heavy > .5); Game.fx.hit(global_position, Color(1, .72, .32), 1.4); Game.stop(.08); flung = 0
+				if K[kind][2] < 50: smash()
+				else: linear_velocity *= -.3
+				return
 	if sleeping: return
-	var s: float = Game.sea.height(global_position.x, global_position.z); var d := s - global_position.y
+	var s: float = Game.sea.height(global_position.x, global_position.z, Game.sky.storm); var d := s - global_position.y
 	if d > -.1 and World.h(global_position.x, global_position.z) < s:
 		if kind == "stone": apply_central_force(-linear_velocity * mass * 2)
 		else: apply_central_force(Vector3(0, mass * clampf(9.8 + d * 26, 0, 30), 0) - linear_velocity * mass * 2.4); if absf(linear_velocity.y) > 3 and d < .3: Game.fx.splash(Vector3(global_position.x, s, global_position.z), .7); Snd.at("sfx_splash", global_position, -8)

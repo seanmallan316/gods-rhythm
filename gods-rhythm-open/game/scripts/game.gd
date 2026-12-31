@@ -18,11 +18,12 @@ func nearest_foe(p: Vector3, r: float, yaw: float) -> Node3D:
 ## a blow sweeping round a point
 func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> void:
 	var some := false
-	for f in foes: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.sparks(p.lerp(c, .5), 9 if not heavy else 16, Color(.5, .9, 1) if not heavy else Color(1, .8, .4), 1.0 if not heavy else 1.5); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
+	for f in foes: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.hit(p.lerp(c, .55), HUE.get(hero.arm, Color(.45, .9, 1)) if not heavy else Color(1, .74, .34), 1.0 if not heavy else 1.55, (f.global_position - who.global_position).normalized()); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
 	for t in things: if is_instance_valid(t) and not seen.has(t) and t.global_position.distance_to(p) < r + .5 and t != hero.carry: seen.append(t); var d: Vector3 = (t.global_position - who.global_position); d.y = .5; t.apply_central_impulse(d.normalized() * t.mass * (6.0 if heavy else 4.0)); t.knock(9.0 if heavy else 6.0); some = true; Snd.at("sfx_bonk", p, -6)
 	if not seen.has("t"): seen.append("t"); for t in main.flora.trees(p, r * .85): if absf(t[0].y - p.y) < 3: seen.append(t[2]); shake_tree(t, heavy)
 	stir(p, 1.3)
 	if not seen.has("g") and World.under(p.x, p.z) in [0, 2] and p.y - World.h(p.x, p.z) < 1.5: seen.append("g"); fx.leaves(Vector3(p.x, World.h(p.x, p.z) + .3, p.z), 6, Color(.45, .72, .3), .5); Snd.play("sfx_grass_cut_%d" % (1 + randi() % 2), -12); if randf() < .07: main.drop(p, "gem")
+const HUE := {"staff": Color(.40, .88, 1.0), "axe": Color(1, .80, .40), "blade": Color(1, .55, .22), "spear": Color(.36, 1, .84), "hammer": Color(.62, .80, 1)}
 func power() -> float: return 1.0 + num("hone") * .35
 func stop(s: float) -> void: slowm = maxf(slowm, s)
 func shake_tree(t: Array, hard: bool) -> void:
@@ -33,7 +34,7 @@ func shake_tree(t: Array, hard: bool) -> void:
 	Snd.at("sfx_bonk", p, -4, .8); var k := "t%d" % t[2]; if num(k) < 2 and randf() < (.75 if hard else .4) and t[1] != "dead": flags[k] = num(k) + 1; var kind := "coconut" if t[1] == "palm" else "apple" if str(t[1]).begins_with("oak") else ""; if kind: main.thing(kind, top + Vector3(randf_range(-1, 1), -.8, randf_range(-1, 1)))
 func bump(who, n: Vector3) -> void:
 	var p: Vector3 = who.global_position - n * .6; for t in main.flora.trees(p, 1.3): if t[1] != "bush": shake_tree(t, true); shake(.22); rumble(.5, .1); return
-func drop(h: Player) -> void: var c := h.carry; h.carry = null; h.throwt = -1; if c and is_instance_valid(c): c.let_go(Vector3(sin(h.face), .2, cos(h.face)) * 1.6)
+func drop(h: Player) -> void: var c := h.carry; h.carry = null; h.throwt = -1; if c and is_instance_valid(c): var f := Vector3(sin(h.face), 0, cos(h.face)); c.global_position = h.global_position + f * (.4 + Thing.K[c.kind][0]) + Vector3(0, Thing.K[c.kind][0] + .06, 0); c.reset_physics_interpolation(); c.let_go(Vector3.ZERO)
 func hurl(h: Player) -> void:
 	var c = h.carry; h.carry = null; if not is_instance_valid(c): return
 	var f := Vector3(sin(h.face), 0, cos(h.face)); var v = f * (15.0 - c.heavy * 4.0) + Vector3(0, 4.4, 0); var b := nearest_foe(h.global_position, 17, h.face); if b: var d: Vector3 = b.global_position + Vector3(0, b.high * .5, 0) - c.global_position; var t := clampf(Vector2(d.x, d.z).length() / 14.0, .12, 1.3); v = d / t + Vector3(0, 4.9 * t, 0)
@@ -80,8 +81,8 @@ func put_hero(p: Vector3) -> void: dismount(); hero.velocity = Vector3.ZERO; her
 func wake_up() -> void:
 	inside = false; main.life.quest.erase("door"); hero.lock = false
 	var b := World.on(-196, 1304, .4); var bd := 9e9; for s in main.places.shrines: if flag("shr_" + s[0]): var d: float = s[1].distance_to(hero.global_position); if d < bd: bd = d; b = s[1] + Vector3(0, 0, 4.4)
-	hero.gone = false; hero.hp = maxf(6, hero.hpmax * .6); hero.inv = 3; put_hero(World.on(b.x, b.z, .4)); for f in foes: if is_instance_valid(f): f.on = false; if f.alive(): f.hp = f.mx; f.st = "back"
-	hud.toast("The song carried you home.")
+	hero.gone = false; hero.hp = maxf(hero.hp, maxf(6, hero.hpmax * .6)); hero.inv = 3; put_hero(World.on(b.x, b.z, .4)); for f in foes: if is_instance_valid(f): f.on = false; if f.alive(): f.hp = f.mx; f.st = "back"; (f.body.set("glow", Color.BLACK) if f.body else null)
+	hero.hp = maxf(hero.hp, hero.hpmax * .6); hud.toast("The song carried you home.")
 func call_horse() -> void:
 	if not flag("darach") or hero.mount or hero.boat or inside: return
 	Snd.play("sfx_echo", -2, 1.3); var a := cam.yaw + randf_range(-.6, .6); if horse.global_position.distance_to(hero.global_position) > 60: var p := hero.global_position + Vector3(sin(a), 0, cos(a)) * 38; horse.global_position = World.on(p.x, p.z)

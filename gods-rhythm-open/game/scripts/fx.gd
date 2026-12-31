@@ -4,7 +4,7 @@ const N := 420; var mm := MultiMesh.new(); var a := []; var i := 0; var trail :=
 func _ready() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = N; var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = Kit.sm("fx"); m.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 1999, 19999)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m); a.resize(N)
 	for k in N: mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -900, 0)))
-	var v := PackedVector3Array(); v.resize(24); var cc := PackedVector2Array(); var ix := PackedInt32Array(); for k in 12: var f := k / 11.0; cc.append_array([Vector2(f, 1), Vector2(f, 0)]); if k: var o := k * 2; ix.append_array([o - 2, o - 1, o, o - 1, o + 1, o])
+	var v := PackedVector3Array(); v.resize(72); var cc := PackedVector2Array(); var ix := PackedInt32Array(); for k in 36: var f := k / 35.0; cc.append_array([Vector2(f, 1), Vector2(f, 0)]); if k: var o := k * 2; ix.append_array([o - 2, o - 1, o, o - 1, o + 1, o])
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_TEX_UV] = cc; A[Mesh.ARRAY_INDEX] = ix; tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE); trail.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 1999, 19999)); trail.visible = false
 	trail.mesh = tm; tmat = Kit.sm("trail"); trail.material_override = tmat; trail.top_level = true; trail.extra_cull_margin = 9; add_child(trail)
 func put(k: int, p: Vector3, v: Vector3, s0: float, s1: float, life: float, c: Color, g := 0.0, spin := 0.0, drag := 1.0) -> void: a[i] = [k, p, v, s0, s1, life, 0.0, c, g, spin, randf() * TAU if k != 2 else 0.0, randf(), drag]; i = (i + 1) % N
@@ -33,10 +33,14 @@ func swing(b: Vector3, t: Vector3, on: bool, c: Color) -> void:
 		if tp.is_empty(): tmat.set_shader_parameter("seed", randf())
 		tp.append([b, t]); tfade = 1.0
 	elif tp: tfade -= .11; if tfade <= 0.0: tp.clear()
-	while tp.size() > 11: tp.pop_front()
+	while tp.size() > 14: tp.pop_front()
 	trail.visible = tp.size() > 2 and tfade > 0.0; if not trail.visible: return
-	var v := PackedVector3Array(); v.resize(24)
-	for k in 12: var q: Array = tp[clampi(k - 12 + tp.size(), 0, tp.size() - 1)]; v[k * 2] = q[0].lerp(q[1], .22); v[k * 2 + 1] = q[0].lerp(q[1], 1.06)
+	var v := PackedVector3Array(); v.resize(72); var n := tp.size() - 1
+	for k in 36:
+		var u := k / 35.0 * n; var i := mini(int(u), n - 1); var f := u - i
+		var a: Array = tp[maxi(i - 1, 0)]; var b2: Array = tp[i]; var c2: Array = tp[i + 1]; var d: Array = tp[mini(i + 2, n)]
+		var lo: Vector3 = b2[0].cubic_interpolate(c2[0], a[0], d[0], f); var hi: Vector3 = b2[1].cubic_interpolate(c2[1], a[1], d[1], f); var len0: float = lerpf(b2[0].distance_to(b2[1]), c2[0].distance_to(c2[1]), f); hi = lo + (hi - lo).normalized() * len0
+		v[k * 2] = lo.lerp(hi, .30); v[k * 2 + 1] = lo.lerp(hi, 1.08)
 	tmat.set_shader_parameter("hue", c); tmat.set_shader_parameter("fade", tfade); RenderingServer.mesh_surface_update_vertex_region(tm.get_rid(), 0, 0, v.to_byte_array())
 var tfade := 0.0
 func _process(dt: float) -> void:
@@ -53,3 +57,7 @@ func flight(v: Vector3, s: float) -> Basis:
 func hit(p: Vector3, c: Color, s := 1.0, dir := Vector3.ZERO) -> void:
 	put(8, p, Vector3.ZERO, 1.5 * s, 2.3 * s, .24, c, 0, 0, 1); put(10, p, Vector3.ZERO, 1.7 * s, .5, .14, c)
 	for j in int(7 * s) + 2: put(3, p, (rv(1.0).normalized() + dir * .9 + Vector3(0, .35, 0)) * randf_range(4.5, 10.0) * s, .10, .03, randf_range(.16, .34), c, 9, 0, 3)
+## something heavy meets the ground
+func slam(p: Vector3, r: float) -> void:
+	put(2, p + Vector3(0, .12, 0), Vector3.ZERO, .6, r * 2.0, .55, Color(1, .86, .60)); put(8, p + Vector3(0, .5, 0), Vector3.ZERO, r * .5, r * .75, .22, Color(1, .75, .4)); dust(p, 10)
+	for j in 18: var a := randf() * TAU; var d := Vector3(cos(a), 0, sin(a)); put(0, p + d * r * .2 + Vector3(0, .2, 0), d * randf_range(3, 7) + Vector3(0, 1.4, 0), .7, 1.9, randf_range(.5, 1.0), Color(.70, .62, .50, .55), -.2, randf_range(-1, 1), 2.6); if j % 2: put(5, p + d * .5, d * randf_range(2, 5) + Vector3(0, randf_range(4, 8), 0), randf_range(.12, .34), .1, randf_range(.7, 1.3), Color(.62, .56, .54), 14, randf_range(-9, 9), .3)

@@ -30,9 +30,13 @@ func put(l: int, x: float, z: float, s: float, b: Vector2) -> void:
 ## solid ground in 64 m tiles
 func tile(k: Vector2i) -> void:
 	if solid.has(k): return
-	var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; var c := CollisionShape3D.new(); var sh := HeightMapShape3D.new(); sh.map_width = 33; sh.map_depth = 33; var d := PackedFloat32Array(); d.resize(33 * 33); var i0 := int((k.x * 64.0 + 3072.0) / 2.0); var j0 := int((k.y * 64.0 + 3072.0) / 2.0); var q := 0
-	for j in 33: for i in 33: d[q] = World.raw(i0 + i, j0 + j) * .5; q += 1
-	sh.map_data = d; c.shape = sh; c.scale = Vector3(2, 2, 2); b.add_child(c); b.position = Vector3(k.x * 64.0 + 32.0, 0, k.y * 64.0 + 32.0); b.set_meta("ground", 1); add_child(b); solid[k] = b
+	var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; var c := CollisionShape3D.new(); var sh := HeightMapShape3D.new(); sh.map_width = 65; sh.map_depth = 65; var d := PackedFloat32Array(); d.resize(65 * 65); var i0 := int((k.x * 64.0 + 3072.0) / 2.0); var j0 := int((k.y * 64.0 + 3072.0) / 2.0); var q := 0
+	var row := PackedFloat32Array(); row.resize(34 * 34)
+	for j in 34: for i in 34: row[j * 34 + i] = World.raw(i0 + i, j0 + j)
+	for j in 65:
+		var jj := j >> 1; var v := (j & 1) * .5
+		for i in 65: var ii := i >> 1; var u := (i & 1) * .5; var o := jj * 34 + ii; d[q] = lerpf(lerpf(row[o], row[o + 1], u), lerpf(row[o + 34], row[o + 35], u), v); q += 1
+	sh.map_data = d; c.shape = sh; b.add_child(c); b.position = Vector3(k.x * 64.0 + 32.0, 0, k.y * 64.0 + 32.0); b.set_meta("ground", 1); add_child(b); solid[k] = b
 func firm(p: Vector3, now := false) -> void:
 	var k := Vector2i(floori(p.x / 64.0), floori(p.z / 64.0)); var made := 0
 	for r in 2:

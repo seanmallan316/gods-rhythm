@@ -2,7 +2,7 @@ class_name Keys
 ## Every way to play: keys and mouse, pads of both kinds, fingers.
 const A := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "jump": [KEY_SPACE], "roll": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "use": [KEY_E], "attack": [KEY_J], "spark": [KEY_F], "helix": [KEY_Q], "lock": [KEY_TAB], "call": [KEY_H], "weapon": [KEY_R], "map": [KEY_M], "pause": [KEY_ESCAPE], "n0": [KEY_1], "n1": [KEY_2], "n2": [KEY_3], "n3": [KEY_4]}
 const P := {"jump": [JOY_BUTTON_A], "roll": [JOY_BUTTON_B], "attack": [JOY_BUTTON_X], "use": [JOY_BUTTON_Y], "helix": [JOY_BUTTON_LEFT_SHOULDER], "spark": [JOY_BUTTON_RIGHT_SHOULDER], "sprint": [JOY_BUTTON_LEFT_STICK], "call": [JOY_BUTTON_DPAD_UP], "weapon": [JOY_BUTTON_DPAD_RIGHT], "map": [JOY_BUTTON_BACK], "pause": [JOY_BUTTON_START], "n0": [JOY_BUTTON_A], "n1": [JOY_BUTTON_B], "n2": [JOY_BUTTON_X], "n3": [JOY_BUTTON_Y]}
-const LAB := {"jump": ["Space", "A", "B", "Jump"], "roll": ["Ctrl", "B", "A", "Roll"], "sprint": ["Shift", "L3", "L3", "Sprint"], "use": ["E", "Y", "X", "Use"], "attack": ["J or click", "X", "Y", "Staff"], "spark": ["F", "RB", "R", "Spark"], "helix": ["Q", "LB", "L", "Helix"], "lock": ["Tab", "LT", "ZL", "Look"], "call": ["H", "D-pad up", "D-pad up", "Horse"], "weapon": ["R", "D-pad right", "D-pad right", "Arms"], "map": ["M", "Back", "minus", "Map"]}
+const LAB := {"jump": ["Space", "A", "B", "Jump"], "roll": ["Ctrl", "B", "A", "Roll"], "sprint": ["Shift", "L3", "L3", "Sprint"], "use": ["E", "Y", "X", "Use"], "attack": ["J or click", "X", "Y", "Strike"], "spark": ["F", "RB", "R", "Spark"], "helix": ["Q", "LB", "L", "Helix"], "lock": ["Tab", "LT", "ZL", "Look"], "call": ["H", "D-pad up", "D-pad up", "Darach"], "weapon": ["R", "D-pad right", "D-pad right", "Arms"], "map": ["M", "Back", "minus", "Map"]}
 static var touch := {}; static var hits := {}; static var mode := "key"; static var stick := Vector2.ZERO; static var look := Vector2.ZERO; static var push := false
 static func start() -> void:
 	for k in A:
@@ -24,5 +24,7 @@ static func move() -> Vector2: var v := Input.get_vector("left", "right", "up", 
 static func nintendo() -> bool: var n := Input.get_joy_name(0).to_lower(); return "nintendo" in n or "switch" in n or "pro controller" in n or "joy-con" in n or "mystiluck" in n
 static func name_of(k: String) -> String: var L: Array = LAB.get(k, [k, k, k, k]); return L[0] if mode == "key" else L[3] if mode == "touch" else L[2] if nintendo() else L[1]
 static func say(t: String) -> String:
+	if mode == "touch": for k in LAB: t = t.replace("{%s}" % k, "the %s button" % LAB[k][3] if k != "sprint" else "a far push of the stick")
+	if mode == "touch" and t.length() > 1: t = t[0].to_upper() + t.substr(1)
 	for k in LAB: t = t.replace("{%s}" % k, name_of(k))
 	return t

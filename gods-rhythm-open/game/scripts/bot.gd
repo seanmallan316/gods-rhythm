@@ -34,6 +34,17 @@ func _ready() -> void:
 				var n := 0
 				while (Game.story.busy or h.lock) and n < 900: Game.story.skip = true; Game.hud.type_all(); await wait(.05); n += 1
 				await wait(.3); print(q[0], " ", q[1], " stage ", Game.stage, " after ", n, " lock ", h.lock)
+			"foes": print("foes ", Game.foes.filter(func(f): return is_instance_valid(f)).map(func(f): return [f.kind, f.st, snappedf(f.hp, .1), snappedf(f.global_position.distance_to(h.global_position), .1)]), " hp ", h.hp)
+			"mash": # walks up to the nearest foe and strikes, until none is left or time is up
+				var tm := 0.0; var h0 := h.hp
+				while tm < float(q[1]):
+					var f = null
+					for z in Game.foes: if is_instance_valid(z) and z.alive() and (f == null or z.global_position.distance_to(h.global_position) < f.global_position.distance_to(h.global_position)): f = z
+					if f == null or h.gone or f.global_position.distance_to(h.global_position) > 60: break
+					var d: Vector3 = f.global_position - h.global_position; Game.cam.yaw = atan2(-d.x, -d.z); Keys.stick = Vector2(0, -1) if Vector2(d.x, d.z).length() > f.rad + 1.0 else Vector2.ZERO
+					if Vector2(d.x, d.z).length() < f.rad + 1.6 and int(tm * 60) % 14 == 0: Keys.press("attack")
+					await get_tree().physics_frame; tm += 1.0 / 60.0
+				Keys.stick = Vector2.ZERO; print("mash ", snappedf(tm, .1), " s, life ", h0, " -> ", h.hp, " left ", Game.foes.filter(func(f): return is_instance_valid(f) and f.alive()).size())
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))

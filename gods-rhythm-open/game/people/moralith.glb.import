@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bgjgk3xk8h3d6"
-path="res://.godot/imported/moralith.fbx-bee9d36445a358b289af4bbe49d643dc.scn"
+uid="uid://dk2cpyanydn1y"
+path="res://.godot/imported/moralith.glb-d70e952adb2a5fa925c61d8e20ce6ded.scn"
 
 [deps]
 
-source_file="res://people/moralith.fbx"
-dest_files=["res://.godot/imported/moralith.fbx-bee9d36445a358b289af4bbe49d643dc.scn"]
+source_file="res://people/moralith.glb"
+dest_files=["res://.godot/imported/moralith.glb-d70e952adb2a5fa925c61d8e20ce6ded.scn"]
 
 [params]
 
@@ -33,7 +33,7 @@ meshes/force_disable_compression=false
 skins/use_named_skins=true
 animation/import=true
 animation/fps=30
-animation/trimming=true
+animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
 import_script/path=""
@@ -41,7 +41,6 @@ materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
-fbx/importer=0
-fbx/allow_geometry_helper_nodes=false
-fbx/embedded_image_handling=1
-fbx/naming_version=2
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1
