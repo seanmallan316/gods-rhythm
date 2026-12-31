@@ -165,6 +165,10 @@ func _ready() -> void:
 				var o := {"doors": Game.main.places.doors.map(func(d): return [d.key, d.p.x, d.p.z]), "chests": Game.main.places.chests.map(func(c): return [c[0], c[1].x, c[1].z]), "shrines": Game.main.places.shrines.map(func(c): return [c[0], c[1].x, c[1].z]), "camps": Game.main.places.camps.map(func(c): return [c[0], c[1].x, c[1].z, str(c[2])]), "folk": Game.folk.values().map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "mounts": Game.main.life.mounts.map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "docks": Game.main.places.docks.map(func(d): return ["dock", d[2].x, d[2].z])}
 				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
 			"wild": await wild(q[1], int(q[2]) if q.size() > 2 else 0, int(q[3]) if q.size() > 3 else 99)
+			"placed": # where everything stands and what it looks like, for tools/afloat.py
+				var P := []; var M := {}; for e in Game.main.places.placed: var t: Transform3D = e[1]; P.append([e[0], [t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z]]); M[e[0]] = 1
+				for n in M: var F := Kit.mesh(n).get_faces(); var fb := F.to_byte_array(); M[n] = Marshalls.raw_to_base64(fb)
+				var fl := FileAccess.open(dir + "/placed.json", FileAccess.WRITE); fl.store_string(JSON.stringify({"p": P, "m": M})); fl.close()
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))

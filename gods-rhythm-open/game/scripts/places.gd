@@ -5,16 +5,20 @@ const SH := {"Hearthhaven": [-196, 1300], "The Singing Stone": [-168, 846], "Mir
 func _ready() -> void: r.seed = 11; build(); flush()
 ## most things are drawn in crowds; big ones are solid
 func put(n: String, x: float, z: float, ry := 0.0, s := 1.0, solid := true, dy := 0.0, y := INF, pal := -1) -> Vector3:
+	if n == "tent": var q := gentle(x, z, 2.2, 8.0); x = q.x; z = q.y; var e := spread(x, z, 2.2); dy -= maxf(0.0, e - .5) * .45; if e > 2.4: return World.on(x, z)   # nobody pitches a tent on a cliff
+	if n in ["pumpkins", "campfire", "crates", "bush0_0", "bush2_0", "potplant", "ringstone"] and y == INF: dy -= spread(x, z, .9) * .42
+	if n == "icespire": dy -= spread(x, z, 2.7) * .5 + .3
 	var p := World.on(x, z, dy) if y == INF else Vector3(x, y, z); var t := Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); return lay(n, t, solid, pal)
 func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
 	var p := t.origin; var x := p.x; var z := p.z; var ry := t.basis.get_euler().y; var k := Vector2i(floori(x / 160.0), floori(z / 160.0)); var key := [n, k]; if not batch.has(key): batch[key] = []
+	if Shot.has("play"): placed.append([n, t])
 	batch[key].append(t); if pal >= 0: pals[p] = pal
 	if solid:
 		var q := Vector2i(floori(x / 64.0), floori(z / 64.0)); if not solids.has(q): solids[q] = []
 		solids[q].append([n, t])
 	if n == "lamp": lamps.append(p + Basis(Vector3.UP, ry) * Vector3(.52, 2.08, 0))
 	return p
-var pals := {}
+var pals := {}; var placed := []
 const SLIM := ["stall0", "stall2", "lamp", "flags", "flagpole", "wash", "nets", "sign", "banner", "totem", "fence"]
 func flush() -> void:
 	for key in batch:
@@ -161,7 +165,7 @@ func camp(k: String, x: float, z: float, who: Array, gift := "gems", tents := tr
 func P(k: String) -> Vector2: var v: Vector3 = World.places[k]; return Vector2(v.x, v.z)
 func build() -> void:
 	village(P("home"), "home", 5, [[17.5, 9], [30, 13], [43, 9]], 4, [6, 0, 1, 4, 6, 7]); village(P("amber"), "amberh", 3, [[17, 8], [29, 11]], 3, [4, 5, 4, 9]); village(P("seavil"), "sea", 3, [[17, 8], [28, 10]], 3, [1, 3, 0]); village(P("frostvil"), "frost", 3, [[17, 8], [28, 9]], 2, [8, 3]); things(P("home"), 40, 16, ["pumpkin", "pot", "crate", "barrel", "stone"]); things(P("amber"), 34, 14, ["pumpkin", "pumpkin", "crate"]); things(P("seavil"), 34, 12, ["barrel", "crate", "coconut"]); things(P("frostvil"), 34, 10, ["barrel", "crate", "stone"])
-	put("the_songtree", -40, 1010, .4, 1.5); put("songcrown", -40, 1010, .4, 1.35, false, 2.2); put("the_stone", -190, 820, 2.6, 1.3, true, -1.0); ring("menhir0", P("stone"), 17, 7, .2, true, 1.0, .2); ring("menhir2", P("circle"), 22, 9, 0, true, 1.35, .15); ring("menhir1", P("circle"), 11, 5, .3, true, 1.1, .2)
+	put("the_songtree", -40, 1010, .4, 1.5, true, -1.12); put("songcrown", -40, 1010, .4, 1.35, false, 1.1); put("the_stone", -190, 820, 2.6, 1.3, true, -1.0); ring("menhir0", P("stone"), 17, 7, .2, true, 1.0, .2); ring("menhir2", P("circle"), 22, 9, 0, true, 1.35, .15); ring("menhir1", P("circle"), 11, 5, .3, true, 1.1, .2)
 	# docks that run out until the water is deep enough
 	for q in [[-70, 1440, 0.0], [1420, 1140, 1.0], [2060, 1190, -1.55], [-2160, -330, .2], [1080, 1640, 0.0], [2170, -1590, -.5]]: dock(Vector2(q[0], q[1]), q[2])
 	put("mill", 860, 420, -.6, 1.7); mills = Node3D.new(); mills.add_child(Kit.node("millsail")); mills.position = World.on(860, 420, 8.2) + Basis(Vector3.UP, -.6) * Vector3(0, 0, 2.75); mills.rotation.y = -.6; mills.scale = Vector3.ONE * .95; add_child(mills); put("lighthouse", 1392, 1010, .9, 1.4)
@@ -264,3 +268,15 @@ func floor_y(q: Vector2, y: float) -> float:
 		var a := Vector2(s[0].x, s[0].z); var d := Vector2(s[1].x, s[1].z) - a; if absf(q.x - a.x - d.x * .5) > 34 or absf(q.y - a.y - d.y * .5) > 34: continue
 		var f := (q - a).dot(d) / d.length_squared(); if f > -.02 and f < 1.02 and (a + d * f).distance_to(q) < 3.0: return maxf(y, lerpf(s[0].y, s[1].y, f) + .35 + .5 * sin(clampf(f, 0, 1) * PI))
 	return y
+
+## how much the land rises and falls within r
+func spread(x: float, z: float, r: float) -> float:
+	var lo := World.h(x, z); var hi := lo; for i in 8: var v := World.h(x + sin(i * PI / 4) * r, z + cos(i * PI / 4) * r); lo = minf(lo, v); hi = maxf(hi, v)
+	return hi - lo
+## the most level spot close by
+func gentle(x: float, z: float, r: float, far: float) -> Vector2:
+	var b := Vector2(x, z); var bs := spread(x, z, r); if bs < .5: return b
+	for i in 40:
+		var a := i * 2.39996; var d := far * sqrt((i + 1) / 40.0); var q := Vector2(x + sin(a) * d, z + cos(a) * d); if World.h(q.x, q.y) < 1.5 or World.lake(q.x, q.y): continue
+		var s := spread(q.x, q.y, r) + d * .06; if s < bs: bs = s; b = q
+	return b
