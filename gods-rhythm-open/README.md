@@ -59,8 +59,12 @@ Tufts are planted by `scripts/sward.gd` and drawn by `shaders/sward.gdshaderinc`
 ## Storms and earthquakes
 `scripts/wrath.gd` runs both. A whirlwind (`shaders/twister.gdshader`, `shaders/whirl.gdshader`) takes one or two homes, fences and trees; Hilde the Carpenter rebuilds with wood that is gathered. An earthquake carves one of the ten places in `world/rifts.json` (`tools/rifts.py`) into the height map while the game runs; below lies a cave with a scroll. Ruins, frames, pieces and caves: `tools/ruin.py` -> `things/ruin.glb`, `things/rift.json`. What has happened is kept in the save (`ruins`, `logs`, `hid`, `rift_N`, `rs_N`).
 
-## Music under water
-`scripts/sound.gd waters()`: a low-pass filter and reverb on the music channel from the first metre, softer with depth, silent at 13 m, where `music/deep.mp3` begins.
+## Music
+`scripts/score.gd` is the conductor: what threatens him comes first (each kind of foe, each great one, wild beasts, storms), then where he is (`LAND`). `scripts/sound.gd music()` has three players that take turns and remember where a piece was. `tools/score.py <takes> game/audio/music` turns takes into endless pieces: it finds two moments that sound alike and writes where to go back to (`score.json`).
+Under water (`waters()`) the music comes through a filter, softer with depth, silent at 13 m, where `deep.ogg` begins.
+
+## Old stone
+`tools/weather.py` draws `tex/weather.webp`: cracks that branch, flakes, pits. `shaders/paint.gdshaderinc` looks into it on everything of stone. The sanctuary goes further: `slab()` in `tools/sanct.py` builds every block chipped, split or sunken (`sn_near*`, close to the eye) and once more plain (`sn_far*`).
 
 ## Build
 `tools/build_apk.sh <version> <code> <out.apk>` makes the test app (needs Godot 4.8 with its export templates, and the Android SDK). The test key is only for test builds; the store key must never be put in this repository. A Windows preset is in `game/export_presets.cfg`.

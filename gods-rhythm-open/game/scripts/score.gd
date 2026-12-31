@@ -25,7 +25,9 @@ static func place(h: Player, p: Vector3) -> String:
 	if Game.inside: return "ruins" if str(Game.main.rooms.at.get("id", "")) in ["barrow", "vault", "shrine", "armoury", "rift0", "rift1", "rift2"] else land if land else "hearth"
 	if Game.main.sanct.near: return "sanct"
 	if h.boat: return "sea"
-	return LAND.get(World.region(p), "explore")
+	var r := World.region(p)
+	if r == "The Open Sea": for q in [["hearth", -150, 1330], ["saltwick", 1330, 1080], ["palms", 1080, 1450]]: if Vector2(p.x - q[1], p.z - q[2]).length() < 260.0 and p.y > -2.5: return q[0] # on the dock and in the shallows he is still at home
+	return LAND.get(r, "explore")
 static func lead(h: Player, dt: float) -> void:
 	if Game.stage < 1: Snd.music(""); return
 	var p := h.global_position; var w := threat(p); calm = 0.0 if w else calm + dt; stay += dt
