@@ -109,15 +109,14 @@ print('dais', out('sn_dais', m))
 m = M(); back = M()
 def tier(r0, d, h, n, y0, stairs, sw, big):
     for i in range(n):
-        r, y = r0 + d * i, y0 + h * (i + 1); a = -FAN; k = 0; near = lambda a: np.min(np.abs(stairs - a)) * r < sw / 2 + .02; L = r * FAN * 2; nb = max(8, int(L / q.uniform(1.75, 2.0))); e = np.linspace(-FAN, FAN, nb + 1); e[1:-1] += q.uniform(-.10, .10, nb - 1) * (e[1] - e[0]); lost0 = True
+        r, y = r0 + d * i, y0 + h * (i + 1); a = -FAN; k = 0; near = lambda a: np.min(np.abs(stairs - a)) * r < sw / 2 + .02; L = r * FAN * 2; nb = max(8, int(L / q.uniform(1.75, 2.0))); e = np.linspace(-FAN, FAN, nb + 1); e[1:-1] += q.uniform(-.10, .10, nb - 1) * (e[1] - e[0]); mid = (e[:-1] + e[1:]) / 2; free = np.array([not any(abs(s - c) * r < 1.6 for s in stairs) for c in mid]); gone = (q.random(nb) < .035 + .05 * (np.abs(mid) > 1.2)) & free; sunk = (q.random(nb) < .09) & free & ~gone; low = lambda j: j < 0 or j >= nb or gone[j] or sunk[j]
         for j in range(nb):
-            t0, t1 = e[j] + .012 / r, e[j + 1] - .012 / r; c = (t0 + t1) / 2; lost = q.random() < (.035 + .05 * (np.abs(c) > 1.2)) and not any(abs(s - c) * r < 1.6 for s in stairs); col = pale * q.uniform(.86, 1.03) * np.array([1., q.uniform(.98, 1.01), q.uniform(.95, 1.02)]); lay = PLASTER
-            if lost: back.quad(pt(r, t0, y - h - .02), pt(r, t1, y - h - .02), pt(r + d, t1, y - h * .7), pt(r + d, t0, y - h * .7), hx('#6b7a48'), GRASS); lost0 = True; continue
-            dy = q.uniform(-.035, .015) + (q.uniform(-.09, -.03) if q.random() < .10 else 0); tl = q.uniform(-.022, .022, 2); o = q.uniform(-.03, .03); Y = [y + dy + tl[0], y + dy + tl[1]]; lip = .11; rf = r + o; rb = r + d + .03
+            t0, t1 = e[j] + .006 / r, e[j + 1] - .006 / r; c = (t0 + t1) / 2; lost = gone[j]; col = pale * q.uniform(.86, 1.03) * np.array([1., q.uniform(.98, 1.01), q.uniform(.95, 1.02)]); lay = PLASTER
+            if lost: back.quad(pt(r, t0, y - h - .02), pt(r, t1, y - h - .02), pt(r + d, t1, y - h * .7), pt(r + d, t0, y - h * .7), hx('#6b7a48'), GRASS); continue
+            dy = q.uniform(-.006, .006) + (q.uniform(-.09, -.05) if sunk[j] else 0); tl = q.uniform(-.006, .006, 2); o = q.uniform(-.03, .03); Y = [y + dy + tl[0], y + dy + tl[1]]; lip = .11; rf = r + o; rb = r + d + .03
             A0, A1, B1, B0 = pt(rf + .03, t0, Y[0]), pt(rf + .03, t1, Y[1]), pt(rb, t1, Y[1] + .01), pt(rb, t0, Y[0] + .01); F0, F1 = pt(rf, t0, Y[0] - .035), pt(rf, t1, Y[1] - .035); G0, G1 = pt(rf + .015, t0, Y[0] - lip - .02), pt(rf + .015, t1, Y[1] - lip - .02); K0, K1 = pt(rf + .10, t0, y - h - .03), pt(rf + .10, t1, y - h - .03); dk = col * .94
             m.quad(A0, A1, B1, B0, col, lay); m.quad(F0, F1, A1, A0, col * 1.10, lay); m.quad(G0, G1, F1, F0, col * .98, lay); m.quad(K0, K1, G1, G0, dk, lay)
-            for t, y_, ed in ((t0, Y[0], lost0), (t1, Y[1], j + 1 == nb)): (m.quad(*([pt(rf + .1, t, y - h - .03), pt(rb, t, y - h - .03), pt(rb, t, y_), pt(rf, t, y_)][::1 if t == t0 else -1]), dk, lay) if ed else 0)
-            lost0 = False
+            for t, y_, ed in ((t0, Y[0], low(j - 1)), (t1, Y[1], low(j + 1))): (m.quad(*([pt(rf + .1, t, y - h - .03), pt(rb, t, y - h - .03), pt(rb, t, y_), pt(rf, t, y_)][::1 if t == t0 else -1]), dk, lay) if ed else 0)
         for s in stairs: # two half steps for every seat
             w = sw / 2 / r; s = np.clip(s, -FAN + w, FAN - w)
             for z in (0, 1): rr = r + d * .5 * z - .02 - (.40 if not z else 0) * 0; yy = y - h * (.5 if z == 0 else 0.) + .045; c = pale * q.uniform(.88, 1.08); rr = r - d * .5 + d * .5 * z; p = [pt(rr, s - w, yy), pt(rr, s + w, yy), pt(rr + d * .5 + .02, s + w, yy), pt(rr + d * .5 + .02, s - w, yy)]; m.quad(*p, c, PLASTER); m.quad(p[0] - [0, h * .5 + .03, 0], p[1] - [0, h * .5 + .03, 0], p[1], p[0], c * .92, PLASTER); m.quad(p[1] - [0, h * .5 + .03, 0], p[2] - [0, h * .5 + .03, 0], p[2], p[1], c * .88, PLASTER); m.quad(p[3] - [0, h * .5 + .03, 0], p[0] - [0, h * .5 + .03, 0], p[0], p[3], c * .88, PLASTER)
