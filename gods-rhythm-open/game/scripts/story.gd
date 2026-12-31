@@ -114,7 +114,8 @@ func say(q: Array, who = null) -> void:
 		else: id = l; n = lines[l][0] if lines.has(l) else ""; x = lines[l][1] if lines.has(l) else ""
 		for k in Game.folk: Game.folk[k].speaking = Game.folk[k].nm == n; if Game.folk[k].nm == n: f0 = Game.folk[k]
 		if f0: frame_on(f0)
-		var d := Snd.say(id) if id else 0.0; Game.hud.speak(n, Keys.say(x)); var tm := 0.0; if "G A C, C A G" in x and F("song_breath"): Game.hud.follow = "breath"
+		var d := Snd.say(id) if id else 0.0; if d <= 0.0: Snd.mumble(n, x.length())
+		Game.hud.speak(n, Keys.say(x)); var tm := 0.0; if "G A C, C A G" in x and F("song_breath"): Game.hud.follow = "breath"
 		skip = false; var max_ := maxf(d + .5, 1.6 + x.length() * .045)
 		while tm < max_:
 			await get_tree().process_frame; tm += get_process_delta_time()

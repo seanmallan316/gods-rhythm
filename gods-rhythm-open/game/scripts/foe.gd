@@ -5,7 +5,7 @@ var kind := "husk"; var body: Body; var hp := 5.0; var mx := 5.0; var st := "idl
 static func make(k: String, p: Vector3, camp_ := "") -> Foe:
 	var f := Foe.new(); f.kind = k; f.camp = camp_; var q: Array = K[k]; f.high = q[0]; f.mx = q[1]; f.hp = q[1]; f.home = p; f.goal = p; f.position = p + Vector3(0, .2, 0); f.face = randf() * TAU; f.boss = k in ["warden", "maestro"]; f.boss_name = {"warden": "The Grey Warden", "maestro": "The Maestro"}.get(k, ""); f.rad = .45 if not f.boss else .8; f.collision_layer = 16; f.collision_mask = 1 | 2 | 8 | 4 | 16; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = f.rad * .8; s.height = maxf(f.high * .95, f.rad * 1.7); c.shape = s; c.position.y = s.height * .5 + .03; f.add_child(c); f.floor_snap_length = .5; f.floor_max_angle = deg_to_rad(52)
 	if k == "wisp": var m: Node3D = (load("res://people/wisp.glb") as PackedScene).instantiate(); f.add_child(m); f.mesh = m.find_children("*", "MeshInstance3D", true, false)[0]; f.wmat = ShaderMaterial.new(); f.wmat.shader = load("res://shaders/person.gdshader"); f.wmat.set_shader_parameter("tex", (f.mesh.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); f.wmat.set_shader_parameter("grey", .55); f.mesh.material_override = f.wmat; m.scale = Vector3.ONE * 1.3 / f.mesh.mesh.get_aabb().size.y; m.position.y = .55
-	else: f.body = Body.make(k, f.high); f.add_child(f.body); f.body.grey = .62; for m in f.body.mats: m.set_shader_parameter("wild", .8)
+	else: f.body = Body.make(k, f.high); f.body.nm = "The Maestro" if k == "maestro" else ""; f.add_child(f.body); f.body.grey = .62; for m in f.body.mats: m.set_shader_parameter("wild", .8)
 	return f
 func _ready() -> void: Game.foes.append(self)
 ## no more than two at a time come at him

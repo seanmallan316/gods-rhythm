@@ -16,10 +16,20 @@ func cast() -> void:
 	for k in L: var D: Dictionary = W.Q[k]; var b := Body.make(D.m, D.h); add_child(b); b.position = Vector3(i * 1.5, 0, 0); b.play("idle"); i += 1
 	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(c); c.size = 15.5; c.keep_aspect = Camera3D.KEEP_WIDTH; c.position = Vector3(6.75, 1.0, 20); for z in 12: await get_tree().process_frame
 	await Shot.snap(str(Shot.o.dir) + "/cast.png"); get_tree().quit()
+## test only: --clipview=faces:asa+pip : each face shut, half open, wide open and smiling, round, spread, sad with heavy lids, angry
+func faces(C: PackedStringArray) -> void:
+	var P := [[0.0, 0.0, "", 0.0], [.45, .1, "tender", 0.0], [1.0, 0.0, "joy", 0.0], [.55, -1.0, "wonder", 0.0], [.3, 1.0, "tease", 1.0], [.5, -.3, "cry", 0.0], [.8, .5, "anger", 0.0]]; var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(c); c.size = .40 * C.size(); c.position = Vector3(.40 * (P.size() - 1) * .5, 20.2 - .2 * C.size(), 9)
+	var B := []; for j in C.size(): for i in P.size(): var b := Body.make(C[j], 1.7); add_child(b); b.fixed = P[i]; b.play("idle", 0); b.ap.seek(.2, true); b.ap.pause(); B.append([b, i, j])
+	for k in 3: await get_tree().process_frame
+	for r in B:
+		var b: Body = r[0]; var f: Array = b.fd.f; var g: Transform3D = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; var z := g.basis.z.normalized(); var ec: Vector3 = g * Vector3((b.fd.eyes[0] + b.fd.eyes[2]) * .5, (b.fd.eyes[1] + b.fd.eyes[3]) * .22, 0); b.rotation.y = -atan2(z.x, z.z) + .25; var s = .092 / (g.basis.x.length() * (b.fd.eyes[2] - b.fd.eyes[0])); b.scale = Vector3.ONE * s; g = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; ec = g * Vector3((b.fd.eyes[0] + b.fd.eyes[2]) * .5, (b.fd.eyes[1] + b.fd.eyes[3]) * .22, 0); b.position += Vector3(.40 * r[1], 20.0 - .40 * r[2], r[2] * 1.5) - ec
+	for k in 5: await get_tree().process_frame
+	await Shot.snap(str(Shot.o.dir) + "/faces.png"); get_tree().quit()
 func _ready() -> void:
 	if Shot.has("modelview"): model(); return
 	Kit.start(); var q := str(Shot.o.clipview).split(":"); var C := q[1].split("+") if q.size() > 1 else PackedStringArray(); var n := 12; var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.35, .42, .5); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = .7; add_child(e); var s := DirectionalLight3D.new(); s.rotation = Vector3(-.8, .6, 0); add_child(s)
 	if q[0] == "cast": cast(); return
+	if q[0] == "faces": faces(C); return
 	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 2.3 * C.size(); add_child(c); c.position = Vector3(n * .95 - .95, C.size() * 1.15, 20); var W := q[2] if q.size() > 2 else ""; var yw := float(q[3]) if q.size() > 3 else 1.1
 	for j in C.size():
 		for i in n:

@@ -308,7 +308,7 @@ func close(k: int) -> void:
 	if doors.has(k): doors[k][0].queue_free(); Game.main.places.doors.erase(doors[k][1]); doors.erase(k)
 # ---------------------------------------------------------------- the halls below
 func dress(node: Node3D, d: Dictionary, q: Dictionary) -> void:
-	var k := int(d.key.substr(4)); var b := Body.make("teodor", 2.5); node.add_child(b); b.position = Vector3(q.singer[0], q.singer[1], q.singer[2]); b.rotation.y = -PI / 2 - .35; b.play("idle"); b.ap.speed_scale = 0.0; for z in b.mats: z.set_shader_parameter("dye", Vector3(.74, .82, .84)); z.set_shader_parameter("grey", 1.0)
+	var k := int(d.key.substr(4)); var b := Body.make("teodor", 2.5); b.nm = "The First Singer"; node.add_child(b); b.position = Vector3(q.singer[0], q.singer[1], q.singer[2]); b.rotation.y = -PI / 2 - .35; b.play("idle"); b.ap.speed_scale = 0.0; for z in b.mats: z.set_shader_parameter("dye", Vector3(.74, .82, .84)); z.set_shader_parameter("grey", 1.0)
 	b.grey = 1.0; b.glow = Color(.10, .42, .40) if not F("rs_%d" % k) else Color(.25, .9, .8); statue = b
 	if F("rs_%d" % k): return
 	var s := Kit.node("scroll", Vector3(q.scroll[0], q.scroll[1], q.scroll[2]), PI, 1.2); node.add_child(s); scr = s; Game.main.life.quest["in_scroll"] = {"p": node.position + Vector3(q.scroll[0], 0, q.scroll[2]), "r": 1.9, "label": "Read the scroll", "f": read.bind(k), "up": 1.9}
