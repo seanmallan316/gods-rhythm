@@ -204,7 +204,7 @@ func hud(W: float, H: float, h: Player) -> void:
 ## what to do now: always in sight under the jewels, and for a moment large when it changes
 func task(W: float, H: float) -> void:
 	var x: String = Keys.say(Game.story.now[0]); if x == "" or Game.stage < 1: return
-	x = x[0].to_upper() + x.substr(1); var y := 128.0; for l in fold(x, 21, W * .19): txt(l, Vector2(58, y), 21, Color(1, .95, .80, .96), fb, 0, 6); y += 24
+	x = x[0].to_upper() + x.substr(1); var y := 128.0; for l in fold(x, 25, W * .225): txt(l, Vector2(58, y), 25, Color(1, .96, .84), fb, 0, 8); y += 28
 	wedge(PackedVector2Array([Vector2(42, 111), Vector2(50, 121), Vector2(42, 131), Vector2(34, 121)]), Color(.16, .06, .04)); wedge(PackedVector2Array([Vector2(42, 114), Vector2(47.5, 121), Vector2(42, 128), Vector2(36.5, 121)]), Color(.98, .55, .16))
 	if goalt < 5.5: var a := smoothstep(0, .5, goalt) * (1 - smoothstep(4.6, 5.5, goalt)); txt(x, Vector2(W * .5, 118), 26, Color(1, .95, .78, a), fb, 1, 7)
 	# a sign over the thing itself
