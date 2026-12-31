@@ -82,7 +82,6 @@ func _process(dt: float) -> void:
 	if body == null or Game.inside: near = false; return
 	var day: float = 1.0 - Game.sky.night; var on: float = lerpf(.40, 1.0, day) * (1.0 - .75 * Game.sky.storm); for b in beams: b[0].set_shader_parameter("on", b[1] * on * .8); b[0].set_shader_parameter("hue", Color(.62, .76, 1.0).lerp(Color(1, .84, .52), day))
 	lampa.light_energy = 2.3 + sin(Time.get_ticks_msec() * .011) * .2; var was := near; near = d < (62.0 if not near else 76.0) and absf(p.y - global_position.y) < 40.0
-	if near != was: Snd.music("sanct" if near and ResourceLoader.exists("res://audio/music/sanct.mp3") else "explore")
 	if near and not Game.flag("sanct") and d < 58.0 and Film.can(): enter()
 	if d > 84.0: return
 	drift += dt * 9.0; while drift > 1.0: drift -= 1.0; var a := randf() * TAU; var r := sqrt(randf()) * 13.0; Game.fx.put(7, p + Vector3(cos(a) * r, randf_range(.2, 6.0), sin(a) * r), Vector3(randf_range(-.2, .2), randf_range(-.10, .22), randf_range(-.2, .2)), .055, .02, randf_range(2.5, 5.0), Color(1, .90, .60) if day > .4 else Color(.62, .90, 1.0), 0, 0, .3)

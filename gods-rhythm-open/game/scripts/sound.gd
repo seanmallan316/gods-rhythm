@@ -1,6 +1,6 @@
 extends Node
 ## Voices, steps, weather and song.
-var pool: Array[AudioStreamPlayer] = []; var pool3: Array[AudioStreamPlayer3D] = []; var c := {}; var i := 0; var j := 0; var voice: AudioStreamPlayer; var mus: Array[AudioStreamPlayer] = []; var amb := {}; var song := ""; var vol := {"music": .7, "sound": .9, "voice": 1.0}; var beat := 0.0; var roar := 0.0; var last := {}
+var pool: Array[AudioStreamPlayer] = []; var pool3: Array[AudioStreamPlayer3D] = []; var c := {}; var i := 0; var j := 0; var voice: AudioStreamPlayer; var amb := {}; var song := ""; var vol := {"music": .7, "sound": .9, "voice": 1.0}; var beat := 0.0; var roar := 0.0; var last := {}
 var lips := {}; var lm := PackedByteArray(); var lem := []; var who := ""; var lag := 0.0; var hum := 0.0; var humt := 0.0 # what the mouth does in every line (tools/mouth.py)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; lips = JSON.parse_string(FileAccess.get_file_as_string("res://people/mouths.json")); lag = clampf(AudioServer.get_output_latency(), 0.0, .25)
@@ -8,7 +8,7 @@ func _ready() -> void:
 	for k in 14: var p := AudioStreamPlayer3D.new(); p.unit_size = 7; p.max_distance = 90; add_child(p); pool3.append(p)
 	# music has a channel of its own: under water it comes through the water
 	AudioServer.add_bus(); var b := AudioServer.bus_count - 1; AudioServer.set_bus_name(b, "Music"); AudioServer.set_bus_send(b, "Master"); low = AudioEffectLowPassFilter.new(); low.cutoff_hz = 20000.0; low.resonance = .62; low.db = AudioEffectFilter.FILTER_24DB; AudioServer.add_bus_effect(b, low); echo = AudioEffectReverb.new(); echo.room_size = .86; echo.damping = .78; echo.wet = 0.0; echo.dry = 1.0; AudioServer.add_bus_effect(b, echo); AudioServer.set_bus_effect_enabled(b, 0, false); AudioServer.set_bus_effect_enabled(b, 1, false); mbus = b
-	voice = AudioStreamPlayer.new(); add_child(voice); for k in 2: var p := AudioStreamPlayer.new(); add_child(p); mus.append(p); p.volume_db = -60; p.bus = "Music"
+	voice = AudioStreamPlayer.new(); add_child(voice); for k in 3: var p := AudioStreamPlayer.new(); add_child(p); p.volume_db = -60; p.bus = "Music"; decks.append({"p": p, "n": "", "v": 0.0, "in": 2.0, "out": 2.0, "wait": false})
 	abyss = AudioStreamPlayer.new(); abyss.volume_db = -60; add_child(abyss)
 	for k in ["amb_ocean", "amb_wind_1", "amb_night", "amb_rain_1", "amb_deep", "amb_silence", "amb_waterfall_1", "amb_gulls_1", "amb_cave", "amb_organ", "amb_tornado", "amb_flight", "amb_boat", "amb_caer"]: var p := AudioStreamPlayer.new(); p.volume_db = -60; add_child(p); amb[k] = [p, 0.0, 0.0]
 func get_s(n: String) -> AudioStream:
@@ -41,9 +41,24 @@ func mood() -> String:
 func level() -> float: return mouth().x
 func note(k: int) -> void: play("sfx_note_1", -2, [1.0, 1.189, 1.335, 1.498][k])
 func thunder() -> void: play("sfx_thunder_far_%d" % (1 + randi() % 7), 0)
-func music(n: String) -> void:
+## three players take turns, so that one piece can fade while the next comes in; who returns to a place soon hears its music go on where it was
+var decks := []; var kept := {}; var turns: Dictionary = {}; var hushed := 1.0; var hush_ := 1.0
+func deck(n: String): for d in decks: if d.n == n and n: return d
+func music(n: String, fin := 2.5, fout := 2.5) -> void:
 	if n == song: return
-	song = n; mus.reverse(); if n: mus[0].stream = load("res://audio/music/%s.mp3" % n); (mus[0].stream as AudioStreamMP3).loop = true; mus[0].play()
+	for d in decks: if d.n == song: d.out = fout
+	song = n; if n == "": return
+	var d = deck(n); if d == null: d = decks[0]; for e in decks: if e.v < d.v or e.n == "" and d.n != "": d = e
+	d["in"] = fin; if d.n == n: return
+	if d.n and d.p.playing: kept[d.n] = [d.p.get_playback_position(), Time.get_ticks_msec()]
+	d.p.stop(); d.n = n; d.v = 0.0; d.wait = true; ResourceLoader.load_threaded_request("res://audio/music/%s.ogg" % n)
+func goes_back(n: String) -> float:
+	if turns.is_empty(): turns = JSON.parse_string(FileAccess.get_file_as_string("res://audio/music/score.json"))
+	return turns.get(n, {}).get("loop", 0.0)
+func begin(d: Dictionary) -> void:
+	var f := "res://audio/music/%s.ogg" % d.n; var r := ResourceLoader.load_threaded_get_status(f); if r == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+	d.wait = false; var s: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(f) if r == ResourceLoader.THREAD_LOAD_LOADED else load(f); 	s.loop = true; s.loop_offset = goes_back(d.n); d.p.stream = s; var k: Array = kept.get(d.n, []); var again: bool = k.size() == 2 and Time.get_ticks_msec() - k[1] < 240000 and d.n not in Score.FIGHTS; d.p.volume_db = -60; d.p.play(k[0] if again else 0.0)
+func bed(d: Dictionary) -> void: for k in amb: amb[k][1] = d.get(k, 0.0)
 ## how deep his ears are. Just below the waves the music sounds dull and far; the deeper, the softer, until it is still. Out of that stillness the song of the deep begins
 const HUSH := 13.0
 var low: AudioEffectLowPassFilter; var echo: AudioEffectReverb; var mbus := 0; var abyss: AudioStreamPlayer; var deep := 0.0; var wetk := 0.0; var abyssk := 0.0; var called := false
@@ -56,15 +71,20 @@ func waters(dt: float) -> float:
 		wetk = wk; var on := wk > .01; if on != AudioServer.is_bus_effect_enabled(mbus, 0): AudioServer.set_bus_effect_enabled(mbus, 0, on); AudioServer.set_bus_effect_enabled(mbus, 1, on)
 		low.cutoff_hz = exp(lerpf(log(18000.0), log(lerpf(950.0, 260.0, smoothstep(.5, HUSH, deep))), wk)); echo.wet = .34 * wk; echo.dry = 1.0 - .25 * wk
 	called = deep > HUSH - (3.5 if called else 0.0); abyssk = move_toward(abyssk, 1.0 if called else 0.0, dt / (5.0 if called else 2.6))
-	if abyssk > .001 and not abyss.playing and ResourceLoader.exists("res://audio/music/deep.mp3"): abyss.stream = load("res://audio/music/deep.mp3"); (abyss.stream as AudioStreamMP3).loop = true; abyss.play()
+	if abyssk > .001 and not abyss.playing and ResourceLoader.exists("res://audio/music/deep.ogg"): abyss.stream = load("res://audio/music/deep.ogg"); abyss.stream.loop = true; abyss.stream.loop_offset = goes_back("deep"); abyss.play()
 	elif abyssk <= .001 and abyss.playing: abyss.stop()
 	if abyss.playing: abyss.volume_db = linear_to_db(vol.music * (.6 if voice.playing else 1.0) * .72 * abyssk * abyssk + .0002)
 	return 1.0 - smoothstep(.0, HUSH, deep) if deep < HUSH else 0.0
-func bed(d: Dictionary) -> void: for k in amb: amb[k][1] = d.get(k, 0.0)
 func _process(dt: float) -> void:
 	hum = maxf(0.0, hum - dt); humt += dt; var heard := waters(dt)
-	for k in 2: var to = vol.music * (.62 if voice.playing else 1.0) * .55 * heard if k == 0 and song else 0.0; mus[k].volume_db = linear_to_db(move_toward(db_to_linear(mus[k].volume_db), to, dt * .35) + .0002); if k == 1 and mus[k].volume_db < -58 and mus[k].playing: mus[k].stop()
-	beat = fmod(mus[0].get_playback_position() * 1.6, 1.0) if mus[0].playing else 0.0
+	hush_ = move_toward(hush_, hushed, dt * .8)
+	for d in decks:
+		if d.wait: begin(d); continue
+		if d.n == "": continue
+		var here: bool = d.n == song; d.v = move_toward(d.v, 1.0 if here else 0.0, dt / maxf(.05, d["in"] if here else d.out)); var a: float = sin(d.v * PI * .5)
+		d.p.volume_db = linear_to_db(vol.music * (.62 if voice.playing else 1.0) * .80 * heard * hush_ * a + .0002)
+		if not here and d.v <= 0.0: kept[d.n] = [d.p.get_playback_position(), Time.get_ticks_msec()]; d.p.stop(); d.n = ""
+	var lead_ = deck(song); beat = fmod(lead_.p.get_playback_position() * 1.6, 1.0) if lead_ and lead_.p.playing else 0.0
 	for k in amb:
 		var q: Array = amb[k]; q[2] = move_toward(q[2], q[1], dt * .5); if q[2] > .01 and not q[0].playing: q[0].stream = get_s(k); if q[0].stream: q[0].stream.loop = true; q[0].play()
 		if q[2] <= .01 and q[0].playing: q[0].stop()
