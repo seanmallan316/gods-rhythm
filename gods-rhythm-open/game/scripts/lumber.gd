@@ -10,7 +10,7 @@ func info(id) -> Dictionary:
 		return {"p": e[3].origin, "ry": e[3].basis.get_euler().y, "g": e[3].basis.y.length(), "v": str(e[4]).trim_suffix("_0"), "c": e[0].get_instance_custom_data(e[1])}
 	var F = Game.main.flora; var s := int(id) * 8; if s + 8 > F.data.size(): return {}
 	var p := Vector3(F.data[s], F.data[s + 1], F.data[s + 2]); var fam := ""; for k in F.head: if int(id) >= int(F.head[k].at) and int(id) < int(F.head[k].at) + int(F.head[k].n): fam = k
-	var W: Array = F.WEAR.get(World.region(p), [0, 1, 4]); var h := hash(int(id)) if int(id) % 3 == 0 else hash(Vector2i(int(p.x / 24.0), int(p.z / 24.0)))
+	var B0 := Vector2((floorf((p.x + 3072.0) / F.B) + .5) * F.B - 3072.0, (floorf((p.z + 3072.0) / F.B) + .5) * F.B - 3072.0); var W: Array = F.WEAR.get(World.region(World.on(B0.x, B0.y)), [0, 1, 4]); var h := hash(int(id)) if int(id) % 3 == 0 else hash(Vector2i(int(p.x / 24.0), int(p.z / 24.0)))
 	return {"p": p, "ry": F.data[s + 3], "g": F.data[s + 4], "v": F.vk(fam, int(id)), "c": Color((W[absi(h) % W.size()] + .5) / 16.0, fposmod(int(id) * .618, 1.0), 0, 1)}
 func away(id) -> void: # out of the world with the standing tree
 	if id is String: Game.main.places.show_spot(id, false); Game.main.places.untrunk(info(id).p)
@@ -100,7 +100,7 @@ func fall(f: Dictionary, dt: float) -> void:
 		if f.t > 1.45: f.st = 1; f.w = .16; Game.shake(.2); Game.rumble(.4, .3); for i in 14: Game.fx.put(5, o.global_position - f.d * f.r + Game.fx.rv(.12), Game.fx.rv(2.4) + Vector3(0, 2.6, 0), randf_range(.05, .16), .03, .9, WOOD * randf_range(.8, 1.1), 11, randf_range(-9, 9))
 	elif f.st == 1: # as a pendulum stood on its head: nothing pushes it but its own weight, only the air holds the crown a little
 		f.w += (1.5 * 9.8 / f.L * sin(f.th) * 1.12 - .30 * f.w * absf(f.w)) * dt; f.th += f.w * dt; var u := smoothstep(.75, 1.30, f.th); o.position.y = lerpf(f.p.y + f.cut, World.h(f.p.x, f.p.z) + f.r * .75, u * u); var z: Vector3 = f.p + f.d * (f.r + .55 * f.g * u); o.position.x = z.x; o.position.z = z.z
-		for i in 3: if randf() < dt * 60.0 * minf(1.0, f.w): Game.fx.put(4, crown + Game.fx.rv(1.9 * f.g), Game.fx.rv(1.0) - Vector3(0, .4, 0), randf_range(.10, .17), .08, randf_range(1.0, 2.2), f.col * randf_range(.7, 1.15), 1.3, randf_range(-5, 5), 1.8)
+		for i in 5: if randf() < dt * 60.0 * minf(1.0, f.w): Game.fx.put(4, crown + Game.fx.rv(1.9 * f.g), Game.fx.rv(1.0) - Vector3(0, .4, 0), randf_range(.13, .24), .11, randf_range(1.2, 2.8), f.col * randf_range(.7, 1.15), 1.3, randf_range(-5, 5), 1.8)
 		Game.stir(crown, 3.4)
 		if f.th > .9: crush(f)
 		if f.th >= f.end: f.th = f.end; land(f)
@@ -123,11 +123,11 @@ func crush(f: Dictionary) -> void:
 		elif w.alive(): w.hurt(6.0, f.p, true)
 func land(f: Dictionary) -> void:
 	f.st = 2; f.w = f.w * .20; var D: float = Game.hero.global_position.distance_to(f.p + f.d * f.L * .5); var m: Vector3 = f.p + f.d * f.L * .6; Snd.at("sfx_tree_land_%d" % (1 + randi() % 2), m, 10, clampf(1.10 - f.g * .10, .84, 1.08)); Game.shake(clampf(.75 - D * .012, .1, .7) * minf(1.2, f.g)); Game.rumble(.9, .3); Game.stir(m, 6.0)
-	for i in 16: # the ground jumps along the whole trunk
-		var a: Vector3 = f.p + f.d * f.L * randf_range(.15, 1.0) + f.ax * randf_range(-.6, .6) * f.g; a.y = World.h(a.x, a.z) + .1; Game.fx.put(0, a, f.ax * randf_range(-3.2, 3.2) + Vector3(0, randf_range(.6, 1.8), 0), .5, randf_range(1.8, 3.2) * f.g, randf_range(.9, 1.7), Color(.62, .56, .40, .34) if World.under(a.x, a.z) != 3 else Color(.94, .96, 1, .5), -.05, randf_range(-.6, .6), 1.7)
-	for i in 70: # and the crown bursts
-		var a: Vector3 = f.p + f.d * f.L * randf_range(.45, 1.02) + f.ax * randf_range(-2.0, 2.0) * f.g; a.y = World.h(a.x, a.z) + randf_range(.2, 2.2); Game.fx.put(4, a, f.ax * randf_range(-4.5, 4.5) + f.d * randf_range(-1.0, 3.0) + Vector3(0, randf_range(1.0, 5.2), 0), randf_range(.10, .20), .09, randf_range(1.3, 3.0), f.col * randf_range(.7, 1.2), 1.7, randf_range(-6, 6), 1.5)
-	for i in 14: var a: Vector3 = f.p + f.d * f.L * randf_range(.4, .95); a.y = World.h(a.x, a.z) + .4; Game.fx.put(5, a, f.ax * randf_range(-3.4, 3.4) + Vector3(0, randf_range(2.0, 5.0), 0), randf_range(.08, .26), .06, randf_range(.7, 1.3), Color(.40, .27, .17) * randf_range(.8, 1.3), 11, randf_range(-9, 9), .4)
+	for i in 34: # the ground jumps along the whole trunk
+		var a: Vector3 = f.p + f.d * f.L * randf_range(.15, 1.0) + f.ax * randf_range(-.6, .6) * f.g; a.y = World.h(a.x, a.z) + .1; Game.fx.put(0, a, f.ax * randf_range(-3.2, 3.2) + Vector3(0, randf_range(.6, 1.8), 0), .9, randf_range(2.6, 4.6) * f.g, randf_range(1.2, 2.4), Color(.66, .58, .42, .50) if World.under(a.x, a.z) != 3 else Color(.94, .96, 1, .5), -.05, randf_range(-.6, .6), 1.7)
+	for i in 190: # and the crown bursts
+		var a: Vector3 = f.p + f.d * f.L * randf_range(.45, 1.02) + f.ax * randf_range(-2.0, 2.0) * f.g; a.y = World.h(a.x, a.z) + randf_range(.2, 2.2); Game.fx.put(4, a, f.ax * randf_range(-6.5, 6.5) + f.d * randf_range(-2.0, 5.0) + Vector3(0, randf_range(1.5, 7.5), 0), randf_range(.14, .30), .13, randf_range(1.6, 3.8), f.col * randf_range(.7, 1.2), 1.7, randf_range(-6, 6), 1.5)
+	for i in 26: var a: Vector3 = f.p + f.d * f.L * randf_range(.4, .95); a.y = World.h(a.x, a.z) + .4; Game.fx.put(5, a, f.ax * randf_range(-3.4, 3.4) + Vector3(0, randf_range(2.0, 5.0), 0), randf_range(.08, .26), .06, randf_range(.7, 1.3), Color(.40, .27, .17) * randf_range(.8, 1.3), 11, randf_range(-9, 9), .4)
 func logs(f: Dictionary) -> void:
 	falls.erase(f); var L: Array = Game.flags.get("logs", [])
 	for i in f.n: var a: Vector3 = f.p + f.d * (f.r + .9 + f.L * .52 * (i + .5) / f.n); L.append([snappedf(a.x, .1), snappedf(a.z, .1)]); a.y = World.h(a.x, a.z) + .3; Game.fx.chips(a, 9, WOOD); Game.fx.dust(a, 3)

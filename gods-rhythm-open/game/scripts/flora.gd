@@ -131,8 +131,13 @@ func trees(p: Vector3, r: float) -> Array:
 	var o := []; var c := Vector2i(floori((p.x + 3072.0) / B), floori((p.z + 3072.0) / B))
 	for j in range(-1, 2):
 		for i in range(-1, 2):
-			for e in cells.get((c.y + j) * 48 + c.x + i, []): if TRUNK.has(vk(e[0], 0)) or e[0] == "bush": for q in e[2]: var s: int = (e[1] + q) * 8; var v := Vector3(data[s], data[s + 1], data[s + 2]); if Vector2(v.x - p.x, v.z - p.z).length() < r and absf(v.y - p.y) < 14.0 and not gone.has(e[1] + q): o.append([v, e[0], e[1] + q, data[s + 4], Color(data[s + 5], data[s + 6], data[s + 7])])
+			for e in cells.get((c.y + j) * 48 + c.x + i, []): if TRUNK.has(vk(e[0], 0)) or e[0] == "bush": for q in e[2]: var s: int = (e[1] + q) * 8; var v := Vector3(data[s], data[s + 1], data[s + 2]); if Vector2(v.x - p.x, v.z - p.z).length() < r and absf(v.y - p.y) < 14.0 and not gone.has(e[1] + q): o.append([v, e[0], e[1] + q, data[s + 4], tone(e[0], e[1] + q)])
 	return o
+## the colour of its leaves, by the same rule that dyes it in grow()
+func tone(kind: String, q: int) -> Color:
+	var s := q * 8; if not (kind.begins_with("oak") or kind.begins_with("bush")): return Color(data[s + 5], data[s + 6], data[s + 7])
+	var B0 := Vector2((floorf((data[s] + 3072.0) / B) + .5) * B - 3072.0, (floorf((data[s + 2] + 3072.0) / B) + .5) * B - 3072.0); var W: Array = WEAR.get(World.region(World.on(B0.x, B0.y)), [0, 1, 4]); var h := hash(q) if q % 3 == 0 else hash(Vector2i(int(data[s] / 24.0), int(data[s + 2] / 24.0)))
+	return Game.main.places.LEAF[9 if kind.begins_with("bush") and q % 5 == 0 else W[absi(h) % W.size()]]
 
 ## one tree less
 func fell(i: int) -> void: gone[i] = 2; anew(Vector2(data[i * 8], data[i * 8 + 2]))

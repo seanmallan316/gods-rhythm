@@ -131,7 +131,7 @@ func orchard(p: Vector3, rad: float) -> Array:
 		var e = spots.get(k); if e == null or Vector2(e[3].origin.x - p.x, e[3].origin.z - p.z).length() > rad or absf(e[3].origin.y - p.y) > 4.0 or Game.main.lumber.known.has(k): continue
 		var pal := int(e[0].get_instance_custom_data(e[1]).r * 16.0); o.append([e[3].origin, str(e[4]).trim_suffix("_0"), k, e[3].basis.y.length(), LEAF[clampi(pal, 0, LEAF.size() - 1)]])
 	return o
-const LEAF := [Color(.42, .66, .26), Color(.62, .74, .28), Color(.20, .48, .30), Color(.28, .50, .42), Color(.86, .58, .20), Color(.80, .34, .18), Color(.50, .36, .74), Color(.62, .44, .80), Color(.90, .94, 1.0), Color(.84, .56, .70)]
+const LEAF := [Color(0.38, 0.64, 0.37), Color(0.50, 0.71, 0.34), Color(0.26, 0.54, 0.45), Color(0.44, 0.65, 0.56), Color(0.90, 0.60, 0.30), Color(0.86, 0.40, 0.31), Color(0.94, 0.57, 0.77), Color(0.62, 0.51, 0.94), Color(0.77, 0.86, 1.02), Color(0.78, 0.29, 0.41)] # as shaders/leaves.gdshader paints them
 var trees_ := []
 func untrunk(p: Vector3) -> void:
 	for i in range(trunks.size() - 1, -1, -1): if trunks[i][0].distance_to(p) < .6: trunks.remove_at(i)
