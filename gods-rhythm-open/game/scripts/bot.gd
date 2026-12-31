@@ -161,6 +161,10 @@ func _ready() -> void:
 					print("wave ", w0, ": ", n0, " came, all beaten after %.1f s, lunges %d, life %.0f of %.0f, states %s" % [tm, lunges, h.hp, h.hpmax, seen.keys()]); await wait(4.5); print("   left over ", P0.fins.filter(func(f): return is_instance_valid(f)).size(), " foes listed ", Game.foes.filter(func(f): return not is_instance_valid(f)).size(), " broken")
 			"eye": # eye:pitch:zoom  turns to the nearest Hushfin
 				for f in Game.main.pod.fins: if is_instance_valid(f): var d: Vector3 = f.global_position - h.global_position; Game.cam.yaw = atan2(-d.x, -d.z) + .25; Game.cam.pitch = float(q[1]); Game.cam.zoom = float(q[2]); print("fin ", f.st, " at %.1f m, y %.2f" % [d.length(), f.global_position.y - f.top(f.global_position)])
+			"poi": # writes down everything there is to find
+				var o := {"doors": Game.main.places.doors.map(func(d): return [d.key, d.p.x, d.p.z]), "chests": Game.main.places.chests.map(func(c): return [c[0], c[1].x, c[1].z]), "shrines": Game.main.places.shrines.map(func(c): return [c[0], c[1].x, c[1].z]), "camps": Game.main.places.camps.map(func(c): return [c[0], c[1].x, c[1].z, str(c[2])]), "folk": Game.folk.values().map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "mounts": Game.main.life.mounts.map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "docks": Game.main.places.docks.map(func(d): return ["dock", d[2].x, d[2].z])}
+				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
+			"wild": await wild(q[1], int(q[2]) if q.size() > 2 else 0, int(q[3]) if q.size() > 3 else 99)
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))
@@ -182,7 +186,7 @@ func walk(to: Vector3, most: float, near_: float) -> bool: # on foot, with a jum
 	while tm < most:
 		var d := to - h.global_position; var flat := Vector2(d.x, d.z).length(); if flat < near_ and absf(d.y) < 3.0: Keys.stick = Vector2.ZERO; Keys.touch.clear(); return true
 		var v := Basis(Vector3.UP, -Game.cam.yaw) * Vector3(d.x, 0, d.z).normalized(); if stuck > 1.6: v = v.rotated(Vector3.UP, 1.2 if int(tm) % 2 else -1.2)
-		Keys.stick = Vector2(v.x, v.z); stuck = stuck + 1.0 / 60 if Vector2(h.velocity.x, h.velocity.z).length() < 1.0 else maxf(0.0, stuck - .1); up_ -= 1.0 / 60
+		Keys.touch["sprint"] = Game.main.wilds.run.size() > 0; Keys.stick = Vector2(v.x, v.z); stuck = stuck + 1.0 / 60 if Vector2(h.velocity.x, h.velocity.z).length() < 1.0 else maxf(0.0, stuck - .1); up_ -= 1.0 / 60
 		if stuck > .5 and up_ < -.6 and h.st in ["ground", "swim"]: Keys.press("jump"); up_ = .3
 		Keys.touch["jump"] = up_ > 0; await get_tree().physics_frame; tm += 1.0 / 60
 	Keys.stick = Vector2.ZERO; Keys.touch.clear(); return false
@@ -203,3 +207,48 @@ func fight(most: float) -> void:
 		if Vector2(d.x, d.z).length() < f.rad + 1.6 and int(tm * 60) % 14 == 0: Keys.press("attack")
 		await get_tree().physics_frame; tm += 1.0 / 60.0
 	Keys.stick = Vector2.ZERO
+
+## plays the places between the villages one after another, just as a player would, and says which could not be finished
+func stand_at(p: Vector3) -> void: var h: Player = Game.hero; h.velocity = Vector3.ZERO; h.go("air"); h.global_position = Vector3(p.x, maxf(p.y, World.h(p.x, p.z)) + .4, p.z); h.reset_physics_interpolation(); Game.main.settle(h.global_position); Game.main.places.firm(p); await wait(.7)
+func use(label: String) -> bool: # presses the button if it offers just this
+	for i in 20:
+		if Game.near and str(Game.near.label).begins_with(label): Game.near.f.call(); return true
+		await wait(.05)
+	print("   WANTED ", label, " GOT ", Game.near.label if Game.near else "nothing", " at ", Game.hero.global_position.snapped(Vector3.ONE * .1), " st ", Game.hero.st, " lock ", Game.hero.lock, " gone ", Game.hero.gone, " mount ", Game.hero.mount, " inside ", Game.inside, " live ", Game.main.wilds.live.keys()); return false
+func clear_foes(p: Vector3, tm := 40.0) -> void:
+	for f in Game.foes.duplicate(): if is_instance_valid(f) and f.alive() and f.global_position.distance_to(p) < 60: await fight(tm)
+func wild(kind: String, a: int, b: int) -> void:
+	var W2: Node3D = Game.main.wilds; var h: Player = Game.hero; var n := -1; var good := 0; var all := 0
+	for q in W2.S:
+		if not (q.t == kind or kind == "q" and q.t.begins_with("q_") or kind == "all"): continue
+		n += 1; if n < a or n >= b: continue
+		all += 1; h.hp = h.hpmax; await stand_at(q.p + Vector3(1.1, 0, 1.1)); await wait(.4); var why := ""
+		var off := Vector2(h.global_position.x - q.p.x, h.global_position.z - q.p.z).length(); if off > 4 or absf(h.global_position.y - World.h(h.global_position.x, h.global_position.z)) > 1.2: why += " STANDS OFF %.1f/%.1f" % [off, h.global_position.y - World.h(h.global_position.x, h.global_position.z)]
+		match q.t:
+			"echo": await use("Listen"); await wait(.2); await hush()
+			"chime":
+				await use("Listen"); await wait(.8 * (W2.live[q.k].seq.size() + 2)); for k in W2.live[q.k].seq.duplicate(): var v: Vector3 = W2.live[q.k].st[k][1]; var d = (q.p - v); d.y = 0; await stand_at(World.on(v.x + d.normalized().x * 1.1, v.z + d.normalized().z * 1.1)); await use("Touch")
+				await wait(1.0)
+			"wagon": await clear_foes(q.p); await stand_at(W2.live[q.k].chest.global_position + Vector3(0, 0, 1.3)); await use("Open"); await wait(.3)
+			"shard": await stand_at(q.p); await wait(.4)
+			"rest": h.hp = 1; await use("Rest"); why += "" if h.hp == h.hpmax else " NO REST"
+			"race":
+				await use("Run"); var t0 := 0.0; if W2.run: t0 = W2.run.t
+				while W2.run: var i: int = W2.run.i; await walk(W2.run.R[i][0], 12.0, 1.6); print("     ring ", i, " left ", snappedf(W2.run.get("t", 0), .1), " he ", (h.global_position - (W2.run.R[i][0] if W2.run else h.global_position)).snapped(Vector3.ONE * .1), " ", h.st); if W2.run and W2.run.i == i and W2.run.t < 0: break
+				print("   run of ", snappedf(t0, .1), " s")
+			"hare":
+				var tm := 0.0; while tm < 90 and W2.live.has(q.k) and W2.live[q.k].has("step"): await walk(W2.live[q.k].hare.global_position, 6.0, 5.0); await wait(.1); tm += 1.0
+				await wait(2.0)
+			"farm": continue
+			_:
+				if q.t == "q_ambush":
+					await clear_foes(q.p); await wait(.5); await stand_at(W2.folks[q.t].global_position + Vector3(0, 0, 1.6)); await use("Talk"); await wait(.2); await hush(); await wait(.5)
+					for g in W2.GOODS: Game.gems = 100; await stand_at(W2.at(q, -2.6 + W2.GOODS.keys().find(g) * 2.6, .0)); await use(W2.GOODS[g][0].left(8)); why += "" if Game.gems < 100 else " NOT SOLD " + g
+				else:
+					await stand_at(W2.folks[q.t].global_position + Vector3(0, 0, 1.6)); await use("Talk"); await wait(.2); await hush(); await wait(.6); if not W2.active(q): why += " NOT TAKEN"
+					for i in q.items.size():
+						var v := World.on(q.items[i][0], q.items[i][1]); await stand_at(v + Vector3(0, 0, 1.7)); if absf(h.global_position.y - v.y) > 1.8 or Vector2(h.global_position.x - v.x, h.global_position.z - v.z).length() > 2.6: why += " ITEM %d OFF %s" % [i, (h.global_position - v).snapped(Vector3.ONE * .1)]
+						await use(W2.Q[q.t].take); await wait(.3); while W2.busy: await wait(.1)
+					await stand_at(W2.folks[q.t].global_position + Vector3(0, 0, 1.6)); await use("Talk"); await wait(.2); await hush(); await wait(.6)
+		var ok: bool = why == "" and (q.t == "rest" or W2.done(q)); good += int(ok); print("wild ", q.k, " ok" if ok else " FAILED" + why, "  verses ", Game.num("verses"))
+	print("WILD ", kind, " ", good, " of ", all)

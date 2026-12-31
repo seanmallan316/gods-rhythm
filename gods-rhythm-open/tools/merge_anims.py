@@ -1,4 +1,4 @@
-"""One file per character: model, skeleton and every clip. merge_anims.py <rigs folder> <clips folder> <out folder>
+"""One file per character: model, skeleton and every clip. merge_anims.py <rigs folder> <clips folder> <out folder> [name,name...]
    Clips keep turning of every joint, and only the hips keep their place; steps forward are taken out and written to clips.json"""
 import sys, json, struct, os, glob, io, numpy as np
 from PIL import Image
@@ -21,7 +21,9 @@ def mend_husk(j, b):
     put(pr['attributes']['JOINTS_0'], hj); put(pr['attributes']['WEIGHTS_0'], hw); put(sk['inverseBindMatrices'], np.array([np.linalg.inv(g).T for g in G]).reshape(-1, 16)); return bytes(b)
 LOOP = set('idle idleb breathe walk run sprint runfast swim swimidle climb climbdown climbl climbr ladder push carry talk listen sleep crouch sit hangidle combatidle walk2 wave cheer show freed fall charge'.split())
 info = {}
-for who, rig in dict(asa='asa2_rig', marigold='marigold_rig', teodor='teodor_rig', pip='pip_rig', captain='captain_rig', tamsin='tamsin_rig', wick='wick_rig', oyo='oyo_rig', elder='elder_rig', spirit='spirit_rig', husk='husk_rig', warden='warden_rig', sentry='sentry_rig', maestro='maestro_rig').items():
+CAST = dict(asa='asa2_rig', marigold='marigold_rig', teodor='teodor_rig', pip='pip_rig', captain='captain_rig', tamsin='tamsin_rig', wick='wick_rig', oyo='oyo_rig', elder='elder_rig', spirit='spirit_rig', husk='husk_rig', warden='warden_rig', sentry='sentry_rig', maestro='maestro_rig')
+if len(sys.argv) > 4: CAST = {w: w + '_rig' for w in sys.argv[4].split(',')}; info = json.load(open(OUT + '/clips.json')) # only these, beside the others
+for who, rig in CAST.items():
     j, b = load(f'{RIG}/{rig}.glb'); b = mend_husk(j, b) if who == 'husk' else b; body = bytearray(b); names = {n.get('name'): i for i, n in enumerate(j['nodes'])}; j['animations'] = []; info[who] = {}
     # a smaller picture
     im = j['images'][0]; v = j['bufferViews'][im['bufferView']]; pic = Image.open(io.BytesIO(b[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGB'); sz = 2048 if who == 'asa' else 1024; pic = pic.resize((sz, sz), Image.LANCZOS) if pic.width > sz else pic; q = io.BytesIO(); pic.save(q, 'JPEG', quality=90); q = q.getvalue()

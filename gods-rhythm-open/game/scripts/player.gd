@@ -39,7 +39,7 @@ func _physics_process(dt: float) -> void:
 func go(n: String) -> void: st = n; airt = 0.0
 func turn(to: float, k: float, dt: float) -> void: face = lerp_angle(face, to, 1.0 - exp(-k * dt))
 func ground(dt: float, w: Vector3) -> void:
-	var m := w.length(); var sprint := (Keys.held("sprint") or Keys.push) and m > .5 and not tired and not carry; if sprint: wind -= dt * .13; if wind <= 0: tired = true
+	var m := w.length(); var sprint := (Keys.held("sprint") or Keys.push) and m > .5 and not tired and not carry; if sprint: wind -= dt * .0055; if wind <= 0: tired = true
 	if not sprint: wind += dt * (.45 if not tired else .28); if wind >= windmax: tired = false
 	var top := SPRINT if sprint else lerpf(0, RUN, smoothstep(.12, .95, m)); if m > .1 and m < .55 and not sprint: top = WALK * clampf(m / .5, .5, 1.3)
 	if carry: top = minf(top, 4.0 - carry.heavy * 1.4)
@@ -97,7 +97,7 @@ func land() -> void:
 func start_roll(w: Vector3) -> void:
 	bufroll = 0; if wind < .05: return
 	if w.length() > .2: face = atan2(w.x, w.z)
-	go("roll"); swt = 0; inv = maxf(inv, .34 if not can("dash") else .52); wind -= .07; body.play("roll", .06, 2.35, .30); Snd.play("sfx_roll", -6); if randf() < .3: Snd.play("vo_roll_%d" % (1 + randi() % 2), -8)
+	go("roll"); swt = 0; inv = maxf(inv, .34 if not can("dash") else .52); wind -= .02; body.play("roll", .06, 2.35, .30); Snd.play("sfx_roll", -6); if randf() < .3: Snd.play("vo_roll_%d" % (1 + randi() % 2), -8)
 	Game.fx.dust(global_position, 7)
 func roll(dt: float, w: Vector3) -> void:
 	swt += dt; var f := Vector3(sin(face), 0, cos(face)); var sp := lerpf(10.5, 5.5, smoothstep(.0, .55, swt)); velocity.x = f.x * sp; velocity.z = f.z * sp; velocity.y -= GRAV * dt; move_and_slide(); push_things(true); Game.stir(global_position + Vector3(0, .5, 0), 1.0)
@@ -127,11 +127,11 @@ var clingt := 0.0; var stuck := 0.0
 func climb(dt: float) -> void:
 	if Game.inside and not Game.main.rooms.ladder(global_position): go("air"); return
 	if dep_now() > 1.3 and climbv.y > -.1: enter_water(dep_now()); return
-	var v := Keys.move() if not lock else Vector2.ZERO; var right := Vector3.UP.cross(wall).normalized(); var up := wall.cross(right).normalized(); climbv = climbv.lerp(v, 1 - exp(-dt * 10)); wind -= dt * (.055 * v.length() + .006) * (1.7 if Game.wet() else 1.0); var sp := 2.1; face = atan2(-wall.x, -wall.z)
+	var v := Keys.move() if not lock else Vector2.ZERO; var right := Vector3.UP.cross(wall).normalized(); var up := wall.cross(right).normalized(); climbv = climbv.lerp(v, 1 - exp(-dt * 10)); wind -= dt * (.015 * v.length() + .002) * (1.7 if Game.wet() else 1.0); var sp := 2.1; face = atan2(-wall.x, -wall.z)
 	if wind <= 0 or bufroll > 0: bufroll = 0; tired = wind <= 0; go("air"); velocity = wall * 2.5; airt = .3; return
 	if buf > 0:
 		buf = 0; if v.y > .3 or v.length() < .3: velocity = wall * 6.0 + Vector3(0, 6.5, 0); face = atan2(wall.x, wall.z); go("air"); body.play("jump", .05, 1.2, .42); return
-		wind -= .13; global_position += Vector3.ZERO; hopt = .28; hopd = (right * v.x - up * v.y).normalized(); Snd.play("vo_climb_%d" % (1 + randi() % 2), -8)
+		wind -= .035; global_position += Vector3.ZERO; hopt = .28; hopd = (right * v.x - up * v.y).normalized(); Snd.play("vo_climb_%d" % (1 + randi() % 2), -8)
 	var mv := (right * climbv.x - up * climbv.y) * sp; if hopt > 0: hopt -= dt; mv = hopd * 6.5
 	velocity = mv; global_position += mv * dt; var c := global_position + Vector3(0, 1.0, 0); var r := ray(c + wall * .3, c - wall * .95)
 	if r.is_empty(): r = ray(c - wall * .55 + right * climbv.x * .3, c - wall * .55 - right * signf(climbv.x) * .8) if absf(climbv.x) > .3 else {}
@@ -162,7 +162,7 @@ func swim(dt: float, w: Vector3, sea: float) -> void:
 	if dep < -.5: go("air"); velocity += Vector3(sin(face), 0, cos(face)) * 2.0; return   # over the edge of a fall
 	if Keys.held("roll") or dep > 4.5: deep = true
 	var under := deep and dep > 1.75; var fast := (Keys.held("sprint") or Keys.push) and wind > 0 and not tired; var sp := (4.7 if Game.flag("tide") else 3.6) * (1.65 if fast else 1.0)
-	if fast and w.length() > .3: wind -= dt * .11
+	if fast and w.length() > .3: wind -= dt * .0055
 	elif not under: wind = minf(windmax, wind + dt * .12); if wind > .5: tired = false
 	if wind <= 0: tired = true
 	var vy := 0.0
@@ -175,7 +175,7 @@ func swim(dt: float, w: Vector3, sea: float) -> void:
 	if absf(global_position.x) > 3000.0 or absf(global_position.z) > 3000.0: h = Vector3(-global_position.x, 0, -global_position.z).normalized() * 3.0; Game.hint("edge", "The current turns you back. Beyond lies only silence.")
 	velocity = velocity.lerp(Vector3(h.x, vy, h.z), 1 - exp(-dt * 3.2)); if not under and vy > -4: velocity.y = lerpf(velocity.y, vy, 1 - exp(-dt * 14))
 	move_and_slide(); if w.length() > .1: turn(atan2(w.x, w.z), 5.0, dt)
-	drown += dt * .6 if not under else -dt / (26.0 if not Game.flag("tide") else 60.0); drown = clampf(drown, 0, 1); if drown <= 0 and inv <= 0: hit(2, global_position, true)
+	drown += dt * .6 if not under else -dt / (120.0 if not Game.flag("tide") else 240.0); drown = clampf(drown, 0, 1); if drown <= 0 and inv <= 0: hit(2, global_position, true)
 	if is_on_floor() and (sea - g < 1.05 and not under or dep < .95): go("ground"); return
 	if not under and buf > 0: # out onto a bank, a boat, a dock
 		buf = 0; var f := Vector3(sin(face), 0, cos(face)); for d in [.6, 1.0, 1.4]: var top := ray(global_position + f * d + Vector3(0, 3.4, 0), global_position + f * d + Vector3(0, 1.2, 0), 11); if top and top.normal.y > .6: start_heave(top.position); return
@@ -187,7 +187,7 @@ func swim(dt: float, w: Vector3, sea: float) -> void:
 	stepd += a * dt; if stepd > 2.6: stepd = 0; if not under: Snd.play("sfx_splash", -24, 1.5); Game.fx.ring(Vector3(global_position.x, sea + .03, global_position.z), .8)
 # ---------------------------------------------------------------- the cloak as a wing
 func glide(dt: float, w: Vector3) -> void:
-	wind -= dt * .055; var f := Vector3(sin(face), 0, cos(face)); if w.length() > .15: turn(atan2(w.x, w.z), 2.0, dt)
+	wind -= dt * .018; var f := Vector3(sin(face), 0, cos(face)); if w.length() > .15: turn(atan2(w.x, w.z), 2.0, dt)
 	var lift: float = Game.updraft(global_position); var k := clampf(w.length(), 0, 1); var hv := Vector3(velocity.x, 0, velocity.z).lerp(f * lerpf(5.0, 11.5, k), 1 - exp(-dt * 1.4)); velocity = Vector3(hv.x, move_toward(velocity.y, lerpf(-1.7, -2.2, k) + lift, dt * 26.0), hv.z); move_and_slide(); body.play("armsopen", .2, .0, 1.35); if body.cur == "armsopen": body.ap.speed_scale = 0
 	if is_on_floor(): fallv = -3; land(); return
 	if not Keys.held("jump") or wind <= 0 or bufroll > 0: bufroll = 0; tired = wind <= 0; go("air"); airt = 0; return
@@ -261,6 +261,7 @@ func finish(dt: float) -> void:
 	perf = maxf(0, perf - dt); boost = maxf(0, boost - dt)
 	if st == "attack" and body.held and not body.held.get_meta("b"): var B := body.blade(); var q: Array = COMBO[sw]; Game.fx.swing(B[0], B[1], swt > q[3] - .16 and swt < q[4] + .04, Game.HUE.get(arm, Color.WHITE))
 	else: Game.fx.swing(Vector3.ZERO, Vector3.ZERO, false, Color.WHITE)
+	if not Game.inside and not bed and global_position.y < World.h(global_position.x, global_position.z) - 1.3: global_position.y = World.h(global_position.x, global_position.z) + .25; velocity = Vector3.ZERO; go("air"); reset_physics_interpolation()   # never lost under the land
 	wind = clampf(wind, 0, windmax); if liftt > 0 and not carry: liftt -= dt
 	if st != "swim" and drown < 1: drown = minf(1, drown + dt)
 	if spin_t > 0: spin_t -= dt

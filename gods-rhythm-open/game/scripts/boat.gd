@@ -11,7 +11,7 @@ func blocked(p: Vector3, f: Vector3) -> bool:
 	return false
 func steer(dt: float, k: Vector2) -> void:
 	manned = true; var gust := (Keys.held("sprint") or Keys.push) and wind > .02
-	if gust: wind -= dt * .10
+	if gust: wind -= dt * .0055
 	else: wind = minf(1, wind + dt * .09)
 	var to := clampf(-k.y, -.3, 1.0) * (13.5 if not gust else 21.0); if k.length() > .3 and k.y > -.3 and absf(k.x) > .3: to = 5.0
 	v = move_toward(v, to, dt * (3.2 if to > v else 2.4)); turnv = lerpf(turnv, -k.x * lerpf(.5, 1.0, clampf(absf(v) / 8, 0, 1)), 1 - exp(-dt * 1.8)); face = wrapf(face + turnv * dt, -PI, PI)

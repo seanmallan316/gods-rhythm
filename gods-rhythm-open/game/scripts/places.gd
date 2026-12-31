@@ -175,6 +175,7 @@ func build() -> void:
 	cleared.append(Vector3(ring_.x, ring_.y, 11.0)); put("bench", ring_.x + 7.6, ring_.y + 2.0, -1.8, 1.1); put("lamp", ring_.x - 7.4, ring_.y - 4.2, .4, 1.1); pole_flags(ring_ + Vector2(-8.8, -5), ring_ + Vector2(0, -10)); pole_flags(ring_ + Vector2(0, -10), ring_ + Vector2(8.8, -5))
 	for l in World.info.lakes: if l[0] == "icelake": ice(l)
 	bridges(); treasure(); foes()
+	wild_places()
 func dock(at: Vector2, _yaw: float) -> void:
 	var best := [1e9, at, 0.0]
 	for k in 24:
@@ -223,7 +224,7 @@ func bridges() -> void:
 				for k in 14: if World.lake(q.x, q.y) or World.h(q.x, q.y) < World.water(q.x, q.y) + .4: q += u
 				p -= u * 1.2; q += u * 1.2; m = (p + q) * .5; done.append(m)
 				var A := World.on(p.x, p.y, -.05); var Z := World.on(q.x, q.y, -.05); var d := Z - A; var ln := d.length() + .8; var z := d.normalized(); var x := Vector3.UP.cross(z).normalized(); var y := z.cross(x)
-				lay("bridge", Transform3D(Basis(x * 1.4, y * clampf(ln / 14.0, .8, 1.5), z * maxf(ln / 12.0, .7)), (A + Z) * .5)); cleared.append(Vector3(p.x, p.y, 3.0)); cleared.append(Vector3(q.x, q.y, 3.0))
+				lay("bridge", Transform3D(Basis(x * 1.4, y * clampf(ln / 14.0, .8, 1.5), z * maxf(ln / 12.0, .7)), (A + Z) * .5)); spans.append([A, Z]); cleared.append(Vector3(p.x, p.y, 3.0)); cleared.append(Vector3(q.x, q.y, 3.0))
 			i += 1
 func treasure() -> void:
 	for q in [["t1", -188, 832, "gems", 12], ["t2", -34, 1022, "shard", 4], ["t3", -1088, 668, "axe", 1], ["t4", -812, 1006, "vessel", 1], ["t5", 330, 200, "gems", 25], ["t6", -188, -158, "vessel", 1], ["t7", 1522, -300, "spear", 1], ["t8", 1625, -455, "gems", 20], ["t9", -606, -1452, "vessel", 1], ["t10", 128, -1818, "blade", 1], ["t11", 2286, 1176, "vessel", 1], ["t12", -2330, -600, "hammer", 1], ["t13", 1752, 2054, "gems", 40], ["t14", -1252, 2302, "vessel", 1], ["t15", -1502, -2152, "gems", 40], ["t16", -2148, 1562, "tide", 1], ["t17", 980, 600, "gems", 10], ["t18", 1010, 1500, "gems", 12], ["t19", -905, 172, "gems", 15], ["t20", 90, 1700, "gems", 25], ["t21", 640, 1500, "gems", 25], ["t22", -900, 1500, "vessel", 1], ["t23", 1390, 1003, "gems", 12], ["t24", 74, -716, "gems", 12], ["t25", 420, -80, "gems", 12], ["t26", -1500, 300, "gems", 14], ["t27", 1700, -120, "gems", 18], ["t28", 455, -1480, "gems", 18], ["t29", -300, -1700, "gems", 18], ["t30", 2180, 1260, "gems", 14], ["w1", 1239, 1555, "gems", 30], ["w2", -1556, 1184, "gems", 30], ["w3", -2086, 1496, "gems", 30], ["w4", 1884, 2096, "gems", 30], ["bram", 58, 172, "gems", 60]]: chest(q[0], q[1], q[2], q[3], q[4])
@@ -235,3 +236,31 @@ func foes() -> void:
 func _process(dt: float) -> void:
 	if mills: mills.get_child(0).rotation.z += dt * .5
 func step(p: Vector3) -> void: firm(p)
+
+## the things that stand between the villages (world/wilds.json); most of them wake when he comes near (wilds.gd)
+var wild: Array = []
+func wild_places() -> void:
+	wild = JSON.parse_string(FileAccess.get_file_as_string("res://world/wilds.json"))
+	for q in wild:
+		var c := Vector2(q.x, q.z); var R: float = {"farm": 13.0, "chime": 7.5, "echo": 5.0, "wagon": 6.5, "rest": 6.0, "shard": 1.2, "race": 4.0, "hare": 2.5}.get(q.t, 6.5); cleared.append(Vector3(q.x, q.z, R)); for i in q.get("items", []): cleared.append(Vector3(i[0], i[1], 2.2))
+		var from := c
+		for i in q.get("rings", []): # a free way from ring to ring
+			var to := Vector2(i[0], i[1]); cleared.append(Vector3(i[0], i[1], 2.8)); for k in range(1, int(from.distance_to(to) / 3.5)): var m := from.move_toward(to, k * 3.5); cleared.append(Vector3(m.x, m.y, 2.1))
+			from = to
+		if q.t == "rest": put("campfire", q.x, q.z); fires.append(World.on(q.x, q.z)); put("bench", q.x - 2.4, q.z + .6, 1.3, 1.1); put("bench", q.x + .4, q.z - 2.5, 0, 1.1); put("lamp", q.x - 2.6, q.z - 2.2, .6, 1.1); put("log_0" if Kit.M.has("log_0") else "stool", q.x + 2.2, q.z - 1.2, .8, 1.0, false)
+		elif q.t == "farm": farm(q)
+func farm(q: Dictionary) -> void:
+	var p := Vector2(q.x, q.z); var g := World.region(World.on(p.x, p.y)); var pre := "frost" if p.y < -880 else "amberh" if g == "Amber Vale" else "sea" if g in ["Palm Reach", "Saltwick"] else "home"; var ry := r.randf() * TAU; var nk := r.randi() % 3; var b := Basis(Vector3.UP, ry)
+	put("%s%d" % [pre, nk], p.x, p.y, ry, 1.06, true, .02); door_of(pre, nk, p, b, ry, 1.06); garden(p, b, ry, pre, [4, 5, 0] if pre == "amberh" else [8, 3] if pre == "frost" else [1, 6, 0]); var at := func(u: float, v: float) -> Vector2: var o := b * Vector3(u, 0, v); return p + Vector2(o.x, o.z)
+	for k in 4: # a little field with a fence, and what grows there
+		var w: Vector2 = at.call(7.4 + (k % 2) * 4.6, -1.0 + (k / 2) * 4.0); if World.h(w.x, w.y) > 1.5: put(["pumpkins", "pumpkins", "crates", "pumpkins"][k], w.x, w.y, r.randf() * TAU, 1.2, false)
+	for k in 5: var w: Vector2 = at.call(6.0 + k * 2.4, 5.6); put("fence", w.x, w.y, ry, 1.0); w = at.call(6.0 + k * 2.4, -3.8); put("fence", w.x, w.y, ry, 1.0)
+	var w: Vector2 = at.call(-6.0, 3.6); put("well", w.x, w.y, ry, .9); things(at.call(8.5, 1.0), 4.5, 5, ["pumpkin", "pumpkin", "crate", "apple"])
+
+var spans := []
+## where the foot would stand at q: on a bridge if there is one
+func floor_y(q: Vector2, y: float) -> float:
+	for s in spans:
+		var a := Vector2(s[0].x, s[0].z); var d := Vector2(s[1].x, s[1].z) - a; if absf(q.x - a.x - d.x * .5) > 34 or absf(q.y - a.y - d.y * .5) > 34: continue
+		var f := (q - a).dot(d) / d.length_squared(); if f > -.02 and f < 1.02 and (a + d * f).distance_to(q) < 3.0: return maxf(y, lerpf(s[0].y, s[1].y, f) + .35 + .5 * sin(clampf(f, 0, 1) * PI))
+	return y

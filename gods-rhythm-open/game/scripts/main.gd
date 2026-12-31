@@ -6,7 +6,7 @@ func _ready() -> void:
 	Keys.start(); Kit.start(); Game.main = self; Game.quality = float(Shot.o.get("q", "1" if not OS.has_feature("mobile") else ".5")); terrain = add("terrain"); flora = add("flora"); flora.far = lerpf(.5, 1.0, Game.quality); grass = add("grass"); grass.setup(Game.quality); grown = Game.quality; sea = add("sea"); Game.sea = sea; sky = add("sky"); Game.sky = sky; shafts = add("shafts"); Game.fx = add("fx"); hero = Player.new(); hero.position = World.on(-150, 1352, .3); add_child(hero); Game.hero = hero; cam = Cam.new(); cam.who = hero; add_child(cam); Game.cam = cam; hero.cam = cam; cam.yaw = PI
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	flora.make_room(places.room_for())
-	life = add("life"); rooms = add("rooms"); pod = add("pod")
+	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide")
 	if ResourceLoader.exists("res://scripts/hud.gd"): var l := CanvasLayer.new(); add_child(l); var h := Control.new(); h.set_script(load("res://scripts/hud.gd")); l.add_child(h); Game.hud = h
 	if ResourceLoader.exists("res://scripts/story.gd"): var s := Node.new(); s.set_script(load("res://scripts/story.gd")); add_child(s); Game.story = s
 	for k in ["husk", "sentry", "warden", "maestro", "wisp"]: ResourceLoader.load_threaded_request("res://people/%s.glb" % k); held.append("res://people/%s.glb" % k)
@@ -48,6 +48,6 @@ func _physics_process(_d: float) -> void: if hero: terrain.firm(hero.global_posi
 func drop(p: Vector3, k: String) -> void: life.pick(k, p)
 func thing(k: String, p: Vector3) -> void: var t := Thing.make(k, p); life.add_child(t); t.sleeping = false
 ## the insides of things
-var rooms; var pod; var room: Node3D
+var rooms; var pod; var wilds; var guide; var room: Node3D
 func home_in() -> void: rooms.enter({"id": "asa", "key": "home", "p": Vector3.INF, "face": 0.0}, true)
 func go_out() -> void: rooms.leave()
