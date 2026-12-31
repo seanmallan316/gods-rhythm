@@ -6,7 +6,7 @@ varying vec4 v_a; varying vec4 v_b; varying vec4 v_c; varying vec4 v_d;   // pac
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o, cam_at), r2 = INSTANCE_CUSTOM.y; float fade = smoothstep(reach, reach * .78, d + r2 * reach * .16) * smoothstep(inner * .80, inner, d + .01 + step(inner, .1)); if (rift.w > 5.0 && cleft(o.xz) > .3) fade = 0.0;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - o, n = normalize(mat3(MODEL_MATRIX) * NORMAL); float hh = clamp(VERTEX.y, 0.0, 1.0), rnd = UV2.y; float kind = UV2.x + 8.0 * max(0.0, floor(INSTANCE_CUSTOM.z - .5)); v_b = vec4(COLOR.rgb, INSTANCE_CUSTOM.x);
-	float big = length(MODEL_MATRIX[1].xyz), t = hh * hh, id = fract(r2 * 7.13 + rnd * 3.7), fr = 1.5 + id * 1.6;
+	float big = length(MODEL_MATRIX[1].xyz), t = hh * hh, id = fract(r2 * 7.13 + (UV2.x < .5 ? rnd * 3.7 : 0.0)), fr = 1.5 + id * 1.6;
 	// the wind comes over the land in waves, long across its way and short along it. Each wave lays the blades down, turns their pale side up and lets them spring back
 	vec2 wd = vec2(.922, .387), wo = o.xz + p.xz; float S = length(wind.xz), run = wind.y; vec2 q0 = vec2(dot(wo, wd), dot(wo, vec2(-wd.y, wd.x)));
 	float w1 = noise2(vec2(q0.x * .085 - run * .82, q0.y * .026 + run * .03)), w2 = noise2(vec2(q0.x * .33 - run * 2.5, q0.y * .15)), wave = smoothstep(.40, .68, w1) * (.72 + .56 * w2);

@@ -93,7 +93,7 @@ func enter() -> void:
 	Film.roll(16.0, func(t: float) -> Array:
 		if t < 3.4: var w := smoothstep(0.0, 3.4, t); return [at(6.0 - 3.6 * w, 1.0 + 1.6 * w, 50.0 - 6.0 * w), at(0, 9.0 + 1.5 * w, 8.0), 60.0]
 		if t < 6.4: var w := smoothstep(3.4, 6.4, t); return [at(-1.2 + 1.2 * w, 2.4 + 1.2 * w, 33.0 - 17.0 * w), at(0, 9.0 + 3.0 * w, -30.0), 68.0]
-		if t < 12.2: var w := smoothstep(6.4, 12.2, t); var a := lerpf(-1.62, -.62, w); return [at(sin(a) * 60.0, TOP + 5.0 + 9.0 * sin(w * PI * .5), -cos(a) * 60.0), at(3.0 - 3.0 * w, 1.0, 4.0 - 6.0 * w), 62.0]
+		if t < 12.2: var w := smoothstep(6.4, 12.2, t); var a := lerpf(.52, -.10, w); return [at(sin(a) * 51.0, TOP + 3.2 + 5.5 * w, -cos(a) * 51.0), at(2.0 - 2.0 * w, 1.0, 3.0), 66.0]
 		var w := smoothstep(12.2, 16.0, t); return [at(5.6 - 1.4 * w, 9.5 - 4.4 * w, 16.5 - 4.0 * w), at(0, 2.6 - 1.0 * w, -4.0), 56.0],
 		[[1.0, func(): Film.title("The Sanctuary", "Be still, and know that I am God")]], func(): Game.hud.toast("Go to the middle, kneel, and pray.", 6); Game.keep())
 func words() -> Array:

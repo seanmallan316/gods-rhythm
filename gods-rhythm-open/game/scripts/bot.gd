@@ -332,6 +332,15 @@ func wrath(what: String) -> void:
 		Game.flags["ruins"] = {str(q.i): 0}; await wait(1.0); var T: Array = Game.main.flora.trees(q.p, 60.0); await stand_at(T[0][0] + Vector3(2, 0, 0)); Game.story.played("timber"); await wait(.5); print("timber gave ", Game.num("wood"))
 		Game.keep(); var R0 := str(Game.flags.ruins); Game.flags.clear(); await wait(1.2); print("cleared: shown ", X.shown, " shut ", Game.main.places.doors.filter(func(d): return d.get("shut", false)).size()); Game.restore(); await wait(1.2); print("restored: shown ", X.shown, " wood ", Game.num("wood"), " ", R0); Game.flags.erase("ruins"); await wait(1.0)
 		var y0 := 0.0; await stand_at(World.on(-190, 1000)); Game.story.played("deep"); await wait(12.5); var k: int = X.open_.keys()[0]; y0 = World.h(X.rifts[k].x, X.rifts[k].z); Game.keep(); Game.flags.clear(); await wait(1.2); var y1: float = World.h(X.rifts[k].x, X.rifts[k].z); Game.restore(); await wait(1.2); var y2: float = World.h(X.rifts[k].x, X.rifts[k].z); print("WRATH songs ", "ok" if Game.num("saved") == 1 and y1 > y0 + 2 and absf(y2 - y0) < .05 else "FAILED", " land open %.1f, closed for a new game %.1f, open again after loading %.1f" % [y0, y1, y2]); return
+	if what == "spout": # out of the sea, ashore, inland
+		await stand_at(World.on(-190, 1450)); X.tornado(-1, [Vector3(-262, 0, 1590), Vector3(-262, 0, 1330)]); Game.main.wrath.tw.k = 1.0; return
+	if what == "tree": # tree:kind — goes to the nearest one of that kind and fells it, blow after blow
+		var F = Game.main.flora; var bt := []; for t0 in F.trees(h.global_position, 400.0): if str(t0[1]).begins_with(str(Shot.o.get("kind", "oak"))) and t0[3] > .9 and (bt.is_empty() or t0[0].distance_to(h.global_position) < bt[0].distance_to(h.global_position)): bt = t0
+		Game.put("arm_axe"); Game.put("staff"); Game.put("arm_spear"); h.arm = "spear"; await stand_at(bt[0] + Vector3(0, .3, 1.35)); h.face = PI; var id: int = bt[2]; print("TREE ", bt[1], " size ", snappedf(bt[3], .01), " needs ", Game.main.lumber.need(bt[3]))
+		var blows := 0; while blows < 4: Game.strike(h, bt[0] + Vector3(0, .95, .8), 1.4, 1.0, [], false); blows += 1; await wait(.2)
+		print("with the spear after 4: hits ", Game.main.lumber.hits, " wood ", Game.num("wood")); h.arm = "axe"; blows = 0
+		while Game.main.lumber.falls.is_empty() and blows < 12: h.face = PI; h.strike(1); blows += 1; await wait(.75)
+		print("with the axe: blows ", blows, " falling ", Game.main.lumber.falls.size()); return
 	if what == "wind":
 		var q: Dictionary = X.whole().filter(func(z): return z.pre == (str(Shot.o.get("land", "home"))))[0]; await stand_at(X.front(q.i, 60.0)); X.tornado(q.i); var tm := 0.0; var top := 0.0; var worst := 0.0
 		while X.tw and tm < 90: var u0 := Time.get_ticks_usec(); await get_tree().physics_frame; await get_tree().process_frame; worst = maxf(worst, (Time.get_ticks_usec() - u0) / 1000.0); tm += 1.0 / 60; top = maxf(top, h.global_position.y)

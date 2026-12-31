@@ -161,7 +161,9 @@ func reward(k: String) -> void:
 		"vessel": Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Snd.play("sfx_treasure", 0); Game.hud.found("A Heart of the Isles", "Your life grows, and is full again.", "life")
 		"tide": Game.put("tide"); Snd.play("sfx_treasure", 0); Game.hud.found("A Singer's Breath", "You can hold your breath far longer.", "life")
 		"shard": Game.hero.windmax += .12; Snd.play("sfx_treasure", 0); Game.hud.found("Mountain Honey", "Sweet strength. You can climb, sprint and glide longer.", "wind")
-		_: Game.put("arm_" + k); Game.put("staff"); Game.hero.arm = k; Snd.play("sfx_treasure", 0); Game.hud.found({"axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[k], "A new weapon. {weapon} changes what you hold.", k)
+		_:
+			if Game.flag("arm_" + k): Game.put("hone", Game.num("hone") + 1); Snd.play("sfx_treasure", 0); Game.hud.found("A whetstone", "Every blow of yours hits harder now.", k); return
+			Game.put("arm_" + k); Game.put("staff"); Game.hero.arm = k; Snd.play("sfx_treasure", 0); Game.hud.found({"axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[k], "A new weapon. {weapon} changes what you hold.", k)
 func rest(s: Array) -> void:
 	var k: String = "shr_" + s[0]; var h: Player = Game.hero
 	if not Game.flag(k): Game.put(k); h.hp = h.hpmax; Snd.play("sfx_restore_1", 0); Game.fx.bloom(s[1], 9); Grace.beam(s[1], 3.4, 7.0); Game.shake(.2); Game.hud.found("A place of prayer: " + s[0], "You can travel here from the map, and wake here if you fall.", "shrine"); near_wilds(s[1]); Game.keep(); return

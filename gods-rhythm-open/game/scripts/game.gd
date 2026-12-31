@@ -37,7 +37,7 @@ func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> 
 	var some := false
 	for f in foes + wild: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.hit(p.lerp(c, .55), HUE.get(hero.arm, Color(.45, .9, 1)) if not heavy else Color(1, .74, .34), 1.0 if not heavy else 1.55, (f.global_position - who.global_position).normalized()); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
 	for t in things: if is_instance_valid(t) and not seen.has(t) and t.global_position.distance_to(p) < r + .5 and t != hero.carry: seen.append(t); var d: Vector3 = (t.global_position - who.global_position); d.y = .5; t.apply_central_impulse(d.normalized() * t.mass * (6.0 if heavy else 4.0)); t.knock(9.0 if heavy else 6.0); some = true; Snd.at("sfx_bonk", p, -6)
-	if not seen.has("t"): seen.append("t"); for t in main.flora.trees(p, r * .85): if absf(t[0].y - p.y) < 3: seen.append(t[2]); shake_tree(t, heavy)
+	if not seen.has("t"): seen.append("t"); for t in main.flora.trees(p, r * .85): if absf(t[0].y - p.y) < 3: seen.append(t[2]); shake_tree(t, heavy); if who == hero and main.lumber: main.lumber.hew(t, heavy)
 	stir(p, 1.3)
 	if who == hero and main.wilds and not inside: main.wilds.struck(p, r)
 	if who == hero and main.wrath and is_instance_valid(main.wrath.fire): main.wrath.fire.struck(p, r)
@@ -54,7 +54,6 @@ func shake_tree(t: Array, hard: bool) -> void:
 	if bush:
 		if randf() < .3 and not flags.has("b%d" % t[2]): flags["b%d" % t[2]] = 1; main.drop(top, "gem")
 		return
-	if main.wrath: main.wrath.chop(t, hard)
 	Snd.at("sfx_bonk", p, -4, .8); var k := "t%d" % t[2]; if num(k) < 2 and randf() < (.75 if hard else .4) and t[1] != "dead": flags[k] = num(k) + 1; var kind := "coconut" if t[1] == "palm" else "apple" if str(t[1]).begins_with("oak") else ""; if kind: main.thing(kind, top + Vector3(randf_range(-1, 1), -.8, randf_range(-1, 1)))
 func bump(who, n: Vector3) -> void:
 	var p: Vector3 = who.global_position - n * .6; for t in main.flora.trees(p, 1.3): if t[1] != "bush": shake_tree(t, true); shake(.22); rumble(.5, .1); return

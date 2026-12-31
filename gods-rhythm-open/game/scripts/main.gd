@@ -1,5 +1,5 @@
 extends Node3D
-var terrain; var press: Press; var sanct: Sanctuary; var road: Road; var king: Kingdom; var sunk := false; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
+var terrain; var press: Press; var sanct: Sanctuary; var road: Road; var king: Kingdom; var lumber: Lumber; var sunk := false; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
 func add(f: String) -> Node3D: var n := Node3D.new(); n.set_script(load("res://scripts/%s.gd" % f)); n.name = f; add_child(n); return n
 func _ready() -> void:
 	if Shot.has("clipview") or Shot.has("modelview"): add("clipview"); return
@@ -7,7 +7,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	for q in Sanctuary.room(): places.cleared.append(q); places.plots.append(q)
 	flora.make_room(places.room_for())
-	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide"); fauna = add("fauna"); wrath = add("wrath"); road = Road.new(); add_child(road); sanct = Sanctuary.new(); add_child(sanct); king = Kingdom.new(); add_child(king)
+	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide"); fauna = add("fauna"); wrath = add("wrath"); road = Road.new(); add_child(road); sanct = Sanctuary.new(); add_child(sanct); king = Kingdom.new(); add_child(king); lumber = Lumber.new(); add_child(lumber)
 	if ResourceLoader.exists("res://scripts/hud.gd"): var l := CanvasLayer.new(); add_child(l); var h := Control.new(); h.set_script(load("res://scripts/hud.gd")); l.add_child(h); Game.hud = h
 	if ResourceLoader.exists("res://scripts/story.gd"): var s := Node.new(); s.set_script(load("res://scripts/story.gd")); add_child(s); Game.story = s
 	for k in ["husk", "sentry", "warden", "maestro", "wisp"]: ResourceLoader.load_threaded_request("res://people/%s.glb" % k); held.append("res://people/%s.glb" % k)

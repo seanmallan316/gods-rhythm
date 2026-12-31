@@ -74,11 +74,11 @@ func slide(P: Array, i: int, s0: Vector3, s1: Vector3) -> void:
 	for j in 4: for k in NX: var a := j * (NX + 1) + k; ix.append_array([a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1])
 	add_mesh(v, c, ix, smat, Vector3.ZERO, u)
 var slid := 0.0
-func disc_(p: Vector3, r: float) -> void: # the churned pool
+func disc_(p: Vector3, r: float) -> MeshInstance3D: # the churned pool
 	var v := PackedVector3Array([Vector3.ZERO]); var c := PackedColorArray([Color(0, 0, 0)]); var u := PackedVector2Array([Vector2.ZERO]); var ix := PackedInt32Array(); var S := 28
 	for k in 2: for a in S: var q := Vector3(cos(a * TAU / S), 0, sin(a * TAU / S)) * r * (.6 + .65 * k); v.append(q); c.append(Color(0, (k + 1) * .5, 0)); u.append(Vector2(q.x, q.z))
 	for a in S: var b := (a + 1) % S; ix.append_array([0, 1 + a, 1 + b, 1 + a, 1 + S + a, 1 + b, 1 + b, 1 + S + a, 1 + S + b])
-	add_mesh(v, c, ix, pmat, p, u)
+	add_mesh(v, c, ix, pmat, p, u); return get_child(-1)
 func mist(p: Vector3, s: Vector3, d: Vector3, w: float, H: float) -> void:
 	var v := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var h := clampf(H * .75, 1.6, 9.0)
 	for k in 3:

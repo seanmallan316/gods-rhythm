@@ -95,11 +95,12 @@ static func push(B: PackedFloat32Array, x: float, y: float, z: float, a: float, 
 static func plant(c: Vector2i, C0: float, k: int, far: bool) -> Dictionary:
 	var r := RandomNumberGenerator.new(); r.seed = hash(c) ^ (77 if far else 0); var T := PackedFloat32Array(); var F := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]; var L := PackedFloat32Array(); var V := PackedFloat32Array(); var E := PackedFloat32Array(); var x0 := c.x * C0; var z0 := c.y * C0; var y0 := World.h(x0 + C0 * .5, z0 + C0 * .5); var O := Vector3(x0, y0, z0); var lo := 1e9; var hi := -1e9; var order := range(k * k); for i in range(order.size() - 1, 0, -1): var j := r.randi() % (i + 1); var t_: int = order[i]; order[i] = order[j]; order[j] = t_
 	for i in order:
-		var u := r.randf(); var v := r.randf(); var x = x0 + ((i % k) + u) / k * C0; var z = z0 + ((i / k) + v) / k * C0; var r1 := r.randf(); var r2 := r.randf(); var r3 := r.randf(); var y := World.h(x, z); if y < 1.7 + r1 * .9: continue
+		var u := r.randf(); var v := r.randf(); var x = x0 + ((i % k) + u) / k * C0; var z = z0 + ((i / k) + v) / k * C0; var r1 := r.randf(); var r2 := r.randf(); var r3 := r.randf(); var y := World.low(x, z); if y < 1.7 + r1 * .9: continue
 		var p1 := (clampi(int((z + 3072.0) / 6144.0 * N1), 0, N1 - 1) * N1 + clampi(int((x + 3072.0) / 6144.0 * N1), 0, N1 - 1)); var gr := g1[p1 * 4] / 255.0; var gg := g1[p1 * 4 + 1] / 255.0; var gb := g1[p1 * 4 + 2] / 255.0; var ga := g1[p1 * 4 + 3] / 255.0; if gb > .42: continue
 		var hr := g2[p1 * 3] / 255.0; var hg := g2[p1 * 3 + 1] / 255.0; var hb := g2[p1 * 3 + 2] / 255.0; if hg > .5: continue
 		var p2 := (clampi(int((z + 3072.0) / 6.0), 0, 1023) * 1024 + clampi(int((x + 3072.0) / 6.0), 0, 1023)) * 3; var sr := shade[p2] / 255.0; var sg := shade[p2 + 1] / 255.0; var sb := shade[p2 + 2] / 255.0
-		var nx := World.h(x - 1.0, z) - World.h(x + 1.0, z); var nzz := World.h(x, z - 1.0) - World.h(x, z + 1.0); var ny := 2.0 / sqrt(nx * nx + 4.0 + nzz * nzz); if ny < .74: continue
+		if World.h(x, z) - y > .075: continue # stones lie here (scripts/road.gd)
+		var nx := World.low(x - 1.0, z) - World.low(x + 1.0, z); var nzz := World.low(x, z - 1.0) - World.low(x, z + 1.0); var ny := 2.0 / sqrt(nx * nx + 4.0 + nzz * nzz); if ny < .74: continue
 		if absf(x + 2330.0) < 15.6 and absf(z + 582.0) < 12.6 or Vector2(x - 2330.0, z + 1866.0).length() < 29.5: continue
 		if absf(x + 1034.0) < 60.0 and absf(z - 694.0) < 60.0: # the steps and the floor of the sanctuary
 			var su = (x + 1034.0) * .58392 - (z - 694.0) * .81181; var sv = (x + 1034.0) * .81181 + (z - 694.0) * .58392; var sq := Vector2(su, sv).length()

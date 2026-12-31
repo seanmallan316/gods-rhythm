@@ -1,6 +1,6 @@
 extends Node3D
 ## Dust, spray, leaves, splinters, sparks: one crowd of small cards.
-const N := 420; var mm := MultiMesh.new(); var a := []; var i := 0; var trail := MeshInstance3D.new(); var tm := ArrayMesh.new(); var tp := []; var tmat: ShaderMaterial
+const N := 640; var mm := MultiMesh.new(); var a := []; var i := 0; var trail := MeshInstance3D.new(); var tm := ArrayMesh.new(); var tp := []; var tmat: ShaderMaterial
 func _ready() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = N; var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = Kit.sm("fx"); m.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 1999, 19999)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m); a.resize(N)
 	for k in N: mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -900, 0)))

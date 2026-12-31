@@ -60,13 +60,14 @@ func storm_comes() -> void:
 	if C.is_empty(): tornado(-1); return
 	C.sort_custom(func(a, b): return a.p.distance_to(p) < b.p.distance_to(p)); tornado(C[randi() % mini(C.size(), 6)].i)
 ## i: which house it is after; -1: it only crosses the wild
-func tornado(i := -1) -> void:
+func tornado(i := -1, way := []) -> void:
 	Kit.wreck(); var p = Game.hero.global_position; var a: Vector3; var dir: Vector3
 	if i >= 0:
 		a = houses[i].p; var n = null; for q in whole(): if q.i != i and q.p.distance_to(a) < 46 and (n == null or q.p.distance_to(a) < n.p.distance_to(a)): n = q
 		dir = (n.p - a) if n else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 	else: var g := randf() * TAU; a = p + Vector3(sin(g), 0, cos(g)) * 75.0; dir = Vector3(cos(g), 0, -sin(g))
-	dir.y = 0; dir = dir.normalized(); if (a - dir * 200).distance_to(p) < (a + dir * 200).distance_to(p) * .5: dir = -dir if i < 0 else dir
+	if way: dir = way[1] - way[0]
+	dir.y = 0; dir = dir.normalized(); if not way and (a - dir * 200).distance_to(p) < (a + dir * 200).distance_to(p) * .5: dir = -dir if i < 0 else dir
 	var n := box(); var L := []
 	for k in 3:
 		var m := MeshInstance3D.new(); m.mesh = tube(); m.material_override = Kit.sm("twister"); m.material_override.set_shader_parameter("layer", float(k)); m.material_override.set_shader_parameter("power", 0.0); m.material_override.render_priority = 3 - k; m.custom_aabb = AABB(Vector3(-70, -10, -70), Vector3(140, 150, 140)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); L.append(m)
@@ -74,17 +75,19 @@ func tornado(i := -1) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2.ONE; mm.mesh = q; mm.instance_count = [420, 110][k]; for j in mm.instance_count: mm.set_instance_transform(j, Transform3D.IDENTITY)
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = Kit.sm("whirl"); m.material_override.set_shader_parameter("mode", k); m.material_override.set_shader_parameter("power", 0.0); m.material_override.render_priority = 4; m.custom_aabb = AABB(Vector3(-70, -20, -70), Vector3(140, 160, 140)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); L.append(m)
 	tw = {"n": n, "L": L, "a": a - dir * 230.0, "b": a + dir * 250.0, "dir": dir, "s": 0.0, "k": 0.0, "end": false, "aim": i, "broke": [], "fly": [], "tr": 0.0, "up": 0.0, "p": a - dir * 230.0}
+	if way: tw.a = way[0]; tw.b = way[1]; tw.p = way[0]
+	tw.sea = 1.0 if over(tw.p) else 0.0; tw.was = tw.sea > .5; tw.dr = 0.0; tw.shed = 0.0; tw.foam = null
 	Game.sky.storm_to = 1.0
 	if Film.can(): wind_film()
-	else: Game.hud.toast("A whirlwind! Stay out of its reach.", 5)
+	else: Game.hud.toast("A waterspout! Stay out of its reach." if tw.was else "A whirlwind! Stay out of its reach.", 5)
 func tube() -> ArrayMesh:
 	var v := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var W := 28; var H := 34
 	for j in H + 1: for i in W + 1: v.append(Vector3.ZERO); u.append(Vector2(i / float(W), pow(j / float(H), 1.35)))
 	for j in H: for i in W: var a := j * (W + 1) + i; ix.append_array([a, a + 1, a + W + 2, a, a + W + 2, a + W + 1])
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_TEX_UV] = u; A[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
 func whirl(dt: float, h: Player, p: Vector3) -> void:
-	var full: float = tw.a.distance_to(tw.b); tw.s += dt * 9.0; tw.k = move_toward(tw.k, 0.0 if tw.end else 1.0, dt * .35); var side := Vector3(tw.dir.z, 0, -tw.dir.x); var c: Vector3 = tw.a + tw.dir * tw.s + side * (sin(tw.s * .035) * 11.0 * smoothstep(0.0, 1.0, absf(tw.s - 230.0) / 60.0)); c.y = maxf(World.h(c.x, c.z), 0.0); tw.p = c; tw.n.position = c
-	for m in tw.L: m.material_override.set_shader_parameter("power", tw.k)
+	var full: float = tw.a.distance_to(tw.b); tw.s += dt * 9.0; tw.k = move_toward(tw.k, 0.0 if tw.end else 1.0, dt * .35); var side := Vector3(tw.dir.z, 0, -tw.dir.x); var c: Vector3 = tw.a + tw.dir * tw.s + side * (sin(tw.s * .035) * 11.0 * smoothstep(0.0, 1.0, absf(tw.s - 230.0) / 60.0)); var wet_ := over(c); c.y = surface(c) if wet_ else maxf(World.h(c.x, c.z), 0.0); tw.p = c; tw.n.position = c; spout(dt, c, wet_)
+	for m in tw.L: m.material_override.set_shader_parameter("power", tw.k); m.material_override.set_shader_parameter("sea", tw.sea); m.material_override.set_shader_parameter("level", c.y if wet_ else -999.0)
 	if tw.s > full: tw.end = true
 	if tw.end and tw.k <= 0.0: finish_wind(); return
 	var d := Vector2(c.x - p.x, c.z - p.z).length(); Snd.roar = clampf(1.0 - d / 260.0, 0, 1) * tw.k; if d < 120: Game.shake((1.0 - d / 120.0) * .16 * tw.k); Game.stir(c + Vector3(0, 1, 0), 5.0)
@@ -97,6 +100,34 @@ func whirl(dt: float, h: Player, p: Vector3) -> void:
 	if d < 36 and not Game.inside and not h.lock and not h.boat and not h.gone and not h.mount:
 		var k := 1.0 - d / 36.0; var to := Vector3(c.x - p.x, 0, c.z - p.z).normalized(); h.blow = (to * 6.5 + to.cross(Vector3.UP) * 6.0) * k * k; tw.up -= dt
 		if d < 6.0 and tw.up < 0: tw.up = 5.0; h.hit(2, c, true); h.go("air"); h.velocity = to.cross(Vector3.UP) * 9.0 + Vector3(0, 30.0, 0); h.body.play("jump", .05, 1.0, .42); Snd.play("vo_hurt_1", -2); Game.hint("twister", "Hold {jump} to open your cloak and ride the wind!", 5)
+## where there is water under it, and how high that stands
+func surface(p: Vector3) -> float: return World.water(p.x, p.z)
+func over(p: Vector3) -> bool: return World.h(p.x, p.z) < surface(p) - .35
+## over the sea it drinks: a rope of water, foam round its foot. Where it comes ashore it lets go of the water all at once, and takes up earth instead
+func spout(dt: float, c: Vector3, wet_: bool) -> void:
+	tw.sea = move_toward(tw.sea, 1.0 if wet_ else 0.0, dt / (2.6 if wet_ else 7.5))
+	if tw.foam == null and tw.sea > 0.0: tw.foam = Game.main.sea.disc_(c, 15.0)
+	if tw.foam: tw.foam.visible = wet_ and tw.k > .05; tw.foam.position = c + Vector3(0, .32, 0); tw.foam.rotation.y -= dt * 1.9; tw.foam.scale = Vector3.ONE * maxf(.05, tw.k) * (1.0 + .06 * sin(tw.s * .9))
+	if tw.k < .25: return
+	if wet_:
+		tw.dr -= dt; if tw.dr < 0.0: tw.dr = .55; Game.main.sea.drop(c, 1.1)
+	if tw.was and not wet_: ashore(c)
+	elif wet_ and not tw.was: Snd.at("sfx_rogue_wave", c, 4); Game.main.sea.drop(c, 2.2)
+	tw.was = wet_; tw.shed -= dt * (1.0 if wet_ else tw.sea * 1.6)
+	while tw.shed < 0.0: # water it cannot hold
+		tw.shed += .035; var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); var r := randf_range(4.0, 11.0); var v := o.cross(Vector3.UP) * -randf_range(5, 12) + o * randf_range(3, 9)
+		if randf() < .7: Game.fx.put(1, c + o * r + Vector3(0, randf_range(.5, 9.0), 0), v + Vector3(0, randf_range(3, 9), 0), randf_range(.10, .24), .04, randf_range(.8, 1.6), Color(.90, .97, 1, .95), 12)
+		else: Game.fx.put(0, c + o * r + Vector3(0, randf_range(.5, 3.0), 0), v * .4 + Vector3(0, 2.4, 0), 1.2, 4.6, randf_range(1.1, 2.0), Color(.74, .85, .92, .15), -.2, randf_range(-.5, .5), .8)
+func ashore(c: Vector3) -> void:
+	var D := c.distance_to(Game.hero.global_position); Snd.at("sfx_spout_burst", c, 12); (Snd.play("sfx_spout_burst", -4 - D * .06) if D < 220.0 else null); if D < 160.0: Game.shake(.9 * (1.0 - D / 170.0)); Game.rumble(.7, .5)
+	Game.main.sea.drop(c - tw.dir * 8.0, 4.0)
+	for w in 3:
+		for i in 110: # it flies everywhere: low and far, high and slow
+			var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); var f := randf(); var v = o * lerpf(24.0, 7.0, f) * randf_range(.7, 1.15) + Vector3(0, lerpf(6.0, 25.0, f) * randf_range(.8, 1.15), 0) + tw.dir * 5.0
+			Game.fx.put(1, c + o * randf_range(1.0, 6.0) + Vector3(0, randf_range(.5, 7.0 + w * 5.0), 0), v, randf_range(.14, .40), .06, randf_range(1.1, 2.4), Color(.88, .96, 1, .95), 14)
+		for i in 26: var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, c + o * randf_range(2.0, 7.0) + Vector3(0, randf_range(.5, 6.0), 0), o * randf_range(5, 15) + Vector3(0, randf_range(1.5, 7.0), 0), 1.8, 7.5, randf_range(1.3, 2.6), Color(.80, .90, .96, .26), -.1, randf_range(-.5, .5), 1.4)
+		await get_tree().create_timer(.16, false).timeout
+		if tw.is_empty(): return
 func lift(p: Vector3) -> float: return 0.0 if tw.is_empty() or tw.k < .3 else 11.0 * clampf(1.0 - Vector2(tw.p.x - p.x, tw.p.z - p.z).length() / 26.0, 0, 1) * clampf(1.0 - (p.y - tw.p.y - 45.0) / 25.0, 0, 1)
 ## big things that go round with it and are flung away in the end
 func carry(dt: float, c: Vector3) -> void:
@@ -131,18 +162,11 @@ func calm() -> bool:
 	else: Game.hud.toast("The wind hears you, and lies down.")
 	return true
 func finish_wind() -> void:
-	var B: Array = tw.broke; tw.n.queue_free(); for e in tw.fly: e.n.queue_free()
+	var B: Array = tw.broke; tw.n.queue_free(); if tw.foam: tw.foam.queue_free()
+	for e in tw.fly: e.n.queue_free()
 	var dir: Vector3 = tw.dir; tw = {}; Snd.roar = 0.0; Game.sky.storm_to = 0.0; Game.sky.wt = 260.0; if B.is_empty(): return
-	var L: Array = []
-	for i in B:
-		var c: Vector3 = houses[i].p; var n := 0
-		for j in 60:
-				if n >= 7: break
-				var g := randf() * TAU; var r := randf_range(9, 34); var v := Vector2(c.x + sin(g) * r + dir.x * 10, c.z + cos(g) * r + dir.z * 10)
-				if World.h(v.x, v.y) < 1.4 or World.lake(v.x, v.y) or World.normal(v.x, v.y).y < .8 or houses.any(func(q): return Vector2(q.p.x - v.x, q.p.z - v.y).length() < 5.5): continue
-				L.append([snappedf(v.x, .1), snappedf(v.y, .1)]); n += 1
 	if Film.can() and houses[B[0]].p.distance_to(Game.hero.global_position) < 450.0: after_film(B[0])
-	Game.flags["logs"] = L; Game.put("owner", "tove" if Game.num("rebuilt") % 2 == 0 else "gorm"); Game.flags.erase("hmet"); if not Game.flags.has("track"): Game.put("track", "s_hilde")
+	Game.put("owner", "tove" if Game.num("rebuilt") % 2 == 0 else "gorm"); Game.flags.erase("hmet"); if not Game.flags.has("track"): Game.put("track", "s_hilde")
 	Game.hud.toast("%s in %s %s gone. Find Hilde the Carpenter among the ruins." % ["A home" if B.size() == 1 else "Two homes", VILLAGE[houses[B[0]].pre], "is" if B.size() == 1 else "are"], 8); Game.hud.goal(); Game.keep()
 # ---------------------------------------------------------------- the homes: 0 a ruin, 1 a frame, 2 whole
 func show_house(i: int, s: int) -> void:
@@ -184,7 +208,7 @@ func talk(id: String) -> void:
 		Game.keep(); return
 	if id != "s_hilde": await S.say([OWN[id.substr(2)][0 if i >= 0 else 2]]); return
 	if i < 0: await S.say([HILDE[4]]); return
-	if not F("hmet"): await S.say([OWN[Game.flags.get("owner", "tove")][0], HILDE[0] if Game.num("rebuilt") == 0 else HILDE[5]]); Game.put("hmet"); Game.put("track", "s_hilde"); Game.hud.goal(); Game.hud.toast("Bring wood: %d for the frame, %d for the walls. Logs lie where the wind went, and trees give wood when you strike them." % [NEED, NEED], 9); Game.keep(); return
+	if not F("hmet"): await S.say([OWN[Game.flags.get("owner", "tove")][0], HILDE[0] if Game.num("rebuilt") == 0 else HILDE[5]]); Game.put("hmet"); Game.put("track", "s_hilde"); Game.hud.goal(); await give_axe(); Game.hud.toast("Fell trees with the axe: %d logs for the frame, %d for the walls. Tall trees give more." % [NEED, NEED], 9); Game.keep(); return
 	if Game.num("wood") < NEED: await S.say([HILDE[1]]); return
 	await build(i)
 func near_rift() -> int:
@@ -200,7 +224,7 @@ func build(i: int) -> void:
 	Game.hud.film_to = 0.0; Game.hud.unreel();Game.story.keep_shot = []; Game.cam.shot = []; h.lock = false; busy = false
 	if s == 1:
 		var n := Game.num("rebuilt"); Game.hud.found("A home stands again", "%d rebuilt. The isles will not forget it." % n, "relics"); if n % 2 == 0: Game.main.wilds.give(["vessel", "hone", "shard"][(n / 2 - 1) % 3])
-		if ruins().is_empty(): Game.flags.erase("ruins"); Game.flags.erase("logs"); Game.flags.erase("hid"); if Game.flags.get("track", "") == "s_hilde": Game.flags.erase("track")
+		if ruins().is_empty(): Game.flags.erase("ruins"); Game.flags.erase("hid"); if Game.flags.get("track", "") == "s_hilde": Game.flags.erase("track")
 	Game.hud.goal(); tick = 0; Game.keep()
 func raise(i: int, s: int) -> void:
 	var R := ruins()
@@ -208,15 +232,14 @@ func raise(i: int, s: int) -> void:
 	else: R.erase(str(i))
 	Game.flags["ruins"] = R; show_house(i, s + 1); Snd.play("sfx_crate_2", 0); Game.shake(.2)
 	if stagen.has(i): var m: Node3D = stagen[i].get_child(0); var b := m.transform.basis; var w := create_tween(); m.transform.basis = b.scaled(Vector3(1, .05, 1)); w.tween_property(m, "transform:basis", b, .7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+## wood is only to be had with an axe, so she lends him hers if he has found none
+func give_axe() -> void:
+	if F("arm_axe"): return
+	Game.put("arm_axe"); Game.put("staff"); Game.hero.arm = "axe"; Snd.play("sfx_treasure", 0); Game.hud.found("The Woodsong Axe", "Hilde's own. {weapon} changes what you hold, {attack} swings it.", "axe"); await get_tree().create_timer(2.6, false).timeout
 func pick_log(k) -> void:
 	var L: Array = Game.flags.get("logs", []); logn[k].queue_free(); logn.erase(k); if int(k) < L.size(): L[int(k)] = null; Game.flags["logs"] = L
 	add_wood(1)
 func add_wood(n: int) -> void: Game.put("wood", Game.num("wood") + n); Snd.play("sfx_crate_2", -6, 1.2); Game.hud.pulse("gem"); var w := Game.num("wood"); Game.hud.toast("Wood: %d%s" % [w, ". Bring it to Hilde." if w >= NEED and w < NEED + n else ""], 2.6)
-## a tree that is struck gives a log or two while somebody needs it
-func chop(q: Array, hard: bool) -> void:
-	if first() < 0 or q[1] == "bush": return
-	var k := "w%d" % q[2]; if Game.num(k) >= 2: return
-	if hard or Game.hero.arm == "axe" or randf() < .5: Game.put(k, Game.num(k) + 1); Game.fx.chips(q[0] + Vector3(0, 1.2, 0), 10, Color(.8, .6, .38)); add_wood(1)
 # ---------------------------------------------------------------- the earthquake
 func quake(k := -1) -> void:
 	var p = Game.hero.global_position
@@ -261,7 +284,7 @@ func wind_film() -> void:
 		if t < 5.4: var g := (t - 2.6) * .22; return [Film.over_land(c + (s * cos(g) - d * sin(g)) * 33.0 + Vector3(0, 2.4, 0), 2.0), c + Vector3(0, 13.0, 0), 62.0]
 		if home: var fr := front(tw.aim if tw else 0, 19.0 - (t - 5.4), 6.0) + Vector3(0, 3.4, 0); return [Film.over_land(fr, 2.2), home.p + Vector3(0, 5.5, 0), 58.0]
 		return [Film.over_land(p - d * 5.0 - s * 1.5 + Vector3(0, 2.0, 0), .9), c.lerp(p, .3) + Vector3(0, 9.0, 0), 50.0],
-		[[.5, func(): Film.title("A Whirlwind", "It is after %s" % VILLAGE[home.pre] if home else "Stay out of its reach")]], func(): Game.hud.toast("Stay out of its reach!%s" % (" The Song of Quiet Skies can still it." if F("song_winds") else ""), 5))
+		[[.5, func(): Film.title("A Waterspout" if tw and tw.was else "A Whirlwind", "It is after %s" % VILLAGE[home.pre] if home else "Stay out of its reach")]], func(): Game.hud.toast("Stay out of its reach!%s" % (" The Song of Quiet Skies can still it." if F("song_winds") else ""), 5))
 func wreck_film(q: Dictionary) -> void:
 	var c: Vector3 = q.p; var e: Vector3 = Film.clear_way(c, 19.0, 4.5, (front(q.i, 10.0) - c).normalized()); var s := e.cross(Vector3.UP)
 	Film.roll(3.2, func(t: float) -> Array: Film.kick(maxf(.9 - t * .2, .2)); return [Film.over_land(c + (e * cos(t * .16) + s * sin(t * .16)) * 19.0 + Vector3(0, 4.5, 0), 2.0), c + Vector3(0, 4.5 + t * .8, 0), 54.0])
@@ -291,7 +314,7 @@ func carve(k: int, e: float) -> void:
 				if u > 14.8: h += 5.4 * ss(1.0, .15, Vector2((u - 24.0) / 15.0, v / 16.0).length())
 				h = lerpf(h, minf(h, fl), m); g[j * W + i] = int(clampf(round((h + 120.0) / 0.009765774013885), 0, 65535))
 		r["new"] = g
-	for j in W: for i in W: World.hb.encode_u16(((j0 + j) * 3072 + i0 + i) * 2, int(lerpf(r.old[j * W + i], r.new[j * W + i], e)))
+	for j in W: for i in W: var a := ((j0 + j) * 3072 + i0 + i) * 2; var v := int(lerpf(r.old[j * W + i], r.new[j * W + i], e)); World.hb0.encode_u16(a, clampi(v - World.hb.decode_u16(a) + World.hb0.decode_u16(a), 0, 65535)); World.hb.encode_u16(a, v)
 	World.widen(i0, j0, W); if not open_.has(k): open_[k] = {}
 ## makes it solid, plants what still can stand, hangs the door
 func settle_(k: int) -> void:
@@ -325,10 +348,7 @@ func sung(k: String) -> void:
 	match k:
 		"winds": if not calm(): Game.sky.storm_to = 0.0; Game.sky.wt = 500.0; Game.hud.toast("God clears the sky, and it is quiet.")
 		"timber":
-			var n := 0; if first() < 0: Game.hud.toast("Nobody needs wood just now."); return
-			for q in Game.main.flora.trees(p, 26.0): if q[1] != "bush" and Game.num("w%d" % q[2]) < 2 and n < 4: Game.put("w%d" % q[2], 2); n += 1; Game.fx.leaves(q[0] + Vector3(0, 4, 0), 14, q[4], 1.6); Game.stir(q[0], 2.0)
-			if n: add_wood(n)
-			else: Game.hud.toast("No tree here has any wood to spare.")
+			Game.main.lumber.sharp = 120.0; Game.hud.toast("God gives strength to your arms: for a while every blow of the axe counts twice.", 6)
 		"deep": if busy or not tw.is_empty(): return
 	if k == "deep": quake()
 # ---------------------------------------------------------------- for the signs, the compass, the journal and the map
@@ -337,8 +357,8 @@ func tracked(id: String) -> Array:
 	var i := first(); if id != "s_hilde" or i < 0: return []
 	var f: Vector3 = folks.s_hilde.global_position if folks.has("s_hilde") and not folks.s_hilde.hid else houses[i].p; if not F("hmet") or Game.num("wood") >= NEED: return ["Bring the wood to Hilde the Carpenter" if F("hmet") else "Talk to Hilde the Carpenter at the ruined home", f, 2.5]
 	var b := Vector3.INF; for k in logn: if b == Vector3.INF or logn[k].global_position.distance_to(Game.hero.global_position) < b.distance_to(Game.hero.global_position): b = logn[k].global_position
-	if b == Vector3.INF: for q in Game.main.flora.trees(houses[i].p, 60.0): if q[1] != "bush" and Game.num("w%d" % q[2]) < 2 and (b == Vector3.INF or q[0].distance_to(houses[i].p) < b.distance_to(houses[i].p)): b = q[0]
-	return ["Gather wood for the %s (%d of %d)%s" % ["frame" if int(ruins()[str(i)]) == 0 else "walls", Game.num("wood"), NEED, "" if logn else ": strike the trees"], b if b != Vector3.INF else f, 1.9]
+	if b == Vector3.INF: for q in Game.main.flora.trees(houses[i].p, 60.0): if str(q[1]).rstrip("0123456789") in Lumber.KINDS and q[3] > .7 and (b == Vector3.INF or q[0].distance_to(houses[i].p) < b.distance_to(houses[i].p)): b = q[0]
+	return ["Gather wood for the %s (%d of %d)%s" % ["frame" if int(ruins()[str(i)]) == 0 else "walls", Game.num("wood"), NEED, "" if logn else ": fell a tree with the axe"], b if b != Vector3.INF else f, 1.9]
 func journal(id: String) -> Array:
 	var o := []; if first() >= 0: o.append(["s_hilde", "Rebuild " + VILLAGE[houses[first()].pre], (tracked("s_hilde") + ["Bring wood to Hilde"])[0], id == "s_hilde"])
 	for k in open_: if not F("rs_%d" % k): o.append(["s_rift%d" % k, "The opened ground", "Find the scroll in the cave in " + World.region(rifts[k].p), id == "s_rift%d" % k])
