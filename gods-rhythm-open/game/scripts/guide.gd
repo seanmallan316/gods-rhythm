@@ -61,6 +61,6 @@ func ribbon(p: Vector2) -> void:
 	for k in 3: for j in range(1, L.size() - 1): L[j] = L[j] * .5 + (L[j - 1] + L[j + 1]) * .25
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var n := L.size(); var y0 := Game.hero.global_position.y
 	for j in n:
-		var t := (L[mini(j + 1, n - 1)] - L[maxi(j - 1, 0)]).normalized(); var s := Vector2(-t.y, t.x); var q := L[j]; var f := j / float(n - 1); var y := maxf(World.h(q.x, q.y), World.water(q.x, q.y)); y = Game.main.places.floor_y(q, y) + .34; if j < 5: y = lerpf(maxf(y, y0 + .2), y, j / 5.0)
-		for e in [-1.0, 1.0]: im.surface_set_uv(Vector2(e, j * seg)); im.surface_set_color(Color(1, 1, 1, smoothstep(0.0, .10, f) * smoothstep(1.0, .55, f))); im.surface_add_vertex(Vector3(q.x + s.x * e * .62, y, q.y + s.y * e * .62))
+		var t := (L[mini(j + 1, n - 1)] - L[maxi(j - 1, 0)]).normalized(); var s := Vector2(-t.y, t.x); var q := L[j]; var f := j / float(n - 1); var y := maxf(World.h(q.x, q.y), World.water(q.x, q.y)); y = Game.main.places.floor_y(q, y) + .55; if j < 5: y = lerpf(maxf(y, y0 + .2), y, j / 5.0)
+		for e in [-1.0, 1.0]: im.surface_set_uv(Vector2(e, j * seg)); im.surface_set_color(Color(1, 1, 1, smoothstep(0.0, .05, f) * smoothstep(1.0, .55, f))); im.surface_add_vertex(Vector3(q.x + s.x * e * .72, y, q.y + s.y * e * .72))
 	im.surface_end()

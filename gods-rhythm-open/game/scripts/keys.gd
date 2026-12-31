@@ -24,6 +24,7 @@ static func move() -> Vector2: var v := Input.get_vector("left", "right", "up", 
 static func nintendo() -> bool: var n := Input.get_joy_name(0).to_lower(); return "nintendo" in n or "switch" in n or "pro controller" in n or "joy-con" in n or "mystiluck" in n
 static func name_of(k: String) -> String: var L: Array = LAB.get(k, [k, k, k, k]); return L[0] if mode == "key" else L[3] if mode == "touch" else L[2] if nintendo() else L[1]
 static func say(t: String) -> String:
+	if mode == "touch": t = t.replace("Hold {helix}", "Tap the DNA button").replace("hold {helix}", "tap the DNA button")
 	if mode == "touch": for k in LAB: t = t.replace("{%s}" % k, "the %s button" % LAB[k][3] if k != "sprint" else "a far push of the stick")
 	if mode == "touch" and t.length() > 1:
 		var p := t.split(". ")

@@ -135,7 +135,9 @@ func lay(q: Dictionary, i: int, v: Vector3, k: String) -> Node3D:
 			for z in s.find_children("*", "MeshInstance3D", true, false): if str(z.name) == "blade": m.mesh = z.mesh
 			s.free(); m.rotation = Vector3(PI, .4, .16); m.position = Vector3(0, 1.15, 0); m.scale = Vector3.ONE * 1.35; var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/person.gdshader"); pm.set_shader_parameter("tex", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); pm.set_shader_parameter("foot", 0.0); pm.set_shader_parameter("glow", Color(.5, .7, 1)); m.material_override = pm; n.add_child(m)
 		_: n.add_child(Kit.node(it, Vector3.ZERO, i * 1.7, {"moonbloom": 1.5, "lensbit": 1.4, "sunfruit": 1.35}.get(it, 1.15)))
-	var c := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE; c.mesh = qm; c.material_override = Kit.sm("beacon"); c.material_override.set_shader_parameter("small", 1.0); c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.custom_aabb = AABB(Vector3(-20, -5, -20), Vector3(40, 90, 40)); c.position.y = .3; n.add_child(c); n.set_meta("beam", c); return n
+	var c := pillar(Color(1, .86, .53)); c.position.y = .3; n.add_child(c); n.set_meta("beam", c); return n
+func pillar(c: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE; m.mesh = qm; m.material_override = Kit.sm("beacon"); m.material_override.set_shader_parameter("small", 1.0); m.material_override.set_shader_parameter("hue", c); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-20, -5, -20), Vector3(40, 90, 40)); return m
 func take(q: Dictionary, i: int) -> void:
 	var k := "%s_i%d" % [q.k, i]; var it: String = Q[q.t].item; if F(k) or busy: return
 	var n: Node3D = lying.get(k); var v := World.on(q.items[i][0], q.items[i][1]); Game.put(k); if n and n.has_meta("beam"): n.get_meta("beam").visible = false
@@ -172,12 +174,14 @@ func look_out(v: Vector3) -> void:
 	Game.hud.toast("%d new places drawn on your map." % n if n else "You know every place you can see from here.", 4)
 # ---------------------------------------------------------------- the trader
 func trader(q: Dictionary, L: Dictionary) -> void:
-	stand(L.n, "tradecart", at(q, 0, -3.0), 1.35); stand(L.n, "crate", at(q, 2.8, -2.2, .42), .4); stand(L.n, "barrel", at(q, -3.0, -2.0, .45), 0); stand(L.n, "lamp", at(q, 3.8, -.2), 0)
+	stand(L.n, "tradecart", at(q, 0, -3.0), 1.35); stand(L.n, "lamp", at(q, 4.0, -1.8), 0)
+	for i in 3: var v := goods_at(q, i); stand(L.n, "crate", v + Vector3(0, .34, 0), i * .5, .8); L.n.add_child(Kit.node(["sunfruit", "lensbit", "sack"][i], v + Vector3(0, .68, 0), i, [1.3, 1.5, .7][i]))
 	if not F("camp_w_ambush"): foes(q, L, ["husk", "husk", "husk"] if Game.stage > 4 or Game.flag("staff") else ["husk"], "w_ambush", 4.4); L["cry"] = false; L["step"] = cry.bind(q, L)
 func cry(_dt: float, q: Dictionary, L: Dictionary) -> void:
 	if L.cry or Game.hero.global_position.distance_to(q.p) > 42.0 or Game.story.busy or F("camp_w_ambush"): return
 	L.cry = true; Game.put("qs_q_ambush"); Game.put("track", "q_ambush"); Snd.say(Q.q_ambush.l[0]); Game.hud.speak("Corin the Trader", Game.story.lines[Q.q_ambush.l[0]][1]); await get_tree().create_timer(5.0, false).timeout
 	if not Game.story.busy: Game.hud.speak("", "")
+func goods_at(q: Dictionary, i: int) -> Vector3: return at(q, [-2.7, 2.7, 2.7][i], [-.6, -.6, 1.9][i])
 const GOODS := {"cake": ["Honey cake: life full", 12], "wind": ["Wind in a bottle: climb and glide longer", 45], "chart": ["Trader's chart: marks 4 secrets", 25]}
 func buy(k: String) -> void:
 	var c: int = GOODS[k][1]; if Game.gems < c: Game.hud.toast("You need %d jewels. You have %d." % [c, Game.gems]); Snd.play("sfx_bonk", -8); return
@@ -215,10 +219,12 @@ func ghost(m: String, h: float, p: Vector3, face: float, n: Node3D) -> Body:
 	b.grey = .6; b.play("idle"); return b
 func echo(q: Dictionary, L: Dictionary) -> void:
 	stand(L.n, "singplate", q.p); stand(L.n, "pillarb", at(q, -2.6, -2.2), .4, .8); stand(L.n, "pillarb", at(q, 2.8, -1.6), 1.9, .6)
-	if not done(q): L["step"] = func(dt: float): if randf() < dt * 9: Game.fx.motes(q.p + Vector3(0, .7, 0), 1, Color(.45, .85, 1), 1.3)
+	if done(q): return
+	var g := ghost("maestro", 1.86, q.p + Vector3(0, .18, 0), fposmod(q.x, TAU), L.n); g.veil = .55; L["ghost"] = g; var c := pillar(Color(.35, .75, 1)); c.position = q.p + Vector3(0, .3, 0); L.n.add_child(c); L["beam"] = c
+	L["step"] = func(dt: float): if randf() < dt * 9: Game.fx.motes(q.p + Vector3(0, .7, 0), 1, Color(.45, .85, 1), 1.3)
 func listen(q: Dictionary) -> void:
 	if busy or done(q): return
-	busy = true; var i: int = mini(count("echo")[0], 7); var h: Player = Game.hero; h.lock = true; var L: Dictionary = live[q.k]; var out = (h.global_position - q.p); out.y = 0; out = out.normalized() if out.length() > .3 else Vector3(0, 0, 1); var si = out.cross(Vector3.UP); Snd.play("sfx_echo", 0, .8)
+	busy = true; var i: int = mini(count("echo")[0], 7); var h: Player = Game.hero; h.lock = true; var L: Dictionary = live[q.k]; var out = (h.global_position - q.p); out.y = 0; out = out.normalized() if out.length() > .3 else Vector3(0, 0, 1); var si = out.cross(Vector3.UP); Snd.play("sfx_echo", 0, .8); if L.has("ghost"): L.ghost.queue_free(); L.erase("ghost"); L.beam.visible = false
 	var a = q.p - out * 1.6 - si * .7; var b = q.p - out * 1.5 + si * .8; var man := ghost("maestro", 1.86, World.on(a.x, a.z, .18), atan2(out.x, out.z) + .5, L.n); var kid: Body = null; if i in [1, 2, 3, 7]: kid = ghost("bessa", 1.12, World.on(b.x, b.z, .18), atan2(out.x, out.z) - .5, L.n); kid.play("cheer" if i == 1 else "talk")
 	var s = q.p + out * 3.0 + si * 2.4 + Vector3(0, 1.9, 0); s.y = maxf(s.y, World.h(s.x, s.z) + 1.0); Game.story.keep_shot = [s, q.p - out * 1.2 + Vector3(0, 1.15, 0), 2.4, 40.0]; Game.cam.shot = Game.story.keep_shot; Game.sky.flash = .25; Game.fx.motes(q.p + Vector3(0, 1, 0), 24, Color(.45, .85, 1), 1.8)
 	if i == 5 and man.has("cast"): man.play("cast")
@@ -316,7 +322,7 @@ func signs(q: Dictionary, L: Dictionary) -> void:
 	for z in T:
 		var a := atan2(z[2].x - c.x, z[2].z - c.z); if z[0] < 60 or used.any(func(u): return absf(angle_difference(u, a)) < .7): continue
 		used.append(a); var b := Kit.node("arrowboard", c + Vector3(0, y, 0), a - PI / 2, 1.35); L.n.add_child(b); y -= .52
-		for s in [1, -1]: var l := Label3D.new(); l.text = "%s  %d m" % [z[1], roundi(z[0] / 10.0) * 10]; l.font = load("res://ui/fonts/Cinzel-Bold.ttf"); l.font_size = 64; l.pixel_size = .0030; l.modulate = Color(.16, .07, .03); l.outline_size = 0; l.position = Vector3(.62, 0, .042 * s); l.rotation.y = 0.0 if s > 0 else PI; l.double_sided = false; l.shaded = false; b.add_child(l)
+		for s in [1, -1]: var l := Label3D.new(); l.text = "%s  %d m" % [z[1], roundi(z[0] / 10.0) * 10]; l.font = load("res://ui/fonts/Cinzel-Bold.ttf"); l.font_size = 64; l.pixel_size = minf(.0030, .98 / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x); l.modulate = Color(.16, .07, .03); l.outline_size = 0; l.position = Vector3(.62, 0, .042 * s); l.rotation.y = 0.0 if s > 0 else PI; l.double_sided = false; l.shaded = false; b.add_child(l)
 		if used.size() == 4: break
 func rest(q: Dictionary) -> void: var h: Player = Game.hero; h.hp = h.hpmax; h.wind = h.windmax; Snd.play("ui_mend", 0); Game.hud.pulse("life"); Game.fx.bloom(h.global_position, 2.5); Game.hud.toast("Rested. Life and wind are full."); Game.keep()
 # ---------------------------------------------------------------- stars that fall, and trouble on the road
@@ -361,7 +367,7 @@ func offers(p: Vector3, N: Callable) -> void:
 			"race": if not run: N.call(q.p, 2.4, "Run against the wind", start.bind(q), 2.6)
 			"wagon": if not done(q) and F("camp_w_" + q.k): N.call(live[k].chest.global_position, 2.3, "Open", open_chest.bind(q), 1.2)
 			"rest": N.call(q.p, 3.0, "Rest", rest.bind(q), 1.6)
-			"q_ambush": if done(q): var i := 0; for g in GOODS: N.call(at(q, -2.6 + i * 2.6, -.9), 1.25, "%s (%d jewels)" % GOODS[g], buy.bind(g), 1.7); i += 1
+			"q_ambush": if done(q): var i := 0; for g in GOODS: N.call(goods_at(q, i), 1.7, "%s (%d jewels)" % GOODS[g], buy.bind(g), 1.7); i += 1
 	for q in S: if q.has("items") and Q.has(q.t) and active(q): for i in q.items.size(): if not F("%s_i%d" % [q.k, i]): var v: Array = q.items[i]; if absf(v[0] - p.x) < 5 and absf(v[1] - p.z) < 5: N.call(World.on(v[0], v[1]), 2.5, Q[q.t].take, take.bind(q, i), 2.9 if Q[q.t].item == "bell" else 1.7)
 ## a blow with the staff wakes stones and bells too
 func struck(p: Vector3, r: float) -> void:

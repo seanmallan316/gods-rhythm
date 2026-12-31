@@ -243,7 +243,7 @@ func wild(kind: String, a: int, b: int) -> void:
 			_:
 				if q.t == "q_ambush":
 					await clear_foes(q.p); await wait(.5); await stand_at(W2.folks[q.t].global_position + Vector3(0, 0, 1.6)); await use("Talk"); await wait(.2); await hush(); await wait(.5)
-					for g in W2.GOODS: Game.gems = 100; await stand_at(W2.at(q, -2.6 + W2.GOODS.keys().find(g) * 2.6, .0)); await use(W2.GOODS[g][0].left(8)); why += "" if Game.gems < 100 else " NOT SOLD " + g
+					for g in W2.GOODS: Game.gems = 100; await stand_at(W2.goods_at(q, W2.GOODS.keys().find(g)) + Vector3(0, 0, 1.1)); await use(W2.GOODS[g][0].left(8)); why += "" if Game.gems < 100 else " NOT SOLD " + g
 				else:
 					await stand_at(W2.folks[q.t].global_position + Vector3(0, 0, 1.6)); await use("Talk"); await wait(.2); await hush(); await wait(.6); if not W2.active(q): why += " NOT TAKEN"
 					for i in q.items.size():

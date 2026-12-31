@@ -84,7 +84,7 @@ func task() -> Array:
 		3: x = "Pip is calling: climb the ladder of the lookout tower"; w = pip_up()
 		4:
 			x = "Go to the Singing Stone in the meadow"; w = [World.places.stone, 7.0]
-			if Game.hero.global_position.distance_to(World.places.stone) < 14.0: x = "Answer the Stone: hold {helix}. A answers T, C answers G"
+			if Game.hero.global_position.distance_to(World.places.stone) < 14.0: x = "Answer the Stone: play the partner of each note. A goes with T, C goes with G"
 		5: x = "Free the Grey Warden in the Whispering Woods"; w = [World.places.warden, 5.0]
 		6: x = "Talk to Captain Brine at the harbour"; w = who("captain")
 		7:
