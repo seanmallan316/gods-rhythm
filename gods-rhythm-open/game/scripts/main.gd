@@ -28,7 +28,9 @@ func ease_to(n: int) -> void:
 	if absf(q - grown) > .01: grown = q; grass.setup(q)
 	var fr: float = lerpf(.5, 1.0, Game.quality) * [1.0, 1.0, .85, .75, .65, .55][n]; if absf(fr - flora.far) > .01: flora.far = fr; flora.at = Vector2i(999, 999)
 	sky.sun.directional_shadow_max_distance = [130.0, 120.0, 100.0, 62.0, 55.0, 40.0][n]; sky.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if n < 4 else DirectionalLight3D.SHADOW_ORTHOGONAL
-	Game.quality_rays = 1.0 if n < 5 else 0.0; pixels(fine)
+	Game.quality_rays = 1.0 if n < 5 else 0.0; sky.blurk = 1.0 if n < 3 else 0.0; for m in Game.water_mats(): if m: m.shader = load("res://shaders/water.gdshader" if n < 3 else "res://shaders/water_plain.gdshader")
+	for i in sky.sw.size(): sky.sw[i].multimesh.visible_instance_count = -1 if n < 2 else int(sky.sw[i].multimesh.instance_count * [.7, .5, .35, .2][n - 2])
+	pixels(fine)
 ## if the device cannot keep up, draw a little less
 func ease_off(dt: float) -> void:
 	if Shot.has("play") or Game.mode != "play" or get_tree().paused: return

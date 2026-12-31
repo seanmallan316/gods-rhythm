@@ -61,3 +61,17 @@ func hit(p: Vector3, c: Color, s := 1.0, dir := Vector3.ZERO) -> void:
 func slam(p: Vector3, r: float) -> void:
 	put(2, p + Vector3(0, .12, 0), Vector3.ZERO, .6, r * 2.0, .55, Color(1, .86, .60)); put(8, p + Vector3(0, .5, 0), Vector3.ZERO, r * .5, r * .75, .22, Color(1, .75, .4)); dust(p, 10)
 	for j in 18: var a := randf() * TAU; var d := Vector3(cos(a), 0, sin(a)); put(0, p + d * r * .2 + Vector3(0, .2, 0), d * randf_range(3, 7) + Vector3(0, 1.4, 0), .7, 1.9, randf_range(.5, 1.0), Color(.70, .62, .50, .55), -.2, randf_range(-1, 1), 2.6); if j % 2: put(5, p + d * .5, d * randf_range(2, 5) + Vector3(0, randf_range(4, 8), 0), randf_range(.12, .34), .1, randf_range(.7, 1.3), Color(.62, .56, .54), 14, randf_range(-9, 9), .3)
+
+## a thing breaks into the pieces it is made of (cut beforehand by tools/detail.py), and they fall, bounce and lie about for a while
+var bits: Array = []
+func shatter(kind: String, t: Transform3D, v: Vector3, s := 1.0) -> void:
+	if not Kit.S.has(kind): return
+	while bits.size() > 70: var o = bits.pop_front(); if is_instance_valid(o): o.queue_free()
+	for e in Kit.S[kind]:
+		var b := RigidBody3D.new(); var m := MeshInstance3D.new(); m.mesh = e[0]; m.scale = Vector3.ONE * s; b.add_child(m); var c := CollisionShape3D.new(); var x := BoxShape3D.new(); var a: AABB = e[0].get_aabb(); x.size = (a.size * .72 * s).max(Vector3.ONE * .05); c.shape = x; c.position = a.get_center() * s; b.add_child(c)
+		b.collision_layer = 0; b.collision_mask = 1 | 8; b.mass = 1.0; b.continuous_cd = true; add_child(b); var d: Vector3 = t.basis.orthonormalized() * e[1] * s; b.global_transform = Transform3D(t.basis.orthonormalized(), t.origin + d); b.linear_velocity = v * .45 + d.normalized() * randf_range(1.8, 3.8) + Vector3(0, randf_range(1.2, 3.0), 0); b.angular_velocity = rv(9.0); b.reset_physics_interpolation(); bits.append(b); fade_bit(b, m, randf_range(4.5, 8.0), s)
+func fade_bit(b: RigidBody3D, m: MeshInstance3D, life: float, s: float) -> void:
+	await get_tree().create_timer(life, false).timeout
+	if not is_instance_valid(b): return
+	var w := create_tween(); w.tween_property(m, "scale", Vector3.ONE * .01, .6); await w.finished
+	if is_instance_valid(b): bits.erase(b); b.queue_free()

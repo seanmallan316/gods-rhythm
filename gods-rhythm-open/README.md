@@ -23,6 +23,9 @@ A 6 x 6 km world to cross in any direction: meadow, forest, highland table with 
 ## Between the villages
 Ten people with a trouble of their own, eight memories of how the Silence came, singing stones, wind runs, Glimmerhares, wrecked carts, bell shards, resting places with signposts, homesteads and falling stars. Each gives back a verse of the Great Song (journal, first page). A golden thread leads to the task that is being followed; it can be turned off in the settings. What stands where: `tools/wilds.py` (then `tools/tread.py`), what it does: `scripts/wilds.gd`, the thread: `scripts/guide.gd`.
 
+## How the picture is made
+Fittings on walls, carved rocks and broken pieces: `tools/detail.py` -> `things/detail.glb`. Sky light, mirrors and relief: `shaders/lit.gdshaderinc`; brushed metal and light through leaves, ice and skin: `shaders/sun.gdshaderinc`. Coloured air, mist, puddles, glow and motion blur: `shaders/post.glsl` (fed by `scripts/sky.gd`). Rain, splashes, dust and petals: `shaders/swarm.gdshader`. What a slower device leaves out: `ease_to` in `scripts/main.gd`.
+
 ## Build
 `tools/build_apk.sh <version> <code> <out.apk>` makes the test app (needs Godot 4.8 with its export templates, and the Android SDK). The test key is only for test builds; the store key must never be put in this repository. A Windows preset is in `game/export_presets.cfg`.
 

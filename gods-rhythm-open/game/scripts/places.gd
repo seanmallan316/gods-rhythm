@@ -12,6 +12,9 @@ func put(n: String, x: float, z: float, ry := 0.0, s := 1.0, solid := true, dy :
 func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
 	var p := t.origin; var x := p.x; var z := p.z; var ry := t.basis.get_euler().y; var k := Vector2i(floori(x / 160.0), floori(z / 160.0)); var key := [n, k]; if not batch.has(key): batch[key] = []
 	if Shot.has("play"): placed.append([n, t])
+	if Kit.M.has(n + "_g"):
+		var kg := [n + "_g", Vector2i(floori(x / 56.0), floori(z / 56.0))]; if not batch.has(kg): batch[kg] = []
+		batch[kg].append(t)
 	batch[key].append(t); if pal >= 0: pals[p] = pal
 	if solid:
 		var q := Vector2i(floori(x / 64.0), floori(z / 64.0)); if not solids.has(q): solids[q] = []
@@ -22,9 +25,10 @@ var pals := {}; var placed := []
 const SLIM := ["stall0", "stall2", "lamp", "flags", "flagpole", "wash", "nets", "sign", "banner", "totem", "fence"]
 func flush() -> void:
 	for key in batch:
-		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var c := Vector3((key[1].x + .5) * 160, L[0].origin.y, (key[1].y + .5) * 160); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
-		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; var big: float = Kit.mesh(key[0]).get_aabb().size.length(); m.visibility_range_end = clampf(big * 95.0, 130.0, 6000.0); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if key[0] in SLIM or Game.quality > .4 and str(key[0]).rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
+		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var fit := str(key[0]).ends_with("_g"); var ce := 56.0 if fit else 160.0; var c := Vector3((key[1].x + .5) * ce, L[0].origin.y, (key[1].y + .5) * ce); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
+		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; var big: float = Kit.mesh(key[0]).get_aabb().size.length(); m.visibility_range_end = clampf(big * 95.0, 130.0, 6000.0); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; if fit: m.visibility_range_end = (105.0 if big < 25.0 else 190.0) * lerpf(.45, 1.0, Game.quality); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key[0] in SLIM or Game.quality > .4 and str(key[0]).trim_suffix("_g").rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
 		add_child(m)
 	batch.clear()
 func firm(p: Vector3) -> void:

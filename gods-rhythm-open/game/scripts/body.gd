@@ -5,7 +5,8 @@ static func make(n: String, height: float) -> Body:
 	if clips.is_empty(): clips = JSON.parse_string(FileAccess.get_file_as_string("res://people/clips.json"))
 	var b := Body.new(); b.who = n; b.tall = height; b.model = (load("res://people/%s.glb" % n) as PackedScene).instantiate(); b.add_child(b.model); b.ap = b.model.find_child("AnimationPlayer"); b.sk = b.model.find_children("*", "Skeleton3D", true, false)[0]; var lo := 9.0; var hi := -9.0
 	for m in b.model.find_children("*", "MeshInstance3D", true, false):
-		var s: Mesh = m.mesh; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); var o: BaseMaterial3D = s.surface_get_material(0); q.set_shader_parameter("tex", o.albedo_texture); m.material_override = q; b.mats.append(q); m.extra_cull_margin = 2.0; var a := s.get_aabb(); lo = minf(lo, a.position.y); hi = maxf(hi, a.end.y)
+		var s: Mesh = m.mesh; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); var o: BaseMaterial3D = s.surface_get_material(0); q.set_shader_parameter("tex", o.albedo_texture); if n in ["warden", "sentry", "darro", "maestro"]: q.set_shader_parameter("metal", .45 if n == "maestro" else 1.0)
+		m.material_override = q; b.mats.append(q); m.extra_cull_margin = 2.0; var a := s.get_aabb(); lo = minf(lo, a.position.y); hi = maxf(hi, a.end.y)
 	var k := height / maxf(hi - lo, .01); if k > 20: k *= .01
 	b.model.scale = Vector3.ONE * (height / 1.7 if n == "asa" or k > 20 or k <= 0 or absf(hi - lo - 1.7) < .02 else k); for n2 in b.ap.get_animation_list(): var an := b.ap.get_animation(n2); an.loop_mode = Animation.LOOP_LINEAR if clips[n].get(n2, {}).get("loop", 0) else Animation.LOOP_NONE
 	b.head = b.sk.find_bone("Head"); b.hand = BoneAttachment3D.new(); b.hand.bone_name = "RightHand"; b.sk.add_child(b.hand); b.back = BoneAttachment3D.new(); b.back.bone_name = "Spine02"; b.sk.add_child(b.back); b.ap.playback_process_mode = AnimationPlayer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS; return b
@@ -23,7 +24,7 @@ func hold(n: String, onback := false) -> void:
 		var s: Node = (load("res://things/arms.glb") as PackedScene).instantiate()
 		for q0 in s.find_children("*", "MeshInstance3D", true, false): armsm[str(q0.name)] = q0.mesh
 		s.free()
-	held = MeshInstance3D.new(); held.mesh = armsm[n]; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); q.set_shader_parameter("tex", (held.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); q.set_shader_parameter("dye", Vector3(1.55, 1.48, 1.40)); held.material_override = q; var g := 1.0 / sk.global_basis.get_scale().y; var L: float = {"staff": 1.25, "axe": 1.25, "blade": 1.2, "spear": 1.35, "hammer": 1.3}.get(n, 1.2)
+	held = MeshInstance3D.new(); held.mesh = armsm[n]; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); q.set_shader_parameter("tex", (held.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); q.set_shader_parameter("dye", Vector3(1.55, 1.48, 1.40)); q.set_shader_parameter("metal", 1.0); held.material_override = q; var g := 1.0 / sk.global_basis.get_scale().y; var L: float = {"staff": 1.25, "axe": 1.25, "blade": 1.2, "spear": 1.35, "hammer": 1.3}.get(n, 1.2)
 	if onback: back.add_child(held); held.transform = Transform3D(Basis.from_euler(Vector3(0, PI, .62)).scaled(Vector3.ONE * g * L), Vector3(.05, .05, -.17) * g)
 	else: hand.add_child(held); held.transform = Transform3D(Basis.from_euler(Vector3(PI * .5, 0, 0)).scaled(Vector3.ONE * g * L), Vector3(0, .09, .03) * g)
 	held.set_meta("n", n); held.set_meta("b", onback)

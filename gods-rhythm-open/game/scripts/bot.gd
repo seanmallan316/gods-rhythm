@@ -169,6 +169,13 @@ func _ready() -> void:
 				var P := []; var M := {}; for e in Game.main.places.placed: var t: Transform3D = e[1]; P.append([e[0], [t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z]]); M[e[0]] = 1
 				for n in M: var F := Kit.mesh(n).get_faces(); var fb := F.to_byte_array(); M[n] = Marshalls.raw_to_base64(fb)
 				var fl := FileAccess.open(dir + "/placed.json", FileAccess.WRITE); fl.store_string(JSON.stringify({"p": P, "m": M})); fl.close()
+			"crowd":
+				var tot := 0; for m in Game.main.find_children("*", "MultiMeshInstance3D", true, false): if m.is_visible_in_tree() and m.multimesh: tot += m.multimesh.instance_count if m.multimesh.visible_instance_count < 0 else m.multimesh.visible_instance_count
+				print("instanced things alive around him: ", tot)
+			"draws": # how long the picture itself takes
+				get_viewport().disable_3d = false; for i in 6: await RenderingServer.frame_post_draw
+				var t9 := Time.get_ticks_usec(); for i in 24: await RenderingServer.frame_post_draw
+				print("picture ", q[1], " ms ", snappedf((Time.get_ticks_usec() - t9) / 24000.0, .1), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); get_viewport().disable_3d = true
 			"free": Keys.touch.clear(); Keys.stick = Vector2.ZERO
 			"tap": Keys.press(q[1]); await wait(.04)
 			"wait": await wait(float(q[1]))
