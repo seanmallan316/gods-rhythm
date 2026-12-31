@@ -118,9 +118,17 @@ func spout(dt: float, c: Vector3, wet_: bool) -> void:
 		tw.shed += .035; var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); var r := randf_range(4.0, 11.0); var v := o.cross(Vector3.UP) * -randf_range(5, 12) + o * randf_range(3, 9)
 		if randf() < .7: Game.fx.put(1, c + o * r + Vector3(0, randf_range(.5, 9.0), 0), v + Vector3(0, randf_range(3, 9), 0), randf_range(.10, .24), .04, randf_range(.8, 1.6), Color(.90, .97, 1, .95), 12)
 		else: Game.fx.put(0, c + o * r + Vector3(0, randf_range(.5, 3.0), 0), v * .4 + Vector3(0, 2.4, 0), 1.2, 4.6, randf_range(1.1, 2.0), Color(.74, .85, .92, .15), -.2, randf_range(-.5, .5), .8)
+## all its water at once: thrown out on every side, and raining down again
+func burst(c: Vector3) -> void:
+	var n := Node3D.new(); add_child(n); n.global_position = c; var mt := []
+	for k in 2:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2.ONE; mm.mesh = q; mm.instance_count = [340, 64][k] if Game.quality > .4 else [220, 40][k]; for j in mm.instance_count: mm.set_instance_transform(j, Transform3D.IDENTITY)
+		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = Kit.sm("burst"); m.material_override.set_shader_parameter("mode", k); m.material_override.render_priority = 5 - k; m.custom_aabb = AABB(Vector3(-90, -20, -90), Vector3(180, 90, 180)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); mt.append(m.material_override)
+	var w := n.create_tween(); w.tween_method(func(v: float): for m in mt: m.set_shader_parameter("age", v), 0.0, 4.8, 4.8); w.tween_callback(n.queue_free)
 func ashore(c: Vector3) -> void:
 	var D := c.distance_to(Game.hero.global_position); Snd.at("sfx_spout_burst", c, 12); (Snd.play("sfx_spout_burst", -4 - D * .06) if D < 220.0 else null); if D < 160.0: Game.shake(.9 * (1.0 - D / 170.0)); Game.rumble(.7, .5)
 	Game.main.sea.drop(c - tw.dir * 8.0, 4.0)
+	burst(c)
 	for w in 3:
 		for i in 110: # it flies everywhere: low and far, high and slow
 			var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); var f := randf(); var v = o * lerpf(24.0, 7.0, f) * randf_range(.7, 1.15) + Vector3(0, lerpf(6.0, 25.0, f) * randf_range(.8, 1.15), 0) + tw.dir * 5.0
