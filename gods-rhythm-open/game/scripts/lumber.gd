@@ -3,6 +3,22 @@ class_name Lumber extends Node3D
 ## slowly at first, then faster and faster, about the hinge of wood he has left standing, away from him. It crashes down, shakes, lies still; the leaves settle, and logs remain.
 const KINDS := ["oak", "pine", "snowpine", "palm", "dead"]; const WOOD := Color(.86, .64, .38); const LONG := 90
 var hits := {}; var falls := []; var parts := {}; var stumps := {}; var scars := {}; var tick := 0.0; var told := 0.0; var sharp := 0.0; var known := {}
+## the trees of the wild are numbers in a list, those of the villages have names; both can be felled
+func info(id) -> Dictionary:
+	if id is String:
+		var e: Array = Game.main.places.spots.get(id, []); if e.is_empty(): return {}
+		return {"p": e[3].origin, "ry": e[3].basis.get_euler().y, "g": e[3].basis.y.length(), "v": str(e[4]).trim_suffix("_0"), "c": e[0].get_instance_custom_data(e[1])}
+	var F = Game.main.flora; var s := int(id) * 8; if s + 8 > F.data.size(): return {}
+	var p := Vector3(F.data[s], F.data[s + 1], F.data[s + 2]); var fam := ""; for k in F.head: if int(id) >= int(F.head[k].at) and int(id) < int(F.head[k].at) + int(F.head[k].n): fam = k
+	var W: Array = F.WEAR.get(World.region(p), [0, 1, 4]); var h := hash(int(id)) if int(id) % 3 == 0 else hash(Vector2i(int(p.x / 24.0), int(p.z / 24.0)))
+	return {"p": p, "ry": F.data[s + 3], "g": F.data[s + 4], "v": F.vk(fam, int(id)), "c": Color((W[absi(h) % W.size()] + .5) / 16.0, fposmod(int(id) * .618, 1.0), 0, 1)}
+func away(id) -> void: # out of the world with the standing tree
+	if id is String: Game.main.places.show_spot(id, false); Game.main.places.untrunk(info(id).p)
+	else: Game.main.flora.fell(int(id))
+func back(id) -> void:
+	if id is String:
+		Game.main.places.show_spot(id, true); var o := info(id); if o: Game.main.places.trunks.append([o.p, .4 * o.g])
+	else: Game.main.flora.gone.erase(int(id)); var q := info(id); if q: Game.main.flora.anew(Vector2(q.p.x, q.p.z))
 func need(g: float) -> int: return clampi(roundi(1.6 + g * 2.2), 3, 6)
 ## he strikes a tree with whatever he holds
 func hew(t: Array, hard: bool) -> void:
@@ -11,7 +27,7 @@ func hew(t: Array, hard: bool) -> void:
 	if h.arm != "axe":
 		if Game.main.wrath.first() >= 0 and Game.flag("hmet") and told <= 0.0: told = 14.0; Game.hud.toast("Only an axe fells a tree. {weapon} changes what you hold." if Game.flag("arm_axe") else "Only an axe fells a tree. Hilde has one for you.", 4)
 		return
-	var id: int = t[2]; var p: Vector3 = t[0]; var g: float = t[3]; var v: String = Game.main.flora.vk(t[1], id); var r: float = maxf(.16, Game.main.flora.TRUNK.get(v, [.35, 5.0])[0] * g * .92); var to := h.global_position - p; to.y = 0; to = to.normalized() if to.length() > .05 else Vector3.FORWARD
+	var id = t[2]; var p: Vector3 = t[0]; var g: float = t[3]; var v: String = info(id).v; var r: float = maxf(.16, Game.main.flora.TRUNK.get(v, [.35, 5.0])[0] * g * .92); var to := h.global_position - p; to.y = 0; to = to.normalized() if to.length() > .05 else Vector3.FORWARD
 	var n: float = hits.get(id, 0.0) + (2.0 if hard else 1.0) * (2.0 if sharp > 0.0 else 1.0); hits[id] = n; var m := need(g); var c := p + to * r + Vector3(0, .80, 0); var side := to.cross(Vector3.UP)
 	Snd.at("sfx_chop_%d" % (1 + randi() % 3), c, 5, randf_range(.90, 1.06) * (.92 if hard else 1.0)); Game.shake(.14 if not hard else .24); Game.rumble(.55, .09); Game.stop(.05)
 	for i in 12 + 6 * int(hard): Game.fx.put(5, c + Game.fx.rv(.08), to * randf_range(1.6, 4.4) + side * randf_range(-2.2, 2.2) + Vector3(0, randf_range(1.0, 4.2), 0), randf_range(.05, .17), .04, randf_range(.6, 1.2), (WOOD if randf() < .7 else Color(.36, .24, .15)) * randf_range(.8, 1.15), 11, randf_range(-11, 11), .4)
@@ -19,7 +35,7 @@ func hew(t: Array, hard: bool) -> void:
 	Game.fx.leaves(p + Vector3(0, 4.6 * g, 0), 9, t[4], 1.7 * g); scar(id, p, to, r, n / m)
 	if n >= m: hits.erase(id); timber(t, v, r, -to)
 ## the notch: pale wood, a dark line where the blade went in
-func scar(id: int, p: Vector3, to: Vector3, r: float, k: float) -> void:
+func scar(id, p: Vector3, to: Vector3, r: float, k: float) -> void:
 	var o: Node3D = scars.get(id); if o == null: o = Node3D.new(); add_child(o); scars[id] = o; for i in 3: var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radial_segments = 14; s.rings = 7; m.mesh = s; var q := StandardMaterial3D.new(); q.albedo_color = [Color(.80, .58, .33), Color(.93, .75, .48), Color(.24, .14, .08)][i]; q.roughness = 1.0; m.material_override = q; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.add_child(m)
 	k = clampf(k, .2, 1.0); o.global_transform = Transform3D(Basis(to.cross(Vector3.UP), Vector3.UP, to), p + Vector3(0, .80, 0) + to * r * .90)
 	for i in 3: var m: MeshInstance3D = o.get_child(i); m.scale = [Vector3(r * (1.0 + .75 * k), .34 * (.5 + .6 * k), .16), Vector3(r * (.9 + .65 * k), .22 * (.5 + .6 * k), .20), Vector3(r * (.8 + .6 * k), .05 + .03 * k, .235)][i]; m.rotation.z = [.06, -.05, .02][i]
@@ -54,8 +70,8 @@ func split(v: String) -> Dictionary:
 				var col := WOOD * (.98 if j % 2 else .74) if j < RG - 1 else Color(.42, .28, .17); st.set_normal(Vector3(0, sg, 0)); st.set_color(Color(col.r, col.g, col.b, 1)); st.set_uv(Vector2.ZERO); st.set_uv2(Vector2(21, 0)); for z in ([0, 1, 2, 0, 2, 3] if sg > 0 else [0, 2, 1, 0, 3, 2]): st.add_vertex(q[z])
 		st.set_material(Kit.solid); st.commit(wood if up else stump)
 	parts[v] = {"leaf": leaf, "wood": wood, "stump": stump, "cut": CUT, "top": top, "r": rr}; return parts[v]
-func part(me: Mesh, id: int, of: Vector3) -> Node3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY); var W: Array = Game.main.flora.WEAR.get(World.region(of), [0, 1, 4]); var h := hash(id) if id % 3 == 0 else hash(Vector2i(int(of.x / 24.0), int(of.z / 24.0))); mm.set_instance_custom_data(0, Color((W[absi(h) % W.size()] + .5) / 16.0, fposmod(id * .618, 1.0), 0, 1))
+func part(me: Mesh, q: Dictionary) -> Node3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY); mm.set_instance_custom_data(0, q.c)
 	var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.extra_cull_margin = 4.0; return m
 # ---------------------------------------------------------------- the fall
 func way(p: Vector3, d: Vector3, L: float) -> Vector3: # away from him; but not onto a roof if it can be helped
@@ -65,9 +81,9 @@ func way(p: Vector3, d: Vector3, L: float) -> Vector3: # away from him; but not 
 		if ok: return e
 	return d
 func timber(t: Array, v: String, r: float, dir: Vector3) -> void:
-	var p: Vector3 = t[0]; var id: int = t[2]; var g: float = t[3]; var q := split(v); var L: float = q.top * g; dir = way(p, dir, L); var ry: float = Game.main.flora.data[id * 8 + 3]; var cut: float = q.cut * g; var o := Node3D.new(); add_child(o); o.global_position = p + Vector3(0, cut, 0) + dir * r; var B := Basis(Vector3.UP, ry).scaled(Vector3.ONE * g); var off := -Vector3(0, cut, 0) - dir * r
-	var wood := part(q.wood, id, p); var leaf := part(q.leaf, id, p); for m in [wood, leaf]: o.add_child(m); m.transform = Transform3D(B, off)
-	Game.main.flora.fell(id); var C: Array = Game.flags.get("cut", []); C.append(id); if C.size() > LONG: Game.main.flora.gone.erase(C[0]); known.erase(C[0]); Game.main.flora.anew(Vector2(Game.main.flora.data[C[0] * 8], Game.main.flora.data[C[0] * 8 + 2])); C.pop_front()
+	var p: Vector3 = t[0]; var id = t[2]; var g: float = t[3]; var q := split(v); var of := info(id); var L: float = q.top * g; dir = way(p, dir, L); var ry: float = of.ry; var cut: float = q.cut * g; var o := Node3D.new(); add_child(o); o.global_position = p + Vector3(0, cut, 0) + dir * r; var B := Basis(Vector3.UP, ry).scaled(Vector3.ONE * g); var off := -Vector3(0, cut, 0) - dir * r
+	var wood := part(q.wood, of); var leaf := part(q.leaf, of); for m in [wood, leaf]: o.add_child(m); m.transform = Transform3D(B, off)
+	away(id); var C: Array = Game.flags.get("cut", []); C.append(id); if C.size() > LONG: back(C[0]); known.erase(C[0]); C.pop_front()
 	Game.flags["cut"] = C; known[id] = 1; stand(id); if scars.has(id): scars[id].queue_free(); scars.erase(id)
 	var far := p + dir * L * .72; var e := atan2(World.h(far.x, far.z) + 1.0 * g - World.h(p.x, p.z) - r, L * .72)
 	falls.append({"o": o, "wood": wood, "leaf": leaf, "p": p, "d": dir, "ax": Vector3.UP.cross(dir).normalized(), "L": L, "g": g, "r": r, "cut": cut, "th": .0, "w": 0.0, "t": 0.0, "st": 0, "end": PI * .5 - e, "col": t[4], "n": 1 if g < .8 else 2 if g < 1.25 else 3, "hit": [], "bn": 0})
@@ -117,16 +133,16 @@ func logs(f: Dictionary) -> void:
 	for i in f.n: var a: Vector3 = f.p + f.d * (f.r + .9 + f.L * .52 * (i + .5) / f.n); L.append([snappedf(a.x, .1), snappedf(a.z, .1)]); a.y = World.h(a.x, a.z) + .3; Game.fx.chips(a, 9, WOOD); Game.fx.dust(a, 3)
 	Game.flags["logs"] = L; Snd.at("sfx_crate_2", f.p, 2, .85); f.o.queue_free(); Game.main.wrath.agree(); Game.keep()
 # ---------------------------------------------------------------- what he has felled stays felled, for a long while
-func stand(id: int) -> void:
+func stand(id) -> void:
 	if stumps.has(id): return
-	var F = Game.main.flora; var s := id * 8; var p := Vector3(F.data[s], F.data[s + 1], F.data[s + 2]); var fam := ""; for k in F.head: if id >= int(F.head[k].at) and id < int(F.head[k].at) + int(F.head[k].n): fam = k
-	if fam == "": return
-	var m := part(split(F.vk(fam, id)).stump, id, p); add_child(m); m.global_transform = Transform3D(Basis(Vector3.UP, F.data[s + 3]).scaled(Vector3.ONE * F.data[s + 4]), p); stumps[id] = m
+	var q := info(id); if q.is_empty(): return
+	var m := part(split(q.v).stump, q); add_child(m); m.global_transform = Transform3D(Basis(Vector3.UP, q.ry).scaled(Vector3.ONE * q.g), q.p); stumps[id] = m
+func off(id, h: Vector3) -> float: var q := info(id); return 1e9 if q.is_empty() else Vector2(q.p.x - h.x, q.p.z - h.z).length()
 func near() -> void:
-	var C: Array = Game.flags.get("cut", []); var F = Game.main.flora; var h := Game.hero.global_position; var want := {}
-	for a in C: want[int(a)] = 1
-	for id in want: if not known.has(id): known[id] = 1; F.fell(id)
-	for id in known.keys(): if not want.has(id): known.erase(id); F.gone.erase(id); F.anew(Vector2(F.data[id * 8], F.data[id * 8 + 2]))
-	for id in want: var d := Vector2(F.data[id * 8] - h.x, F.data[id * 8 + 2] - h.z).length(); if d < 95.0: stand(id)
-	for id in stumps.keys(): if not want.has(id) or Vector2(F.data[id * 8] - h.x, F.data[id * 8 + 2] - h.z).length() > 120.0: stumps[id].queue_free(); stumps.erase(id)
-	for id in scars.keys(): if Vector2(F.data[id * 8] - h.x, F.data[id * 8 + 2] - h.z).length() > 60.0: scars[id].queue_free(); scars.erase(id); hits.erase(id)
+	var h := Game.hero.global_position; var want := {}
+	for a in Game.flags.get("cut", []): want[a if a is String else int(a)] = 1
+	for id in want: if not known.has(id): known[id] = 1; away(id)
+	for id in known.keys(): if not want.has(id): known.erase(id); back(id)
+	for id in want: if off(id, h) < 95.0: stand(id)
+	for id in stumps.keys(): if not want.has(id) or off(id, h) > 120.0: stumps[id].queue_free(); stumps.erase(id)
+	for id in scars.keys(): if off(id, h) > 60.0: scars[id].queue_free(); scars.erase(id); hits.erase(id)

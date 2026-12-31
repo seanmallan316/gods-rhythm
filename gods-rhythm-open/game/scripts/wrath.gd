@@ -357,7 +357,7 @@ func tracked(id: String) -> Array:
 	var i := first(); if id != "s_hilde" or i < 0: return []
 	var f: Vector3 = folks.s_hilde.global_position if folks.has("s_hilde") and not folks.s_hilde.hid else houses[i].p; if not F("hmet") or Game.num("wood") >= NEED: return ["Bring the wood to Hilde the Carpenter" if F("hmet") else "Talk to Hilde the Carpenter at the ruined home", f, 2.5]
 	var b := Vector3.INF; for k in logn: if b == Vector3.INF or logn[k].global_position.distance_to(Game.hero.global_position) < b.distance_to(Game.hero.global_position): b = logn[k].global_position
-	if b == Vector3.INF: for q in Game.main.flora.trees(houses[i].p, 60.0): if str(q[1]).rstrip("0123456789") in Lumber.KINDS and q[3] > .7 and (b == Vector3.INF or q[0].distance_to(houses[i].p) < b.distance_to(houses[i].p)): b = q[0]
+	if b == Vector3.INF: for q in Game.main.flora.trees(houses[i].p, 170.0): if str(q[1]).rstrip("0123456789") in Lumber.KINDS and q[3] > .7 and (b == Vector3.INF or q[0].distance_to(houses[i].p) < b.distance_to(houses[i].p)): b = q[0]
 	return ["Gather wood for the %s (%d of %d)%s" % ["frame" if int(ruins()[str(i)]) == 0 else "walls", Game.num("wood"), NEED, "" if logn else ": fell a tree with the axe"], b if b != Vector3.INF else f, 1.9]
 func journal(id: String) -> Array:
 	var o := []; if first() >= 0: o.append(["s_hilde", "Rebuild " + VILLAGE[houses[first()].pre], (tracked("s_hilde") + ["Bring wood to Hilde"])[0], id == "s_hilde"])

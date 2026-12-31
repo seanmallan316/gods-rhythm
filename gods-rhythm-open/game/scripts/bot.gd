@@ -350,7 +350,12 @@ func wrath(what: String) -> void:
 			while X.first() >= 0 and Game.num("wood") < X.NEED:
 				var g: Array = X.tracked("s_hilde"); if g.is_empty(): print("   NO WAY TO WOOD"); ok = false; break
 				var w0 := Game.num("wood"); await stand_at(g[1] + (Vector3(1.4, 0, 0) if not X.logn else Vector3.ZERO)); await wait(.3)
-				if Game.num("wood") == w0: h.face = atan2(g[1].x - h.global_position.x, g[1].z - h.global_position.z); for z in 4: Keys.press("attack"); await wait(.5)
+				if Game.num("wood") == w0 and X.logn.is_empty(): # there stands a tree: down with it
+					h.arm = "axe"
+					for z in 12:
+						if Game.main.lumber.falls: break
+						h.face = atan2(g[1].x - h.global_position.x, g[1].z - h.global_position.z); h.strike(1); await wait(.75)
+					await wait(8.0); continue
 				if Game.num("wood") == w0: print("   no wood at ", g); tries += 1; if tries > 6: ok = false; break
 			print("   wood ", Game.num("wood"), " ruins ", X.ruins(), " rebuilt ", Game.num("rebuilt"))
 		print("WRATH wind ", "ok" if ok and Game.num("rebuilt") > 0 and X.ruins().is_empty() and X.shown.is_empty() else "FAILED", " rebuilt ", Game.num("rebuilt"), " door open ", not Game.main.places.doors.any(func(d): return d.get("shut", false)))

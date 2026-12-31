@@ -25,7 +25,8 @@ func world_at(p: Vector3, h: Vector3, all := false) -> void: RenderingServer.glo
 var slowt := 0.0; var calmt := 0.0; var relief := 0; var grown := 1.0
 ## how much is left out so that the picture runs smoothly. 0: nothing. 5: whatever can be spared
 func ease_to(n: int) -> void:
-	n = clampi(n, 0, 5); relief = n; var q: float = [Game.quality, Game.quality, minf(Game.quality, .42), .36, .30, .30][n]
+	n = clampi(n, 0, 5); relief = n; for m in [Kit.solid, Kit.slim]: m.set_shader_parameter("eye", 1.0 if n < 2 else 0.0)
+	var q: float = [Game.quality, Game.quality, minf(Game.quality, .42), .36, .30, .30][n]
 	if absf(q - grown) > .01: grown = q; grass.setup(q)
 	var fr: float = lerpf(.5, 1.0, Game.quality) * [1.0, 1.0, .85, .75, .65, .55][n]; if absf(fr - flora.far) > .01: flora.far = fr; flora.at = Vector2i(999, 999)
 	sky.sun.directional_shadow_max_distance = [130.0, 120.0, 100.0, 62.0, 55.0, 40.0][n]; sky.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if n < 4 else DirectionalLight3D.SHADOW_ORTHOGONAL

@@ -23,9 +23,10 @@ func fly_birds(dt: float, p: Vector3) -> void:
 func near(p: Vector3, r: float) -> bool: return Game.hero.global_position.distance_squared_to(p) < r * r
 func _physics_process(dt: float) -> void:
 	if Game.mode == "title": return
-	var h: Player = Game.hero; var p = h.global_position; tick -= dt; fly_birds(dt, p); do_picks(dt, p); Game.main.places.firm(p)
+	var h: Player = Game.hero; var p = h.global_position; tick -= dt; fly_birds(dt, p); do_picks(dt, p); Game.main.places.firm(p); stoned -= dt; if stoned < 0.0: stoned = .12; Game.main.places.stones(p)
 	if tick < 0: tick = .25; wake(p)
 	find(h, p); lights(dt, p)
+var stoned := 0.0
 func wake(p: Vector3) -> void:
 	var P = Game.main.places
 	for i in P.drops.size():

@@ -16,17 +16,32 @@ func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
 		var kg := [n + "_g", Vector2i(floori(x / 56.0), floori(z / 56.0))]; if not batch.has(kg): batch[kg] = []
 		batch[kg].append(t)
 	batch[key].append(t); if pal >= 0: pals[p] = pal
+	if Kit.R.has(n): var ck := Vector2i(floori(x / 48.0), floori(z / 48.0)); if not walls.has(ck): walls[ck] = []
+	if Kit.R.has(n): walls[Vector2i(floori(x / 48.0), floori(z / 48.0))].append([n, t])
 	if WD.has(n): last_t = t
 	if solid:
 		var q := Vector2i(floori(x / 64.0), floori(z / 64.0)); if not solids.has(q): solids[q] = []
 		solids[q].append([n, t])
 	if n == "lamp": lamps.append(p + Basis(Vector3.UP, ry) * Vector3(.52, 2.08, 0))
 	return p
+var walls := {}; var clad := {}
+## walls near by get their stones; one a frame, so that nothing stutters
+func stones(p: Vector3) -> void:
+	var k := Vector2i(floori(p.x / 48.0), floori(p.z / 48.0)); var made := false
+	for j in range(-2, 3):
+		for i in range(-2, 3):
+			for e in walls.get(k + Vector2i(i, j), []):
+				var id: String = "%s|%d|%d|%d" % [e[0], roundi(e[1].origin.x * 10), roundi(e[1].origin.y * 10), roundi(e[1].origin.z * 10)]; var far: float = Vector2(e[1].origin.x - p.x, e[1].origin.z - p.z).length() - Kit.mesh(e[0]).get_aabb().size.length() * .6
+				if far < 48.0 and not clad.has(id) and not made: made = true; var n := Node3D.new(); add_child(n); n.transform = e[1]; Kit.clad(n, e[0]); clad[id] = n; n.set_meta("w", e)
+	for id in clad.keys(): var n: Node3D = clad[id]; if Vector2(n.position.x - p.x, n.position.z - p.z).length() > 110.0 + Kit.mesh(n.get_meta("w")[0]).get_aabb().size.length() * .6: n.queue_free(); clad.erase(id)
+	for id in clad: clad[id].visible = not away.has(id)
+var away := {}
 var pals := {}; var placed := []
 const SLIM := ["stall0", "stall2", "lamp", "flags", "flagpole", "wash", "nets", "sign", "banner", "totem", "fence"]
 func flush() -> void:
 	for key in batch:
-		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var fit := str(key[0]).ends_with("_g"); var ce := 56.0 if fit else 160.0; var c := Vector3((key[1].x + .5) * ce, L[0].origin.y, (key[1].y + .5) * ce); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); spots["%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)]] = [mm, i, Transform3D(L[i].basis, L[i].origin - c), L[i], key[0]]; mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
+		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var fit := str(key[0]).ends_with("_g"); var ce := 56.0 if fit else 160.0; var c := Vector3((key[1].x + .5) * ce, L[0].origin.y, (key[1].y + .5) * ce); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); spots["%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)]] = [mm, i, Transform3D(L[i].basis, L[i].origin - c), L[i], key[0]]; if str(key[0]).begins_with("oak"): trees_.append("%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)])
+		for i in L.size(): mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; var big: float = Kit.mesh(key[0]).get_aabb().size.length(); m.visibility_range_end = clampf(big * 95.0, 130.0, 6000.0); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; if fit: m.visibility_range_end = (105.0 if big < 25.0 else 190.0) * lerpf(.45, 1.0, Game.quality); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key[0] in SLIM or Game.quality > .4 and str(key[0]).trim_suffix("_g").rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
@@ -109,6 +124,18 @@ func line_flags(a: Vector3, b: Vector3) -> void:
 func tree(x: float, z: float, pal: int, big := 1.0) -> void:
 	put("oak%d_0" % (r.randi() % 6), x, z, r.randf() * TAU, big, false, -.05, INF, pal); trunks.append([World.on(x, z), .4 * big])
 var trunks := []
+## the trees of the villages near a point, in the same words as the trees of the wild: where, what, its name, how big, the colour of its leaves
+func orchard(p: Vector3, rad: float) -> Array:
+	var o := []
+	for k in trees_:
+		var e = spots.get(k); if e == null or Vector2(e[3].origin.x - p.x, e[3].origin.z - p.z).length() > rad or absf(e[3].origin.y - p.y) > 4.0 or Game.main.lumber.known.has(k): continue
+		var pal := int(e[0].get_instance_custom_data(e[1]).r * 16.0); o.append([e[3].origin, str(e[4]).trim_suffix("_0"), k, e[3].basis.y.length(), LEAF[clampi(pal, 0, LEAF.size() - 1)]])
+	return o
+const LEAF := [Color(.42, .66, .26), Color(.62, .74, .28), Color(.20, .48, .30), Color(.28, .50, .42), Color(.86, .58, .20), Color(.80, .34, .18), Color(.50, .36, .74), Color(.62, .44, .80), Color(.90, .94, 1.0), Color(.84, .56, .70)]
+var trees_ := []
+func untrunk(p: Vector3) -> void:
+	for i in range(trunks.size() - 1, -1, -1): if trunks[i][0].distance_to(p) < .6: trunks.remove_at(i)
+	var q := cell64(p); if near.has(q): near[q].queue_free(); near.erase(q)
 ## crooked rows of houses round a small square, everything within reach of a hand
 func village(c: Vector2, pre: String, kinds: int, rings: Array, stalls: int, leaves: Array) -> void:
 	plots.append(Vector3(c.x, c.y, 11.0))
@@ -309,5 +336,8 @@ func resolid(t: Transform3D, base: String, now_: String, _was := "") -> void:
 func swap(h: Dictionary, s: String) -> void:
 	var t: Transform3D = h.t; var k := "%d|%d" % [roundi(t.origin.x * 10), roundi(t.origin.z * 10)]
 	for n in [h.n, h.n + "_g"]: if spots.has(n + "|" + k): var e: Array = spots[n + "|" + k]; e[0].set_instance_transform(e[1], e[2] if s == "" else Transform3D(Basis.from_scale(Vector3.ONE * .0001), e[2].origin - Vector3(0, 400, 0)))
+	var cid := "%s|%d|%d|%d" % [h.n, roundi(t.origin.x * 10), roundi(t.origin.y * 10), roundi(t.origin.z * 10)]
+	if s == "": away.erase(cid)
+	else: away[cid] = 1
 	resolid(t, h.n, h.n + s); if s == "" and not solid0.has("%s|%.1f|%.1f" % [h.n, t.origin.x, t.origin.z]): pass
 	doors[h.door]["shut"] = s != ""

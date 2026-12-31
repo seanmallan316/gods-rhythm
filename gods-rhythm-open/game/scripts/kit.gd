@@ -5,7 +5,7 @@ static func sm(f: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.sh
 static var sculpt: ShaderMaterial
 static func start() -> void:
 	if solid: return
-	solid = sm("paint"); rock = solid; solid_i = solid; slim = sm("slim")
+	solid = sm("paint"); rock = solid; solid_i = solid; slim = sm("slim"); slim.set_shader_parameter("behind", 1.0)
 	leaf = sm("leaves"); leaf_sub = sm("leaves"); leaf_sub.set_shader_parameter("under_sea", 1.0)
 	for k in ["surf_c", "surf_n", "surf_r"]: for q in [solid, slim]: q.set_shader_parameter({"surf_c": "surf"}.get(k, k), load("res://tex/%s.webp" % k))
 	sculpt = solid.duplicate(); sculpt.set_shader_parameter("sculpt", true); sculpt.set_shader_parameter("moss", .25)
@@ -24,6 +24,15 @@ static func start() -> void:
 			if f == "detail" and nm.contains("_s"): S[nm.rsplit("_s", true, 1)[0]].append([me, n.position])
 			M[nm] = me
 		s.free()
+	if ResourceLoader.exists("res://things/relief.glb"):
+		var s: Node = (load("res://things/relief.glb") as PackedScene).instantiate()
+		for n in s.find_children("*", "MeshInstance3D", true, false): var me: Mesh = n.mesh; var nm := str(n.name).rsplit("_rel", true, 1)[0]; me.surface_set_material(0, solid); if not R.has(nm): R[nm] = []
+		for n in s.find_children("*", "MeshInstance3D", true, false): R[str(n.name).rsplit("_rel", true, 1)[0]].append([n.mesh, n.position])
+		s.free()
+## the stones that stand out of a wall (tools/masonry.py): only close to the eye
+static var R := {}
+static func clad(o: Node3D, n: String) -> void:
+	for e in R.get(n, []): var m := MeshInstance3D.new(); m.mesh = e[0]; m.position = e[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = lerpf(26.0, 44.0, clampf((Game.quality - .3) / .7, 0, 1)) + e[0].get_aabb().size.length() * .5; m.set_meta("clad", 1); o.add_child(m)
 ## what is left after a storm, and what lies under the ground: fetched when it is first needed
 static func wreck() -> void:
 	if M.has("woodlog"): return
@@ -50,4 +59,4 @@ static func hull(k: String) -> Shape3D:
 static func tri(k: String) -> Shape3D:
 	if not H.has("t:" + k): H["t:" + k] = M[k].create_trimesh_shape()
 	return H["t:" + k]
-static func node(n: String, p := Vector3.ZERO, ry := 0.0, s := 1.0) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = M[n]; m.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); return m
+static func node(n: String, p := Vector3.ZERO, ry := 0.0, s := 1.0) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = M[n]; m.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); clad(m, n); return m

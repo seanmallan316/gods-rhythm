@@ -2,17 +2,25 @@
 #include "lit.gdshaderinc"
 #include "sun.gdshaderinc"
 uniform sampler2DArray surf : source_color, filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_n : filter_linear_mipmap, repeat_enable; uniform sampler2DArray surf_r : filter_linear_mipmap, repeat_enable; uniform float moss = 1.0; uniform bool sculpt = false; uniform vec4 tint : source_color = vec4(1.0);
-varying vec3 op; varying vec3 on; varying flat int kd; varying vec3 wp; varying vec3 vc; varying vec2 ao_lit;
+varying flat vec4 turn; // which way this one is turned. In the fragment the matrix of the model knows nothing of the single pieces of a batch
+varying vec3 op; varying vec3 on; varying vec3 wp; varying vec3 vc; varying vec3 ao_lit; // the third: what it is made of
+#define kd int(ao_lit.z + .5)
 #define ao0 ao_lit.x
 #define lit0 ao_lit.y
 const float SC[20] = { .214, .15, .257, .1875, .15, .12, .15, .29, .214, .138, .164, .31, .29, .209, .333, .257, .214, .128, .15, .164 };
+uniform float age = 1.0; uniform float behind = 0.0; uniform float eye = 1.0; // behind: whether there is brick under the plaster.  eye: 0 on slow devices, then nothing is looked into
+// how far the stones, boards and straw of each surface stand out, in metres
+const float RELIEF[20] = { .0, .0, .0, .070, .060, .02, .02, .050, .055, .060, .012, .012, .020, .0, .045, .060, .035, .055, .0, .03 };
+vec3 bent(vec3 n, vec3 p, float h) { vec3 a = dFdx(p), b = dFdy(p), u = cross(b, n), v = cross(n, a); float d = dot(a, u); vec3 g = sign(d) * (dFdx(h) * u + dFdy(h) * v); return normalize(abs(d) * n - g); }
 uniform float belly = 0.0; // the boat's sail: how full of wind
+vec4 quat(mat3 m) { float t = m[0][0] + m[1][1] + m[2][2]; vec4 q; if (t > 0.0) { float s = sqrt(t + 1.0) * 2.0; q = vec4((m[1][2] - m[2][1]) / s, (m[2][0] - m[0][2]) / s, (m[0][1] - m[1][0]) / s, s * .25); } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) { float s = sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]) * 2.0; q = vec4(s * .25, (m[1][0] + m[0][1]) / s, (m[2][0] + m[0][2]) / s, (m[1][2] - m[2][1]) / s); } else if (m[1][1] > m[2][2]) { float s = sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]) * 2.0; q = vec4((m[1][0] + m[0][1]) / s, s * .25, (m[2][1] + m[1][2]) / s, (m[2][0] - m[0][2]) / s); } else { float s = sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]) * 2.0; q = vec4((m[2][0] + m[0][2]) / s, (m[2][1] + m[1][2]) / s, s * .25, (m[0][1] - m[1][0]) / s); } return q; }
+mat3 unquat(vec4 q) { vec3 a = q.xyz * 2.0, b = q.xyz * a, c = q.xxy * a.yzz, d = q.www * a; return mat3(vec3(1.0 - b.y - b.z, c.x + d.z, c.y - d.y), vec3(c.x - d.z, 1.0 - b.x - b.z, c.z + d.x), vec3(c.y + d.y, c.z - d.x, 1.0 - b.x - b.y)); }
 void vertex() {
 	if (belly > .001 && VERTEX.y > 2.3) {
 		vec2 q = vec2((VERTEX.x + 2.05) / 2.55, (VERTEX.y - 2.42) / 3.05); float a = clamp(q.x * (1.0 - q.x) * 4.0, 0.0, 1.0), b = clamp(q.y * (1.06 - q.y) * 3.7, 0.0, 1.0), th = 1.0 - smoothstep(.24, .40, abs(VERTEX.z - .1));
 		VERTEX.z += th * (sqrt(a) * b * belly * .95 + a * b * sin(TIME * 9.0 + q.x * 7.0 - q.y * 5.0) * .025 * (1.0 + belly)); if (VERTEX.y > 5.3 && VERTEX.x < .3 && VERTEX.x > -1.05 && abs(VERTEX.z) < .05) VERTEX.z += sin(TIME * 17.0 + VERTEX.x * 6.0) * .15 * (.3 - VERTEX.x) * belly;
 	}
-	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); op = VERTEX * sc; on = NORMAL; kd = int(UV2.x + .5); vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a; lit0 = 0.0; if (sculpt) { vc = COLOR.rgb * 1.08; ao0 = .72 + .28 * smoothstep(-.6, .6, NORMAL.y); lit0 = COLOR.a; kd = UV2.x < -.5 ? 21 : int(UV2.x + .5); }
+	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); turn = quat(mat3(MODEL_MATRIX[0].xyz / sc.x, MODEL_MATRIX[1].xyz / sc.y, MODEL_MATRIX[2].xyz / sc.z)); on = NORMAL / sc; ao_lit.z = float(int(UV2.x + .5)); op = (kd == 3 || kd == 4 || kd == 8 || kd == 9) && !sculpt ? VERTEX : VERTEX * sc; vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a; lit0 = 0.0; if (sculpt) { vc = COLOR.rgb * 1.08; ao0 = .72 + .28 * smoothstep(-.6, .6, NORMAL.y); lit0 = COLOR.a; ao_lit.z = UV2.x < -.5 ? 21.0 : floor(UV2.x + .5); }
 	if (kd == 28) { vec2 W = gust(o.xz, TIME).xz; float a = COLOR.a, os = sin(TIME * 3.1 + o.x * 3.8 + o.y * 1.8) * .6 + sin(TIME * 5.3 + o.x * 6.7) * .4; o.xz += (W * .30 + vec2(0.0, 1.0) * os * (.06 + .12 * length(W))) * a; o.y += length(W) * a * .09 * (1.6 + os); o += shoved(o) * (.3 + a) * .8; VERTEX = (inverse(MODEL_MATRIX) * vec4(o, 1.0)).xyz; ao0 = 1.0; }
 	wp = o;
 }
@@ -20,20 +28,40 @@ void fragment() {
 #ifdef SLIM
 	if (!IN_SHADOW_PASS) { vec3 ab = hero + vec3(0.0, 1.0, 0.0) - cam_at; float t = clamp(dot(wp - cam_at, ab) / dot(ab, ab), 0.0, 1.0), g0 = (1.0 - smoothstep(.35, .9, distance(wp, cam_at + ab * t))) * step(t, .86); g0 = max(g0, 1.0 - smoothstep(1.6, 3.6, distance(wp, cam_at))) * (1.0 - step(.5, mood.z)); if (ign(FRAGCOORD.xy) < g0 * 1.02) discard; }
 #endif
-	vec3 n = normalize(on), n0; mat3 MN = MODEL_NORMAL_MATRIX; vec3 c; float ice = 0.0, metal = 0.0, em = 0.0, soft = 0.0, thin = 0.0, ro = .86, sp = 1.0, ao = ao0, cloth = 0.0; vec3 wn0 = normalize((INV_VIEW_MATRIX * vec4(normalize(MN * n), 0.0)).xyz);
+	vec3 n = normalize(on), n0; mat3 MN = mat3(VIEW_MATRIX) * unquat(turn); vec3 c; float ice = 0.0, metal = 0.0, em = 0.0, soft = 0.0, thin = 0.0, ro = .86, sp = 1.0, ao = ao0, cloth = 0.0; vec3 wn0 = normalize((INV_VIEW_MATRIX * vec4(normalize(MN * n), 0.0)).xyz);
 	if (kd < 20) {
-		float l = float(kd); vec3 q = op * SC[kd], w = pow(abs(n), vec3(7.0)); w /= w.x + w.y + w.z; vec3 r = vec3(0.0), b = vec3(0.0); c = vec3(0.0); vec2 dx = vec2(0.0);
+		float l = float(kd); vec3 q = op * SC[kd], w = pow(abs(n), vec3(7.0)); w /= w.x + w.y + w.z; float D0 = distance(wp, cam_at), dig = 0.0, near_ = smoothstep(15.0, 6.0, D0) * step(.001, RELIEF[kd]) * eye;
+		// close to the eye the wall has depth: the line of sight goes on until it meets the stone
+		if (near_ > .02) {
+			bool X = w.x > w.y && w.x > w.z, Y = !X && w.y > w.z; vec2 u0 = X ? vec2(q.z, -q.y) : Y ? q.xz : vec2(q.x, -q.y); vec3 a = dFdx(wp), b_ = dFdy(wp), V = normalize(cam_at - wp), G = normalize(cross(a, b_)); if (dot(G, V) < 0.0) G = -G; vec2 du = dFdx(u0), dv = dFdy(u0); vec3 r1 = cross(b_, G), r2 = cross(G, a); float dt_ = dot(a, r1), nv = max(dot(G, V), .28); vec3 T1 = r1 / dt_, T2 = r2 / dt_; vec3 Vp = V - G * dot(G, V);
+			vec2 st = -vec2(dot(Vp, T1 * du.x + T2 * dv.x), dot(Vp, T1 * du.y + T2 * dv.y)) / nv * RELIEF[kd] * near_; float h = 1.0, ph = 1.0, z = textureGrad(surf_n, vec3(u0, l), du, dv).b, pz = z; vec2 o = vec2(0.0);
+			for (int i = 0; i < 5; i++) { if (z >= h) break; ph = h; pz = z; h -= .2; o = st * (1.0 - h); z = textureGrad(surf_n, vec3(u0 + o, l), du, dv).b; } float t = clamp((ph - pz) / max((ph - pz) + (z - h), .0001), 0.0, 1.0); h = mix(ph, h, t); o = st * (1.0 - h); dig = (1.0 - h) * near_; if (X) { q.z += o.x; q.y -= o.y; } else if (Y) q.xz += o; else { q.x += o.x; q.y -= o.y; }
+		} vec3 r = vec3(0.0), b = vec3(0.0); c = vec3(0.0); vec2 dx = vec2(0.0);
 		if (w.x > .02) { vec3 u = vec3(q.z, -q.y, l); c += texture(surf, u).rgb * w.x; r += texture(surf_r, u).xyz * w.x; vec2 m = texture(surf_n, u).xy * 2.0 - 1.0; b += vec3(0.0, m.y, m.x) * w.x; }
 		if (w.y > .02) { vec3 u = vec3(q.xz, l); c += texture(surf, u).rgb * w.y; r += texture(surf_r, u).xyz * w.y; vec2 m = texture(surf_n, u).xy * 2.0 - 1.0; b += vec3(m.x, 0.0, -m.y) * w.y; }
 		if (w.z > .02) { vec3 u = vec3(q.x, -q.y, l); c += texture(surf, u).rgb * w.z; r += texture(surf_r, u).xyz * w.z; vec2 m = texture(surf_n, u).xy * 2.0 - 1.0; b += vec3(m.x, m.y, 0.0) * w.z; }
-		float D0 = distance(wp, cam_at), cl0 = smoothstep(13.0, 4.0, D0); if (cl0 > .02) { bool X = w.x > w.y && w.x > w.z, Y = !X && w.y > w.z; vec2 q2 = (X ? vec2(q.z, -q.y) : Y ? q.xz : vec2(q.x, -q.y)) * 3.7 + .37; vec3 m2 = texture(surf_n, vec3(q2, l)).rgb; vec2 e2 = (m2.xy * 2.0 - 1.0) * cl0 * .75; b += X ? vec3(0.0, e2.y, e2.x) : Y ? vec3(e2.x, 0.0, -e2.y) : vec3(e2, 0.0); c *= mix(1.0, .72 + .56 * m2.b, cl0 * .8); }
-		vec4 z = texture(noise_t, wp.xz * .034 + wp.y * .029); n = normalize(n + b * 1.35); c *= lin(min(vc, vec3(1.8))) * mix(.72, 1.22, z.r) * tint.rgb; ro = mix(.9, r.x, .7); ao = r.y * mix(.42, 1.0, ao0);
+		float cl0 = smoothstep(13.0, 4.0, D0); if (cl0 > .02) { bool X = w.x > w.y && w.x > w.z, Y = !X && w.y > w.z; vec2 q2 = (X ? vec2(q.z, -q.y) : Y ? q.xz : vec2(q.x, -q.y)) * 3.7 + .37; vec3 m2 = texture(surf_n, vec3(q2, l)).rgb; vec2 e2 = (m2.xy * 2.0 - 1.0) * cl0 * .75; b += X ? vec3(0.0, e2.y, e2.x) : Y ? vec3(e2.x, 0.0, -e2.y) : vec3(e2, 0.0); c *= mix(1.0, .72 + .56 * m2.b, cl0 * .8); }
+		vec4 z = texture(noise_t, wp.xz * .034 + wp.y * .029); n = normalize(n + b * 1.35); c *= lin(min(vc, vec3(1.8))) * mix(.72, 1.22, z.r) * tint.rgb; ro = mix(.9, r.x, .7); ao = r.y * mix(.42, 1.0, ao0) * (1.0 - dig * .62);
+		if (age > .01) { // the years: rain has run down it, damp has climbed up, frost has cracked it, the sun has bleached it
+			vec3 g_ = abs(wn0); float wall = 1.0 - smoothstep(.45, .80, g_.y), hz = g_.x > g_.z ? wp.z : wp.x, base = mood.z < .5 ? wp.y - h_lin(wp.xz) : 9.0; bool timber = kd == 11 || kd == 12, stone_ = kd == 3 || kd == 4 || kd == 8 || kd == 9 || kd == 17; vec2 W2 = wall > .5 ? vec2(hz, wp.y) : wp.xz;
+			vec4 a1 = texture(noise_t, W2 * .115 + .17), a2 = texture(noise_t, W2 * .52), a3 = texture(noise_t, vec2(hz * .42, wp.y * .030)), a4 = texture(noise_t, vec2(hz * 1.55, wp.y * .062) + .4); float hh = 0.0, L_ = lum(c);
+			if (timber) { if (kd == 11) c = c * 1.55 + .010; L_ = lum(c); float gr = smoothstep(.34, .70, a1.g * .7 + a2.r * .3); c = mix(c, vec3(L_) * vec3(1.16, 1.10, 1.00) + .012, gr * .62 * age); vec3 f = q * 7.0; float gn = texture(noise_t, kd == 11 ? vec2(f.x + f.z, f.y) * vec2(.10, 1.3) : vec2(f.x + f.z, f.y) * vec2(1.3, .10)).b; float sp_ = smoothstep(.27, .20, gn) * smoothstep(16.0, 7.0, D0); c *= 1.0 - sp_ * .66 * age; hh -= sp_ * .010; }
+			if (kd == 10) { // plaster comes off in slabs; behind it lies old brick
+				float pm = a1.r * .60 + a2.g * .26 + a2.b * .14 + (1.0 - smoothstep(.2, 1.5, base)) * .16 - .04 * step(1.0, moss * 0.0 + 1.0), off = smoothstep(.705, .717, pm) * wall * age * behind, rimp = behind * smoothstep(.665, .705, pm) * (1.0 - off) * wall * age; vec2 bu = W2 * vec2(1.0, -1.0) * .30; vec3 bk = texture(surf, vec3(bu, 8.0)).rgb; float bh = texture(surf_n, vec3(bu, 8.0)).b; bk = mix(vec3(.085, .070, .055), vec3(.36, .165, .085) * (.55 + 1.5 * texture(noise_t, floor(vec2(bu.x * 9.0, bu.y * 17.0)) * .137).r), smoothstep(.32, .58, bh)) * (.55 + 1.6 * lum(bk));
+				c = mix(c, bk, off); c = mix(c, c * 1.16, rimp); hh -= off * (.040 - bh * .022); ao *= 1.0 - off * .34 * smoothstep(.76, .717, pm); float ck = abs(texture(noise_t, W2 * .19 + a2.rg * .035).b - .52); ck = (1.0 - smoothstep(.004, .016, ck)) * smoothstep(.42, .60, a1.a) * (1.0 - off) * wall; c *= 1.0 - ck * .62 * age; hh -= ck * .010; }
+			if (stone_) { float chp = smoothstep(.66, .80, a2.g * .6 + a2.a * .5) * age; c *= 1.0 + (chp - .35 * smoothstep(.40, .22, a2.b)) * .34; float li = smoothstep(.70, .76, a2.r * .5 + a1.b * .55) * age; c = mix(c, mix(vec3(.40, .42, .30), vec3(.46, .34, .12), step(.55, a1.g)) * (.35 + 1.6 * L_), li * .52); }
+			if (kd == 7 || kd == 16) { c = mix(c, vec3(L_) * vec3(1.05, .98, .88), .46 * age * smoothstep(.30, .72, a1.b)); c *= mix(1.0, .62, smoothstep(.58, .76, a4.r) * age * .7); }
+			float rain = smoothstep(.52, .78, a3.r * .62 + a4.g * .42) * wall * smoothstep(.25, 1.6, base); c *= mix(vec3(1.0), vec3(.60, .555, .47), rain * .72 * age);
+			float dirt = 1.0 - smoothstep(-.05, 1.35, base + (a2.r - .5) * .9 + (a1.g - .5) * .9); c = mix(c, c * vec3(.46, .41, .29) + vec3(.010, .012, .003), dirt * .80 * age); float alg = smoothstep(.56, .76, a1.a * .8 + dirt * .26 + a2.b * .12) * mix(.5, 1.0, wall); c = mix(c, vec3(.105, .150, .045) * (.45 + 2.2 * L_), alg * .46 * age * (kd == 6 || kd == 5 ? 0.0 : 1.0));
+			if (hh < -.0005 && D0 < 22.0) { vec3 Nn = bent(wn0, wp, hh); n = normalize(n + (Nn - wn0) * .9); } }
 		if (mood.z < .5) {
 			float up = wn0.y + (z.r - .5) * .9 + (r.z - .5) * .3; if (kd != 10 && kd != 6 && kd != 5) { float ms = smoothstep(.62, .95, up) * (kd == 4 || kd == 8 ? .16 : kd == 12 || kd == 11 || kd == 7 ? .25 : .62) * moss; c = mix(c, vec3(.075, .15, .035) * (.6 + r.z), ms); }
 			float low = smoothstep(.60, .0, wp.y - h_lin(wp.xz)); ao *= 1.0 - low * .42; float wt = wet * clamp(wn0.y * .6 + .55, 0.0, 1.0); c *= 1.0 - .40 * wt; ro = mix(ro, .28, wt * .75); }
 		if (kd == 6) { ro = .14; thin = 1.0; sp = 2.2; ice = 1.0; }
 	}
-	else if (kd == 26) { c = lin(vc); if (dot(MN * n, VIEW) < 0.0) n = -n; vec4 z = texture(noise_t, wp.xy * 1.26 + wp.z * .9); ro = .26 + .14 * z.r; sp = 6.0; metal = 1.0; ao = mix(.45, 1.0, ao0); c *= .8 + .35 * z.g; }
+	else if (kd == 26) { c = lin(vc); if (dot(MN * n, VIEW) < 0.0) n = -n; vec4 z = texture(noise_t, wp.xy * 1.26 + wp.z * .9); ro = .26 + .14 * z.r; sp = 6.0; metal = 1.0; ao = mix(.45, 1.0, ao0); c *= .8 + .35 * z.g;
+		// iron rusts, brass goes dull and green in its corners
+		if (mood.z < .5 && age > .01) { float mx = max(c.r, max(c.g, c.b)), sat_ = (mx - min(c.r, min(c.g, c.b))) / max(mx, .001), z2 = texture(noise_t, vec2(wp.x + wp.z, wp.y) * .9).r, z3 = texture(noise_t, vec2((wp.x + wp.z) * 1.3, wp.y * .10)).g, ru = smoothstep(.42, .66, z2 * .6 + z3 * .45) * age, ir = 1.0 - smoothstep(.12, .35, sat_); c = mix(c, vec3(.105, .100, .115) * (.7 + .7 * z.g), ir * age); c = mix(c, mix(mix(vec3(.12, .20, .15), vec3(.20, .13, .05), z.r), vec3(.21, .075, .028) * (.6 + z.g), ir), ru * mix(.55, .92, ir)); metal = 1.0 - ru * .9; ro = mix(ro, .85, ru); sp = mix(sp, .4, ru); } }
 	else if (kd == 27) { // a window: sky on the glass by day, a warm room behind it at night
 		vec2 v = UV, g = vec2(v.x * 2.0, v.y * 3.0), f = abs(fract(g) - .5); float bar = max(smoothstep(.40, .44, f.x), smoothstep(.41, .46, f.y)); float o2 = max(night, max(mood.y * .8, mood.x * .85)); float gl = .5 + .5 * sin((v.x + v.y * .7) * 5.0 + vc.r * 6.0); vec3 day = mix(lin(vec3(.20, .34, .48)), lin(vec3(.66, .84, .94)), gl * (1.0 - v.y) * .9); float r = length((v - vec2(.5, .62)) * vec2(1.0, .85)); vec3 wm = mix(vec3(2.1, 1.05, .30), vec3(1.05, .30, .05), smoothstep(.05, .62, r)) * (.92 + .08 * sin(TIME * 3.0 + vc.g * 40.0)); float cu = smoothstep(.30, .24, abs(v.x - .5) - .10 * v.y + .02 * sin(v.y * 22.0)); wm *= mix(.55, 1.0, cu);
 		c = mix(day, wm * .40, max(o2, .22 * cu)); em = max(o2, .10 * cu) * .85; c = mix(c, lin(vec3(.40, .25, .19)), bar); em *= 1.0 - bar; ro = .35; sp = 1.5; }

@@ -38,6 +38,8 @@ func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> 
 	for f in foes + wild: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.hit(p.lerp(c, .55), HUE.get(hero.arm, Color(.45, .9, 1)) if not heavy else Color(1, .74, .34), 1.0 if not heavy else 1.55, (f.global_position - who.global_position).normalized()); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
 	for t in things: if is_instance_valid(t) and not seen.has(t) and t.global_position.distance_to(p) < r + .5 and t != hero.carry: seen.append(t); var d: Vector3 = (t.global_position - who.global_position); d.y = .5; t.apply_central_impulse(d.normalized() * t.mass * (6.0 if heavy else 4.0)); t.knock(9.0 if heavy else 6.0); some = true; Snd.at("sfx_bonk", p, -6)
 	if not seen.has("t"): seen.append("t"); for t in main.flora.trees(p, r * .85): if absf(t[0].y - p.y) < 3: seen.append(t[2]); shake_tree(t, heavy); if who == hero and main.lumber: main.lumber.hew(t, heavy)
+	if who == hero and main.lumber and not seen.has("v"):
+		for t in main.places.orchard(p, r * .85): seen.append("v"); var top: Vector3 = t[0] + Vector3(0, 5.2 * t[3], 0); stir(top, 2.6); fx.leaves(top, 14, t[4], 1.8); Snd.at("sfx_bush_1", t[0], -2); main.lumber.hew(t, heavy)
 	stir(p, 1.3)
 	if who == hero and main.wilds and not inside: main.wilds.struck(p, r)
 	if who == hero and main.wrath and is_instance_valid(main.wrath.fire): main.wrath.fire.struck(p, r)

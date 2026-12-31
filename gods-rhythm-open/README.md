@@ -45,13 +45,22 @@ Deep in the Whispering Woods, a vast bowl of stone steps, built as the old theat
 `scripts/film.gd`: black bars, title, its own camera, any button ends it, nobody can hurt him meanwhile. Used for the first meeting with every kind of foe, bosses, earthquakes, whirlwinds, forest fires (`scripts/wildfire.gd`), falling stars and the sanctuary.
 
 ## Roads
-Every road of the world is paved. `tools/paving.py` bakes four pavings (worn cobbles in rows, flagstones, river stones, slabs) as height, slope, shade and colour of every single stone; `scripts/road.gd` lays them along the roads as a ribbon that follows the land (`STYLE` says which land has which stone, what fills the joints and how much grows on it); `shaders/road.gdshader` gives them depth, two worn wagon tracks, missing stones at the edge, grass, moss and snow.
+Every road and every village square is paved with real stones. `tools/paving.py` bakes four pavings (cobbles in rows, flagstones, river stones, slabs) twice: as pictures for the distance and as bodies (`tex/stones.bin`) for what is near. `scripts/road.gd` lays the ribbon of earth and, round the hero, the stones (`stand()`; `STYLE` says which land has which); `shaders/stones.gdshader` bends them along the road. `tools/grade.py` cut level beds where the land was folded, `tools/lift.py` raised roads and squares a hand's breadth: `World.h()` is what one walks on, `World.low()` the land as it is drawn.
+
+## Walls and age
+`tools/masonry.py` bakes old masonry into the surfaces 3, 4, 8 and 9 and writes the same stones as bodies that stand out of the walls (`things/relief.glb`, shown near by through `Kit.clad()` and `places.gd stones()`). Everything built ages in `shaders/paint.gdshaderinc`: relief that is looked into, rain streaks, damp from the ground, cracks, plaster fallen from the brick, silvered wood, rust. After changing models run masonry.py again.
+
+## Wood
+Only the axe fells a tree (`scripts/lumber.gd`): the notch, the lean, the fall by its own weight, stump and logs. Trees of the wild and of the villages alike; what is felled stays felled (the last 90).
 
 ## Grass
 Tufts are planted by `scripts/sward.gd` and drawn by `shaders/sward.gdshaderinc`: wind in waves, and a small picture of who walked where (`scripts/press.gd`) that presses them down until they rise again. Phones hand only about 28 values from one shader stage to the next, 15 of them the engine's: keep to that. `tools/phone` makes a layer that gives the test machine a phone's limits, so that a shader a phone would refuse fails here too.
 
 ## Storms and earthquakes
 `scripts/wrath.gd` runs both. A whirlwind (`shaders/twister.gdshader`, `shaders/whirl.gdshader`) takes one or two homes, fences and trees; Hilde the Carpenter rebuilds with wood that is gathered. An earthquake carves one of the ten places in `world/rifts.json` (`tools/rifts.py`) into the height map while the game runs; below lies a cave with a scroll. Ruins, frames, pieces and caves: `tools/ruin.py` -> `things/ruin.glb`, `things/rift.json`. What has happened is kept in the save (`ruins`, `logs`, `hid`, `rift_N`, `rs_N`).
+
+## Music under water
+`scripts/sound.gd waters()`: a low-pass filter and reverb on the music channel from the first metre, softer with depth, silent at 13 m, where `music/deep.mp3` begins.
 
 ## Build
 `tools/build_apk.sh <version> <code> <out.apk>` makes the test app (needs Godot 4.8 with its export templates, and the Android SDK). The test key is only for test builds; the store key must never be put in this repository. A Windows preset is in `game/export_presets.cfg`.
