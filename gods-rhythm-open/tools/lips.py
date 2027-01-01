@@ -116,7 +116,7 @@ def one(n):
     for cxx in (x0,x1): q=np.nonzero(ou)[0]; d=np.abs(M.P[q,0]-cxx); tip[q[d<d.min()+1e-5]]=True
     if isopen:
         gone=reg&(G[:,1]<cu(G[:,0]))&(G[:,1]>clw(G[:,0]))&(G[:,0]>x0)&(G[:,0]<x1); dz_=G[:,2]-zl(G[:,0])
-        back=~gone&(G[:,0]>x0+.02)&(G[:,0]<x1-.02)&(G[:,1]<cu(G[:,0])+.3)&(G[:,1]>clw(G[:,0])-.45)&(dz_>-1.9)&(dz_<-.05); gone|=back&(G[:,1]<cu(G[:,0]))&(G[:,1]>clw(G[:,0])); fr=M.P[M.I[~gone&(np.abs(G[:,0])<1.5)&(np.abs(G[:,1])<1.6)]]; lft=np.array([[q[:,k_].min(),q[:,k_].max()] for q in fr for k_ in (0,1)]).reshape(-1,2,2)
+        back=~gone&(G[:,0]>x0+.02)&(G[:,0]<x1-.02)&(G[:,1]<cu(G[:,0])+.3)&(G[:,1]>clw(G[:,0])-.45)&(dz_>-1.9)&(dz_<-.05); Q_=M.P[M.I]; nz_=np.cross(Q_[:,1]-Q_[:,0],Q_[:,2]-Q_[:,0]); nz_=nz_[:,2]/np.maximum(np.linalg.norm(nz_,axis=1),1e-12); inx=(G[:,0]>x0)&(G[:,0]<x1)&(dz_>-1.9)&(dz_<.25); gone|=inx&(G[:,1]<cu(G[:,0])-.004)&(G[:,1]>clw(G[:,0])+.004); gone|=inx&(nz_<.02)&(G[:,1]<cu(G[:,0])+.16)&(G[:,1]>clw(G[:,0])-.30); fr=M.P[M.I[~gone&(np.abs(G[:,0])<1.5)&(np.abs(G[:,1])<1.6)]]; lft=np.array([[q[:,k_].min(),q[:,k_].max()] for q in fr for k_ in (0,1)]).reshape(-1,2,2)
         for t in np.nonzero(back&~gone)[0]: # an older hollow behind the lips, hidden by them: away with it
             x,y=G[t,:2]; c_=(lft[:,0,0]<=x)&(lft[:,0,1]>=x)&(lft[:,1,0]<=y)&(lft[:,1,1]>=y); zz_=ray(fr[c_].reshape(-1,3),np.arange(3*c_.sum()).reshape(-1,3),x,y) if c_.any() else None
             if zz_ is not None and zz_>G[t,2]+.06: gone[t]=True
@@ -128,10 +128,11 @@ def one(n):
         for ids in (upv,lov): M.P[ids,1]=cur(M.P[ids,0])
         # where the corners were drawn open the skin now lies in folds: smooth it out
         kk=np.round(M.P*1e4).astype(np.int64); _,wi=np.unique(kk,axis=0,return_inverse=True); wi=wi.ravel(); nw_=wi.max()+1; cnt=np.bincount(wi,minlength=nw_).astype(float); pos=np.stack([np.bincount(wi,M.P[:,c_],nw_) for c_ in range(3)],1)/cnt[:,None]; ed=wi[np.concatenate([M.I[:,[0,1]],M.I[:,[1,2]],M.I[:,[2,0]]])]; ed,ec=np.unique(np.sort(ed,1),axis=0,return_counts=True); fx_=np.zeros(nw_,bool); ed1=ed[(ec!=2)&(ed[:,0]!=ed[:,1])]; fx_[ed1.ravel()]=True; ed=ed[ed[:,0]!=ed[:,1]]; ln=np.zeros(nw_,bool); ln[wi[upv]]=True; ln[wi[lov]]=True
-        k0=np.exp(-((np.minimum(np.abs(pos[:,0]-x0),np.abs(pos[:,0]-x1))/.34)**2+((pos[:,1]-cur(pos[:,0]))/.30)**2))*sm(-1.2,-.7,pos[:,2]-zl(pos[:,0])); k0=np.maximum(k0,.25*sm(1.2,.9,np.abs(pos[:,0]))*np.exp(-((pos[:,1]-cur(pos[:,0]))/.22)**2)*sm(-.8,-.4,pos[:,2]-zl(pos[:,0]))); deg=np.bincount(ed.ravel(),minlength=nw_).astype(float)
-        for _ in range(14):
+        SR=.55 if n=='pip' else .33; k0=np.exp(-((np.minimum(np.abs(pos[:,0]-x0),np.abs(pos[:,0]-x1))/SR)**2+((pos[:,1]-cur(pos[:,0]))/SR)**2))*sm(-1.2,-.7,pos[:,2]-zl(pos[:,0])); k0=np.maximum(k0,.25*sm(1.2,.9,np.abs(pos[:,0]))*np.exp(-((pos[:,1]-cur(pos[:,0]))/.22)**2)*sm(-.8,-.4,pos[:,2]-zl(pos[:,0]))); deg=np.bincount(ed.ravel(),minlength=nw_).astype(float)
+        for _ in range(60 if n=='pip' else 14):
             su=np.stack([np.bincount(ed[:,0],pos[ed[:,1],c_],nw_)+np.bincount(ed[:,1],pos[ed[:,0],c_],nw_) for c_ in range(3)],1)/np.maximum(deg,1)[:,None]; dl=(su-pos)*(k0*.6*(deg>2))[:,None]; dl[fx_&~ln]=0; dl[ln,:2]=0; pos+=dl
         mv_=(pos-np.stack([np.bincount(wi,M.P[:,c_],nw_) for c_ in range(3)],1)/cnt[:,None])[wi]; M.P+=mv_
+        q=M.P[M.I]; g_=q.mean(1); nn_=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]); ar_=np.linalg.norm(nn_,axis=1); onl=np.zeros(len(M.P),bool); onl[upv]=True; onl[lov]=True; crumb=(np.abs(g_[:,0])<1.06)&(np.abs(g_[:,1]-cur(g_[:,0]))<.10)&(g_[:,2]>zl(g_[:,0])-.9)&((nn_[:,2]<.05*np.maximum(ar_,1e-12))|onl[M.I].all(1)|(ar_<2e-6)); M.I=M.I[~crumb] # crumbs of the old mouth
         # the skin lies differently now, so it meets the light differently
         vu=np.unique(M.I); kk=np.round(M.P*400).astype(np.int64); _,wi=np.unique(kk,axis=0,return_inverse=True); wi=wi.ravel(); q=M.P[M.I]; fn=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]); ac=np.zeros((wi.max()+1,3))
         for k_ in range(3): np.add.at(ac,wi[M.I[:,k_]],fn)
