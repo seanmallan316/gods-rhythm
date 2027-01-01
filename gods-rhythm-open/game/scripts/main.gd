@@ -14,10 +14,13 @@ func _ready() -> void:
 	pixels(float(Shot.o.get("px", "0"))); settle(hero.global_position)
 	if Shot.has("play"): await get_tree().process_frame; add("bot")
 ## how fine the picture is drawn. 0: as fine as the screen. 1: broad pixels
-var fine := 0.0
+var fine := 0.0; var close_ := false
+## while somebody speaks the face fills the picture: soft edges then, whatever the phone draws otherwise
+func near_faces(on: bool) -> void:
+	if on != close_: close_ = on; pixels(fine)
 func pixels(k: float) -> void:
 	fine = k; var v := get_viewport(); var e: float = [1.0, .86, .80, .72, .62, .52][relief]
-	if k <= 0: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = (1.0 if Game.quality > .8 else .75) * e; v.msaa_3d = Viewport.MSAA_2X if Game.quality > .5 and relief < 2 else Viewport.MSAA_DISABLED
+	if k <= 0: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = minf(1.0, (1.0 if Game.quality > .8 else .75) * e * (1.2 if close_ else 1.0)); v.msaa_3d = Viewport.MSAA_4X if close_ else Viewport.MSAA_2X if Game.quality > .5 and relief < 2 else Viewport.MSAA_DISABLED
 	else: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST; v.msaa_3d = Viewport.MSAA_DISABLED; v.scaling_3d_scale = clampf(lerpf(540, 270, k) / maxf(get_window().size.y, 1), .1, 1.0)
 func settle(p: Vector3) -> void: # the ground must be there before he is
 	terrain.firm(p, true); cam.at = p + Vector3(0, 1.4, 0); world_at(cam.at + Vector3(0, 1, 0), p, true); warm = 3

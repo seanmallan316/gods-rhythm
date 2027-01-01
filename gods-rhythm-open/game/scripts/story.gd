@@ -108,7 +108,7 @@ func sign_post() -> void:
 	if beam_.visible: beam_.global_position = g + Vector3(0, now[2] * .35, 0)
 # ---------------------------------------------------------------- speaking
 func say(q: Array, who = null) -> void:
-	busy = true; Game.hero.lock = true; var f0 = null; takes = 0
+	busy = true; Game.hero.lock = true; var f0 = null; takes = take0; Game.main.near_faces(true)
 	for l in q:
 		var n: String; var x: String; var id := ""
 		if l is Array: n = l[0]; x = l[1]
@@ -126,9 +126,10 @@ func say(q: Array, who = null) -> void:
 		Snd.hush()
 	for k in Game.folk: Game.folk[k].speaking = false
 	if lamp: lamp.visible = false
+	Game.main.near_faces(false)
 	Game.hud.speak("", ""); Game.cam.shot = keep_shot; Game.hero.lock = false; busy = false
 ## as in a film: chest and hands for one line, the face for the next, from that side of Asa's shoulder where nothing is in the way
-var takes := 0; var side_ := 1.0; var lamp: OmniLight3D
+var take0 := 0; var takes := 0; var side_ := 1.0; var lamp: OmniLight3D
 func face_of(f: Folk) -> Vector3: var T := maxf(f.tall, .7); return f.body.bone("Head") + Vector3(0, T * .045, 0) if f.body else f.beast.sk.global_transform * f.beast.sk.get_bone_global_pose(f.beast.B.head).origin if f.beast.B.has("head") else f.head()
 var framed: Folk; var aim := Vector3.ZERO; var mine := []
 ## whoever stands up or leans stays in the picture: the camera goes softly with the face

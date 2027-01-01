@@ -15,4 +15,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Typefaces: Cinzel, Alegreya, Uncial Antiqua (SIL Open Font License, see ui/fonts)
 Game engine: Godot Engine (MIT License, godotengine.org/license)
 
+The way mouths move was measured on the GRID audiovisual sentence corpus by M. Cooke, J. Barker, S. Cunningham and X. Shao (CC BY 4.0, zenodo.org/records/3625687). None of its recordings are in the game.
+
 Words of Scripture in the Sanctuary: World English Bible (public domain).

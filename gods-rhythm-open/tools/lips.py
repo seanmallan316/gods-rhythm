@@ -146,16 +146,15 @@ def one(n):
             if M.P[q,0]-M.P[keep[-1],0]>.004: keep.append(q)
         return np.array(keep)
     ru,rl=rim(upv),rim(lov); head=np.zeros(4,int); head[0]=h; hw=np.array([1.,0,0,0]); nskin=len(M.I)
-    def put(P,N,kind,v,J=None,W=None): P=np.asarray(P,float); N=np.asarray(N,float); N=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9); return M.add(P,N,np.c_[np.full(len(P),2.5+KIND[kind]),v],np.tile(head,(len(P),1)) if J is None else J,np.tile(hw,(len(P),1)) if W is None else W)
+    def put(P,N,kind,v,J=None,W=None,a=0.): P=np.asarray(P,float); N=np.asarray(N,float); N=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9); return M.add(P,N,np.c_[np.full(len(P),2.5+KIND[kind])+.4*np.broadcast_to(np.asarray(a,float),(len(P),)),v],np.tile(head,(len(P),1)) if J is None else J,np.tile(hw,(len(P),1)) if W is None else W)
     tris=[]
     def grid(a,b,flip): # a strip between two rows of corners
         for i in range(min(len(a),len(b))-1): t=[[a[i],a[i+1],b[i]],[a[i+1],b[i+1],b[i]]]; tris.extend([q[::-1] for q in t] if flip else t)
     rows={}
     for kd,r,s in (('lipu',ru,1),('lipl',rl,-1)):
         E=M.P[r]; t=np.sqrt(np.clip(1-(E[:,0]/max(-x0,x1))**2,.0,1)); last=None; R_=[]
-        for q,(dy,dz,ny,nz) in enumerate(((0,0,-.55,.8),(.004,-.07,-.9,.35),(.05,-.17,-.8,-.5),(.15,-.30,-.3,-.9))):
-            dy=-.022 if (kd=='lipl' and q==1) else dy; dz=-.045 if (kd=='lipl' and q==1) else dz
-            p=E+np.c_[0*t,s*dy*(.25+.75*t),dz*(.35+.65*t)]; row=put(p,np.c_[0*t,np.full(len(t),s*ny),np.full(len(t),nz)],kd,np.full(len(t),q/3.),M.J[r],M.W[r]); R_.append(row)
+        for q,(dy,dz,ny,nz) in enumerate((((0,0,-.45,.9),(-.010,-.030,-.85,.5),(.002,-.080,-1.,.05),(.050,-.170,-.8,-.5),(.15,-.30,-.3,-.9)) if kd=='lipu' else ((0,0,-.45,.9),(-.020,-.026,-.85,.5),(-.020,-.080,-1.,.05),(.045,-.170,-.8,-.5),(.15,-.30,-.3,-.9)))): # a lip is round
+            p=E+np.c_[0*t,s*dy*(.25+.75*t),dz*(.35+.65*t)]; row=put(p,np.c_[0*t,np.full(len(t),s*ny),np.full(len(t),nz)],kd,np.full(len(t),q/4.),M.J[r],M.W[r]); R_.append(row)
             if last is not None: grid(last,row,s>0)
             last=row
         rows[kd]=R_[-1]
@@ -168,18 +167,18 @@ def one(n):
     for q in (0,14): # its cheeks
         for a in range(1,5): tris.append([bag[0][q],bag[a][q],bag[a+1][q]])
     sidec=len(tris)
-    zt=float(zl(0.))-.15; c0=float(cur(0.))
+    zt=float(zl(0.))-.15; c0=float(cur(0.)); rng=np.random.default_rng(sum(ord(ch)*(i_+7) for i_,ch in enumerate(n))); OLD=dict(elder=.7,teodor=1.,harl=1.,nan=.9,captain=.8,gorm=.9,tamsin=.8,wick=.6,morwenna=.5,quill=.7,keeper=.7,maestro=.5,edran=.4,darro=.5,brannoc=.3,hilde=.4,marigold=.35,edda=.5).get(n,.15)
     if m[8]>=.4 and n not in ('oyo',): # teeth: eight above, eight below, each a little shield with its own bow
         for kd,wd,top,bot,R0,zz in (('tu',(.315,.255,.255,.235),.24,-.10,.80,0.),('tl',(.205,.220,.245,.235),-.015,-.34,.72,-.075)):
             for sd in (-1,1):
                 a0=0.
                 for ti,wt in enumerate(wd):
-                    a1=a0+wt; am=.5*(a0+a1); g=[]; h_=(top-bot)*(1-.06*(ti==1)-(0 if ti!=2 else -.03)); uu=np.linspace(-1,1,5); vv=np.linspace(0,1,5)
+                    a1=a0+wt; am=.5*(a0+a1); g=[]; h_=(top-bot)*(1-.06*(ti==1)+.03*(ti==2)+rng.normal(0,.008+.022*OLD)); tw_,tz_,tl_=rng.normal(0,.03+.10*OLD),rng.normal(0,.004+.014*OLD),rng.normal(0,.01+.03*OLD); gp_=1.02-.030*OLD*rng.random()-(.05 if n=='pip' and ti==0 and kd=='tu' else 0); uu=np.linspace(-1,1,5); vv=np.linspace(0,1,5)
                     for v in vv:
                         for w_ in uu:
-                            tip_=v if kd=='tu' else 1-v; wn=1-.07*(1-tip_) -.03*max(0,tip_-.8)*5; s_=sd*(am+w_*.5*wt*.995*wn); ph=s_/R0; bow=.022*(1-w_**4)+.020*(1-(2*v-1)**2)-.02*(w_*w_)*(tip_>.95); y=c0+(top-h_*v if kd=='tu' else bot+(top-bot)*(1-v)); y+=(.030*w_*w_ if kd=='tu' else -.018*w_*w_)*(tip_>.95); y+=.5*(float(cur(np.clip(s_,-1,1)))-c0)
-                            rr=R0+bow; g.append([rr*np.sin(ph),y,zt+zz+rr*np.cos(ph)*.92-R0*.92,np.sin(ph)+.55*w_*sd*np.cos(ph),(.35 if kd=='tu' else -.2)*(1-2*v),np.cos(ph)-.55*w_*sd*np.sin(ph),v if kd=='tu' else 1-v])
-                    g=np.array(g); g[:,2]=np.minimum(g[:,2],zl(g[:,0]*1.08)-.15+zz); ids=put(g[:,:3],g[:,3:6],kd,g[:,6]).reshape(5,5)
+                            tip_=v if kd=='tu' else 1-v; wn=1-.03*(1-tip_) -.03*max(0,tip_-.8)*5; s_=sd*(am+w_*.5*wt*gp_*wn)+tl_*(1-tip_)*.0; ph=s_/R0; bow=.022*(1-w_**4)+.020*(1-(2*v-1)**2)-.02*(w_*w_)*(tip_>.95); y=c0+(top-h_*v if kd=='tu' else bot+(top-bot)*(1-v)); y+=(.030*w_*w_ if kd=='tu' else -.018*w_*w_)*(tip_>.95); y+=.5*(float(cur(np.clip(s_,-1,1)))-c0)
+                            rr=R0+bow+tz_+tw_*w_*.10; g.append([rr*np.sin(ph),y,zt+zz+rr*np.cos(ph)*.92-R0*.92,np.sin(ph)+.55*w_*sd*np.cos(ph),(.35 if kd=='tu' else -.2)*(1-2*v),np.cos(ph)-.55*w_*sd*np.sin(ph),v if kd=='tu' else 1-v])
+                    g=np.array(g); g[:,2]=np.minimum(g[:,2],zl(g[:,0]*1.08)-.15+zz); ids=put(g[:,:3],g[:,3:6],kd,g[:,6],a=np.tile(uu,5)).reshape(5,5)
                     for q in range(4): grid(ids[q],ids[q+1],sd>0)
                     a0=a1
             ar=np.linspace(-1.02,1.02,13); gy=(top-.02,top+.16) if kd=='tu' else (bot+.05,bot-.14); pv=None
@@ -189,8 +188,8 @@ def one(n):
                 pv=row
     th,ph=np.linspace(0,1,8),np.linspace(-1,1,9); g=[]
     for a in th: # the tongue: root behind, tip just behind the lower teeth, a furrow along it
-        for b in ph: wd=.46*np.sqrt(max(0,1-(max(0,a-.45)/.56)**2)); g.append([b*wd,c0-.20+.10*(1-b*b)*(1-.5*a)-.035*np.exp(-b*b*30)-.10*max(0,a-.75)/.25*.6,zt-1.05+.90*a-.06*b*b,b*.6,.9,.25+.5*a,a])
-    g=np.array(g); ids=put(g[:,:3],g[:,3:6],'tongue',g[:,6]).reshape(8,9)
+        for b in ph: wd=.46*np.sqrt(max(0,1-(max(0,a-.45)/.56)**2)); g.append([b*wd*1.16,c0-.145+.115*(1-b*b)*(1-.45*a)-.030*np.exp(-b*b*26)-.07*max(0,a-.75)/.25*.6,zt-1.05+.92*a-.06*b*b,b*.7-.25*np.sign(b)*np.exp(-b*b*26)*abs(b)*4,.9,.25+.6*a**2,a])
+    g=np.array(g); ids=put(g[:,:3],g[:,3:6],'tongue',g[:,6],a=np.tile(ph,8)).reshape(8,9)
     for q in range(7): grid(ids[q],ids[q+1],False)
     tris=np.array(tris); Q=M.P[tris]; nn=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0]); flip=(nn*M.N[tris].mean(1)).sum(1)<0; tris[flip]=tris[flip][:,::-1]
     # the sharp picture of the face, seen straight from the front
@@ -225,7 +224,7 @@ def one(n):
     # write it back
     Pw=M.P@F[:3,:3].T+F[:3,3]; Nw=M.N@R.T; I2=np.vstack([M.I,tris]); used=np.unique(I2); re_=np.full(len(Pw),-1); re_[used]=np.arange(len(used)); I2=re_[I2]; save(j,B,pr,f'{OUT}/{n}.glb',Pw[used],Nw[used],M.U[used],M.J[used],M.W[used],I2)
     br=ray(V,Ih,c[0]+((m[3]*2+m[5])//3-320)*k,c[1]+(320-m[7])*k); by=tf(np.array([[c[0]+((m[3]*2+m[5])//3-320)*k,c[1]+(320-m[7])*k,br if br else o[2]]]))[0,1]; rx,ry=FA.EYE.get(n,(.21,.12)); G_=ibm@F
-    d=dict(f=[round(float(v),6) for v in (*G_[:3,0],*G_[:3,1],*G_[:3,2],*G_[:3,3])],eyes=[round(float(v),4) for v in (e[0,0],e[0,1],e[1,0],e[1,1],rx*de,ry*de)],brow=round(float(by),3),chin=round(float(.72*e[:,1].mean()),3),k=m[8],crv=[round(float(v),5) for v in pc[::-1]],ends=[round(float(x0),4),round(float(x1),4)],map=[round(float(v),4) for v in (*cen,sd)],lip=[round(float(v),3) for v in lc],z0=round(float(zl(0.)),3))
+    d=dict(f=[round(float(v),6) for v in (*G_[:3,0],*G_[:3,1],*G_[:3,2],*G_[:3,3])],eyes=[round(float(v),4) for v in (e[0,0],e[0,1],e[1,0],e[1,1],rx*de,ry*de)],brow=round(float(by),3),chin=round(float(.72*e[:,1].mean()),3),k=m[8],crv=[round(float(v),5) for v in pc[::-1]],ends=[round(float(x0),4),round(float(x1),4)],map=[round(float(v),4) for v in (*cen,sd)],lip=[round(float(v),3) for v in lc],teeth=[round(float(v),3) for v in np.clip(np.array(dict(elder=(.70,.76,.72),maestro=(.72,.70,.67),spirit=(.88,.86,.81)).get(n,tuple(np.array((.865,.825,.745))*(1-OLD)+np.array((.700,.600,.440))*OLD)))+rng.normal(0,.018,3)*[1,1,1.4],.3,.9)],z0=round(float(zl(0.)),3))
     lx,ly=int(SZ/2+(e[0,0]-cen[0])*ppu),int(SZ/2-(e[0,1]-.27*de-cen[1])*ppu); lx2=int(SZ/2+(e[1,0]-cen[0])*ppu); d['lid']=[round(float(v)*.97,3) for v in np.median(np.concatenate([im0[ly-5:ly+6,q-10:q+10].reshape(-1,3) for q in (lx,lx2)]),0)/255.]
     print(n,'skin',len(I),'->',nskin,'+ mouth',len(tris),'rims',len(ru),len(rl),'half mouth %.3f'%u,'open' if isopen else '',flush=True); return n,d
 def save(j,B,pr,path,P,N,U,J,W,I):

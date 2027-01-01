@@ -35,7 +35,7 @@ func begin(must := false) -> void:
 	if who == "": long = 4.6
 	Film.freeze(long + .4); var s := u.cross(Vector3.UP); var hi: float = TALL.get(who, 1.2); d = Film.clear_way(p + Vector3(0, .8, 0), 4.2, 1.0, (u + s * .75).normalized()); if d.dot(u) < .15: d = (u + s * .75).normalized()
 	h.face = atan2(-u.x, -u.z); h.lastface = h.face; var M := []; if who == "": M.append([1.7, func(): Film.title("A Songbird", "It was never a thief. It had lost its own song")])
-	Film.roll(long, eye.bind(u, hi), M, func(): Game.hud.speak("", ""))
+	Film.roll(long, eye.bind(u, hi), M, func(): Game.hud.speak("", ""); Game.main.near_faces(false))
 func eye(t: float, u: Vector3, hi: float) -> Array:
 	var p := f.global_position if is_instance_valid(f) else Game.hero.global_position; var up := Vector3.UP; var k := maxf(1.0, T / 1.9)
 	if who == "": var a := p + up * .9; var w := smoothstep(1.2, 2.6, t); return [Film.over_land(a + d.rotated(up, .25 * t) * lerpf(3.0, 1.9, w) + up * .35, .5), a, 44.0]
@@ -69,7 +69,7 @@ func _process(dt: float) -> void:
 		if once("say", 2.1):
 			if who: nb.play("talk", .45, 1.1)
 			else: Snd.at("sfx_songbird", p, 5)
-			if film and line: Snd.say(line); Game.hud.speak(nm, Game.story.lines[line][1], FACE[who])
+			if film and line: Game.main.near_faces(true); Snd.say(line); Game.hud.speak(nm, Game.story.lines[line][1], FACE[who])
 	if tm > maxf(2.6, long): done()
 func done() -> void: f.turn = null; f.t = 0.0; f.st = "free"; f.goal = f.global_position; tm = -1.0; queue_free()
 ## as he is found again later, where he was freed: no show

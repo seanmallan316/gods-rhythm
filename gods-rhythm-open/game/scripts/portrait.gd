@@ -9,7 +9,7 @@ const MODEL := {"Asa": ["asa", "24538c"], "Marigold": ["marigold", "a8693c"], "O
 	"Queen Morwenna": ["morwenna", "2b6694"], "Brannoc": ["brannoc", "24806f"], "Wenna": ["wenna", "2a7d80"], "Rowan": ["rowan", "4f7f3a"], "Elsie": ["elsie", "33819e"], "Davin": ["davin", "c08a48"], "Sir Alaric": ["alaric", "5d82a8"], "The Guardian": ["keeper", "4f8a48"], "Edran": ["edran", "b98a5e"]}
 var vp: SubViewport; var root: Node3D; var cam: Camera3D; var cast := {}; var mine: Body = null; var ml: ShaderMaterial; var eyeoff := Vector3.ZERO
 func stage() -> void:
-	vp = SubViewport.new(); vp.size = Vector2i(320, 320); vp.own_world_3d = true; vp.transparent_bg = true; vp.msaa_3d = Viewport.MSAA_2X; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.gui_disable_input = true; add_child(vp); root = Node3D.new(); vp.add_child(root)
+	vp = SubViewport.new(); vp.size = Vector2i(320, 320); vp.own_world_3d = true; vp.transparent_bg = true; vp.msaa_3d = Viewport.MSAA_4X; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.gui_disable_input = true; add_child(vp); root = Node3D.new(); vp.add_child(root)
 	cam = Camera3D.new(); cam.fov = 20.0; cam.near = .05; cam.far = 30.0; root.add_child(cam); var l := DirectionalLight3D.new(); root.add_child(l); l.rotation = Vector3(-.62, .55, 0); l.shadow_enabled = false
 	ml = ShaderMaterial.new(); ml.shader = load("res://shaders/portrait_live.gdshader"); ml.set_shader_parameter("medals", tex); ml.set_shader_parameter("whole", tex.get_size())
 ## the head comes on: as large as the painter made them, mouth and eyes always in the same place of the ring
