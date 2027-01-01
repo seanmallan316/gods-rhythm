@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bv1h45ow1qj1c"
-path="res://.godot/imported/rimewing_0.jpg-075d3e7fbeea71893b4339194bcf8e5d.ctex"
+path.s3tc="res://.godot/imported/rimewing_0.jpg-075d3e7fbeea71893b4339194bcf8e5d.s3tc.ctex"
+path.etc2="res://.godot/imported/rimewing_0.jpg-075d3e7fbeea71893b4339194bcf8e5d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5b0b03bfd916cb9ee89742dd54811faf"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://things/rimewing_0.jpg"
-dest_files=["res://.godot/imported/rimewing_0.jpg-075d3e7fbeea71893b4339194bcf8e5d.ctex"]
+dest_files=["res://.godot/imported/rimewing_0.jpg-075d3e7fbeea71893b4339194bcf8e5d.s3tc.ctex", "res://.godot/imported/rimewing_0.jpg-075d3e7fbeea71893b4339194bcf8e5d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,7 +3,7 @@ class_name Cape extends Node3D
 ## The cloth is a coarse net of points moved here; the graphics card lays a fine smooth sheet through them.
 class Net:
 	var W: int; var H: int; var ring: bool; var p := PackedVector3Array(); var q := PackedVector3Array(); var old := PackedVector3Array(); var pins: Array; var A := PackedInt32Array(); var B := PackedInt32Array(); var L := PackedFloat32Array(); var K := PackedFloat32Array(); var mi := MeshInstance3D.new(); var mat := ShaderMaterial.new(); var len_ := PackedFloat32Array(); var out := PackedVector3Array(); var top := PackedVector3Array(); var rest := PackedVector3Array(); var kind := 0; var half := 0.0; var Lk := PackedFloat32Array(); var kkk := 0.0
-var body: Body; var spread := 0.0; var calm := 0.0; var nets: Array[Net] = []; var last := Vector3.ZERO; var fresh := true; var sk: Skeleton3D; var bind := []; var bone_of := PackedInt32Array(); var kk := 1.0; var b := {}; var wear: MeshInstance3D; var clock := 0.0; var vel := Vector3.ZERO; var X := []; var beat := 0; var tips := []; var poser: Poser; var W0 := PackedVector3Array()
+var body: Body; var spread := 0.0; var storm_v := Vector3.ZERO; var calm := 0.0; var nets: Array[Net] = []; var last := Vector3.ZERO; var fresh := true; var sk: Skeleton3D; var bind := []; var bone_of := PackedInt32Array(); var kk := 1.0; var b := {}; var wear: MeshInstance3D; var clock := 0.0; var vel := Vector3.ZERO; var X := []; var beat := 0; var tips := []; var poser: Poser; var W0 := PackedVector3Array()
 func _init(bd: Body) -> void:
 	body = bd; sk = bd.sk; top_level = true; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://people/asa_wear.json"))
@@ -81,7 +81,7 @@ func _physics_process(dt0: float) -> void:
 	var hips := bp("Hips"); var chest := bp("Spine"); var back := -(body.global_basis.z.normalized()); var side := (bp("LeftArm") - bp("RightArm")).normalized(); var upv := (chest - hips).normalized(); back = side.cross(upv).normalized() * -1.0; if back.dot(-body.global_basis.z) < 0.0: back = -back
 	var legs := []; for s in ["Left", "Right"]: legs.append([bp(s + "UpLeg"), bp(s + "Leg"), .115 * kk]); legs.append([bp(s + "Leg"), bp(s + "Foot"), .088 * kk])
 	var arms := []; for s in ["Left", "Right"]: arms.append([bp(s + "Arm"), bp(s + "ForeArm"), .062 * kk]); arms.append([bp(s + "ForeArm"), bp(s + "Hand"), .054 * kk])
-	var wd = Vector3(1, 0, .42).normalized() * (1.1 + 1.3 * maxf(0, sin(clock * .7) * sin(clock * .23 + 1.0)) + Game.sky.storm * 5.0) * (1.0 if not Game.inside else .06); var gl := spread > .5; var hl := bp("LeftHand"); var hr := bp("RightHand"); var floor_ := World.h(g.x, g.z) + .03 if not Game.inside else g.y + .02
+	var wd = Vector3(1, 0, .42).normalized() * (1.1 + 1.3 * maxf(0, sin(clock * .7) * sin(clock * .23 + 1.0)) + Game.sky.storm * 5.0) * (1.0 if not Game.inside else .06) + storm_v; storm_v = storm_v.lerp(Vector3.ZERO, minf(1.0, dt * 2.5)); var gl := spread > .5; var hl := bp("LeftHand"); var hr := bp("RightHand"); var floor_ := World.h(g.x, g.z) + .03 if not Game.inside else g.y + .02
 	for n in nets:
 		if not fresh and (beat + n.kind) % 2: n.half = 1.0; continue
 		n.half = 0.0; var W := n.W; var N := W * n.H; var p := n.p; var q := n.q; n.old = p.duplicate(); var cape := n.kind == 0

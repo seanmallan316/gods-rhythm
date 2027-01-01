@@ -119,7 +119,7 @@ func drag(dt: float, h: Player, c: Vector3, p: Vector3, d: float) -> void:
 	var v := pull(d); var to := Vector3(c.x - p.x, 0, c.z - p.z).normalized(); var b := to * v + to.cross(Vector3.UP) * v * .42; var low = p.y - tw.p.y < 9.0; tw.up -= dt
 	if h.boat: h.boat.drag_ = b * .8
 	elif h.mount: h.mount.global_position += b * .45 * dt if not h.mount.test_move(h.mount.global_transform, b * .45 * dt) else Vector3.ZERO
-	elif h.st != "climb": h.blow = b; h.gale = to * clampf(v / 9.0, 0.0, 1.0)
+	elif h.st != "climb": h.blow = b; h.cape.storm_v = b * 1.7; h.gale = to * clampf(v / 9.0, 0.0, 1.0)
 	if v > 2.0 and randf() < dt * v * 3.0: var s := to.cross(Vector3.UP); Game.fx.put([0, 4][randi() % 2], p - to * randf_range(1, 5) + s * randf_range(-3, 3) + Vector3(0, randf_range(.1, 1.8), 0), to * (6.0 + v * 1.4), .10, .06, .8, Color(.55, .46, .30, .7), 0, randf_range(-6, 6), .3)
 	if v > 1.6: Game.hint("gale", "It drags at you! Run straight away from it. The nearer it is, the harder it pulls.", 5)
 	if low and v > 5.4: trouble = v; Game.hint("gale2", "Too strong to outrun! Grab hold of something: {use}", 4)

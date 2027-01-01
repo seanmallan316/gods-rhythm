@@ -40,9 +40,9 @@ How far each sound reaches into the next, and how fast lips can be, was measured
 
 Words on the screen are taken away by whoever put them there; if he forgets, or was skipped, `hud.gd` does it two seconds after the last word (`idle`). `turn.gd` says nothing any more once its film is over.
 
-The round picture beside the words (`portrait.gd`) is the same head, alive, in a small world of its own; beasts keep their paintings. `--clipview=mouths:who:yaw` shows a head in eighteen shapes, `--clipview=portraits:x` all pictures.
+The round picture beside the words (`portrait.gd`) is the same head, alive, in a small world of its own, beasts too (`PET`). All other icons of the game are pictures taken of those heads: `--clipview=heads`, then `tools/medals.py live <folder>`. `--clipview=mouths:who:yaw` shows a head in eighteen shapes, `--clipview=portraits:x` all pictures.
 
-What is felt comes from `tools/voice_moods.json` (`Snd.mood()`); `live()` in `scripts/body.gd` moves head, lids and brows with it. The Moralith has real jaws (`shaders/dragon.gdshader`), beasts a jaw bone. `tools/cheek.py` was run once to take a second nose off Marigold's cheek.
+What is felt comes from `tools/voice_moods.json` (`Snd.mood()`); `live()` in `scripts/body.gd` moves head, lids and brows with it. The Moralith has real jaws (`shaders/dragon.gdshader`), the animals that speak (Neve, the Rimewing, the kitten) shapes of their own for shut, round and gaping mouths, modelled after films of living ones (`tools/talkers.py`, `maw()` in `scripts/beast.gd`). `tools/cheek.py` was run once to take a second nose off Marigold's cheek.
 
 ## The sea
 The boat's speeds are at the top of `scripts/boat.gd`; the Song of Breath sung aboard fills the sail (`breathe()`). Hushfins always attack and never arrive: at `GUARD` metres one of the Lumari meets them (`ward()`, `strike()` in `scripts/pod.gd`).
@@ -71,7 +71,16 @@ Tufts are planted by `scripts/sward.gd` and drawn by `shaders/sward.gdshaderinc`
 ## Storms and earthquakes
 `scripts/wrath.gd` runs both. A whirlwind (`shaders/twister.gdshader`, `shaders/whirl.gdshader`) takes one or two homes, fences and trees; Hilde the Carpenter rebuilds with wood that is gathered. An earthquake carves one of the ten places in `world/rifts.json` (`tools/rifts.py`) into the height map while the game runs; below lies a cave with a scroll. Ruins, frames, pieces and caves: `tools/ruin.py` -> `things/ruin.glb`, `things/rift.json`. What has happened is kept in the save (`ruins`, `logs`, `hid`, `rift_N`, `rs_N`).
 
+`MIGHT` in `wrath.gd` draws how strong a whirlwind is. It pulls (`pull()`, `drag()`): the nearer, the harder, also at the boat and at a mount. Where legs are not enough, `scripts/gale.gd` takes over: he may grab hold (tap to hang on), or it takes him and he dies, or is thrown to a shrine he has not seen (`flags.been`).
+
+## Rivers, torrents, ice
+`sea.gd current()` pushes whoever stands or swims in a river; `water.gdshaderinc` (`flows`) shows it, `drift.gd` lets leaves ride on it. Where a river falls down a mountain `scripts/chute.gd` builds a torrent with ledges and boulders (`rush.gdshader`) and carries him down (`player.gd shoot_down()`). On bare ice (`World.sheet()`, the same formula as in `terrain.gdshader`) he slips (`glide_on_ice()`), until Neve gives him the boots (`flag boots`, `scripts/spikes.gd`).
+
+## Old things with relief
+`tools/relics.py` turns sculpts into `things/relics.glb`: chest, lid and treasure, the medallions of the four notes, crystals, and the case, keys and straps of the Helix (laid on Asa's own skin: `--clipview=surf:asa:1.7`). One shader for all: `shaders/relic.gdshader`. He plays the Helix as one plays a piano: `scripts/helixplay.gd`, hands from `tools/hands.py`.
+
 ## Music
+No voice sings anywhere in the music: every piece was taken apart by a network that separates voices (htdemucs, MIT), words and voices were listened for, and what had any was recorded anew or had them taken out.
 `scripts/score.gd` is the conductor: what threatens him comes first (each kind of foe, each great one, wild beasts, storms), then where he is (`LAND`). `scripts/sound.gd music()` has three players that take turns and remember where a piece was. `tools/score.py <takes> game/audio/music` turns takes into endless pieces: it finds two moments that sound alike and writes where to go back to (`score.json`).
 Under water (`waters()`) the music comes through a filter, softer with depth, silent at 13 m, where `deep.ogg` begins.
 
@@ -79,7 +88,7 @@ Under water (`waters()`) the music comes through a filter, softer with depth, si
 `tools/weather.py` draws `tex/weather.webp`: cracks that branch, flakes, pits. `shaders/paint.gdshaderinc` looks into it on everything of stone. The sanctuary goes further: `slab()` in `tools/sanct.py` builds every block chipped, split or sunken (`sn_near*`, close to the eye) and once more plain (`sn_far*`).
 
 ## From shrine to shrine
-Choosing a lit shrine on the map starts `scripts/gate.gd`: Asa plays that shrine's own song on the Helix by himself (`TUNE`: notes and beats, `HUE`: the light of the land), the shrine hears it, a way opens in the air (`shaders/way.gdshader`, a flat card whose depth is followed along the eye's ray; `way_in.gdshader` is the same throat from within, both from `way.gdshaderinc`), he jumps in, flies through while the land on the other side is made ready, and lands beside the shrine. It works on land, in the water and from the boat; any button or a touch ends it. In tests `travel:Palm Reach:1`.
+Choosing a lit shrine on the map starts `scripts/gate.gd`: Asa plays that shrine's own song on the Helix by himself (`TUNE`: notes and beats, `HUE`: the light of the land), the shrine hears it, a way opens in the air (`shaders/way.gdshader`, a ball that bends the light of the land behind it, with the far land inside; `way_in.gdshader` the winding throat from within, both from `way.gdshaderinc`; what one sees through it is painted from the real shrines by `tools/worlds.py`), he jumps in, flies through while the land on the other side is made ready, and lands beside the shrine. It works on land, in the water and from the boat; any button or a touch ends it. In tests `travel:Palm Reach:1`.
 
 ## Where stars fell
 `scripts/pits.gd` digs a real bowl into the heights (`World.hb`, `hb0`), keeps its place in the save (`flags.pits`), draws burnt earth on it and keeps the grass away (`pit0` in `common.gdshaderinc`, `Pits.bare()` in `sward.gd`). Nothing takes a crater away again but a new game.

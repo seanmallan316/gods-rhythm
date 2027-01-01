@@ -77,13 +77,13 @@ func bow(sk: Skeleton3D, k: Transform3D, w: float) -> void:
 ## both hands round a trunk, the rest of him streaming in the wind. slip: the right hand has lost it
 func hang(sk: Skeleton3D, w: float) -> void:
 	var inv := sk.global_transform.affine_inverse(); var k := inv * body.model.global_transform; square(sk, w); var f1 := sin(clock * 13.0) * .16; var f2 := sin(clock * 15.5 + 1.6) * .16; var bow_ := sin(clock * 6.1) * .05
-	for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (-.07 + bow_ - .05 * slip) * w)
+	lay(sk, "Hips", Vector3(0, .998, -.06), w); for n in ["Spine02", "Spine01", "Spine"]: lay(sk, n, Vector3(0, .99, -.10 + bow_ - .05 * slip).normalized(), w)
 	for s in [["Right", -1.0, f1], ["Left", 1.0, f2]]:
 		var o: float = s[1]; lay(sk, s[0] + "UpLeg", Vector3(.13 * o + s[2] * .35, -.97, s[2] - .06).normalized(), w); lay(sk, s[0] + "Leg", Vector3(.10 * o, -.95, -.16 - absf(s[2]) * 1.3).normalized(), w); lay(sk, s[0] + "Foot", Vector3(.06 * o, -.95, -.10).normalized(), w)
 	if clingp.size() == 2:
 		for s in [["Right", -1.0, 0], ["Left", 1.0, 1]]:
 			var o: float = s[1]; var p: Vector3 = inv * (clingp[s[2]] as Vector3); if s[0] == "Right": p = p.lerp(k * Vector3(-.42 + sin(clock * 11.0) * .10, 1.50 + sin(clock * 8.0) * .12, .38), slip)
-			reach(s[0], p, (k.basis * Vector3(.6 * o, .0, -.5)).normalized(), w, (k.basis * Vector3(.5 * o, .2, .3)).normalized())
+			reach(s[0], p, (k.basis * Vector3(.6 * o, .0, -.5)).normalized(), w, (k.basis * Vector3(.9 * o, .1, .25)).normalized()); lay(sk, s[0] + "Hand", (k.basis * Vector3(-.30 * o, .95, .0)).normalized(), w * (1.0 if s[0] == "Left" else 1.0 - slip))
 	lean(sk, "neck", -.20 * w); lean(sk, "Head", (-.30 + .25 * slip) * w)
 ## flat on the air, arms and legs flung wide; in a dive he draws them in, in a turn the lower hand drops
 func soar(sk: Skeleton3D, w: float, dt: float) -> void:
