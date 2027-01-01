@@ -38,6 +38,8 @@ In a talk (`story.gd frame_on()`) the camera comes close, goes softly with the f
 
 How far each sound reaches into the next, and how fast lips can be, was measured on a real person talking: `tools/reallips.py`. Teeth have a colour and a slight unevenness of their own for every head (`OLD` in `tools/lips.py`), the lip goes on round its edge in the colour of the face picture, a lid is the skin above the eye drawn down. In a talk edges are drawn soft (`main.gd near_faces()`).
 
+Words on the screen are taken away by whoever put them there; if he forgets, or was skipped, `hud.gd` does it two seconds after the last word (`idle`). `turn.gd` says nothing any more once its film is over.
+
 The round picture beside the words (`portrait.gd`) is the same head, alive, in a small world of its own; beasts keep their paintings. `--clipview=mouths:who:yaw` shows a head in eighteen shapes, `--clipview=portraits:x` all pictures.
 
 What is felt comes from `tools/voice_moods.json` (`Snd.mood()`); `live()` in `scripts/body.gd` moves head, lids and brows with it. The Moralith has real jaws (`shaders/dragon.gdshader`), beasts a jaw bone. `tools/cheek.py` was run once to take a second nose off Marigold's cheek.

@@ -147,7 +147,7 @@ func frame_on(f: Folk) -> void:
 			var v := (-d).rotated(Vector3.UP, a * z); var c := face + v * r + Vector3(0, T * (.02 if close else .06), 0); c.y += bow * r; c.y = maxf(c.y, World.h(c.x, c.z) + .45) if not Game.inside else c.y
 			if best.is_empty() and _clear(face, c) and Vector2(c.x - h.x, c.z - h.z).length() > .5: best = [c, z]
 	if best.is_empty(): var s := d.cross(Vector3.UP); var m := h.lerp(f.global_position, .55); best = [m + s * (1.9 + f.tall * .9) - d * (1.1 + f.tall * .4) + Vector3(0, f.tall * .55 + .75, 0), 1.0]; best[0].y = maxf(best[0].y, World.h(best[0].x, best[0].z) + .5)
-	var T2 := minf(T, 2.2); side_ = best[1]; var to := face - Vector3(0, T2 * (.045 if close else .105), 0) + d.cross(Vector3.UP) * T2 * .05 * side_; var fv := 37.0 if close else 40.0; var c0: Vector3 = best[0]; mine = [c0.lerp(to, .07), to, .55, fv - 1.5]; Game.cam.shot = mine; framed = f; aim = to - face
+	var T2 := minf(T, 2.2); side_ = best[1]; var to := face - Vector3(0, T2 * (.022 if close else .090), 0) + d.cross(Vector3.UP) * T2 * .05 * side_; var fv := 37.0 if close else 40.0; var c0: Vector3 = best[0]; mine = [c0.lerp(to, .07), to, .55, fv - 1.5]; Game.cam.shot = mine; framed = f; aim = to - face
 	if not lamp: lamp = OmniLight3D.new(); lamp.shadow_enabled = false; lamp.light_color = Color(1, .93, .82); lamp.omni_attenuation = .8; add_child(lamp)
 	lamp.visible = true; lamp.omni_range = T2 * 1.5; lamp.light_energy = 1.8; lamp.global_position = face + (c0 - face).normalized().rotated(Vector3.UP, .55 * side_) * T2 * .75 + Vector3(0, T2 * .22, 0) # a soft light on the one who speaks
 	Game.cam.position = c0; Game.cam.look_at(to); Game.cam.fov = fv; Game.cam.reset_physics_interpolation() # a clean cut, and then ever so slowly nearer

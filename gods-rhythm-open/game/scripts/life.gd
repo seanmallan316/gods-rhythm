@@ -77,7 +77,7 @@ func lights(dt: float, p: Vector3) -> void:
 		glow_t = .5; var L: Array = Game.main.places.lamps + Game.main.places.fires; var o := []
 		for v in L: var d: float = v.distance_squared_to(p); if d < 3600: o.append([d, v])
 		o.sort_custom(func(a, b): return a[0] < b[0]); for i in 4: lampl[i].set_meta("on", i < o.size()); if i < o.size(): lampl[i].global_position = o[i][1] + Vector3(0, .5 if o[i][1] in Game.main.places.fires else 0.0, 0)
-	for l in lampl: l.light_energy = lerpf(l.light_energy, (1.9 + sin(Time.get_ticks_msec() * .011 + l.position.x) * .2) * Game.sky.night if l.get_meta("on", false) else 0.0, dt * 4)
+	for l in lampl: l.light_energy = lerpf(l.light_energy, (4.6 + sin(Time.get_ticks_msec() * .011 + l.position.x) * .4) * Game.sky.night if l.get_meta("on", false) else 0.0, dt * 4)
 	for f in Game.main.places.fires: if f.distance_squared_to(p) < 2500 and randf() < dt * 14: Game.fx.put(7, f + Vector3(randf_range(-.25, .25), .3, randf_range(-.25, .25)), Vector3(0, 1.6, 0), .55, .1, .6, Color(1, .5, .15, .8), -1)
 	if Game.sky.night > .6 and randf() < dt * 5:
 		var a := randf() * TAU; var q := World.on(p.x + cos(a) * randf_range(3, 14), p.z + sin(a) * randf_range(3, 14), randf_range(.4, 2)); if q.y > 1: Game.fx.put(7, q, Vector3(randf_range(-.4, .4), .15, randf_range(-.4, .4)), .10, .10, 2.4, Color(.8, 1, .4), -.03)

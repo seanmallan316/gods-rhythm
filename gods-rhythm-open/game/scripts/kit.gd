@@ -11,7 +11,7 @@ static func start() -> void:
 	for k in ["surf_c", "surf_n", "surf_r"]: for q in [solid, slim]: q.set_shader_parameter({"surf_c": "surf"}.get(k, k), load("res://tex/%s.webp" % k))
 	sculpt = solid.duplicate(); sculpt.set_shader_parameter("sculpt", true); sculpt.set_shader_parameter("moss", .25)
 	for m in [leaf, leaf_sub]: m.set_shader_parameter("leaf", load("res://tex/leaves.webp"))
-	for f in ["nature", "built", "old", "boat", "songtree", "stone", "detail"]:
+	for f in ["nature", "built", "old", "firs", "boat", "songtree", "stone", "detail"]:
 		var s: Node = (load("res://things/%s.glb" % f) as PackedScene).instantiate()
 		for n in s.find_children("*", "MeshInstance3D", true, false):
 			var me: Mesh = n.mesh
@@ -20,7 +20,7 @@ static func start() -> void:
 			if f in ["boat", "songtree", "stone"]: nm = "the_" + f
 			for i in me.get_surface_count():
 				var lf: bool = "lea" in str(me.surface_get_material(i).resource_name)
-				me.surface_set_material(i, (leaf_sub if k in ["coral", "kelp"] else leaf) if lf else sculpt if f in ["boat", "songtree", "stone"] else slim if nm.ends_with("_0") and k.rstrip("0123456789") in ["oak", "pine", "snowpine", "palm", "dead"] or f == "old" and nm.ends_with("_0") and nm.get_slice("_", 0).rstrip("0123456789") in ["oak", "pine", "snowpine", "palm"] else solid)
+				me.surface_set_material(i, (leaf_sub if k in ["coral", "kelp"] else leaf) if lf else sculpt if f in ["boat", "songtree", "stone"] else slim if nm.ends_with("_0") and k.rstrip("0123456789") in ["oak", "pine", "snowpine", "palm", "dead"] or f in ["old", "firs"] and nm.ends_with("_0") and nm.get_slice("_", 0).rstrip("0123456789") in ["oak", "pine", "snowpine", "palm"] else solid)
 			if f == "detail" and nm.contains("_s"): var sk := nm.rsplit("_s", true, 1)[0]; if not S.has(sk): S[sk] = []
 			if f == "detail" and nm.contains("_s"): S[nm.rsplit("_s", true, 1)[0]].append([me, n.position])
 			M[nm] = me

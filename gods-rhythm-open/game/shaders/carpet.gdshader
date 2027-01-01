@@ -20,7 +20,7 @@ void vertex() {
 	else if (kind == 1) { col = mix(vec3(1.0), ws * 2.6, .72) * mix(.55, 1.15, up_) * (.85 + r2 * .3); if (snow > .2) col = mix(col, vec3(1.0, .86, .58), .85); if (H.g > .3) col = vec3(.62, .44, .95) * mix(.6, 1.2, up_); if (H.r > .3 || lit > .5 && r2 > .6) col = mix(col, vec3(1.05, .82, .42), .7); }
 	else if (kind == 2) col = FL[int(noise2(w * .05 + 9.0) * 4.0 + r * .99)];
 	else if (kind == 7) { col = r2 < .6 ? RF[int(noise2(w * .09) * 3.0 + r * .99)] * mix(.6, 1.3, up_) : vec3(.8, 1.2, .9) * mix(.5, 1.2, up_); }
-	else { col = COLOR.rgb; if (kind == 4) { col *= mix(vec3(.80, .78, .74), vec3(.95, .56, .38), H.r); col = mix(col, vec3(.55, .46, .72) * COLOR.rgb, clamp(H.g, 0.0, 1.0)); } if (kind == 3) col *= mix(vec3(1.0), ws * 2.4, .5) * (.8 + r2 * .4); if (kind == 5) col *= .75 + .5 * r2; }
+	else { col = COLOR.rgb; if (kind == 4) { col *= mix(vec3(.80, .78, .74), vec3(.95, .56, .38), H.r); col = mix(col, vec3(.55, .46, .72) * COLOR.rgb, clamp(H.g, 0.0, 1.0)); } if (kind == 3) col *= mix(vec3(1.0), ws * 2.4, .7) * vec3(.74, .78, .56) * (.8 + r2 * .4); if (kind == 5) col *= .75 + .5 * r2; }
 	col *= 1.0 - sd.r * vec3(.50, .44, .32) * (kind == 2 ? .5 : 1.0); VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; if (kind <= 2) NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(normalize(n0 + g * .3 * up_ + vec3(r - .5, 0.0, r2 - .5) * .5), 0.0)).xyz);
 	if (kind == 1) { float c = r2 < .45 ? 0.0 : r2 < .8 ? 1.0 : 2.0; if (H.r > .3 || snow > .2) c = 2.0; UV = vec2((UV.x + c) * .25, (UV.y + 2.0) * .25); } else if (kind == 7) UV = vec2((UV.x + (r2 < .3 ? 0.0 : r2 < .6 ? 1.0 : 2.0)) * .25, (UV.y + 3.0) * .25); else if (kind == 6) UV = vec2((UV.x + 3.0) * .25, (UV.y + 1.0) * .25);
 }

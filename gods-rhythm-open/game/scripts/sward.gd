@@ -7,7 +7,7 @@ static func bin(f: String, form: int) -> PackedByteArray: var i := Image.new(); 
 static func load_all() -> void:
 	if ready_: return
 	ready_ = true; noise = bin("noise", Image.FORMAT_RGB8); shade = bin("shade", Image.FORMAT_RGB8); wash = bin("wash", Image.FORMAT_RGB8); var a := World.ground.duplicate() as Image; a.convert(Image.FORMAT_RGBA8); g1 = a.get_data(); N1 = a.get_width(); var b := World.ground2.duplicate() as Image; b.convert(Image.FORMAT_RGB8); g2 = b.get_data()
-	for k in 3: M["tuft%d" % k] = tuft([11, 6, 7][k], k); M["fern%d" % mini(k, 1)] = fern(mini(k, 1)); for s in 5: M["flower%d%d" % [s, k]] = flower(s, k)
+	for k in 3: M["tuft%d" % k] = tuft([16, 8, 7][k], k); M["fern%d" % mini(k, 1)] = fern(mini(k, 1)); for s in 5: M["flower%d%d" % [s, k]] = flower(s, k)
 	M.tuftf = tuft(5, 3); M.lawn = lawn(); M.clover = clover()
 # ---------------------------------------------------------------- shapes
 class Sh:
@@ -30,7 +30,7 @@ static func blade(s: Sh, r: RandomNumberGenerator, o: Vector3, a: float, h: floa
 static func tuft(n: int, lod: int) -> ArrayMesh:
 	var s := Sh.new(); var r := RandomNumberGenerator.new(); r.seed = 11 + lod; var heads := lod == 3; lod = mini(lod, 2)
 	for i in n:
-		var a := (i + r.randf_range(-.35, .35)) * TAU * .618; var ro := sqrt((i + .5) / n); var o = Vector3(cos(a), 0, sin(a)) * ro * [.24, .26, .36][lod]; var h := lerpf(.98, .46, ro * r.randf_range(.6, 1.15)); blade(s, r, o, a + r.randf_range(-.6, .6), h, lerpf(.18, 1.15, ro) * r.randf_range(.75, 1.25), [.052, .092, .15][lod], [3, 2, 1][lod])
+		var a := (i + r.randf_range(-.35, .35)) * TAU * .618; var ro := sqrt((i + .5) / n); var o = Vector3(cos(a), 0, sin(a)) * ro * [.24, .26, .36][lod]; var h := lerpf(.98, .46, ro * r.randf_range(.6, 1.15)); blade(s, r, o, a + r.randf_range(-.6, .6), h, lerpf(.28, 1.30, ro) * r.randf_range(.75, 1.25), [.031, .060, .118][lod], [3, 2, 1][lod])
 	if heads: # a few heads of colour for those that flower, folded into the foot of the others
 		for i in 5:
 			var a := i * TAU / 5.0 + .4; var o := Vector3(cos(a) * .24, .72 + .2 * r.randf(), sin(a) * .24); var c := s.p(o + Vector3(0, .03, 0), Vector3.UP, Vector2(.4, 0), Vector2(4, r.randf())); for k in 4: var b := k * TAU / 4.0; s.p(o + Vector3(cos(b) * .10, 0, sin(b) * .10), (Vector3.UP + Vector3(cos(b), 0, sin(b)) * .6).normalized(), Vector2(.9, 0), Vector2(4, .5))
@@ -39,7 +39,7 @@ static func tuft(n: int, lod: int) -> ArrayMesh:
 ## a flower plant: leaves at the foot, stems that part from each other, on each a head that looks its own way
 static func flower(kind: int, lod: int) -> ArrayMesh:
 	var s := Sh.new(); var r := RandomNumberGenerator.new(); r.seed = 70 + kind; var stems: int = [[5, 6, 5, 5, 4][kind], 4, 3][lod]
-	for i in ([4, 2, 0][lod]): blade(s, r, Vector3.ZERO, i * TAU / 4.0 + r.randf() * .8, r.randf_range(.30, .46), r.randf_range(1.0, 1.7), .085, 3 if lod == 0 else 2, 3)
+	for i in ([4, 2, 0][lod]): blade(s, r, Vector3.ZERO, i * TAU / 4.0 + r.randf() * .8, r.randf_range(.30, .46), r.randf_range(1.0, 1.7), .050, 3 if lod == 0 else 2, 3)
 	for i in stems:
 		var a := i * TAU / stems + r.randf_range(-.5, .5); var d := Vector3(cos(a), 0, sin(a)); var h = r.randf_range(.70, 1.0) * [.86, .80, .94, .90, 1.06][kind]; var lean := r.randf_range(.14, .40); var P := []; var n := 3 if lod == 0 else 2
 		for k in n + 1: var f := k / float(n); P.append(d * (.05 + lean * h * f * f) + Vector3(0, h * f, 0))
@@ -51,10 +51,10 @@ static func head(s: Sh, r: RandomNumberGenerator, kind: int, lod: int, o: Vector
 	if kind == 4: # a spire of small bells
 		var L := h * .46; var rows: int = [9, 6, 3][lod]
 		for i in rows:
-			var f := i / float(rows); var c := o - Vector3(0, L * (1.0 - f), 0) * .92; var rad = lerpf(.074, .020, f) * [1.0, 1.12, 1.5][lod]; var m: int = [6, 4, 3][lod]
+			var f := i / float(rows); var c := o - Vector3(0, L * (1.0 - f), 0) * .92; var rad = lerpf(.046, .014, f) * [1.0, 1.12, 1.5][lod]; var m: int = [6, 4, 3][lod]
 			for k in m: var b := k * TAU / m + i * .7; var d := Vector3(cos(b), 0, sin(b)); var e := Vector3(-d.z, 0, d.x); var g := .46; var a1 := s.p(c, d, Vector2(.15, maxf(f, .02)), Vector2(1, r.randf())); s.p(c + d * rad * .75 + e * rad * g + Vector3(0, .026, 0), (d + e * .4 + Vector3(0, .5, 0)).normalized(), Vector2(.7, maxf(f, .02)), Vector2(1, .5)); s.p(c + d * rad * .75 - e * rad * g + Vector3(0, .026, 0), (d - e * .4 + Vector3(0, .5, 0)).normalized(), Vector2(.7, maxf(f, .02)), Vector2(1, .4)); s.p(c + d * rad * 1.35 - Vector3(0, .020, 0), (d - Vector3(0, .3, 0)).normalized(), Vector2(1, maxf(f, .02)), Vector2(1, .8)); s.ix.append_array([a1, a1 + 1, a1 + 2, a1 + 1, a1 + 3, a1 + 2])
 		return
-	var m: int = [[6, 5, 9, 11, 0], [5, 5, 6, 6, 0], [4, 4, 4, 5, 0]][lod][kind]; var rad: float = [.118, .072, .092, .098, 0][kind] * [1.0, 1.12, 1.3][lod] * r.randf_range(.88, 1.14); var cup: float = [.62, .50, .20, .06, 0][kind]; var g: float = [.66, .60, .26, .22, 0][kind] * [1.0, 1.0, 1.4][lod] * (1.0 if lod == 0 else 1.5 if kind > 1 else 1.05)
+	var m: int = [[6, 5, 9, 11, 0], [5, 5, 6, 6, 0], [4, 4, 4, 5, 0]][lod][kind]; var rad: float = [.068, .047, .060, .062, 0][kind] * [1.0, 1.12, 1.3][lod] * r.randf_range(.88, 1.14); var cup: float = [.80, .62, .34, .16, 0][kind]; var g: float = [.66, .60, .26, .22, 0][kind] * [1.0, 1.0, 1.4][lod] * (1.0 if lod == 0 else 1.5 if kind > 1 else 1.05)
 	for k in m: # a petal: narrow at the heart, broad in the middle, its rim turned
 		var b := ph + k * TAU / m + r.randf_range(-.08, .08); var d := x * cos(b) + y * sin(b); var e := up.cross(d); var rr := rad * r.randf_range(.9, 1.08); var a0 := o + d * rr * .10; var mm := o + d * rr * .62 + up * rr * cup * .75; var tp := o + d * rr * (1.0 - cup * .30) + up * rr * cup * (1.25 if kind < 2 else .6); var nn := (up - d * cup).normalized(); var rn := r.randf(); var i0 := s.p(a0, nn, Vector2(.05, 0), Vector2(1, rn))
 		s.p(mm - e * rr * g, (nn - e * .4).normalized(), Vector2(.62, 0), Vector2(1, rn)); s.p(mm + e * rr * g, (nn + e * .4).normalized(), Vector2(.62, 0), Vector2(1, rn))
@@ -116,12 +116,12 @@ static func plant(c: Vector2i, C0: float, k: int, far: bool) -> Dictionary:
 		if not (ok > .33 + r1 * .10 or r1 < .24 and bare < .2): continue
 		if lit > .35 and r3 < .20 * lit + .02 and not far and sand < .3: push(E, x, y - .03, z, ax, .8 + r2 * .5, .62 + r2 * .34, sx, sz, col, Color(0, r2, 0, 0)); continue
 		var sc := (.46 + .54 * kk + r2 * .26) * (1.0 if not far else 1.75); var wd := sc * fat; var fl := nz(x * .017 + (O.x * .017) + .43, z * .017 + O.z * .017 + .43, 1)
-		if fl > .50 - sb * .2 and r3 > .60 and dry < 1.0:
+		if fl > .52 - sb * .2 and r3 > .68 and dry < 1.0:
 			var kn := int(nz((x + O.x) * .0085 + .77, (z + O.z) * .0085 + .77, 0) * 8.0 + r2 * 1.3) % 5; var t := .92 + r1 * .16; var fc: Color = FC[kn] * Color(t, t, t) * lerpf(1.0, dim, .5)
-			if far: push(L, x, y - .04, z, ax, wd, sc * .86, sx, sz, col, Color(dry, r2, 1.0 + kn, 0)); continue
-			push(F[kn], x, y - .03, z, ax, .62 + sc * .30, sc * .84, sx, sz, fc, Color(.8 if kn == 0 else 0.0, r2, 0, 0)); if r1 < .35: push(T, x + .1, y - .04, z - .1, ax + 1.0, sc * .8, sc * .62, sx, sz, col, Color(dry, r2, 0, 0))
+			if far: push(L, x, y - .04, z, ax, wd, sc * .60, sx, sz, col, Color(dry, r2, 1.0 + kn, 0)); continue
+			push(F[kn], x, y - .03, z, ax, .62 + sc * .30, sc * .66, sx, sz, fc, Color(.8 if kn == 0 else 0.0, r2, 0, 0)); if r1 < .35: push(T, x + .1, y - .04, z - .1, ax + 1.0, sc * .8, sc * .46, sx, sz, col, Color(dry, r2, 0, 0))
 			continue
-		push(T, x, y - .04, z, ax, wd * 1.05, sc * .88, sx, sz, col, Color(dry, r2, 0, 0))
+		push(T, x, y - .04, z, ax, wd * 1.10, sc * .62, sx, sz, col, Color(dry, r2, 0, 0))
 	var o := {"o": O, "lo": lo - y0 - 1.0, "hi": hi - y0 + 2.5, "far": far}; if T: o.tuft = T
 	if L: o["tuftf" if far else "lawn"] = L
 	if V: o.clover = V

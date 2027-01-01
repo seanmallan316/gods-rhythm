@@ -6,15 +6,15 @@ shader_type spatial; render_mode ambient_light_disabled, specular_disabled, cull
 uniform sampler2DArray road_n : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray road_c : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray surf : source_color, filter_linear_mipmap, repeat_enable; uniform float stand = 30.0; uniform vec2 focus = vec2(0.0); uniform vec2 span = vec2(0.0, 99.0);
 varying vec3 wp; varying vec3 wn_; varying vec4 rv; varying vec4 tn; varying vec4 st; varying flat vec2 kf; // rv: across, along, edge, how high.  st: stone, moss, chance, how far it stands out.  kf: paving, filling
 const float HW = 2.30; const float SEG = 2.4;
-float ruts(vec2 r) { float a = (abs(r.x) - .84) / .21; return exp(-a * a) * smoothstep(.22, .55, noise2(vec2(r.y * .06, sign(r.x) * 3.0 + 9.0))); }
+float ruts(vec2 r) { return 0.0; } // no wagon has run here: two brown lines far off, where the stones do not stand yet, looked like a track that vanishes
 void vertex() {
 	vec2 p0 = MODEL_MATRIX[0].xy, d0 = vec2(MODEL_MATRIX[0].z, MODEL_MATRIX[1].x), p1 = MODEL_MATRIX[1].yz, d1 = MODEL_MATRIX[2].xy; float s0 = MODEL_MATRIX[2].z, fill = MODEL_MATRIX[3].x, moss = MODEL_MATRIX[3].y, w0 = MODEL_MATRIX[3].z, w1 = INSTANCE_CUSTOM.y, sq = INSTANCE_CUSTOM.w; float id = CUSTOM0.x;
 	float L = distance(p0, p1); vec2 mid = UV2; float tm = mid.y / SEG, t = VERTEX.z / SEG; vec2 dm = normalize(mix(d0, d1, tm)), cm = mix(p0, p1, tm) + vec2(-dm.y, dm.x) * mid.x;
-	float ax = abs(mid.x) + (noise2(cm * 1.3 + 4.0) - .5) * .35, e = smoothstep(HW - 1.05, HW + .10, ax), gone = max(step(id, e * 1.04), step(abs(id - .437), .012 + .02 * COLOR.a)); gone = max(gone, step(min(mix(w0, w1, tm), HW) - .12, abs(mid.x)));
-	if (sq > .5) gone = max(step(textureLod(ground2_map, w_uv(cm), 0.0).b, .40 + .10 * CUSTOM0.w), step(abs(id - .437), .02));
+	float ax = abs(mid.x) + (noise2(cm * 1.3 + 4.0) - .5) * .35, e = smoothstep(HW - 1.05, HW + .10, ax), gone = step(id, e * 1.04); gone = max(gone, step(min(mix(w0, w1, tm), HW) - .12, abs(mid.x)));
+	if (sq > .5) gone = max(step(textureLod(ground2_map, w_uv(cm), 0.0).b, .40 + .10 * CUSTOM0.w), 0.0);
 	float D = distance(vec3(cm.x, cam_at.y, cm.y), cam_at), F = distance(cm, focus), g = smoothstep(stand, stand * .70, F); if (F < span.x || F >= span.y) gone = 1.0;
 	float t2 = t * t, t3 = t2 * t; vec2 c = (2.0 * t3 - 3.0 * t2 + 1.0) * p0 + (t3 - 2.0 * t2 + t) * L * d0 + (3.0 * t2 - 2.0 * t3) * p1 + (t3 - t2) * L * d1, d = normalize((6.0 * t2 - 6.0 * t) * (p0 - p1) + (3.0 * t2 - 4.0 * t + 1.0) * L * d0 + (3.0 * t2 - 2.0 * t) * L * d1), side = vec2(-d.y, d.x), w = c + side * VERTEX.x;
-	float rt = sq > .5 ? 0.0 : ruts(vec2(mid.x, mid.y + s0)); float z = VERTEX.y * (sq > .5 ? .80 : 1.0) - rt * .046 - (CUSTOM0.w > .93 ? .025 : 0.0); wp = vec3(w.x, h_lin(w) + .022 + z * g - .06 * (1.0 - g), w.y); vec3 sl = textureLod(slope_map, w_uv(w), 0.0).rgb;
+	float rt = sq > .5 ? 0.0 : ruts(vec2(mid.x, mid.y + s0)); float z = VERTEX.y * (sq > .5 ? .64 : .84) - rt * .046 - (CUSTOM0.w > .93 ? .025 : 0.0); wp = vec3(w.x, h_lin(w) + .022 + z * g - .06 * (1.0 - g), w.y); vec3 sl = textureLod(slope_map, w_uv(w), 0.0).rgb;
 	wn_ = normalize(vec3(side.x, 0.0, side.y) * NORMAL.x + vec3(0.0, 1.0, 0.0) * NORMAL.y + vec3(d.x, 0.0, d.y) * NORMAL.z + vec3(sl.r * 2.0 - 1.0, 0.0, sl.g * 2.0 - 1.0) * max(NORMAL.y, 0.0)); rv = vec4(VERTEX.x, VERTEX.z + s0, CUSTOM0.y, CUSTOM0.z); tn = vec4(lin(COLOR.rgb) * 1.12, rt); st = vec4(id, moss, CUSTOM0.w, g); kf = vec2(INSTANCE_CUSTOM.z, fill);
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz; NORMAL = (VIEW_MATRIX * vec4(wn_, 0.0)).xyz; vec4 q = PROJECTION_MATRIX * vec4(VERTEX, 1.0); q.z *= 1.002 + smoothstep(8.0, 40.0, D) * .008; POSITION = gone > .5 ? vec4(0.0, 0.0, -9.0, 1.0) : q;
 }

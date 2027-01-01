@@ -56,7 +56,7 @@ vec3 within(float kind, float w, float v, float x, out float gloss) {
 	if (kind < 3.5) { gloss = .05; return mix(vec3(.300, .082, .074), vec3(.100, .022, .024), smoothstep(.05, .95, v)) * mix(.55, 1.0, lit) * mix(.60, 1.0, side); }
 	if (kind < 5.5) { // teeth are ivory, darker at the gum, glassy at the edge, and lie in the shade of lip and cheek
 		gloss = .30; vec3 c = teethc * mix(vec3(.80, .66, .56), vec3(1.0), smoothstep(0.0, .50, v)) * mix(1.0, .93, smoothstep(.80, 1.0, v)); c *= 1.0 - .26 * smoothstep(.50, 1.0, abs(w)); // where one meets the next
-		return c * mix(.50, .90, side) * mix(.58, 1.0, smoothstep(.0, .62, v)) * mix(.55, .92, lit) * (kind < 4.5 ? 1.0 : .84); }
+		return c * c * vec3(.96, .93, .86) * mix(.46, .84, side) * mix(.58, 1.0, smoothstep(.0, .62, v)) * mix(.55, .92, lit) * (kind < 4.5 ? 1.0 : .84); }
 	if (kind < 6.5) { gloss = .30; return mix(vec3(.300, .090, .088), vec3(.640, .255, .245), smoothstep(.15, .95, v)) * (1.0 - .26 * exp(-w * w * 40.0)) * mix(.62, 1.0, lit) * mix(1.0, .78, abs(w)); }
 	gloss = .22; return vec3(.500, .185, .180) * mix(1.0, .62, v) * mix(.5, 1.0, lit) * mix(.55, 1.0, side);
 }

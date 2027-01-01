@@ -47,7 +47,7 @@ func setup(q: float) -> void:
 			"fern": me = cards(3, 1.5, 1.2, Rect2(.02, .02, .96, .97))
 			_: me = Kit.mesh(e[1])
 		var C: float = e[3]; var R: int = e[4] if q > .8 else maxi(2, int(e[4]) - 1); var n := int(e[2] * lerpf(.45, 1.0, q)); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = me; mm.instance_count = n; var r := RandomNumberGenerator.new(); r.seed = id * 7; var k := int(ceil(sqrt(n)))
-		for i in n: var g := r.randf_range(.75, 1.35); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(g, g * r.randf_range(.85, 1.15), g)), Vector3((i % k + r.randf()) / k * C, 0, (i / k + r.randf()) / k * C)))
+		for i in n: var g := r.randf_range(.75, 1.35) * (.58 if e[1] == "g_rosette" else 1.0); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(g, g * r.randf_range(.85, 1.15), g)), Vector3((i % k + r.randf()) / k * C, 0, (i / k + r.randf()) / k * C)))
 		mm.custom_aabb = AABB(Vector3(-2, -150, -2), Vector3(C + 4, 700, C + 4)); var mt := Kit.sm("carpet");
 		var P := {"kind": e[0], "reach": R * C - 1.0, "likes": Vector4(e[5][0], e[5][1], e[5][2], e[5][3]), "likes2": Vector4(e[6][0], e[6][1], e[6][2], e[6][3]), "patchy": e[7], "thick": e[8], "sway": e[9], "band": Vector2(e[10][0], e[10][1]), "seed": id * 3.7, "leaf": load("res://tex/leaves.webp"), "surf": load("res://tex/surf_c.webp"), "steep_ok": .7 if e[1] in ["g_stone", "g_pebble", "reef"] else 0.0}
 		for p in P: mt.set_shader_parameter(p, P[p])

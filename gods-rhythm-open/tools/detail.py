@@ -65,7 +65,8 @@ def logs(m, w, h, q): # split wood against the wall
     for r in range(int(min(h, 1.0) / .17)):
         for i in range(int(W / .19)): x = -W / 2 + .1 + i * .19 + (.09 if r % 2 else 0); m.tube([[x, .09 + r * .165, .02, .086], [x, .09 + r * .165, .44 + .05 * q.random(), .086]], hx('#e0b98a') * q.uniform(.75, 1.1), BARK if q.random() < .3 else WOOD, 6)
 def hatch(m, w, h, q): m.box(0, h * .2, .02, .56, .58, .05, wood * .9, PLANK); [m.box(0, h * .2 + y, .05, .60, .06, .03, iron, METAL) for y in (.10, .42)]; ring(m, .17, h * .2 + .29, .07, .045, .011, iron); bolts(m, [(x, h * .2 + y) for x in (-.24, .24) for y in (.13, .45)], .02)
-def torch(m, w, h, q): m.tube([[0, h * .3, .03, .03], [0, h * .42, .18, .034], [0, h * .62, .26, .05]], iron, METAL, 6); m.lathe([[.05, h * .60], [.12, h * .70], [.13, h * .74]], iron, METAL, 8, 0, .27); m.lathe([[.10, h * .72], [.13, h * .80], [.08, h * .92], [0, h * 1.08]], hx('#ff9a3c'), 22, 7, 0, .27, glow=1.); m.box(0, h * .22, .014, .16, .26, .03, iron, METAL); bolts(m, [(-.05, h * .26), (.05, h * .26), (-.05, h * .42), (.05, h * .42)], .018)
+LIT = []; FLAMES = {}
+def torch(m, w, h, q): m.tube([[0, h * .3, .03, .03], [0, h * .42, .18, .034], [0, h * .62, .26, .05]], iron, METAL, 6); m.lathe([[.05, h * .60], [.12, h * .70], [.13, h * .74]], iron, METAL, 8, 0, .27); m.lathe([[.0, h * .70], [.11, h * .735], [.07, h * .77], [0, h * .78]], hx('#3a1d10'), WOOD, 7, 0, .27); LIT.append((m.T @ np.array([0, h * .74, .27, 1.]))[:3].round(3).tolist()); m.box(0, h * .22, .014, .16, .26, .03, iron, METAL); bolts(m, [(-.05, h * .26), (.05, h * .26), (-.05, h * .42), (.05, h * .42)], .018)
 def shield(m, w, h, q): c = [hx('#7a3bd0'), hx('#2f5fb0'), hx('#9c2f3f')][int(q.integers(3))]; T = at(m, 0, h * .5, .03, TAU / 4); m.lathe([[.44, 0], [.42, .05], [.30, .09], [.13, .12]], c * .8, -1, 14); m.lathe([[.46, -.01], [.47, .035], [.42, .06]], brass, METAL, 14); m.lathe([[.13, .10], [.12, .15], [.05, .20], [0, .21]], brass, METAL, 10); m.T = T; bolts(m, [(cos(a) * .36, h * .5 + sin(a) * .36) for a in np.arange(8) * TAU / 8], .03, brass)
 def blocks(m, w, h, q): # stones that stand proud of the wall
     for i in range(7): x, y = q.uniform(-w * .42, w * .42), q.uniform(.05, h * .86); a, b = q.uniform(.32, .62), q.uniform(.20, .34); m.box(x, y, .0, a, b, .10 + .10 * q.random(), stone_ * q.uniform(.7, 1.05), BRICK, taper=.93)
@@ -87,12 +88,12 @@ def ivy(m, w, h, q):
 HOME = [(logs, 1.5, 1.05, -.1, .15, 1), (pipe, .34, 2.1, .0, .8, 2), (lantern, .40, .95, 1.1, 1.9, 1), (shelf, 1.05, .8, .9, 1.6, 1), (tools, .8, 1.2, .5, 1.2, 1), (herbs, .75, .7, 1.2, 2.2, 1), (hatch, .7, .8, .3, 2.6, 1), (rope, .55, .75, .8, 1.8, 1), (vent, .72, .55, 2.0, 6.0, 1), (bricks, 1.25, .85, .2, 2.4, 3), (anchor, .6, .6, 1.2, 5.0, 3), (shoe, .36, .4, 1.6, 2.6, 1), (ivy, 1.0, 1.5, .0, 1.0, 2)]
 FORT = [(plate, 1.1, 1.4, .2, 20, 3), (torch, .55, 1.1, 1.8, 3.2, 3), (shield, 1.1, 1.1, 2.4, 6, 2), (organp, 1.6, 2.6, .0, 9, 2), (chains, 1.2, 2.2, 2.5, 14, 2), (valve, 1.7, 1.0, .6, 9, 2), (spout, .6, .8, 5.0, 24, 3), (vent, .8, .6, 1.0, 12, 2), (blocks, 1.8, 1.5, .0, 30, 9), (ivy, 1.4, 2.0, .0, 3, 3)]
 ORGAN = [(valve, 1.7, 1.0, .4, 9, 6), (plate, 1.1, 1.4, .2, 12, 6), (vent, .8, .6, .4, 8, 4), (torch, .55, 1.1, 1.4, 4, 4), (blocks, 1.8, 1.5, .0, 20, 8)]
-STONE = [(torch, .55, 1.1, 1.4, 2.6, 2), (plate, 1.1, 1.4, .1, 6, 1), (blocks, 1.8, 1.5, .0, 30, 6), (vent, .8, .6, .6, 9, 2), (ivy, 1.2, 1.8, .0, 1.5, 3), (anchor, .6, .6, 1.5, 9, 2)]
+STONE = [(torch, .55, 1.1, 1.4, 2.6, 2), (blocks, 1.8, 1.5, .0, 30, 8), (ivy, 1.2, 1.8, .0, 1.5, 5)]
 PLANKS = [(lash, .5, .5, .5, 12, 8), (anchor, .6, .6, .5, 12, 3), (shoe, .36, .4, 1.2, 3, 1), (rope, .55, .75, .6, 4, 2), (lantern, .4, .95, .8, 3, 1), (vent, .72, .55, 1, 9, 1)]
 import re, os; WD = {k: [float(a), float(b)] for k, a, b in re.findall(r'"(\w+)": \[([\d.]+), ([\d.]+)', [l for l in open(os.path.dirname(os.path.abspath(__file__)) + '/../game/scripts/places.gd') if 'const WD' in l][0])}   # where the doors are
 R = .07
 def wall(name, plan, kinds, seed, most=99):
-    k = K[name]; q = np.random.default_rng(seed); m = M(); tr = k['p'][k['i']]; nn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); on_ = k['n'][k['i']].mean(1); nn *= np.sign((nn * on_).sum(1) + 1e-9)[:, None]; kd = np.round(k['u2'][k['i'][:, 0], 0]).astype(int); made = []; count = {}; cap = int(np.ceil(most / (2 if name in ("fwall", "fgate") else 3)))
+    LIT.clear(); k = K[name]; q = np.random.default_rng(seed); m = M(); tr = k['p'][k['i']]; nn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); on_ = k['n'][k['i']].mean(1); nn *= np.sign((nn * on_).sum(1) + 1e-9)[:, None]; kd = np.round(k['u2'][k['i'][:, 0], 0]).astype(int); made = []; count = {}; cap = int(np.ceil(most / (2 if name in ("fwall", "fgate") else 3)))
     for side in range(4):
         here = len(made); ry = side * TAU / 4; X = np.array([cos(ry), 0, -sin(ry)]); Z = np.array([sin(ry), 0, cos(ry)]); a = tr @ X; b = tr[:, :, 1]; d = tr @ Z; f = nn @ Z; a0, b0 = a.min() - .1, max(b.min(), -.15); w_, h_ = int((a.max() - a0) / R) + 3, int((b.max() - b0) / R) + 3; dep = np.full((h_, w_), -1e9); who = np.zeros((h_, w_), int) - 1
         for t in range(len(tr)):
@@ -112,6 +113,7 @@ def wall(name, plan, kinds, seed, most=99):
                 if not good[s].all() or np.ptp(z) > .05 or count.get(piece, 0) >= n or len(made) >= most or len(made) - here >= cap: continue
                 m.T = np.eye(4); m.T[:3, 0], m.T[:3, 1], m.T[:3, 2] = X, [0, 1, 0], Z; m.T[:3, 3] = X * (a0 + (x + W / 2) * R) + np.array([0, b0 + y * R, 0]) + Z * (z.max() + .004); piece(m, w, h, q); good[slice(max(0, y - 2), y + H_ + 2), slice(max(0, x - 2), x + W + 2)] = False; count[piece] = count.get(piece, 0) + 1; made.append(piece.__name__); got += 1
                 if got >= per: break
+    if LIT: FLAMES[name] = list(LIT)
     if made: print(f'{name}: {len(made)} fittings, {out(name + "_g", m)} triangles ({" ".join(sorted(set(made)))})')
     else: print(name, 'nothing fits', dict(zip(*np.unique(kd, return_counts=True))))
 WALLS = (PLASTER, BRICK, FACE, RUIN, WOOD, PLANK, -1, 21)
@@ -158,4 +160,4 @@ def shatter(name, n, seed, inside, layer):
         P3 = np.vstack(P3); G.mesh(f'{name}_s{made}', [dict(p=P3, n=np.vstack(N3), c=np.vstack(C3), u=np.zeros((len(P3), 2)), u2=np.vstack(U3), i=np.arange(len(P3)), mat='paint')], translation=[float(x) for x in cen]); made += 1; tot += len(P3) // 3
     print(f'{name}: {made} chunks, {tot} triangles', end='; ')
 for n, k, ins, lay in (('crate', 11, hx('#d9b07a') / 1.275, WOOD), ('barrel', 12, hx('#cfa066') / 1.275, WOOD), ('pot', 11, hx('#c9704a') / 1.275, -1), ('saltpot', 11, hx('#dfe8f0') / 1.275, -1), ('pumpkin', 9, hx('#ffb23c') / 1.275, -1), ('stone', 9, hx('#cfc8c2') / 1.275, FACE), ('coconut', 4, hx('#fff6e8') / 1.275, -1), ('crystal_0', 9, hx('#d8c8ff') / 1.275, ICE), ('rock0_0', 12, hx('#c9c0b8') / 1.275, FACE)): shatter(n, k, len(n) * 7 + k, ins, lay)
-print(); G.save(D + '/detail.glb'); import os; print(os.path.getsize(D + '/detail.glb') // 1024, 'KB')
+json.dump(FLAMES, open(D + '/torches.json', 'w')); print(FLAMES.keys()); G.save(D + '/detail.glb'); import os; print(os.path.getsize(D + '/detail.glb') // 1024, 'KB')

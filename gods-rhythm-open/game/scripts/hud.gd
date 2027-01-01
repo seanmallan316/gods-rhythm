@@ -63,7 +63,7 @@ func hot(id: String, r: Rect2) -> bool: btn.append([id, r]); return hov == id or
 # ---------------------------------------------------------------- calls from the tale
 func toast(x: String, s := 4.0) -> void: toastx = Keys.say(x); toastt = maxf(s, 1.6 + toastx.length() * .062); Snd.play("ui_sail", -10)
 func found(a: String, b: String, ic: String, tn := "") -> void: card.append([a, Keys.say(b), ic, tn]); if card.size() == 1: cardt = 0; Snd.play("ui_unfold", -4)
-var dface := ""
+var dface := ""; var idle := 0.0
 func speak(n: String, x: String, pic := "") -> void: dface = pic if pic else n; dn = n; dx = x; dc = 0
 func typed() -> bool: return dc >= dx.length()
 func type_all() -> void: dc = dx.length()
@@ -77,6 +77,8 @@ func ask_stone(n: Array, f: Callable) -> void: if ask.is_empty(): ask = {"n": n,
 func _process(dt: float) -> void:
 	t += dt; mt += dt; var h: Player = Game.hero; if not h: return
 	fadev = move_toward(fadev, fade_to, dt * 1.6); dk = move_toward(dk, 1.0 if dx else 0.0, dt * 5); if dx: dc += dt * 44
+	# words never stay when nobody says them any more, whoever forgot to take them away
+	idle = idle + dt if dx and typed() and not Snd.voice.playing and Snd.hum <= 0.0 and not Game.story.busy and not is_instance_valid(Film.now) else 0.0; if idle > 2.2: idle = 0.0; speak("", ""); Game.main.near_faces(false)
 	toastt -= dt if not card and not Game.cam.shot else 0.0; cardt += dt if not hview and film < .3 else 0.0; goalt += dt; for k in pl.keys(): pl[k] = maxf(0, pl[k] - dt * 2.5)
 	life = lerpf(life, h.hp, 1 - exp(-dt * 7)); if card and cardt > card_time() and not menu: card.pop_front(); cardt = 0; if card: Snd.play("ui_unfold", -6)
 	if Input.get_vector("left", "right", "up", "down").length() > .3 and Input.get_connected_joypads().size() and absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_X)) + absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)) > .3: Keys.mode = "pad"

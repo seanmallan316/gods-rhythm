@@ -15,6 +15,7 @@ func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
 	if Kit.M.has(n + "_g"):
 		var kg := [n + "_g", Vector2i(floori(x / 56.0), floori(z / 56.0))]; if not batch.has(kg): batch[kg] = []
 		batch[kg].append(t)
+		for v in flames().get(n, []): torches.append(t * Vector3(v[0], v[1], v[2])); lamps.append(torches[-1] + t.basis.z.normalized() * .0 + Vector3(0, .25, 0))
 	batch[key].append(t); if pal >= 0: pals[p] = pal
 	if Kit.R.has(n): var ck := Vector2i(floori(x / 48.0), floori(z / 48.0)); if not walls.has(ck): walls[ck] = []
 	if Kit.R.has(n): walls[Vector2i(floori(x / 48.0), floori(z / 48.0))].append([n, t])
@@ -35,7 +36,20 @@ func stones(p: Vector3) -> void:
 				if far < 48.0 and not clad.has(id) and not made: made = true; var n := Node3D.new(); add_child(n); n.transform = e[1]; Kit.clad(n, e[0]); clad[id] = n; n.set_meta("w", e)
 	for id in clad.keys(): var n: Node3D = clad[id]; if Vector2(n.position.x - p.x, n.position.z - p.z).length() > 110.0 + Kit.mesh(n.get_meta("w")[0]).get_aabb().size.length() * .6: n.queue_free(); clad.erase(id)
 	for id in clad: clad[id].visible = not away.has(id)
-var away := {}
+var away := {}; var torches: Array[Vector3] = []; static var fl_ := {}
+static func flames() -> Dictionary:
+	if fl_.is_empty(): fl_ = JSON.parse_string(FileAccess.get_file_as_string("res://things/torches.json"))
+	return fl_
+## every torch on a wall burns: three tongues of fire, one behind the other
+func kindle() -> void:
+	var C := {}; for p in torches: var k := Vector2i(floori(p.x / 64.0), floori(p.z / 64.0)); if not C.has(k): C[k] = []
+	for p in torches: C[Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))].append(p)
+	var q := QuadMesh.new(); q.size = Vector2.ONE; var mt := Kit.sm("flame")
+	for k in C:
+		var c: Vector3 = C[k][0]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = C[k].size() * 3
+		for i in mm.instance_count: var s: float = [.62, .46, .34][i % 3]; mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * s), C[k][i / 3] - c + Vector3([0.0, .03, -.03][i % 3], -.03, [.0, .02, -.02][i % 3]))); mm.set_instance_custom_data(i, Color(fposmod(i * .381 + k.x * .17, 1.0), 1.0, [.62, .56, .60][i % 3], 1))
+		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 110.0; m.custom_aabb = AABB(Vector3(-70, -40, -70), Vector3(140, 90, 140)); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m)
+	torches.clear()
 var pals := {}; var placed := []
 const SLIM := ["stall0", "stall2", "lamp", "flags", "flagpole", "wash", "nets", "sign", "banner", "totem", "fence"]
 func flush() -> void:
@@ -46,7 +60,7 @@ func flush() -> void:
 		if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key[0] in SLIM or Game.quality > .4 and str(key[0]).trim_suffix("_g").rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
 		add_child(m)
-	batch.clear()
+	batch.clear(); kindle()
 func firm(p: Vector3) -> void:
 	var k := Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))
 	for j in range(-1, 2):
