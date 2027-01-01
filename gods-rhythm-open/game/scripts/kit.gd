@@ -69,6 +69,14 @@ static func rooms() -> void:
 		for i in me.get_surface_count(): me.surface_set_material(i, leaf if "lea" in str(me.surface_get_material(i).resource_name) else slim)
 		M[str(n.name)] = me
 	s.free()
+## what hands and feet meet on the lookout tower: a ladder one can trust, a deck, a railing with a gap where the ladder ends, four legs
+static func tower() -> Shape3D:
+	var F := PackedVector3Array(); var bx := func(c: Vector3, z: Vector3, rx: float) -> void:
+		var m := BoxMesh.new(); m.size = z; var t := Transform3D(Basis(Vector3.RIGHT, rx), c); for v in m.get_faces(): F.append(t * v)
+	bx.call(Vector3(0, 4.45, 2.98), Vector3(1.15, 9.62, .16), -.056); bx.call(Vector3(-.86, 9.10, -.15), Vector3(6.1, .28, 5.9), 0.0)
+	for e in [[Vector3(-.86, 9.75, -3.1), Vector3(6.1, 1.1, .16)], [Vector3(-3.86, 9.75, -.15), Vector3(.16, 1.1, 5.9)], [Vector3(2.14, 9.75, -.15), Vector3(.16, 1.1, 5.9)], [Vector3(-2.28, 9.75, 2.72), Vector3(3.1, 1.1, .16)], [Vector3(1.48, 9.75, 2.72), Vector3(1.3, 1.1, .16)]]: bx.call(e[0], e[1], 0.0)
+	for x in [-3.6, 2.0]: for z in [-2.7, 2.5]: bx.call(Vector3(x, 4.3, z), Vector3(.55, 9.4, .55), 0.0)
+	var s := ConcavePolygonShape3D.new(); s.set_faces(F); s.backface_collision = true; return s
 ## what was sculpted whole (tools/sculpt.py) takes the place of what was once put together out of boxes
 static var SC := {}; static var SCM := {}
 static func carve() -> void:
@@ -79,6 +87,7 @@ static func carve() -> void:
 		if not SCM.has(d.tex): SCM[d.tex] = m
 		for i in q.mesh.get_surface_count(): q.mesh.surface_set_material(i, SCM[d.tex] if i == 0 else slim)
 		for k in [n] + d.get("kin", []): M[k] = q.mesh; M.erase(k + "_g"); R.erase(k); SC[k] = d
+	if SC.has("watchtower"): H["t:watchtower"] = tower()
 	s.free()
 static func mesh(n: String) -> Mesh: return M.get(n)
 static func hull(k: String) -> Shape3D:

@@ -579,10 +579,10 @@ func sheet(W: float, H: float) -> void:
 	elif tab == "scrolls": scrolls(r, H)
 	elif tab == "songs":
 		for k in Game.story.SONGS:
-			var s: Array = Game.story.SONGS[k]; var ok := Game.flag("song_" + k); var dz := 26
-			while dz > 13 and wid(s[2], dz, fb) > r.size.x - 612: dz -= 1
+			var s: Array = Game.story.SONGS[k]; var ok := Game.flag("song_" + k); var st = (H - 240) / Game.story.SONGS.size(); var dz := 21; var DL := fold(s[2], dz, r.size.x - 560)
+			while DL.size() * (dz + 1) > st - 2 and dz > 14: dz -= 1; DL = fold(s[2], dz, r.size.x - 560)
 			txt(s[0] if ok else "A song still lost", Vector2(r.position.x + 34, y + 6), 24, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0)
-			if ok: txt(s[2], Vector2(r.position.x + 352, y + 6), dz, INK, fb, 0, 0)
+			if ok: for q in DL.size(): txt(DL[q], Vector2(r.position.x + 282, y + 5 + (q - (DL.size() - 1) * .5) * (dz + 1)), dz, INK, fb, 0, 0)
 			for i in (6 if ok else 0): var c := Vector2(r.end.x - 230 + i * 36, y - 2); disc(c, 15, Color(.2, .1, .05)); disc(c, 13, NC[NL.find(s[1][i])]); txt(s[1][i], c + Vector2(0, 7), 19, Color.WHITE, fc, 1, 0)
 			y += (H - 240) / Game.story.SONGS.size()
 	else:

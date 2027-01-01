@@ -12,7 +12,7 @@ static func start() -> void:
 	for q in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["up", JOY_AXIS_LEFT_Y, -1.0], ["down", JOY_AXIS_LEFT_Y, 1.0], ["lock", JOY_AXIS_TRIGGER_LEFT, 1.0], ["sprint", JOY_AXIS_TRIGGER_RIGHT, 1.0]]: var e := InputEventJoypadMotion.new(); e.axis = q[1]; e.axis_value = q[2]; e.device = -1; InputMap.action_add_event(q[0], e)
 	for q in [["m_up", JOY_BUTTON_DPAD_UP], ["m_down", JOY_BUTTON_DPAD_DOWN], ["m_left", JOY_BUTTON_DPAD_LEFT], ["m_right", JOY_BUTTON_DPAD_RIGHT]]: InputMap.add_action(q[0]); var e := InputEventJoypadButton.new(); e.button_index = q[1]; e.device = -1; InputMap.action_add_event(q[0], e)
 	var m := InputEventMouseButton.new(); m.button_index = MOUSE_BUTTON_LEFT; InputMap.action_add_event("attack", m); m = InputEventMouseButton.new(); m.button_index = MOUSE_BUTTON_RIGHT; InputMap.action_add_event("spark", m)
-	if OS.has_feature("mobile"): mode = "touch"
+	if OS.has_feature("mobile") or Shot.has("touch"): mode = "touch"
 static func held(k: String) -> bool: return touch.get(k, false) or Input.is_action_pressed(k)
 static func hit(k: String) -> bool:
 	if hits.get(k, 0.0) > 0.0: return true
