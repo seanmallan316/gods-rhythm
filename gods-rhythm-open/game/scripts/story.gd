@@ -236,7 +236,8 @@ func talk(id: String) -> void:
 			else: await say([E + "ef0fb9a8"])
 		"neve":
 			if not F("neve"):
-				await say(v(N, "33f7d8ef 713f6e73 413b3e98 ae09cf54 c12cd5c4")); Game.put("neve"); song("morning"); if Game.stage == 9: go(10)
+				await say(v(N, "33f7d8ef 713f6e73 413b3e98 ae09cf54 c12cd5c4")); Game.put("neve"); song("morning"); await boots(); if Game.stage == 9: go(10)
+			elif not F("boots"): await say([N + "f1cd0b31"]); await boots()
 			else: await say([N + ["f1cd0b31", "fc090834", "e277a6cf", "647ecb53"][nth(id) % 4]])
 		"rimewing": await say(v(RW, "b1be03ba fb454110 96d8e4de a7b8973c 59c137b9 275c60d4")); Game.put("rimewing"); Snd.play("sfx_griffin", 0); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.hud.found("The Rimewing", "He will carry you anywhere. {use} beside him to fly.", "The Rimewing"); if Game.stage in [9, 10]: go(11)
 		"darach": Game.put("darach"); Snd.play("sfx_horse", 0); Game.fx.bloom(Game.horse.global_position, 4); Game.hud.found("Darach", "A horse of the old forest, sent to carry you. Call him anywhere with {call}.", "Darach"); Game.keep()
@@ -319,6 +320,8 @@ func wake() -> void:
 	if Game.hero.gone: Game.wake_up()
 	Game.hud.fade(0.0)
 func fallen() -> void: await get_tree().create_timer(2.4, false).timeout; Game.hud.fade(1.0); await get_tree().create_timer(.8, false).timeout; wake()
+## Neve watched him slither about over her head
+func boots() -> void: await say([N + "boots"]); Game.put("boots"); Snd.play("sfx_treasure", 0); Game.hud.found("Ice Boots", "Iron spikes under the soles. They bite into ice, and you will not slip any more.", "boots"); Game.keep()
 func intro() -> void:
 	Game.hero.lock = true; Game.hero.bed = true; Game.stage = 1; place(); var o: Vector3 = Game.main.room.global_position; var S1 := [o + Vector3(.35, 1.75, .95), o + Vector3(-2.1, .62, -1.2), 60.0, 46.0]; Game.cam.position = S1[0]; Game.cam.look_at(S1[1]); Game.cam.shot = S1; keep_shot = S1; await say(v(Z, "7adaed3b 947beb20 2a5b01b9 fa55b252 0a7da3a2")); Game.hero.lock = true; Game.hero.bed = false; Game.main.rooms.up(); Game.hero.body.play("wake", .3, 1.0, .0); await get_tree().create_timer(3.3, false).timeout; keep_shot = []; Game.cam.shot = []; var hp = Game.hero.global_position; Game.hero.body.play("jump", .15, 1.3, .42); var tw := create_tween(); tw.tween_method(func(k: float): Game.hero.global_position = hp.lerp(Vector3(hp.x + .7, 1500.05, hp.z + 1.35), k) + Vector3(0, .35 * sin(k * PI), 0); Game.hero.velocity = Vector3.ZERO, 0.0, 1.0, .5); Game.hero.face = .6; await tw.finished; Game.cam.yaw = 2.2; Game.cam.pitch = .24; Game.hero.lock = false; Game.hud.goal(); Game.hud.toast("Move with the stick, in any direction. Drag to look around. Go outside." if Keys.mode == "touch" else "Move freely in every direction. Look around with the mouse or right stick.", 7); Game.keep()
 func _process(dt: float) -> void:

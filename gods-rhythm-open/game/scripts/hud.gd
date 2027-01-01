@@ -165,7 +165,7 @@ func asked(dt: float) -> void:
 		if ask.i < ask.n.size(): Snd.note(ask.n[ask.i]); ask.i += 1; ask.t = .62; Game.fx.sparks(World.places.stone + Vector3(0, 3, 0), 12, NC[ask.n[ask.i - 1]], 1.5)
 		else: ask.k = 0
 func audio(h: Player) -> void:
-	var p = h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under or Game.main.sunk; Snd.bed({"amb_caer": .8 * float(Game.main.sunk),"amb_tornado": Snd.roar * 1.1, "amb_flight": smoothstep(6.0, 24.0, h.air_v) * 1.1 if h.st == "glide" else smoothstep(12.0, 44.0, h.boat.v) if h.boat else 0.0, "amb_boat": (.35 + .5 * smoothstep(4.0, 30.0, absf(h.boat.v))) if h.boat else 0.0, "amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(Game.main.under), "amb_waterfall_1": maxf(clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7, Game.sea.loud * .95 * (1.0 - .6 * float(u)))}); Score.lead(h, get_process_delta_time())
+	var p = h.global_position; var g := World.h(p.x, p.z); var sea := clampf(1 - (maxf(p.y, 0) - 2) / 22.0, 0, 1) * (1.0 if World.water(p.x, p.z) == 0 else .3); var n: float = Game.sky.night; var u: bool = Game.main.under or Game.main.sunk; Snd.bed({"amb_caer": .8 * float(Game.main.sunk),"amb_tornado": Snd.roar * 1.1, "amb_flight": smoothstep(6.0, 24.0, h.air_v) * 1.1 if h.st == "glide" else smoothstep(12.0, 44.0, h.boat.v) if h.boat else 0.0, "amb_boat": (.35 + .5 * smoothstep(4.0, 30.0, absf(h.boat.v))) if h.boat else 0.0, "amb_ocean": sea * .8 * float(not u), "amb_wind_1": clampf((p.y - 40) / 160.0, .05, .8) * float(not u), "amb_night": n * .6 * float(not u) * (1 - sea * .7), "amb_rain_1": smoothstep(.35, .8, Game.sky.storm) * .9 * float(not u), "amb_deep": .9 * float(Game.main.under), "amb_ice_slide": h.skid, "amb_rapids": (1.15 if h.st == "chute" else Game.sea.rush.x) * (1.0 - .6 * float(u)), "amb_crash": Game.sea.rush.y * 1.1 * (1.0 - .5 * float(u)), "amb_river": Game.sea.rush.z * .8 * float(not u), "amb_waterfall_1": maxf(clampf(1 - p.distance_to(World.places.falls) / 120.0, 0, 1) * .7, Game.sea.loud * .95 * (1.0 - .6 * float(u)))}); Score.lead(h, get_process_delta_time())
 	if g > 9e9: return
 # ---------------------------------------------------------------- menus
 func let_loose() -> void: Keys.touch.clear(); Keys.hits.clear(); Keys.stick = Vector2.ZERO; Keys.push = false; stick_id = -1; stickv = Vector2.ZERO; fingers.clear()
@@ -254,6 +254,7 @@ func _draw() -> void:
 		"title": title(W, H)
 		"pause", "settings", "book": sheet(W, H)
 	if cred > 0: draw_credits(W, H)
+	if grip >= 0.0: gripping(W, H)
 	if white > 0: draw_rect(Rect2(-90, 0, W + 180, H), Color(1, .97, .90, minf(1.0, white * 1.2))); white = maxf(0.0, white - get_process_delta_time() * 1.5)
 	if fadev > 0: draw_rect(Rect2(0, 0, W, H), Color(.02, .02, .05, fadev))
 func hud(W: float, H: float, h: Player) -> void:
@@ -626,6 +627,11 @@ func sling_icon(p: Vector2, q: float) -> void:
 	disc(p + Vector2(12, 11) * k, 10.5 * k, Color(.24, .13, .07)); disc(p + Vector2(12, 11) * k, 8.6 * k, Color(.60, .38, .20)); disc(p + Vector2(12.5, 9.5) * k, 6.2 * k, Color(.62, .66, .72)); disc(p + Vector2(10.8, 7.8) * k, 2.6 * k, Color(.90, .93, .96))
 # ---------------------------------------------------------------- the films
 var film := 0.0; var film_to := 0.0; var rt := ["", ""]; var rk := -1.0; var rfade := 1.0
+## how much strength is left in his fingers
+var grip := -1.0; var gript := 0.0
+func gripping(W: float, H: float) -> void:
+	var w := 520.0; var y := H - 150.0; var x := W * .5 - w * .5; var lo := grip < .3; var c := Color(1, .36, .22) if lo else Color(1, .78, .34); var j := Vector2(sin(t * 61.0), sin(t * 47.0)) * (4.0 if lo else 1.2)
+	draw_rect(Rect2(Vector2(x - 8, y - 8) + j, Vector2(w + 16, 46)), Color(.06, .03, .02, .78)); draw_rect(Rect2(Vector2(x - 8, y - 8) + j, Vector2(w + 16, 46)), Color(.86, .62, .28, .9), false, 3.0); draw_rect(Rect2(Vector2(x, y) + j, Vector2(w * grip, 30)), c); draw_rect(Rect2(Vector2(x, y) + j, Vector2(w * grip, 11)), Color(1, 1, 1, .22 + .4 * gript)); txt("TAP!" if Keys.mode == "touch" else Keys.name_of("use"), Vector2(W * .5, y - 24) + j, 38 + int(gript * 14.0), Color(1, .96, .84), fc, 1, 8)
 func reel(a: String, b: String) -> void: rt = [a, b]; rk = 0.0
 func unreel() -> void: if rk >= 0.0: rk = maxf(rk, 90.0)
 func bars(W: float, H: float) -> void:

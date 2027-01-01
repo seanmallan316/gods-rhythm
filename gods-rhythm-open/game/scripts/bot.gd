@@ -17,6 +17,8 @@ func _ready() -> void:
 			"hour": Game.sky.hour = float(q[1])
 			"storm": Game.sky.storm = float(q[1]); Game.sky.storm_to = float(q[1]); Game.sky.forced = true
 			"flag": for k in q[1].split("+"): Game.put(k)
+			"keep": Keys.touch[q[1]] = true
+			"tap": Keys.press(q[1])
 			"hold":
 				for k in q[1].split("+"): Keys.touch[k] = true
 				var v := Vector2.ZERO; var d := {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}; for k in q[1].split("+"): v += d.get(k, Vector2.ZERO)

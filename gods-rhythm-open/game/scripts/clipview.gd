@@ -1,8 +1,12 @@
 extends Node3D
 # test only: --clipview=who:clip+clip...  a row of ten moments of each clip, seen from its right front
+func relics(k: String) -> Node3D:
+	if k == "chest": return Kit.chest()
+	if k == "open": var c := Kit.chest(); c.get_child(0).rotation.x = -1.85; c.get_node("gold").visible = true; return c
+	return Kit.relic({"case": "hxcase"}.get(k, k), {"case": "helix"}.get(k, k), true)
 func model() -> void: # --modelview=res://path : one model from four sides, with its size
 	Kit.start(); var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.35, .42, .5); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = .7; add_child(e); var s := DirectionalLight3D.new(); s.rotation = Vector3(-.8, .6, 0); add_child(s)
-	var f := str(Shot.o.modelview); var m: Node3D = Kit.node(f) if Kit.M.has(f) else (load(f) as PackedScene).instantiate(); add_child(m); var b := AABB(); var first := true
+	var f := str(Shot.o.modelview); var m: Node3D = relics(f.substr(6)) if f.begins_with("relic:") else Kit.node(f) if Kit.M.has(f) else (load(f) as PackedScene).instantiate(); add_child(m); var b := AABB(); var first := true
 	for q in m.find_children("*", "MeshInstance3D", true, false) + ([m] if m is MeshInstance3D else []):
 		var a: AABB = q.global_transform * q.get_aabb(); b = a if first else b.merge(a); first = false; print(q.name, " ", a, " surf ", q.mesh.get_surface_count(), " vis ", q.visible, " mat ", q.mesh.surface_get_material(0))
 	print("BOX ", b); var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = b.size.length() * .8; c.far = 9999; add_child(c); var i := 0
@@ -56,6 +60,22 @@ func talk(C: PackedStringArray, ids: PackedStringArray) -> void:
 		print("SAID ", id, " ", len_, " ", f0)
 	print("TALK0 ", n0); var fa := FileAccess.open(str(Shot.o.dir) + "/talk.txt", FileAccess.WRITE); fa.store_string("\n".join(L)); fa.close(); get_tree().quit()
 func yaw_(q: PackedStringArray) -> float: return float(q[1]) if q.size() > 1 else .6
+## beast:who:yaw  its head in every shape its mouth can make
+func beast(who: String, yw: float) -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_4X; var P := [[0, 0, 0], [.35, 0, 0], [.7, 0, 0], [1, 0, 0], [.7, 1, 0], [1, 0, 1]]; var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(c); c.size = 1.6; c.position = Vector3(1.42, 20, 9)
+	for i in P.size():
+		var b := Beast.make(who, 1.5 if who == "neve" else 2.1); add_child(b); b.fixed = P[i]; b.look = Vector2.ZERO; b.pose(.016); var n := Vector3(0, b.J.nose[1], b.J.head[2]) * b.size; b.rotation.y = yw; b.position = Vector3((i % 3) * 1.42, 20.4 - (i / 3) * .8, 0) - b.global_basis * n
+	for k in 5: await get_tree().process_frame
+	await Shot.snap(str(Shot.o.dir) + "/faces.png"); get_tree().quit()
+## surf:who:height  the skin of somebody who stands and breathes, as points in his own space (tools/relics.py lays the straps of the Helix on it)
+func surf(who: String, hi: float) -> void:
+	var b := Body.make(who, hi); add_child(b); b.play("breathe", 0.0); b.ap.seek(.5, true); b.ap.pause()
+	for k in 3: await get_tree().process_frame
+	var f := FileAccess.open(str(Shot.o.dir) + "/surf.txt", FileAccess.WRITE)
+	for m: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null: continue
+		var k := m.bake_mesh_from_current_skeleton_pose(); var v: PackedVector3Array = k.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var T := b.global_transform.affine_inverse() * m.global_transform; for p in v: var w := T * p; f.store_line("%.4f %.4f %.4f" % [w.x, w.y, w.z])
+	f.close(); get_tree().quit()
 func dragon(yw: float) -> void:
 	var P := [[0.0, Vector4.ZERO, 0.0, 0.0], [.35, Vector4.ZERO, 0.0, 0.0], [.7, Vector4(.2, .2, .05, .4), 1.0, 1.0], [1.0, Vector4(-.1, -.4, .1, .8), -1.0, 0.0], [1.25, Vector4(.5, .5, -.1, 1.0), 0.0, 0.0]]; var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(c); c.size = 1.12; c.position = Vector3(2.2, 20.5, 9)
 	for i in P.size():
@@ -72,6 +92,8 @@ func _ready() -> void:
 	if q[0] == "portraits": portraits(); return
 	if q[0] == "talk": talk(C, q[2].split(",")); return
 	if q[0] == "dragon": dragon(yaw_(q)); return
+	if q[0] == "surf": surf(C[0], float(q[2])); return
+	if q[0] == "beast": beast(C[0], float(q[2]) if q.size() > 2 else .5); return
 	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 2.3 * C.size(); add_child(c); c.position = Vector3(n * .95 - .95, C.size() * 1.15, 20); var W := q[2] if q.size() > 2 else ""; var yw := float(q[3]) if q.size() > 3 else 1.1
 	for j in C.size():
 		for i in n:

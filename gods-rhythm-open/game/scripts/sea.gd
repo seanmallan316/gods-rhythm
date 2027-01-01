@@ -1,6 +1,7 @@
 extends Node3D
 ## The sea follows the eye; lakes and rivers lie where the land holds them.
 var mat: ShaderMaterial; var still: ShaderMaterial; var run_: ShaderMaterial; var ice: ShaderMaterial; var plane: MeshInstance3D
+var drift: Drift
 func _ready() -> void:
 	mat = Kit.sm("water"); still = Kit.sm("water"); still.set_shader_parameter("sea", 0.0); ice = Kit.sm("water"); ice.set_shader_parameter("sea", 0.0); ice.set_shader_parameter("frozen", 1.0); for m in [mat, still, ice]: m.render_priority = -1
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var S := 96; var ring := 74; v.append(Vector3.ZERO)
@@ -13,6 +14,7 @@ func _ready() -> void:
 	for f in World.info.falls: fall(f)
 	run_ = still.duplicate(); run_.set_shader_parameter("flows", 1.0); run_.render_priority = -1
 	for r in World.info.rivers: river(r[1])
+	drift = Drift.new(self); add_child(drift)
 func lake(l: Array) -> void:
 	var v := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var R := 1.35; var nr := 10; var S := 40; v.append(Vector3.ZERO)
 	var edge := []; var brink := 9.0; var cut_ := []
@@ -35,7 +37,7 @@ func lake(l: Array) -> void:
 ## a river is a ribbon that runs level from fall to fall. The pattern on it is measured along its own length, so it never stretches however long one plays
 func river(P: Array) -> void:
 	var n := P.size(); for i in n: if P[i][2] < .06: n = i; break
-	var v := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var run := 0.0; var from := 0
+	var v := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var run := 0.0; var from := 0; var steep := []
 	var side := func(i: int) -> Vector3: var a: Array = P[maxi(i - 2, 0)]; var b: Array = P[mini(i + 2, P.size() - 1)]; var f := Vector2(b[0] - a[0], b[1] - a[1]).normalized(); return Vector3(-f.y, 0, f.x)
 	var row := func(o: Vector3, s: Vector3, w: float, l: float, fast: float) -> void: # as wide as the banks hold it
 		var m := [1.12, 1.12]
@@ -48,9 +50,28 @@ func river(P: Array) -> void:
 		var o := Vector3(P[i][0], P[i][2], P[i][1]); var s: Vector3 = side.call(i); var st := Vector2(o.x - P[maxi(i - 1, 0)][0], o.z - P[maxi(i - 1, 0)][1]).length(); var dy: float = P[maxi(i - 1, 0)][2] - o.y; run += Vector2(st, dy).length(); var sl := clampf(dy / maxf(st, .1), 0, 2.0)
 		if i and st < 1.6 and dy > 1.0: # a lip: the ribbon ends here, and begins again below, a little behind the falling water
 			from = v.size(); var bk := Vector3(P[i - 1][0], o.y, P[i - 1][1]); row.call(bk + (bk - Vector3(P[maxi(i - 3, 0)][0], o.y, P[maxi(i - 3, 0)][1])).normalized() * -.8, s, P[i][3] * 1.15, run - 2.0, 1.0)
-		elif i > 1 and sl > .55 and dy > 1.2: slide(P, i, side.call(i - 1), s)
+		elif i > 1 and sl > .55 and dy > 1.2: steep.append(i); from = v.size() # no ribbon here: the torrent has a shape of its own (chute.gd)
 		row.call(o, s, P[i][3], run, clampf(sl * 1.6, 0.0, 1.0)); if v.size() - from >= 10: for k in 4: var q := v.size() - 10 + k; ix.append_array([q, q + 1, q + 5, q + 1, q + 6, q + 5])
-	add_mesh(v, c, ix, run_, Vector3.ZERO, u)
+	add_mesh(v, c, ix, run_, Vector3.ZERO, u); beds.append(P.slice(0, n))
+	var a0 := -1
+	for k in steep.size():
+		if a0 < 0: a0 = steep[k]
+		if k == steep.size() - 1 or steep[k + 1] > steep[k] + 2: Chute.make(P, a0, steep[k], self); a0 = -1
+## what the river does to one who stands or swims in it: which way, how fast
+var beds: Array = []
+var rush := Vector3.ZERO
+func murmur(p: Vector3) -> float:
+	var bd := 1e9; for P: Array in beds: for i in range(0, P.size(), 2): var d = Vector2(P[i][0] - p.x, P[i][1] - p.z).length() - P[i][3]; if d < bd and absf(P[i][2] - p.y) < 30.0: bd = d
+	return pow(clampf(1.0 - maxf(bd, 0.0) / 34.0, 0.0, 1.0), 1.5)
+func current(p: Vector3) -> Vector3:
+	for P: Array in beds:
+		var b := -1; var bd := 400.0; for i in range(1, P.size()): var d := Vector2(P[i][0] - p.x, P[i][1] - p.z).length_squared(); if d < bd: bd = d; b = i
+		if b < 0 or absf(P[b][2] - p.y) > 4.0: continue
+		var a: Array = P[maxi(b - 2, 0)]; var e: Array = P[mini(b + 2, P.size() - 1)]; var f := Vector3(e[0] - a[0], 0, e[1] - a[1]); if f.length() < .1: continue
+		var fl := f.length(); f /= fl; var x := absf((p.x - P[b][0]) * f.z - (p.z - P[b][1]) * f.x) / maxf(P[b][3], 1.0); if x > 1.15: continue
+		var near := 0.0; for q in falls: near = maxf(near, smoothstep(16.0, 3.0, Vector2(q.o.x - p.x, q.o.z - p.z).length()) * float(p.y > q.p.y + 1.0)) # the lip of a fall draws everything to it
+		return f * (1.9 + clampf((a[2] - e[2]) / fl, 0.0, .5) * 7.0 + near * 4.5) * (1.0 - .55 * x * x)
+	return Vector3.ZERO
 # ---------------------------------------------------------------- falling water
 var falls := []; var fmat: ShaderMaterial; var smat: ShaderMaterial; var mmat: ShaderMaterial; var pmat: ShaderMaterial
 func fall(F: Array) -> void: # name, x, z, along x, along z, half width, top, foot
@@ -128,11 +149,13 @@ func ripple(dt: float) -> void:
 	for d in drops: d[2] += dt; if d[2] < 7.0 and d[3] > 0.0: stir_n += 1
 	for d in drops: u.append(Vector4(d[0], d[1], d[2], d[3] if d[2] < 7.0 else 0.0))
 	for m in [mat, still, run_]: m.set_shader_parameter("drops", u)
-const W := [[.8, .6, 34.0, .42, 1.25], [-.4, .92, 21.0, .26, 1.6], [.98, -.2, 12.0, .14, 2.1]]
+const W := [[.8, .6, 34.0, .60, 1.25], [-.4, .92, 21.0, .33, 1.6], [.98, -.2, 12.0, .14, 2.1]]
 ## the waves of the picture and the waves things float on keep one clock
 var clk := 0.0
 func _physics_process(dt: float) -> void: clk = fposmod(clk + dt, 3600.0); ripple(dt)
 var loud := 0.0
 func _process(dt: float) -> void:
+	if Game.cam and Engine.get_process_frames() % 12 == 0: var at := Game.cam.global_position; var q := Chute.heard(at); rush = Vector3(q.x, q.y, murmur(at)) if not Game.inside else Vector3.ZERO
+	if Game.cam and not Game.inside: drift.go(dt)
 	loud = spray(Game.cam.global_position, dt) if Game.cam and Game.fx and not Game.inside else 0.0
 	mat.set_shader_parameter("clk", clk - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second)

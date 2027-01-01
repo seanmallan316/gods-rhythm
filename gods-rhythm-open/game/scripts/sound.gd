@@ -10,7 +10,7 @@ func _ready() -> void:
 	AudioServer.add_bus(); var b := AudioServer.bus_count - 1; AudioServer.set_bus_name(b, "Music"); AudioServer.set_bus_send(b, "Master"); low = AudioEffectLowPassFilter.new(); low.cutoff_hz = 20000.0; low.resonance = .62; low.db = AudioEffectFilter.FILTER_24DB; AudioServer.add_bus_effect(b, low); echo = AudioEffectReverb.new(); echo.room_size = .86; echo.damping = .78; echo.wet = 0.0; echo.dry = 1.0; AudioServer.add_bus_effect(b, echo); AudioServer.set_bus_effect_enabled(b, 0, false); AudioServer.set_bus_effect_enabled(b, 1, false); mbus = b
 	voice = AudioStreamPlayer.new(); add_child(voice); for k in 3: var p := AudioStreamPlayer.new(); add_child(p); p.volume_db = -60; p.bus = "Music"; decks.append({"p": p, "n": "", "v": 0.0, "in": 2.0, "out": 2.0, "wait": false})
 	abyss = AudioStreamPlayer.new(); abyss.volume_db = -60; add_child(abyss)
-	for k in ["amb_ocean", "amb_wind_1", "amb_night", "amb_rain_1", "amb_deep", "amb_silence", "amb_waterfall_1", "amb_gulls_1", "amb_cave", "amb_organ", "amb_tornado", "amb_flight", "amb_boat", "amb_caer"]: var p := AudioStreamPlayer.new(); p.volume_db = -60; add_child(p); amb[k] = [p, 0.0, 0.0]
+	for k in ["amb_ocean", "amb_wind_1", "amb_night", "amb_rain_1", "amb_deep", "amb_silence", "amb_waterfall_1", "amb_gulls_1", "amb_cave", "amb_organ", "amb_tornado", "amb_flight", "amb_boat", "amb_caer", "amb_ice_slide", "amb_rapids", "amb_crash", "amb_river"]: var p := AudioStreamPlayer.new(); p.volume_db = -60; add_child(p); amb[k] = [p, 0.0, 0.0]
 func get_s(n: String) -> AudioStream:
 	if not c.has(n): var f := "res://audio/sfx/%s.mp3" % n; c[n] = load(f) if ResourceLoader.exists(f) else null
 	return c[n]

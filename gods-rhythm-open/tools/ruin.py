@@ -54,8 +54,8 @@ for i in range(5): m.box(-.02 + .02 * (i % 2), .034, -.13 + i * .065, .40 - .06 
 [m.box(-.17 + i * .115, .036, .145, .05, .004, .05, hx(c), LIT, glow=1.) for i, c in enumerate(('#e8453c', '#ffc23c', '#3f8cff', '#4fd06a'))]; out('scroll', m)
 # the mouth of a cave: leaning slabs, a cracked lintel, light in the cracks, and dark behind
 m = M(); rk = hx('#b7b0b4'); m.box(-1.45, -1., 0, .9, 4.1, 1.5, rk, FACE, rz=-.10, taper=.8); m.box(1.45, -1., 0, .95, 4.2, 1.5, rk * .95, FACE, rz=.09, taper=.8); m.box(0, 2.75, 0, 3.6, .85, 1.7, rk * 1.05, FACE, rz=.05); [m.rock((s_, s_ * 1.1, s_), rk * q.uniform(.85, 1.1), FACE, i, 2, .3, at=(x, y, z)) for i, (x, y, z, s_) in enumerate(((-2.3, -.5, .3, 1.1), (2.4, -.5, .1, 1.25), (-1.5, 2.9, -.3, .9), (1.3, 3.1, -.4, 1.0), (.1, 3.3, -.5, 1.1), (-2.6, 1.0, -.6, 1.2), (2.7, 1.2, -.7, 1.3)))]
-m.box(0, -1., -.35, 2.5, 3.9, .1, np.full(3, .012)); [m.box(-.82 + i * .54, 2.98, .87, .30, .34, .04, hx(c), LIT, glow=1.) for i, c in enumerate(('#e8453c', '#ffc23c', '#3f8cff', '#4fd06a'))]
-[m.tube([[-1.1 * s_ - .1, .1, .78, .012], [-1.35 * s_, .9, .80, .03], [-1.2 * s_, 1.6, .80, .02], [-1.45 * s_, 2.4, .78, .012]], hx('#7ff0e0'), LIT, 4, False, glow=1.) for s_ in (1, -1)]; out('riftdoor', m)
+m.box(0, -1., -.35, 2.5, 3.9, .1, np.full(3, .012))
+out('riftdoor', m)
 m = M() # columns the ground pushed up
 for i in range(9): a_ = i * 2.4; r_ = .5 + .32 * i ** .5 * 1.2; x, z = cos(a_) * r_ * 1.4, sin(a_) * r_ * 1.4; h_ = 3.8 - .32 * i + q.uniform(-.4, .4); m.lathe([[.62, -2.], [.60, h_ - .1], [.52, h_], [0, h_]], hx('#8e8894') * q.uniform(.85, 1.15), FACE, 6, x, z, flat=True)
 for i, c in enumerate(('#7ff0e0', '#c59bff')): m.tube([[.9 - i * 1.7, .2, 1.1, .16], [1.1 - i * 2.0, 1.5 - .4 * i, 1.35, .10], [1.2 - i * 2.2, 2.0 - .5 * i, 1.45, .01]], hx(c), CRYS, 6, False)
@@ -65,6 +65,19 @@ for i in range(8): aa = i * .9; h_ = q.uniform(.7, 2.3); m.tube([[cos(aa) * .3, 
 out('riftcrystal', m)
 # ---------------------------------------------------------------- three caves
 SX, SY, SZ = 15., 6.2, 7.6; J = {}
+def stack(m, q, x, z, w, h, d, col): # a step of old blocks: no two alike, none quite straight, its top one worn slab with a broken edge
+    top = .17; y = 0.; n = max(1, round((h - top) / .42)); hh = (h - top) / n
+    for r in range(n):
+        for side in (0, 1):
+            k = 3 if side == 0 and r % 2 == 0 else 2; c = np.cumsum(np.r_[0, q.dirichlet(np.ones(k) * 9)]) * (w if side == 0 else d)
+            for i in range(k):
+                l = c[i + 1] - c[i]; j = q.uniform(-.035, .035); cc = col * q.uniform(.82, 1.16)
+                if side == 0: m.box(x - w / 2 + c[i] + l / 2, y, z + d / 2 - .22 + j, l - .018, hh - .014, .44, cc, FACE, taper=q.uniform(.94, .985), ry=q.uniform(-.03, .03))
+                else: [m.box(x + g * (w / 2 - .20) + j, y, z - d / 2 + c[i] + l / 2 - .2, .40, hh - .014, l - .018, cc * q.uniform(.93, 1.07), FACE, taper=q.uniform(.94, .985), ry=q.uniform(-.03, .03)) for g in (-1, 1)]
+        y += hh
+    m.box(x, 0, z - .06, w - .16, h - .05, d - .12, col * .45, FACE); c = np.cumsum(np.r_[0, q.dirichlet(np.ones(2) * 14)]) * w
+    for i in range(2): l = c[i + 1] - c[i]; m.box(x - w / 2 + c[i] + l / 2, h - top, z + q.uniform(-.01, .03), l - .012, top, d + .06, col * q.uniform(1.0, 1.2), FACE, taper=q.uniform(.965, .985), ry=q.uniform(-.012, .012))
+    [m.rock((q.uniform(.06, .15),) * 3, col * q.uniform(.8, 1.1), FACE, int(q.integers(999)), 1, .3, at=(x + q.uniform(-w, w) * .5, 0, z + d / 2 + q.uniform(.02, .25))) for _ in range(4)]
 def shell(m, seed, col):
     def sheet(o, u, v, nu, nv, n, amp, lay, tint, edge=.0):
         s, t = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)); P = o + s.ravel()[:, None] * u + t.ravel()[:, None] * v; e = np.clip(np.minimum(np.minimum(s, 1 - s), np.minimum(t, 1 - t)).ravel() / .12, 0, 1); h = noise(P, .55, seed) * .55 + noise(P, 1.3, seed + 1) * .3 + (1 - np.abs(noise(P, 2.6, seed + 2))) * .22; d = amp * (h - edge) * (.35 + .65 * e); d = np.maximum(d, -.05); P = P + d[:, None] * n
@@ -74,21 +87,19 @@ def shell(m, seed, col):
     sheet(e(-x, 0, -z), e(SX, 0, 0), e(0, y, 0), 34, 14, e(0, 0, 1), .75, FACE, col); sheet(e(-x, 0, z), e(SX, 0, 0), e(0, y, 0), 34, 14, e(0, 0, -1), .55, FACE, col); sheet(e(x, 0, -z), e(0, 0, SZ), e(0, y, 0), 18, 14, e(-1, 0, 0), .7, FACE, col); sheet(e(-x, 0, -z), e(0, 0, SZ), e(0, y, 0), 18, 14, e(1, 0, 0), .40, FACE, col)
 for v, (seed, col, c1, c2, nm) in enumerate(((11, hx('#9c98b0'), '#7ff0e0', '#5aa8ff', 'A Hall of the First Singers'), (23, hx('#a89890'), '#ffb45a', '#ff7a5a', 'A Hearth under the Hills'), (37, hx('#90a0a0'), '#c59bff', '#ff9bd8', 'A Garden of Crystal'))):
     m = M(); q = np.random.default_rng(seed); shell(m, seed, col); a1, a2 = hx(c1), hx(c2)
-    def crystal(x, y, z, h, c, lean=(0, 0), r=.16): m.tube([[x, y - .2, z, r], [x + lean[0] * h * .7, y + h * .75, z + lean[1] * h * .7, r * .8], [x + lean[0] * h, y + h, z + lean[1] * h, .01]], c, CRYS, 6, False)
+    CR = []   # the crystals themselves are models of their own (relics.glb), put there by the game
     for (x, z, s_) in ((-4.6, -2.9, 1.2), (-1.4, -3.1, .9), (1.6, 3.0, .8), (6.7, 2.4, 1.4), (6.6, -2.8, 1.1), (-6.4, 2.8, .8), (3.9, 3.1, .7)):
-        for i in range(5): aa = i * 1.3 + q.random(); crystal(x + cos(aa) * .28 * s_, 0, z + sin(aa) * .22 * s_, s_ * q.uniform(.7, 1.5), (a1, a2)[i % 2] * q.uniform(.8, 1.1), (cos(aa) * .35, sin(aa) * .35), .13 * s_)
+        CR.append([x, 0, z, float(q.random() * TAU), s_ * .92, *np.asarray((a1, a2)[len(CR) % 2]).round(3).tolist()]); [m.rock((.16 * q.uniform(.6, 1.5),) * 3, col * q.uniform(.85, 1.1), FACE, int(q.integers(999)), 1, .3, at=(x + q.uniform(-.9, .9) * s_, 0, z + q.uniform(-.5, .5) * s_)) for _ in range(6)]
     for i in range(9): x, z = q.uniform(-6, 6.5), q.uniform(-2.8, 2.8); L = q.uniform(.5, 1.5); m.tube([[x, SY - .3, z, .22], [x, SY - .7 - L * .5, z, .10], [x, SY - .9 - L, z, .01]], col * .85, FACE, 7, False)
     # still water in a bowl of stone, with a rim to step over
     [m.rock((.34, .20, .30), col * q.uniform(.9, 1.15), FACE, seed * 3 + i, 1, .25, at=(-3.2 + cos(i * TAU / 13) * 1.55, 0, -.9 + sin(i * TAU / 13) * 1.05), sink=.45) for i in range(13)]; P_ = [[-3.2 + cos(t) * 1.45, .07, -.9 + sin(t) * .95] for t in np.linspace(0, TAU, 25)]; [m.tri([-3.2, .07, -.9], P_[i], P_[i + 1], a1 * .10 + .01, CRYS) for i in range(24)]
     # the table of the scroll, steps to a ledge, the painted notes, a throne for the one who sleeps here
     m.lathe([[.55, 0], [.50, .12], [.26, .20], [.22, .78], [.42, .92], [.46, 1.0], [0, 1.0]], col * 1.15, FACE, 8, 2.1, -.7, flat=True); [m.lathe([[.47, .985], [.50, 1.0], [.47, 1.015]], brass, METAL, 16, 2.1, -.7)]
-    for i, (x, h, w) in enumerate(((3.2, .62, 1.0), (4.15, 1.24, 1.0), (5.1, 1.86, 1.1))): m.box(x, 0, -2.75, w, h, 1.5, col * 1.05, FACE)
-    m.box(6.35, 0, -2.6, 1.6, 2.45, 1.9, col * 1.05, FACE); m.box(5.6, 0, .55, 1.9, .28, 2.0, col * 1.1, FACE); m.box(5.7, .28, .55, 1.4, .22, 1.5, col * 1.15, FACE); m.box(5.86, .5, .62, .74, .66, .86, col * 1.2, FACE, taper=.94)
-    for i, c in enumerate(('#e8453c', '#ffc23c', '#3f8cff', '#4fd06a')): x = -.9 + i * 1.0; T_ = [[x + cos(t) * .33, 3.0 + sin(t) * .33, -3.02, .035] for t in np.linspace(0, TAU, 13)]; m.tube(T_, hx(c), LIT, 5, False, glow=1.); m.box(x, 2.86, -3.04, .16, .28, .05, hx(c), LIT, glow=1.)
-    for s_ in range(5): x = (-6.9, -5.6, -2.1, 3.3, 4.4)[s_]; m.tube([[x + .5 * sin(j * 1.7 + s_), .2 + j * .55, -3.05 - .06 * sin(j * 2.1), .015 + .022 * (j % 2)] for j in range(9)], a1 * .9, LIT, 4, False, glow=1.)
+    for i, (x, h, w) in enumerate(((3.2, .62, 1.0), (4.15, 1.24, 1.0), (5.1, 1.86, 1.1))): stack(m, q, x, -2.75, w, h, 1.5, col)
+    stack(m, q, 6.35, -2.6, 1.6, 2.45, 1.9, col); m.box(5.6, 0, .55, 1.9, .28, 2.0, col * 1.1, FACE); m.box(5.7, .28, .55, 1.4, .22, 1.5, col * 1.15, FACE); m.box(5.86, .5, .62, .74, .66, .86, col * 1.2, FACE, taper=.94)
     # the way out: an arch with daylight in it
     m.box(-7.05, 0, -.62, .7, 2.6, .45, col * 1.1, FACE, taper=.9); m.box(-7.05, 0, 1.42, .7, 2.6, .45, col * 1.1, FACE, taper=.9); m.box(-7.05, 2.5, .4, .8, .5, 2.7, col * 1.15, FACE); m.box(-7.32, 0, .4, .06, 2.5, 1.7, hx('#fff0cf'), LIT, glow=1.)
     P2 = M.prims(m); [x_.update(c=paint(np.asarray(x_['c']), x_['n'], x_['p'])) for x_ in P2]; G.mesh(f'in_rift{v}', P2); print(f'in_rift{v}', sum(len(x_['i']) for x_ in P2) // (1 if P2[0]['i'].ndim > 1 else 3), 'triangles', end='; ')
     L = lambda x, y, z, c, e, r: [x, y, z, *(np.asarray(c) * e).round(3).tolist(), r]
-    J[f'rift{v}'] = dict(n=nm, size=[SX, SY, SZ], door=[-SX / 2, 0, .4], out=[-1, 0], lights=[L(-6.2, 1.6, .4, [1, .9, .7], 1.2, 5), L(-3.2, 1.4, -.9, a1, 1.6, 6), L(2.1, 2.2, -.4, [1, .85, .55], 1.5, 6), L(6.2, 2.2, 1.6, a2, 1.5, 7), L(5.4, 3.8, -2.0, a1, 1.2, 6), L(-.2, 3.4, -1.6, [.8, .8, 1], .9, 8)], chests=[[6.35, 2.45, -2.5, dict(gems=20)]], pots=[[-5.4, 0, 2.4], [-4.7, 0, 2.7], [.2, 0, 2.6]], crates=[], flames=[], ladders=[], scroll=[2.1, 1.02, -.7], singer=[5.6, .5, .55])
+    J[f'rift{v}'] = dict(n=nm, size=[SX, SY, SZ], door=[-SX / 2, 0, .4], out=[-1, 0], lights=[L(-6.2, 1.6, .4, [1, .9, .7], 1.2, 5), L(-3.2, 1.4, -.9, a1, 1.6, 6), L(2.1, 2.2, -.4, [1, .85, .55], 1.5, 6), L(6.2, 2.2, 1.6, a2, 1.5, 7), L(5.4, 3.8, -2.0, a1, 1.2, 6), L(-.2, 3.4, -1.6, [.8, .8, 1], .9, 8)], crystals=CR, medals=[[-.9 + i * 1.0, 3.0, -3.0, .40, i] for i in range(4)], chests=[[6.35, 2.45, -2.5, dict(gems=20)]], pots=[[-5.4, 0, 2.4], [-4.7, 0, 2.7], [.2, 0, 2.6]], crates=[], flames=[], ladders=[], scroll=[2.1, 1.02, -.7], singer=[5.6, .5, .55])
 print(); json.dump(J, open(D + '/rift.json', 'w')); G.save(D + '/ruin.glb'); import os; print(os.path.getsize(D + '/ruin.glb') // 1024, 'KB')

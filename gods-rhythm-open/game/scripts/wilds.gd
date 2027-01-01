@@ -1,6 +1,6 @@
 extends Node3D
 ## What lies between the villages: people with a trouble of their own, memories, singing stones, runs, hares, wrecked carts, falling stars. Every one of them gives back a verse of the Great Song.
-var S := []; var by := {}; var live := {}; var tick := 0.0; var t := 0.0; var folks := {}; var star := {}; var star_t := 70.0; var road_t := 160.0; var run := {}; var busy := false; var light: Node3D; var here := ""; var here_t := 0.0
+var S := []; var by := {}; var live := {}; var tick := 0.0; var t := 0.0; var folks := {}; var star := {}; var star_t := 900.0; var road_t := 160.0; var run := {}; var busy := false; var light: Node3D; var here := ""; var here_t := 0.0
 const NAME := {"echo": "A Memory", "wagon": "A Wrecked Cart", "chime": "Singing Stones", "race": "A Wind Run", "hare": "A Glimmerhare", "rest": "A Resting Place", "farm": "A Homestead", "shard": "A Bell Shard"}
 const Q := {
 	"q_sacks": {"n": "Edda the Miller", "m": "edda", "h": 1.64, "l": ["edda_the_miller_6a25e5ce", "edda_the_miller_8422dce4", "edda_the_miller_b3d5aae0", "edda_the_miller_e8db8618"], "item": "sack", "take": "Pick up the grain", "do": "Find Edda's sacks of grain near the road", "back": "Bring the grain to Edda", "gems": 20},
@@ -206,13 +206,13 @@ func freed(f: Foe) -> void:
 	Game.keep()
 func wagon(q: Dictionary, L: Dictionary) -> void:
 	stand(L.n, "cart", q.p, fposmod(q.x, TAU)); for i in 3: var a = i * 2.1 + q.z; stand(L.n, ["crate", "barrel", "crate"][i], at(q, sin(a) * 2.7, cos(a) * 2.7, .42), a, 1.0)
-	var c := stand(L.n, "chest", at(q, 1.9, 2.3), .7); var l := Kit.node("chestlid", Vector3(0, .48, -.35)); c.add_child(l); L["lid"] = l; L["chest"] = c
+	var c := Kit.chest(at(q, 1.9, 2.3), .7); L.n.add_child(c); var l: Node3D = c.get_child(0); var cb := StaticBody3D.new(); cb.collision_layer = 8; cb.collision_mask = 0; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.0, .8, .7); cs.shape = bx; cs.position.y = .4; cb.add_child(cs); c.add_child(cb); L["lid"] = l; L["chest"] = c
 	if done(q): l.rotation.x = -1.9; return
 	if F("camp_w_" + q.k): return
 	var far = q.p.distance_to(World.places.home); var R := ["husk", "husk"] if far < 900 else ["husk", "husk", "wisp"] if far < 1600 else ["sentry", "husk", "husk"]; foes(q, L, R, "w_" + q.k, 5.2)
 func open_cart(q: Dictionary) -> void: Game.hud.toast("They were guarding something. Open the chest.", 3.5)
 func open_chest(q: Dictionary) -> void:
-	var L: Dictionary = live[q.k]; create_tween().tween_property(L.lid, "rotation:x", -1.9, .5).set_trans(Tween.TRANS_BACK); Snd.play("sfx_chest_1", 0); verse(q, 14, L.chest.global_position + Vector3(0, .8, 0))
+	var L: Dictionary = live[q.k]; Kit.unlock(L.chest); Snd.play("sfx_chest_1", 0); verse(q, 14, L.chest.global_position + Vector3(0, .8, 0))
 # ---------------------------------------------------------------- memories
 func ghost(m: String, h: float, p: Vector3, face: float, n: Node3D) -> Body:
 	var b := Body.make(m, h); n.add_child(b); b.global_position = p; b.rotation.y = face; b.veil = .42; b.glow = Color(.25, .75, 1.0); for z in b.mats: z.set_shader_parameter("dye", Vector3(.45, .85, 1.5)); z.set_shader_parameter("grey", .6)
@@ -330,8 +330,8 @@ func quiet(p: Vector3) -> bool: return not Game.story.busy and not Game.hero.loc
 func sky_falls(dt: float, p: Vector3) -> void:
 	star_t -= dt
 	if star.is_empty():
-		if star_t > 0 or not quiet(p) or Game.near != null or not Game.hud.card.is_empty() or live.keys().any(func(k): return by.has(k) and by[k].t.begins_with("q_") and by[k].p.distance_to(p) < 45.0): return
-		star_t = randf_range(260, 430) * (.65 if Game.sky.night > .5 else 1.0); fall_star(p)
+		if star_t > 0 or Game.sky.night < .85 or Game.sky.storm > .3 or not quiet(p) or Game.near != null or not Game.hud.card.is_empty() or live.keys().any(func(k): return by.has(k) and by[k].t.begins_with("q_") and by[k].p.distance_to(p) < 45.0): return
+		star_t = randf_range(1500, 3200); fall_star(p)
 		return
 	star.t += dt; var v: Vector3 = star.p; if not star.s.down: return
 	if star.n == null: star.t = 0.0; star.p = World.on(v.x, v.z); v = star.p

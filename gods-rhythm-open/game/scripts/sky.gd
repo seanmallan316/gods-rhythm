@@ -2,7 +2,7 @@ extends Node3D
 ## The hours, the weather, and the light they give.
 var hour := 9.0; var speed := 24.0 / 1500.0; var storm := 0.0; var storm_to := 0.0; var env: Environment; var sun: DirectionalLight3D; var sky: ShaderMaterial; var we: WorldEnvironment; var night := 0.0; var snow: GPUParticles3D; var wt := 90.0; var flash := 0.0; var cold := 0.0; var under := 0.0; var sunk := false; var glory := 0.0; var wassunk := false; var drift := 0.0; var pn := 0; var wasin := false; var lastc := {}; var lastd := 0.0; var lasts := 0.0; var aur := 0.0; var bow := 0.0; var wetness := 0.0; var fallt := -1.0; var fa := Vector3.UP; var fb := Vector3.RIGHT; var forced := false; var post: Post; var sund := Vector3(0, 1, 0); var roomy := 0.0
 # the colour script of the first game: clear day, dusk, night, storm, storm at night
-const MOOD := {"sun": [Vector3(2.95, 2.46, 1.72), Vector3(3.3, 1.42, .62), Vector3(.26, .42, .95), Vector3(.34, .37, .46), Vector3(.10, .13, .24)], "up": [Vector3(.30, .43, .66), Vector3(.30, .25, .50), Vector3(.026, .060, .235), Vector3(.170, .210, .290), Vector3(.050, .062, .115)], "dn": [Vector3(.20, .21, .17), Vector3(.20, .115, .13), Vector3(.016, .030, .110), Vector3(.080, .092, .110), Vector3(.022, .024, .036)], "haze": [Vector3(.36, .72, .88), Vector3(.95, .44, .30), Vector3(.022, .070, .20), Vector3(.150, .215, .250), Vector3(.026, .032, .062)], "fill": [Vector3(.24, .22, .20), Vector3(.26, .18, .14), Vector3(.10, .12, .20), Vector3(.13, .14, .17), Vector3(.075, .085, .13)], "wt": [Vector3(.030, .46, .56), Vector3(.12, .22, .28), Vector3(.012, .070, .14), Vector3(.045, .15, .165), Vector3(.012, .045, .065)], "wd": [Vector3(.004, .085, .20), Vector3(.018, .045, .11), Vector3(.002, .012, .036), Vector3(.008, .030, .045), Vector3(.002, .008, .018)], "ex": [.80, .90, 1.55, 1.22, 1.8]}
+const MOOD := {"sun": [Vector3(2.95, 2.46, 1.72), Vector3(3.3, 1.42, .62), Vector3(.26, .42, .95), Vector3(.34, .37, .46), Vector3(.10, .13, .24)], "up": [Vector3(.30, .43, .66), Vector3(.30, .25, .50), Vector3(.026, .060, .235), Vector3(.170, .210, .290), Vector3(.050, .062, .115)], "dn": [Vector3(.20, .21, .17), Vector3(.20, .115, .13), Vector3(.016, .030, .110), Vector3(.080, .092, .110), Vector3(.022, .024, .036)], "haze": [Vector3(.36, .72, .88), Vector3(.95, .44, .30), Vector3(.022, .070, .20), Vector3(.150, .215, .250), Vector3(.026, .032, .062)], "fill": [Vector3(.24, .22, .20), Vector3(.26, .18, .14), Vector3(.10, .12, .20), Vector3(.13, .14, .17), Vector3(.075, .085, .13)], "wt": [Vector3(.040, .40, .44), Vector3(.12, .22, .28), Vector3(.012, .070, .14), Vector3(.045, .15, .165), Vector3(.012, .045, .065)], "wd": [Vector3(.007, .078, .128), Vector3(.018, .045, .11), Vector3(.002, .012, .036), Vector3(.008, .030, .045), Vector3(.002, .008, .018)], "ex": [.80, .90, 1.55, 1.22, 1.8]}
 const ROOM := {"sun": Vector3(6.4, 4.5, 2.4), "up": Vector3(.36, .345, .38), "dn": Vector3(.25, .20, .165), "fill": Vector3(.34, .30, .26), "haze": Vector3(.014, .012, .012), "wt": Vector3.ZERO, "wd": Vector3.ZERO, "ex": 1.02}
 var airrun := 0.0
 func hue(k: String, dusk: float, st: float) -> Variant:
@@ -54,7 +54,7 @@ func paint(at: Vector3) -> void:
 		var gl := lerpf(.10, 1.0, Game.main.king.dim); c.sun *= gl * gl; c.up *= gl; c.dn *= gl; c.fill *= lerpf(.35, 1.0, gl)
 	if under > .5:
 		var q := .52 + .48 * exp(-maxf(0, -at.y - 2.0) * .095)
-		c.sun = c.sun * Vector3(.50, .78, .84) * q; c.up = (c.up * Vector3(.62, 1.0, 1.1) + Vector3(.004, .035, .05)) * q; c.dn = (c.dn * Vector3(.3, .9, 1.3) + Vector3(.002, .018, .03)) * q; c.fill = c.fill * Vector3(1.5, 1.9, 2.0)
+		c.sun = c.sun * Vector3(.62, .90, .88) * q * 1.25; c.up = (c.up * Vector3(.80, 1.22, 1.12) + Vector3(.008, .050, .060)) * q * 1.12; c.dn = (c.dn * Vector3(.3, .9, 1.3) + Vector3(.002, .018, .03)) * q; c.fill = c.fill * Vector3(1.5, 1.9, 2.0)
 		if glory > .0: c.up += Vector3(.030, .150, .215) * glory; c.dn += Vector3(.030, .095, .150) * glory; c.sun += Vector3(.16, .42, .52) * glory; c.fill += Vector3(.10, .16, .20) * glory # the light of the kingdom, seen from afar
 	G("pmix", w); G("pdx", Vector4(drift, c.ex, 0, 0)); G("sun_c", c.sun); G("sun_d", ld); G("amb_u", c.up); G("amb_d", c.dn); G("haze_c", c.haze); G("fill_c", c.fill); G("mood", Vector4(dusk, st, roomy, 1.0 if under > .5 or sunk else 0.0)); var ak := Vector4(lerpf(.40, .62, maxf(st, night * .4)), lerpf(.00055, .0016, st), .5, flash * .8)
 	if sunk: ak.x = .013; ak.y = 34.0
@@ -103,7 +103,10 @@ func eye(u: PackedFloat32Array, cam: Camera3D, c: Dictionary) -> void:
 	mist = move_toward(mist, 0.0 if Game.inside or under > .5 or sunk else clampf(.16 + .75 * u[4] + .30 * night + .45 * storm + (.35 if Game.main.lands in ["The Whispering Woods", "The Hush Fortress", "The Drowned Choir"] else 0.0) + .5 * clampf(1.0 - absf(hour - 6.8) / 1.6, 0, 1), 0, 1.3), dt * .5)
 	var same: bool = was.size() == 4 and was[0].distance_to(n[0]) < 4.0 and was[1].dot(n[1]) > .8; if not same: was = n
 	var ex := [float(Game.main.relief), wetland, mist if Game.main.relief < 4 else 0.0, hp.y]; for i in 4: var v: Vector3 = n[i]; var p: Vector3 = was[i]; u[44 + i * 4] = v.x; u[45 + i * 4] = v.y; u[46 + i * 4] = v.z; u[47 + i * 4] = ex[i]; u[60 + i * 4] = p.x; u[61 + i * 4] = p.y; u[62 + i * 4] = p.z
-	u[63] = clampf(.55 / 60.0 / dt, 0, 1.2) * blurk if same and not get_tree().paused else 0.0; was = n
+	if h.st == "glide" and not cam.shot: rushk = lerpf(rushk, 1.0 + 2.2 * smoothstep(10.0, 38.0, h.air_v), 1.0 - exp(-dt * 3.0)) # the shutter stays open longer, the faster he flies
+	elif h.st == "chute": rushk = lerpf(rushk, .6, 1.0 - exp(-dt * 3.0))
+	else: rushk = lerpf(rushk, 1.0, 1.0 - exp(-dt * 5.0))
+	u[63] = clampf(.55 / 60.0 / dt, 0, 1.2) * blurk * rushk if same and not get_tree().paused else 0.0; was = n
 	u[76] = sund.x; u[77] = sund.y; u[78] = sund.z; u[79] = lerpf(.72, .4, storm); u[80] = c.sun.x; u[81] = c.sun.y; u[82] = c.sun.z; u[84] = c.haze.x; u[85] = c.haze.y; u[86] = c.haze.z
 	var L := [[h, hp + Vector3(0, .95, 0), 1.35]]; if h.mount: L[0][1] = hp + Vector3(0, .3, 0); L[0][2] = 3.4
 	if h.boat: L[0][1] = hp; L[0][2] = 6.0
@@ -121,7 +124,7 @@ var fs := Color(.86, .94, 1); var fh := Color(1, .95, .86)
 func film(u: PackedFloat32Array) -> void:
 	var f: Array = FILM.get(Game.main.lands, ["d4eaf8", "fff2d8"]); var dusk: float = u[4]; var a := Color.html(f[0]).lerp(Color(.80, .72, 1.0), dusk * .7).lerp(Color(.72, .82, 1.0), night * .7); var b := Color.html(f[1]).lerp(Color(1, .86, .62), dusk * .7).lerp(Color(.92, .96, 1.0), night * .6); if Game.inside: a = Color(.92, .84, 1.0); b = Color(1, .92, .78)
 	fs = fs.lerp(a, .02); fh = fh.lerp(b, .02); u[136] = fs.r; u[137] = fs.g; u[138] = fs.b; u[139] = .95; u[140] = fh.r * 1.03; u[141] = fh.g * 1.03; u[142] = fh.b * 1.03; u[143] = .62
-var blurk := 1.0; var wetland := 0.0
+var blurk := 1.0; var rushk := 1.0; var wetland := 0.0
 var sat := 1.0
 # the glare of the sun on the surface, and two places where a wave gathers the light
 func suns(u: PackedFloat32Array, cam: Camera3D, vs: Vector2) -> void:

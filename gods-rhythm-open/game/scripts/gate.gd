@@ -8,9 +8,9 @@ const TUNE := {
 	"The Drowned Choir": ["CGATCG", [2, 1, 1, 2, 1, 2]], "The Silent Organ": ["TAATGC", [1.5, .5, 1, 1, 1, 3]], "Palm Islet": ["GTCGTC", [.5, .5, 1, .5, .5, 2]], "The Far Spire": ["ATGCGT", [1, 2, 1, 1, 1, 3]], "Gull Rock": ["TGTCAG", [.5, .5, 1, .5, .5, 2]]}
 ## the light of the land on the other side
 const HUE := {"Hearthhaven": ["ffc27a", "ff9ec4"], "The Singing Stone": ["ffe08a", "8be0c0"], "Mirror Lake": ["9adcf5", "f3b7dd"], "Amber Vale": ["ffa63d", "ffdf7a"], "Saltwick": ["7fd4f2", "ffe3a8"], "Palm Reach": ["ffd36e", "4fe0c8"], "The Whispering Woods": ["8fe07a", "ffe38a"], "The Old Ruins": ["d8d07a", "8fd0b0"], "The High Table": ["c8e07a", "8ab4ff"], "The Echo Canyons": ["ff8a4a", "ffd07a"], "The Cold Pass": ["bfe4ff", "ffd9a0"], "Frostvil": ["c2ecff", "ffb870"], "The Crown": ["e4f4ff", "9cb4ff"], "Shrine Isle": ["d6b0ff", "8fe6e0"], "The Hush Fortress": ["a88cff", "ffc07a"], "The Drowned Choir": ["78e6dc", "b6a8ff"], "The Silent Organ": ["b89cff", "ffd070"], "Palm Islet": ["ffe08a", "5fe6d0"], "The Far Spire": ["ffd9a0", "8ad0ff"], "Gull Rock": ["e8f2ff", "7fc4f0"]}
-const BEAT := .25; const WIDE := 2.05
-static var now: Gate
-var to: Array; var h: Player; var skip := false; var age := 0.0; var open := 0.0; var open_to := 0.0; var fly := 0.0; var pace := 9.0; var card: MeshInstance3D; var mat: ShaderMaterial; var tube: MeshInstance3D; var tmat: ShaderMaterial; var lamp := OmniLight3D.new(); var d := Vector3.FORWARD; var c1: Color; var c2: Color; var wet := false; var puffs := 0.0; var inside_ := false
+const BEAT := .25; const WIDE := 2.05; const BALL := 1.30
+static var now: Gate; const THROUGH := 5.6
+var to: Array; var h: Player; var skip := false; var age := 0.0; var open := 0.0; var open_to := 0.0; var fly := 0.0; var pace := 9.0; var card: MeshInstance3D; var mat: ShaderMaterial; var tube: MeshInstance3D; var tmat: ShaderMaterial; var lamp := OmniLight3D.new(); var d := Vector3.FORWARD; var c1: Color; var c2: Color; var wet := false; var puffs := 0.0; var inside_ := false; var far_: MeshInstance3D; var fmat: ShaderMaterial; var echoes: Array = []; var rush := 1.0; var at_ := 0; var ax := Basis.IDENTITY
 ## once, out of sight, so that the picture never has to wait for it
 static func warm(n: Node3D) -> void:
 	var g := Gate.new(); n.add_child(g); g.set_process(false); g.visible = false; g.c1 = Color.WHITE; g.c2 = Color.WHITE; g.make(Vector3(0, -500, 0), 0.0); g.throat(); var b := MeshInstance3D.new(); b.mesh = QuadMesh.new(); b.material_override = Kit.sm("bird"); g.add_child(b); var p := MeshInstance3D.new(); p.mesh = QuadMesh.new(); p.material_override = Kit.sm("crater"); g.add_child(p)
@@ -22,10 +22,10 @@ static func go(s: Array) -> void:
 func _process(dt: float) -> void:
 	age += dt; open = lerpf(open, open_to, 1.0 - exp(-dt * (4.2 if open_to > open else 9.0))) if open_to > 0.0 else move_toward(open, 0.0, dt * 2.6); fly += dt * pace
 	if inside_: tmat.set_shader_parameter("fly", fly)
-	if card: mat.set_shader_parameter("open", open * (1.0 + .03 * sin(age * 3.1))); mat.set_shader_parameter("fly", fly); lamp.light_energy = 5.0 * open
+	if card: mat.set_shader_parameter("open", open * (1.0 + .02 * sin(age * 3.1))); mat.set_shader_parameter("fly", fly); lamp.light_energy = 5.0 * open
 	if card and open > .12 and not inside_: # what lies about is drawn towards it
-		var fx = Game.fx; var b := card.global_basis.orthonormalized(); var o := card.global_position; puffs -= dt
-		while puffs < 0.0: puffs += .016; var a := randf() * TAU; var r := randf_range(1.25, 2.6) * WIDE * open; var e := b.x * cos(a) + b.y * sin(a); var t := b.y * cos(a) - b.x * sin(a); fx.put(7, o + e * r - b.z * randf_range(0.0, .6), t * 2.6 - e * 1.5 * r, .11, .02, randf_range(.5, 1.0), [c1, c2, Color(1, .97, .88)][randi() % 3], 0, 0, .4)
+		var fx = Game.fx; var b := ax; var o := card.global_position; puffs -= dt
+		while puffs < 0.0: puffs += .016; var a := randf() * TAU; var r := randf_range(1.5, 3.2) * BALL * open; var e := b.x * cos(a) + b.y * sin(a); var t := b.y * cos(a) - b.x * sin(a); fx.put(7, o + e * r - b.z * randf_range(0.0, .6), t * 2.6 - e * 1.5 * r, .11, .02, randf_range(.5, 1.0), [c1, c2, Color(1, .97, .88)][randi() % 3], 0, 0, .4)
 		if randf() < dt * 9.0 and not wet: var a := randf() * TAU; var q := o + Vector3(cos(a), 0, sin(a)) * randf_range(2.5, 4.5); q.y = World.h(q.x, q.z) + .2; fx.put(4, q, (o - q) * .9 + Vector3(0, 1.2, 0), .15, .08, 1.2, Color(.55, .74, .32), 0, randf_range(-6, 6), .2)
 	if age > .6 and not skip and (Keys.hit("use") or Keys.hit("jump") or Keys.hit("attack") or Keys.hit("roll") or Game.story.skip):
 		for q in ["use", "jump", "attack", "roll"]: Keys.eat(q)
@@ -56,19 +56,43 @@ func stand(c: Vector3, a: float, r: float, up: float, clear := .5, low := Vector
 	return b
 func make(p: Vector3, a: float) -> void: # the card itself
 	if card: card.queue_free()
-	card = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE; card.mesh = q; mat = Kit.sm("way"); mat.set_shader_parameter("hue", c1); mat.set_shader_parameter("hue2", c2); mat.set_shader_parameter("open", 0.0); card.material_override = mat; card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; card.extra_cull_margin = 3.0; card.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(card); card.global_transform = Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * WIDE * 3.1), p)
+	card = ball(BALL); mat = card.material_override; mat.set_shader_parameter("open", 0.0); ax = Basis(Vector3.UP, a); card.global_position = p
 	if not lamp.get_parent(): add_child(lamp); lamp.shadow_enabled = false; lamp.omni_range = 11.0; lamp.light_color = c1.lerp(Color.WHITE, .25); lamp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	lamp.global_position = p; open = 0.0
+## a ball of the other land, this big
+func ball(r: float, k := -1) -> MeshInstance3D:
+	var o := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE; o.mesh = q; var m := Kit.sm("way"); m.set_shader_parameter("worlds", load("res://tex/worlds.webp")); m.set_shader_parameter("land", float(index(to[0]) if k < 0 and not to.is_empty() else maxi(k, 0))); m.set_shader_parameter("hue", c1); m.set_shader_parameter("hue2", c2); o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 16.0; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(o); o.scale = Vector3.ONE * r; return o
+static func index(n: String) -> int:
+	var S: Array = Game.main.places.shrines; for i in S.size(): if S[i][0] == n: return i
+	return 0
+static func nearest(p: Vector3) -> int:
+	var b := 0; var bd := 1e9; var S: Array = Game.main.places.shrines; for i in S.size(): var d: float = S[i][1].distance_to(p); if d < bd: bd = d; b = i
+	return b
+## how the way winds (the same in way.gdshaderinc)
+static func bend(s: float) -> Vector2: return Vector2(sin(s * .021) * 9.0 + sin(s * .047 + 1.0) * 2.4, cos(s * .017) * 8.0 + sin(s * .039) * 2.6)
+static func bend_d(s: float) -> Vector2: return Vector2(cos(s * .021) * .189 + cos(s * .047 + 1.0) * .1128, sin(s * .017) * -.136 + cos(s * .039) * .1014)
+## a moment of himself stays behind, drawn in light
+func echo(v: Vector3, s: float) -> void:
+	var sk := h.body.sk
+	for m: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		if not m.is_visible_in_tree() or m.skin == null or m.mesh == null: continue
+		var k := m.bake_mesh_from_current_skeleton_pose(); if k == null: continue
+		var o := MeshInstance3D.new(); o.mesh = k; var t := Kit.sm("echo"); t.set_shader_parameter("hue", [c1, c2][echoes.size() % 2]); t.set_shader_parameter("life", 0.0); o.material_override = t; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(o); o.global_transform = m.global_transform; echoes.append([o, v, 0.0, s])
+func fade_echoes(dt: float) -> void:
+	for e in echoes.duplicate():
+		e[2] += dt; if e[2] > e[3]: e[0].queue_free(); echoes.erase(e); continue
+		e[0].global_position += e[1] * dt; var u: float = e[2] / e[3]; (e[0].material_override as ShaderMaterial).set_shader_parameter("life", sin(pow(u, .6) * PI))
 func throat() -> void: # the inside
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const S := 36; var Z := [-26.0, 0.0, 26.0, 60.0, 110.0, 200.0]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const S := 40; var Z := []; for j in 58: Z.append(-26.0 + 226.0 * pow(j / 57.0, 1.25))
 	for j in Z.size(): for i in S + 1: var a := i * TAU / S; st.add_vertex(Vector3(cos(a) * 5.2, sin(a) * 5.2, Z[j]))
 	for j in Z.size() - 1: for i in S: var a := j * (S + 1) + i; for k in [a, a + 1, a + S + 1, a + 1, a + S + 2, a + S + 1]: st.add_index(k)
 	var n := Z.size() * (S + 1); for z in [-26.0, 200.0]: for q in [[-6, -6], [6, -6], [6, 6], [-6, 6]]: st.add_vertex(Vector3(q[0], q[1], z))
 	for o in [0, 4]: for k in [0, 1, 2, 0, 2, 3]: st.add_index(n + o + k)
-	tube = MeshInstance3D.new(); tube.mesh = st.commit(); tmat = Kit.sm("way_in"); tmat.set_shader_parameter("hue", c1); tmat.set_shader_parameter("hue2", c2); tube.material_override = tmat; tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tube.extra_cull_margin = 60.0; tube.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(tube)
+	tube = MeshInstance3D.new(); tube.mesh = st.commit(); tmat = Kit.sm("way_in"); tmat.set_shader_parameter("hue", c1); tmat.set_shader_parameter("hue2", c2); tmat.set_shader_parameter("worlds", load("res://tex/worlds.webp")); if not to.is_empty(): tmat.set_shader_parameter("land", float(index(to[0]))); tmat.set_shader_parameter("from_", float(at_))
+	tube.material_override = tmat; tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tube.extra_cull_margin = 120.0; tube.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(tube)
 func journey() -> void:
 	var H = Game.hud; var fx = Game.fx; var nm: String = to[0]; var hc: Array = HUE.get(nm, ["ffc27a", "8ad0ff"]); c1 = Color(hc[0]); c2 = Color(hc[1]); var T: Array = TUNE.get(nm, TUNE["Hearthhaven"]); wet = h.st == "swim"; var deck = h.boat; var V3 := Vector3(0, 1, 0)
-	Game.story.busy = true; h.lock = true; h.velocity = Vector3.ZERO; H.film_to = 1.0; throat(); tube.visible = false; Film.freeze(14.0); if h.carry: Game.drop(h)
+	at_ = nearest(h.global_position); Game.story.busy = true; h.lock = true; h.velocity = Vector3.ZERO; H.film_to = 1.0; throat(); tube.visible = false; Film.freeze(14.0); if h.carry: Game.drop(h)
 	# he plays: close to his hands where there is room, on the water from where the eye floats
 	var near_: bool = not wet and deck == null; var f: Array = H.room_before(h)
 	if near_ or deck:
@@ -94,8 +118,8 @@ func journey() -> void:
 		for i in 4: fx.put(7, P + V3 * 1.1, (G - P - V3 * 1.1) * 1.5 + fx.rv(1.2), .30, .10, .7, H.NC[i], 0, 0, .2)
 	var sg := 1.0 if seen(P + V3, P - d * 3.4 + w * 2.3 + V3 * 1.5) >= seen(P + V3, P - d * 3.4 - w * 2.3 + V3 * 1.5) else -1.0; var e0 = P - d * 3.5 + w * sg * 2.3 + V3 * 1.35; var ek := seen(P + V3, e0); if ek < 1.0: e0 = (P + V3).lerp(e0, maxf(.35, ek - .12))
 	if not wet: e0 = Film.over_land(e0, .5)
-	var la := P.lerp(G, .62); la.y = lerpf(P.y + 1.0, G.y, .7)
-	await run(1.75, func(u: float, _dt: float) -> void: eye(e0 + d * .5 * u, la, 54.0 - 4.0 * u); h.body.play("swimidle" if wet else "idle", .35))
+	var la := P.lerp(G, .62); la.y = lerpf(P.y + 1.0, G.y, .7); var seen_ := smoothstep(2.2, 5.0, q[1])
+	await run(2.3, func(u: float, _dt: float) -> void: eye(e0 + d * .5 * u, la, 58.0 + 4.0 * seen_ - 4.0 * u); h.body.play("swimidle" if wet else "idle", .35))
 	# off he goes, and in
 	if deck: h.boat = null; deck.left()
 	h.warp = true; h.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; h.velocity = Vector3.ZERO; h.body.rotation = Vector3(0, q[0], 0); var hop: Vector3 = P + d * maxf(0.0, q[1] - 2.3); if not wet and deck == null: hop.y = World.h(hop.x, hop.z) if absf(World.h(hop.x, hop.z) - P.y) < 1.2 else P.y
@@ -108,12 +132,19 @@ func journey() -> void:
 	h.visible = false; var land: Vector3 = Game.main.places.landing(to[1]); open_to = 0.0; if card: card.visible = false; lamp.visible = false
 	Game.put_hero(land); h.lock = true; h.warp = true; h.velocity = Vector3.ZERO; var S: Vector3 = to[1]
 	if not skip:
-		inside_ = true; tube.visible = true; var O := land + Vector3(0, 620, 0); tube.global_transform = Transform3D(Basis(Vector3.UP, q[0]), O); h.visible = true; pace = 46.0; Snd.play("sfx_way_through", 3); H.white = .8; h.cape.fresh = true; var tw := 0.0; h.body.play("fall", .1, .5, 1.6); lamp.visible = true
-		await run(2.55, func(u: float, dt: float) -> void:
-			tw += dt; pace = lerpf(40.0, 120.0, u); tmat.set_shader_parameter("fly", fly); tmat.set_shader_parameter("end", smoothstep(.50, 1.0, u)); var x := w * sin(tw * 1.7) * .75 + V3 * (sin(tw * 2.3) * .32 - .1); var at := O + x + d * 1.2; h.global_position = at - V3 * .85; h.body.rotation = Vector3(0, q[0], 0); h.poser.wing_to = 1.0; h.cape.spread = smoothstep(.0, .25, u); h.poser.tilt = cos(tw * 1.7) * .5
-			var rl := cos(tw * 1.7) * .55 + smoothstep(.25, .80, u) * TAU; var lie := Quaternion(Vector3(0, 0, 1), rl) * Quaternion(Vector3.RIGHT, 1.22); h.body.model.quaternion = Quaternion.IDENTITY.slerp(lie, smoothstep(0.0, .18, u)); h.body.model.position = Vector3(0, .85, 0) - h.body.model.quaternion * Vector3(0, .85, 0); lamp.global_position = at - d * 1.0 + V3 * 1.7; lamp.light_energy = 3.4
-			for i in 2: var a := randf() * TAU; fx.put(3, O + d * randf_range(14, 30) + (w * cos(a) + V3 * sin(a)) * randf_range(1.6, 4.4), -d * randf_range(50, 80), .05, .03, .6, [c1, c2, Color.WHITE][randi() % 3], 0, 0, .0)
-			eye(O - d * (1.9 - .3 * u) + V3 * (1.45 + .2 * sin(tw)) + w * .45 * sin(tw * .9), at + d * 1.5 - V3 * .30, lerpf(56.0, 82.0, u * u)))
+		inside_ = true; tube.visible = true; var O := land + Vector3(0, 620, 0); tube.global_transform = Transform3D(Basis(Vector3.UP, q[0]), O); h.visible = true; pace = 60.0; Snd.play("sfx_way_through", 3); H.white = .8; h.cape.fresh = true; var tw := 0.0; h.body.play("fall", .1, .5, 1.6); lamp.visible = true; far_ = ball(4.2); fmat = far_.material_override; fmat.set_shader_parameter("wheel", .8); var m := {"e": 0.0, "n": 0}; fly = 0.0; h.poser.fold = 0.0; h.poser.dive = 0.0
+		h.poser.wing_to = 1.0; h.poser.wing = 1.0
+		await run(THROUGH, func(u: float, dt: float) -> void:
+			# he falls; time draws out until it all but stands still; then it lets him go
+			var slow := smoothstep(.24, .36, u) * (1.0 - smoothstep(.60, .70, u)); var late := smoothstep(.66, 1.0, u); tw += dt * lerpf(1.0, .22, slow); pace = lerpf(lerpf(70.0, 130.0, smoothstep(0.0, .24, u)), 5.0, slow) + 190.0 * late; rush = lerpf(1.0, .0, slow); tmat.set_shader_parameter("rush", rush); tmat.set_shader_parameter("fly", fly); tmat.set_shader_parameter("end", late)
+			var x := w * sin(tw * 1.7) * .60 + V3 * (sin(tw * 2.3) * .28 - .1); var at := O + x + d * 1.2; h.global_position = at - V3 * .85; h.body.rotation = Vector3(0, q[0], 0); h.poser.wing_to = 1.0; h.poser.fold = 0.0; h.cape.spread = 1.0; h.poser.tilt = cos(tw * 1.7) * .5
+			var rl := cos(tw * 1.7) * .40 + smoothstep(.62, .92, u) * TAU; var lie := Quaternion(Vector3(0, 0, 1), rl) * Quaternion(Vector3.RIGHT, 1.22 - .35 * slow); h.body.model.quaternion = lie; h.body.model.position = Vector3(0, .85, 0) - lie * Vector3(0, .85, 0); lamp.global_position = at - d * 1.0 + V3 * 1.7; lamp.light_energy = 3.4
+			m.e -= dt; if slow > .25 and m.e < 0.0 and m.n < 7: m.e = .24; m.n += 1; echo((-d * 1.1 + w * (1.5 if m.n % 2 else -1.5) + V3 * randf_range(-.2, .5)) * (1.0 if m.n % 3 else -.8), 1.5)
+			fade_echoes(dt); var z := lerpf(178.0, 7.0, pow(late, 1.6)); var bo := (bend(fly + z) - bend(fly) - bend_d(fly) * z) * smoothstep(0.0, 26.0, z); far_.global_position = O + d * z + w * bo.x + V3 * bo.y; fmat.set_shader_parameter("open", lerpf(.9, 1.25, late)); fmat.set_shader_parameter("fly", fly)
+			if slow < .5: for i in 2: var a := randf() * TAU; fx.put(3, O + d * randf_range(14, 30) + (w * cos(a) + V3 * sin(a)) * randf_range(1.6, 4.4), -d * randf_range(50, 80), .05, .03, .6, [c1, c2, Color.WHITE][randi() % 3], 0, 0, .0)
+			var tu := smoothstep(.27, .69, u) * TAU; var far2 := 2.9 + .5 * sin(tu * .5); var ey := at - d * cos(tu) * far2 + w * sin(tu) * far2 + V3 * (1.95 - 1.35 * sin(tu * .5)); eye(ey, at + d * lerpf(2.2, .1, sin(tu * .5)) - V3 * .05, lerpf(lerpf(58.0, 84.0, smoothstep(0.0, .22, u)), 50.0, slow) + 22.0 * late * late))
+		far_.queue_free(); far_ = null; for e in echoes: e[0].queue_free()
+		echoes.clear()
 		tube.visible = false; inside_ = false
 	# out again, beside the shrine
 	h.poser.wing_to = 0.0; h.poser.wing = 0.0; h.poser.tilt = 0.0; h.cape.spread = 0.0; h.body.model.quaternion = Quaternion.IDENTITY; h.body.model.position = Vector3.ZERO; h.visible = true; wet = false; pace = 9.0

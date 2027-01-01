@@ -29,7 +29,7 @@ void fragment() {
 	else if (mode == 1) { float r = length(q); if (h.x < .5) a = smoothstep(.16, .0, abs(r - .30 - ph * .6)) * (1.0 - ph) * .8; else { float y = 1.0 - UV.y; a = 0.0; for (int i = 0; i < 4; i++) { float s = (float(i) - 1.5) * .5 + (h.y - .5) * .3, t = ph * (1.1 + .25 * sin(float(i) * 7.0 + h.z * 20.0)); vec2 d = vec2(q.x - s * t * 1.1, (y - (2.6 * t - 2.7 * t * t) * (.75 + .25 * cos(s))) * 1.3); a = max(a, smoothstep(.12, .05, length(d))); } a *= (1.0 - ph) * .95; } c *= L * 1.7 + .08; }
 	else if (mode == 2) { float r = length(q); a = exp(-r * r * 4.0) * .8; c *= mix(min(sun_c, vec3(1.6)) * .7, vec3(.8), night); }
 	else if (mode == 4) { a = (1.0 - q.x * q.x) * smoothstep(1.0, .3, abs(q.y)) * (1.0 - ph * ph) * .95; c = amb_u * 1.5 + min(sun_c, vec3(2.6)) * (.45 + .55 * pow(max(0.0, dot(normalize(-VIEW), normalize((VIEW_MATRIX * vec4(sun_d, 0.0)).xyz)) * .5 + .5), 4.0)); }
-	else if (mode == 5) { float r = length(q), n = texture(noise_t, UV * .32 + h.xy * 3.0 + ph * .06).r * .65 + texture(noise_t, UV * .9 + h.zw * 2.0).g * .35; a = smoothstep(1.0, .15, r) * smoothstep(.36, .70, n) * smoothstep(0.0, .12, ph) * pow(1.0 - ph, 1.4) * .40; c = amb_u * 1.35 + min(sun_c, vec3(2.6)) * .42; }
+	else if (mode == 5) { float r = length(q), n = texture(noise_t, UV * .32 + h.xy * 3.0 + ph * .06).r * .65 + texture(noise_t, UV * .9 + h.zw * 2.0).g * .35; a = smoothstep(1.0, .15, r) * smoothstep(.36, .70, n) * smoothstep(0.0, .12, ph) * pow(1.0 - ph, 1.6) * .20; c = amb_u * 1.35 + min(sun_c, vec3(2.6)) * .42; }
 	else { float r = length(q * vec2(1.0, 1.0 + .5 * q.x)); a = step(r, .92); c = lin(c) * L * (.8 + .3 * (1.0 - abs(q.y))); }
 	ALBEDO = c; ALPHA = clamp(a * a0, 0.0, 1.0);
 }

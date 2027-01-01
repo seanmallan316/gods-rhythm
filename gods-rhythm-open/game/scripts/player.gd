@@ -1,7 +1,7 @@
 class_name Player extends CharacterBody3D
 ## Asa. He may go anywhere he can see.
 const WALK := 2.3; const RUN := 6.4; const SPRINT := 10.2; const GRAV := 21.0
-var body: Body; var band: Band; var poser: Poser; var helix: HelixPlay; var cape: Cape; var st := "ground"; var face := 0.0; var t := 0.0; var hp := 12.0; var hpmax := 12.0; var blow := Vector3.ZERO; var wind := 1.0; var windmax := 1.0; var tired := false; var inv := 0.0; var coy := 0.0; var buf := 0.0; var jumps := 0; var wall := Vector3.ZERO; var fallv := 0.0; var sw := 0; var swt := 0.0; var swbuf := 0.0; var hits := []; var charge := 0.0; var arm := "staff"; var target: Node3D; var carry: Node3D; var liftt := 0.0; var throwt := -1.0; var gone := false; var stepd := 0.0; var safe := Vector3.ZERO; var spd := 0.0; var lean := 0.0; var mount: Node3D; var boat: Node3D; var lock := false; var airt := 0.0; var idle := 0.0; var cam: Node3D; var glidev := 0.0; var fightt := 0.0; var drown := 1.0; var harm := 0.0; var ground_kind := 0; var bufroll := 0.0; var tilt := Vector3.UP; var slow := 1.0; var sparkcd := 0.0; var warp := false; var climbv := Vector2.ZERO; var dive := 0.0; var mantle := -1.0; var m0 := Vector3.ZERO; var m1 := Vector3.ZERO; var bed := false
+var body: Body; var band: Band; var poser: Poser; var helix: HelixPlay; var cape: Cape; var st := "ground"; var face := 0.0; var t := 0.0; var hp := 12.0; var hpmax := 12.0; var blow := Vector3.ZERO; var gale := Vector3.ZERO; var heel := Vector3.ZERO; var skid := 0.0; var flail := 0.0; var fell := 0.0; var fellv := Vector3.ZERO; var spikes: Array = []; var icy := false; var icet := 0.0; var wind := 1.0; var windmax := 1.0; var tired := false; var inv := 0.0; var coy := 0.0; var buf := 0.0; var jumps := 0; var wall := Vector3.ZERO; var fallv := 0.0; var sw := 0; var swt := 0.0; var swbuf := 0.0; var hits := []; var charge := 0.0; var arm := "staff"; var target: Node3D; var carry: Node3D; var liftt := 0.0; var throwt := -1.0; var gone := false; var stepd := 0.0; var safe := Vector3.ZERO; var spd := 0.0; var lean := 0.0; var mount: Node3D; var boat: Node3D; var lock := false; var airt := 0.0; var idle := 0.0; var cam: Node3D; var glidev := 0.0; var fightt := 0.0; var drown := 1.0; var harm := 0.0; var ground_kind := 0; var bufroll := 0.0; var tilt := Vector3.UP; var slow := 1.0; var sparkcd := 0.0; var warp := false; var climbv := Vector2.ZERO; var dive := 0.0; var mantle := -1.0; var m0 := Vector3.ZERO; var m1 := Vector3.ZERO; var bed := false
 func _ready() -> void:
 	collision_layer = 4; collision_mask = 1 | 2 | 8 | 16; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .30; s.height = 1.6; c.shape = s; c.position.y = .82; add_child(c); body = Body.make("asa", 1.7); add_child(body); body.nm = "Asa"; cape = Cape.new(body); add_child(cape); band = Band.new(body); poser = Poser.new(body); body.poser = poser; body.sk.add_child(poser); poser.band = band; cape.poser = poser; floor_max_angle = deg_to_rad(50); floor_snap_length = .45; floor_constant_speed = false; wall_min_slide_angle = deg_to_rad(12); platform_floor_layers = 8; safe = global_position
 func can(k: String) -> bool: return Game.flag(k)
@@ -25,6 +25,7 @@ func _physics_process(dt: float) -> void:
 	if bed: body.play("sleep", .1); return finish(dt)
 	if mantle >= 0.0: heave(dt); return finish(dt)
 	if st in ["ground", "air", "glide", "roll", "attack", "hurt"] and dep > (.20 if leapw and leapq > .5 else 1.15) and velocity.y < 4.0: enter_water(dep)
+	drawn_in(dt)
 	match st:
 		"ground": ground(dt, w)
 		"air": air(dt, w)
@@ -34,11 +35,75 @@ func _physics_process(dt: float) -> void:
 		"glide": glide(dt, w)
 		"attack": attack(dt, w)
 		"hurt": hurt(dt)
+		"chute": shoot_down(dt, w)
 		"dead": velocity.x *= .9; velocity.z *= .9; velocity.y -= GRAV * dt; move_and_slide()
 	finish(dt)
 func go(n: String) -> void: st = n; airt = 0.0
 func turn(to: float, k: float, dt: float) -> void: face = lerp_angle(face, to, 1.0 - exp(-k * dt))
+## on bare ice his feet will not hold: he gathers speed slowly, cannot stop, drifts on where he was going whatever way he looks, and goes down if he turns too sharply. With iron under his boots it is ground like any other
+func glide_on_ice(dt: float, v: Vector3, goal: Vector3, m: float, n: Vector3) -> Vector3:
+	var s := v.length(); v += Vector3(n.x, 0, n.z) * 15.0 * dt # down the slope it goes by itself
+	if fell > 0.0: return v.move_toward(Vector3.ZERO, dt * 2.6)
+	v = v.move_toward(goal, dt * (6.2 if m > .1 else 1.5)); var off := (v - goal).length() if m > .1 else s * .7; skid = lerpf(skid, clampf(off / 6.0, 0.0, 1.0) * clampf(s / 3.0, 0.0, 1.0), 1.0 - exp(-dt * 8.0)); flail = lerpf(flail, skid, 1.0 - exp(-dt * 5.0))
+	if s > 5.0 and m > .5 and v.normalized().dot(goal.normalized()) < -.15 and not carry and randf() < dt * 5.5: slip(v)
+	elif s > 9.2 and randf() < dt * .55 and not carry: slip(v)
+	if skid > .25 and randf() < dt * 26.0: Game.fx.put(0, global_position + Vector3(randf_range(-.2, .2), .06, randf_range(-.2, .2)), v * .25 + Vector3(0, .5, 0), .07, .30, .4, Color(.94, .98, 1, .5), 1.0)
+	return v
+## the river: it pulls at him wherever he stands or swims in it, and where it goes down the mountain it takes him along
+var chute: Chute; var chs := 0.0; var chx := 0.0; var chv := 0.0; var chxv := 0.0; var chw := 0.0; var chroll := 0.0; var chb := 0.0; var chy := 0.0; var chyv := 0.0; var chutet := 0.0; var stream := Vector3.ZERO; var lookt := 0.0
+func drawn_in(dt: float) -> void:
+	chutet = maxf(0.0, chutet - dt); lookt -= dt; if Game.inside or lock or mount: stream = Vector3.ZERO; return
+	if lookt < 0.0:
+		lookt = .10; stream = Game.sea.current(global_position) if st in ["ground", "swim"] and dep_now() > .25 else Vector3.ZERO
+		if st in ["ground", "air", "swim", "roll", "hurt", "attack"] and chutet <= 0.0: var q := Chute.under(global_position); if q: carried(q); return
+	if stream != Vector3.ZERO and st in ["ground", "swim"]: var k := clampf(dep_now() / 1.1, .15, 1.0); move_and_collide(stream * k * dt); if k > .4: Game.hint("current", "The current has hold of you. Swim across it, not against it.", 5)
+func carried(q: Array) -> void:
+	if carry: Game.drop(self)
+	chute = q[0]; chs = q[1]; chx = q[2]; var d := chute.way(chs); chv = maxf(5.0, velocity.dot(d)); chxv = velocity.dot(chute.S[chute.spot(chs)[0]]) * .5; chw = 0.0; chroll = 0.0; chb = 0.0; chy = maxf(0.0, global_position.y - chute.on(chs, chx).y); chyv = minf(0.0, velocity.y * .3); go("chute"); physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT; Snd.play("sfx_plunge", -2, 1.2); Snd.play("vo_hurt_%d" % (1 + randi() % 2), -6, 1.1); Game.rumble(.6, .3); Game.fx.splash(global_position, 1.4)
+	Game.hint("chute", "The torrent has you! Steer left and right round the boulders. Hold {roll} to curl up before you hit the pool.", 6)
+## down he goes, on his back, feet first. The water is stronger than he is: all he can do is steer, leap, and curl up
+func shoot_down(dt: float, w: Vector3) -> void:
+	if not is_instance_valid(chute): go("air"); return
+	airt += dt; var d := chute.way(chs); var side := chute.S[chute.spot(chs)[0]]; var tuck := Keys.held("roll"); var steer := w.dot(side); var W := chute.wide(chs)
+	var top := 11.0 + 6.0 * clampf(-d.y, 0.0, 1.0) + (4.0 if tuck else 0.0); chv = move_toward(chv, top, dt * (15.0 if chv < top else 12.0)); chs += chv * dt
+	chxv = move_toward(chxv, steer * (9.5 if not tuck else 5.0), dt * (26.0 if absf(steer) > .1 else 9.0)) - signf(chx) * maxf(0.0, absf(chx) - .62) * 60.0 * dt; chx += chxv * dt / W; if absf(chx) > .93: chx = signf(chx) * .93; chxv *= -.45; if chw <= 0.0: chw = .25; Snd.play("sfx_rock_bump", -8, 1.2); Game.shake(.12)
+	chw = maxf(0.0, chw - dt); var was := chute.swell(chs - chv * dt); var hump := (chute.swell(chs) - was) / maxf(dt, .001)
+	if chy <= .02 and hump < -3.4 and chv > 8.0: chyv = 3.2; Game.fx.splash(global_position, 1.1); Snd.play("sfx_splash", -6, randf_range(.7, .9)) # over a ledge: he leaves the water
+	if buf > 0.0 and chy <= .05: buf = 0.0; chyv = 6.2; Snd.play("vo_jump_1", -6); Game.fx.splash(global_position, 1.3)
+	var air_ := chy > .05; chyv -= 15.0 * dt; chy = maxf(0.0, chy + chyv * dt); if chy <= 0.0: if air_ and chyv < -3.0: Game.fx.splash(global_position, 1.5); Snd.play("sfx_splash", -3, randf_range(.6, .8)); Game.shake(.14); Game.rumble(.35, .1)
+	if chy <= 0.0: chyv = 0.0
+	for r in chute.rocks: # a boulder in his way
+		if not r[5] or absf(chs - r[3]) > r[1] + .5 or chy > r[1] * .95: continue
+		var dx: float = (chx - r[4]) * W
+		if absf(dx) < r[1] * .82 + .35 and chb <= 0.0:
+			chb = .7; chxv = signf(dx if absf(dx) > .05 else 1.0) * 9.0; chv *= .55; chyv = 3.4; chroll = signf(dx) * TAU; Snd.play("sfx_rock_bump", 3, randf_range(.9, 1.1)); Game.shake(.45); Game.rumble(.9, .25); Game.fx.splash(global_position, 2.0); Game.slow(.45, .18); bruise(1.0 if tuck else 2.0); if gone: return
+	chb = maxf(0.0, chb - dt); chroll = move_toward(chroll, 0.0, dt * 9.0); var p := chute.on(chs, chx) + Vector3(0, chy - .10, 0); velocity = (p - global_position) / maxf(dt, .001); global_position = p; spd = chv; face = lerp_angle(face, atan2(d.x, d.z), 1.0 - exp(-dt * 7.0)); body.play("fall", .2, .7)
+	if chy < .1 and randf() < dt * 55.0: var s := 1.0 if randf() < .5 else -1.0; Game.fx.put(1, p + side * s * .3 + d * .5 + Vector3(0, .2, 0), d * chv * .6 + side * s * randf_range(2, 6) + Vector3(0, randf_range(2, 5), 0), randf_range(.05, .13), .03, .7, Color(.92, .98, 1, .9), 11); Game.fx.put(0, p + side * s * .5, d * chv * .5 + side * s * 3.0 + Vector3(0, 1.6, 0), .35, 1.5, .6, Color(.92, .98, 1, .35), 3)
+	if chs >= chute.long - 1.2: # the end of it
+		var f := Vector3(d.x, 0, d.z).normalized(); Snd.play("sfx_chute_end", 4); Snd.play("vo_jump_2", -4); go("air"); velocity = f * chv * .62 + Vector3(0, 3.5 if not tuck else 1.5, 0); chutet = 2.5; Game.shake(.6); Game.rumble(1.0, .5); Game.fx.splash(global_position, 3.0); Game.hud.toast("You rode the High Torrent!" if hp > 0 else "", 3); crash = .55 if not tuck else .0
+var crash := 0.0
+func bruise(n: float) -> void:
+	if inv > 0.0 or gone: return
+	hp = maxf(0.0, hp - n); inv = .8; body.flash = 1.0; Snd.play("vo_hurt_%d" % (1 + randi() % 2), -3)
+	if hp <= 0.0: gone = true; go("dead"); body.play("dead", .15, 1.2); Game.fallen()
+## both feet from under him
+func slip(v: Vector3) -> void:
+	fell = 1.55; fellv = v; flail = 0.0; Snd.play("sfx_ice_slip", -1, randf_range(.95, 1.06)); Snd.play("vo_hurt_%d" % (1 + randi() % 2), -9, 1.05); body.play("dead", .10, 2.1); Game.rumble(.4, .15); Game.hint("ice", "Bare ice! It will not hold you. Go slowly, and do not turn sharply. Somebody under the frozen lake may know a way.", 7)
+func on_ice(dt: float) -> void:
+	icet -= dt; if icet < 0.0: icet = .08; icy = st == "ground" and not mount and not Game.inside and not Game.flag("boots") and World.ice(global_position.x, global_position.z) and not Game.main.road.on(global_position)
+	if not icy or st != "ground": skid = lerpf(skid, 0.0, 1.0 - exp(-dt * 9.0)); flail = lerpf(flail, 0.0, 1.0 - exp(-dt * 7.0))
+	if fell > 0.0:
+		fell -= dt; if st != "ground": fell = 0.0; return
+		buf = 0.0; bufroll = 0.0; if fell < .62 and body.cur == "dead": body.play("land", .22, .9)
+		if fell <= 0.0: body.play("idle", .25)
+## iron teeth under his boots: bolted to straps, he wears them wherever there is snow
+func shoe() -> void:
+	var want: bool = Game.flag("boots") and (Game.sky.cold > .04 or ground_kind in [3, 6])
+	if want and spikes.is_empty():
+		var ms := Spikes.pair(); for k in 2: var at := BoneAttachment3D.new(); at.bone_name = ["LeftFoot", "RightFoot"][k]; body.sk.add_child(at); var mi := MeshInstance3D.new(); mi.mesh = ms[0]; mi.material_override = ms[1]; at.add_child(mi); mi.transform = Spikes.fit(body.sk, at.bone_name, k); spikes.append(mi)
+	for q in spikes: q.visible = want
 func ground(dt: float, w: Vector3) -> void:
+	if fell > 0.0: w = Vector3.ZERO
 	var m := w.length(); var sprint := (Keys.held("sprint") or Keys.push) and m > .5 and not tired and not carry; if sprint: wind -= dt * .0055; if wind <= 0: tired = true
 	if not sprint: wind += dt * (.45 if not tired else .28); if wind >= windmax: tired = false
 	var top := SPRINT if sprint else lerpf(0, RUN, smoothstep(.12, .95, m)); if m > .1 and m < .55 and not sprint: top = WALK * clampf(m / .5, .5, 1.3)
@@ -46,14 +111,14 @@ func ground(dt: float, w: Vector3) -> void:
 	if dep_now() > .35: top *= lerpf(1.0, .5, clampf((dep_now() - .35) / .8, 0, 1))
 	var n := get_floor_normal(); if is_on_floor() and m > .1: var up := w.normalized().dot(Vector3(n.x, 0, n.z)); top *= clampf(1.0 + up * .75, .55, 1.18)
 	if throwt >= 0 or liftt > 0: top = 0
-	var v := Vector3(velocity.x, 0, velocity.z); var goal := w.normalized() * top if m > .1 else Vector3.ZERO; v = v.move_toward(goal, dt * (34.0 if m > .1 else 40.0) * (.35 if ground_kind == 6 else 1.0)); if m > .1: turn(atan2(w.x, w.z), 13.0, dt)
+	var v := Vector3(velocity.x, 0, velocity.z); var goal := w.normalized() * top if m > .1 else Vector3.ZERO; v = glide_on_ice(dt, v, goal, m, n) if icy else v.move_toward(goal, dt * (34.0 if m > .1 else 40.0)); if m > .1 and fell <= 0.0: turn(atan2(w.x, w.z), 13.0, dt)
 	velocity.x = v.x; velocity.z = v.z; velocity.y = -2.0 if is_on_floor() else velocity.y - GRAV * dt; move_and_slide(); step_up(w); push_things(); spd = Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	if is_on_floor():
 		coy = .12; jumps = 0; if dep_now() < .3 and is_on_floor() and get_floor_normal().y > .8: safe = global_position
 	elif coy <= 0.0: go("air"); return
 	if carry:
 		if (Keys.hit("attack") and not lock and liftt <= 0 and throwt < 0): throwt = .38; Keys.eat("attack"); body.play("throw", .08, 2.4, 5.0)
-	elif armed() and not lock: want_strike(dt)
+	elif armed() and not lock and fell <= 0.0: want_strike(dt)
 	if st != "ground": return
 	if buf > 0.0: leap(7.9 + spd * .08); return
 	if bufroll > 0.0 and not carry: start_roll(w); return
@@ -160,6 +225,7 @@ func enter_water(dep: float) -> void:
 	var v := maxf(-velocity.y, 0.0); var top := Vector3(global_position.x, global_position.y + dep, global_position.z); var ball := leapw == "ball" and leapq > .5; var blade := leapw == "dive" and leapq > .5
 	# how hard: the height he fell from, and how broad he makes himself
 	var e := clampf(sqrt(v * v / (2.0 * GRAV) / 3.0) * (1.25 if ball else .62 if blade else .80), 0.0, 2.2); go("swim")
+	if crash > 0.0: crash = 0.0; bruise(1.0); velocity.y = minf(velocity.y, -9.0); Game.hint("churn", "The falling water holds you under. Swim out from under it!", 4)
 	if v > 3.5:
 		Game.fx.plunge(top, e, 1.0 if ball else .28 if blade else .6, Vector3(velocity.x, 0, velocity.z)); Game.sea.drop(top, e * (.55 if blade else 1.0)); plunge = 2.6; plungek = Vector2(9.0, 4.4) if ball else Vector2(4.2, 2.1) if blade else Vector2(8.0, 3.8); entry = fmod(tumble, TAU); Game.stir(top, 3.0)
 		if ball: Snd.play("sfx_cannonball", -9 + minf(e, 1.6) * 6.0, randf_range(.95, 1.08)); Game.shake(.12 + e * .14); Game.rumble(.4 + e * .25, .22)
@@ -367,6 +433,7 @@ func finish(dt: float) -> void:
 	cape.spread = 0.0; cape.calm = 1.0 if st == "swim" else 0.0
 	body.rotation = Vector3(0, face, 0); var tx := 0.0; var tz := 0.0; var by := 0.0
 	if st == "ground": var acc := angle_difference(lastface, face) / maxf(dt, .001); lean = lerpf(lean, clampf(-acc * .035 * spd / 7.0, -.34, .34), 1 - exp(-dt * 7)); tz = lean; tx = smoothstep(6, 11, spd) * .06
+	elif st == "chute": tx = -1.02 - asin(clampf(-chute.way(chs).y, 0.0, .95)) * .62 if is_instance_valid(chute) else 0.0; tz = clampf(-chxv * .035, -.4, .4) + chroll; lean = 0.0; by = .22
 	elif st == "climb": tx = -asin(clampf(-wall.y, -.8, .8)) * -1.0; lean = 0
 	elif st == "swim": var under := dep_now() > 1.75; var a := velocity.length(); tx = clampf(-velocity.y * .22, -1.1, 1.1) if under and a > .6 else 0.0; by = .55 if body.cur == "swim" else -.12; lean = 0
 	else: lean *= 1 - dt * 6
@@ -374,19 +441,23 @@ func finish(dt: float) -> void:
 	if spin_t > 0: tx += (1.0 - spin_t / .46) * TAU
 	if tumble != 0.0: tx = tumble + tx * (1.0 - leapq); by = 0.0
 	
-	var goal := Quaternion.from_euler(Vector3(tx, 0, tz)); body.model.position = body.model.position.lerp(Vector3(0, by, 0), 1 - exp(-dt * 8))
+	heel = heel.lerp(gale if st in ["ground", "hurt"] else Vector3.ZERO, 1.0 - exp(-dt * 5.0)); if heel.length() > .01: var hl := body.global_basis.inverse() * heel; tx -= hl.z * .42; tz += hl.x * .42 # he leans against what drags at him
+	on_ice(dt); if flail > .02: tz += sin(t * 9.3) * .20 * flail + sin(t * 15.1) * .07 * flail; tx += sin(t * 7.1 + 1.0) * .15 * flail
+	poser.flail = flail if st == "ground" and fell <= 0.0 else .8 if st == "chute" and not Keys.held("roll") else 0.0; poser.tuck = lerpf(poser.tuck, .9 if st == "chute" and Keys.held("roll") else 0.0, 1.0 - exp(-dt * 9.0)) if st == "chute" else poser.tuck; gale = Vector3.ZERO; var goal := Quaternion.from_euler(Vector3(tx, 0, tz)); body.model.position = body.model.position.lerp(Vector3(0, by, 0), 1 - exp(-dt * 8))
 	if spin_t > 0 or tumble != 0.0: body.model.quaternion = goal; body.model.position = Vector3(0, .8, 0) - goal * Vector3(0, .8, 0)
 	elif st != "glide": body.model.quaternion = body.model.quaternion.slerp(goal, 1 - exp(-dt * 11))
 	var flying := st == "glide"; poser.wing_to = 1.0 if flying else 0.0; poser.dive = clampf(-path * 1.1, 0.0, 1.0) if flying else 0.0; poser.fold = fold if flying else 0.0; poser.tilt = bank if flying else 0.0
 	if flying or poser.wing > .02: # he lies on the air: nose where he flies, leaning into the turn
 		var wg := smoothstep(0.0, 1.0, poser.wing); var lie := Quaternion(Vector3(0, 0, 1), bank * .95) * Quaternion(Vector3.RIGHT, 1.32 - path * (.86 + .06 * fold)); body.model.quaternion = body.model.quaternion.slerp(Quaternion.IDENTITY.slerp(lie, wg), 1 - exp(-dt * 14)); body.model.position = Vector3(0, .85, 0) - body.model.quaternion * Vector3(0, .85, 0)
 	pop = pop.lerp(Vector3.ZERO, 1 - exp(-dt * 12)); if st == "climb": body.model.position = body.global_basis.orthonormalized().inverse() * pop
-	lastface = face; show_arm(); if throwt >= 0: throwt -= dt; if throwt < .16 and carry: Game.hurl(self)
+	lastface = face; show_arm(); shoe(); if throwt >= 0: throwt -= dt; if throwt < .16 and carry: Game.hurl(self)
 	if liftt > 0 and carry: liftt -= dt
 	if st == "ground" and spd > .6 and is_on_floor(): stepd += spd * dt; var L := .78 if spd < 3.3 else 1.45 if spd < 7.6 else 1.95; if stepd > L: stepd = 0; foot()
 	var gy := World.h(global_position.x, global_position.z); if global_position.y < gy - 2.5 and not Game.inside and st not in ["climb", "swim"] and mantle < 0.0 and ray(global_position + Vector3(0, .5, 0), Vector3(global_position.x, gy + 1.0, global_position.z), 1).is_empty(): global_position.y = gy + .5; velocity = Vector3.ZERO
 func foot() -> void:
 	ground_kind = World.under(global_position.x, global_position.z); if ground_kind < 5 and Game.main.road.on(global_position): ground_kind = 5
 	var d := dep_now(); if d > .1: Snd.play("sfx_splash", -22 + d * 6, randf_range(1.2, 1.6)); Game.fx.splash(Vector3(global_position.x, global_position.y + d, global_position.z), .25); return
-	var wood: bool = global_position.y - World.h(global_position.x, global_position.z) > .4; var n := "wood_%d" % (1 + randi() % 2) if wood else "stone_%d" % (1 + randi() % 3) if ground_kind == 5 else "grass_%d" % (1 + randi() % 4); Snd.play("sfx_step_" + n, -15 + spd * .5, randf_range(.9, 1.12) * (.8 if ground_kind == 3 else 1.0)); if spd > 7 or ground_kind in [3, 4] and spd > 4: Game.fx.dust(global_position, 2)
+	var wood: bool = global_position.y - World.h(global_position.x, global_position.z) > .4; var n := "wood_%d" % (1 + randi() % 2) if wood else "stone_%d" % (1 + randi() % 3) if ground_kind == 5 else "grass_%d" % (1 + randi() % 4); if Game.flag("boots") and not wood and ground_kind in [3, 6]: Snd.play("sfx_step_spike", -13 + spd * .6, randf_range(.9, 1.15)); Game.fx.put(5, global_position, Vector3(randf_range(-1, 1), 1.6, randf_range(-1, 1)), .03, .02, .4, Color(.86, .95, 1), 9)
+	if icy: return
+	Snd.play("sfx_step_" + n, -15 + spd * .5, randf_range(.9, 1.12) * (.8 if ground_kind == 3 else 1.0)); if spd > 7 or ground_kind in [3, 4] and spd > 4: Game.fx.dust(global_position, 2)
 var lastface := 0.0

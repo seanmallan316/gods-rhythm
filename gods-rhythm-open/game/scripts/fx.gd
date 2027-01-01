@@ -25,7 +25,7 @@ func plunge(p: Vector3, e: float, wide: float, way := Vector3.ZERO) -> void:
 	get_tree().create_timer(.24, false).timeout.connect(func(): # the hole closes and shoots a column up
 		for j in int(6 + 16 * e): var u := randf(); put(1, p + rv(.12 + .16 * wide), Vector3(randf_range(-.4, .4), (3.0 + 5.2 * e) * (.35 + .65 * u), randf_range(-.4, .4)), randf_range(.09, .20) * (.7 + .5 * e), .04, randf_range(.7, 1.4), Color(.94, .99, 1, .95), 11)
 		for j in int(3 + 5 * e): put(0, p + rv(.15), Vector3(0, (1.6 + 3.2 * e) * randf_range(.4, 1), 0), .30, .8 + .7 * e, .8, Color(.96, 1, 1, .5), 3))
-	for j in int(6 + 14 * e): put(6, p - Vector3(0, .3 + randf() * 1.6 * e, 0) + rv(.35), rv(.4) + Vector3(0, .9, 0), randf_range(.04, .14), .18, randf_range(.8, 2.0), Color(.85, 1, 1, .8), -.7)
+	for j in int(6 + 14 * e): put(6, p - Vector3(0, .3 + randf() * 1.6 * e, 0) + rv(.35), rv(.4) + Vector3(0, .9, 0), randf_range(.015, .06), .07, randf_range(.8, 2.0), Color(.85, 1, 1, .8), -.7)
 func ring(p: Vector3, s: float) -> void:
 	for j in 2: put(9, p + Vector3(0, .05, 0), Vector3.ZERO, .3 + j * .2, (2.0 + j * 1.1) * s, .8 + j * .35, Color(1, 1, 1, .8))
 func leaves(p: Vector3, n: int, c: Color, s := .8) -> void: for j in n: put(4, p + rv(s), rv(1.6) + Vector3(0, 1.0, 0), randf_range(.09, .17), .08, randf_range(1.2, 2.4), c * randf_range(.75, 1.15), 1.4, randf_range(-4, 4), 1.6)
@@ -34,7 +34,7 @@ func sparks(p: Vector3, n: int, c: Color, s := 1.0) -> void:
 	put(8, p, Vector3.ZERO, 1.1 * s, 1.6 * s, .20, c); for j in n: put(3, p, rv(1.0).normalized() * randf_range(2.5, 7.0) * s + Vector3(0, 1.5, 0), .08 * s, .02, randf_range(.18, .42), c, 7, 0, 3)
 	for j in n / 3: put(10, p + rv(.4 * s), rv(.8), .34 * s, .05, randf_range(.25, .6), c, 1)
 func motes(p: Vector3, n: int, c: Color, s := .7) -> void: for j in n: put(7, p + rv(s), rv(.4) + Vector3(0, .8, 0), .13, .02, randf_range(.8, 1.8), c, -.6)
-func bubbles(p: Vector3, n: int) -> void: for j in n: put(6, p + rv(.25), rv(.3) + Vector3(0, 1.1, 0), randf_range(.05, .16), .2, randf_range(1.0, 2.6), Color(.8, 1, 1, .8), -.7)
+func bubbles(p: Vector3, n: int) -> void: for j in n: put(6, p + rv(.22), rv(.3) + Vector3(0, 1.1, 0), .012 + .045 * pow(randf(), 2.0), .018 + .06 * pow(randf(), 2.0), randf_range(1.0, 2.6), Color(.8, 1, 1, .8), -.7)
 func bloom(p: Vector3, r: float) -> void: put(2, p + Vector3(0, .3, 0), Vector3.ZERO, 1, r * 2, 1.4, Color(1, .92, .6, .9)); for j in 34: var t := randf() * TAU; var d := randf() * r; put(7, p + Vector3(cos(t) * d, randf() * 2, sin(t) * d), Vector3(0, 1.4, 0), .3, .02, randf_range(1, 2.4), [Color(1, .55, .5), Color(1, .85, .4), Color(.5, .75, 1), Color(.5, 1, .6)][j % 4], -.4)
 ## the stroke behind a weapon, from its middle to its tip
 func swing(b: Vector3, t: Vector3, on: bool, c: Color) -> void:

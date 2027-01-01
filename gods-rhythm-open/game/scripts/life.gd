@@ -56,7 +56,7 @@ func wake(p: Vector3) -> void:
 	for c in P.chests:
 		var d: float = c[1].distance_to(p); var k: String = c[0]
 		if d < 90 and not chests.has(k):
-			var m := Kit.node("chest", c[1], c[4]); var l := Kit.node("chestlid", Vector3(0, .48, -.35)); m.add_child(l); var bd := StaticBody3D.new(); bd.collision_layer = 8; bd.collision_mask = 0; var bc := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.0, .8, .7); bc.shape = bx; bc.position.y = .4; bd.add_child(bc); m.add_child(bd); add_child(m); chests[k] = m; if Game.flag("ch_" + k): l.rotation.x = -1.9
+			var m := Kit.chest(c[1], c[4]); var l: Node3D = m.get_child(0); var bd := StaticBody3D.new(); bd.collision_layer = 8; bd.collision_mask = 0; var bc := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.0, .8, .7); bc.shape = bx; bc.position.y = .4; bd.add_child(bc); m.add_child(bd); add_child(m); chests[k] = m; if Game.flag("ch_" + k): l.rotation.x = -1.9
 		elif d > 130 and chests.has(k): chests[k].queue_free(); chests.erase(k)
 	# the land nearest to him that is still silent
 	var b = null; var bd := 260.0
@@ -135,6 +135,7 @@ func find(h: Player, p: Vector3) -> void:
 		for id in Game.folk: var f: Folk = Game.folk[id]; if f.visible and not f.hid: N.call(f.global_position, 2.8, "Talk", func(): Game.story.talk(id), f.tall + .35)
 		for k in quest: var q: Dictionary = quest[k]; N.call(q.p, q.r, q.label, q.f, q.get("up", 1.4))
 	if Game.near == null and not h.carry and not Game.inside: Game.main.fauna.offer(N)   # an animal waits its turn
+	Game.main.wrath.offer(p)
 	if Game.near and Keys.hit("use"): Keys.eat("use"); Game.near.f.call()
 
 func eat(h: Player) -> void: var t: Thing = h.carry; h.carry = null; Game.things.erase(t); Game.fx.chips(t.global_position, 6, Thing.K[t.kind][5]); t.queue_free(); h.hp = minf(h.hpmax, h.hp + 2); Snd.play("sfx_grass_cut_1", -2, 1.4); Snd.play("sfx_pickup_heart_1", -8); Game.hud.pulse("life")
@@ -156,7 +157,7 @@ func mount(m: Mount) -> void:
 func bring(d: Array) -> void: var b = Game.boat; Snd.play("sfx_sail", 0); Game.fx.splash(d[0], 1.6); b.v = 0; b.manned = false; b.face = d[1]; b.global_position = d[0] + Vector3(sin(d[1]), 0, cos(d[1])) * 1.0 + Vector3(cos(d[1]), 0, -sin(d[1])) * 3.6; Game.hud.toast("The Refrain comes when you whistle.")
 func board() -> void: Game.hero.boat = Game.boat; Game.hero.spd = 0; Snd.play("sfx_sail", -4); Game.hint("sail", "Push up to fill the sail, left and right to steer. {sprint} catches a gust. {jump} leaps off.", 7); Game.story.aboard(); if Game.flag("song_breath") and not Game.flag("fairhint"): Game.put("fairhint"); get_tree().create_timer(9.0, false).timeout.connect(func(): Game.hint("fairwind", "In a hurry? Take out the Helix aboard and sing the Song of Breath: God's wind fills your sail.", 9))
 func open(k: String) -> void:
-	Game.put("ch_" + k); var m: Node3D = chests[k]; var l: Node3D = m.get_child(0); create_tween().tween_property(l, "rotation:x", -1.9, .5).set_trans(Tween.TRANS_BACK); Snd.play("sfx_chest_1", 0); Game.fx.sparks(m.global_position + Vector3(0, .8, 0), 14, Color(1, .85, .4)); var c: Array = []
+	Game.put("ch_" + k); var m: Node3D = chests[k]; Kit.unlock(m); Snd.play("sfx_chest_1", 0); Game.fx.sparks(m.global_position + Vector3(0, .8, 0), 14, Color(1, .85, .4)); var c: Array = []
 	for q in Game.main.places.chests: if q[0] == k: c = q
 	match c[2]:
 		"gems":

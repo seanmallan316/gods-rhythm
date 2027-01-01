@@ -41,6 +41,9 @@ func under(x: float, z: float) -> int:
 	var c := ground.get_pixel(clampi(int((x + HALF) * ground.get_width() / 6144.0), 0, ground.get_width() - 1), clampi(int((z + HALF) * ground.get_height() / 6144.0), 0, ground.get_height() - 1)); if c.b > .5: return 3
 	if c.a > .5: return 4
 	return 1 if c.r > .5 else 2 if c.g > .5 else 0
+## bare ice: the frozen lake, and sheets of it that the wind has swept clear among the snow (the same in terrain.gdshader)
+func sheet(x: float, z: float) -> float: return sin(x * .071 + sin(z * .043) * 2.0) * sin(z * .067 + sin(x * .039) * 2.2)
+func ice(x: float, z: float) -> bool: return under(x, z) == 6 or sheet(x, z) > .60 and under(x, z) == 3 and normal(x, z, 2.0).y > .955
 func on(x: float, z: float, up := 0.0) -> Vector3: return Vector3(x, h(x, z) + up, z)
 func region(p: Vector3) -> String:
 	if Vector2(p.x - 2280, p.z - 1180).length() < 420: return "Shrine Isle"

@@ -51,20 +51,20 @@ def chain(f, q): # q: aside, first, second, third bend. gives turns of the three
     a = HX[f]; side = np.array([0, 1., 0]) if f != 'thumb' else np.cross(a, J[f][1] - J[f][0]); R0 = rot(side, q[0]) @ rot(a, q[1]); R1 = R0 @ rot(a, q[2]); R2 = R1 @ rot(a, q[3]); x = [J[f][0]]; x.append(x[0] + R0 @ (J[f][1] - J[f][0])); x.append(x[1] + R1 @ (J[f][2] - J[f][1])); x.append(x[2] + R2 @ (J[f][3] - J[f][2])); return [R0, R1, R2], np.array(x)
 def pad(f, q): R, x = chain(f, q); e = (J[f][3] - J[f][2]); u = np.cross(HX[f], e); u /= np.linalg.norm(u); r = .0068 if f != 'thumb' else .0085; return x[2] + R[2] @ (e * .74 + u * r), R[2] @ u, x   # the soft side of the tip, and which way it looks
 def eul(e): return rot(np.array([0, 1., 0]), e[1]) @ rot(np.array([1., 0, 0]), e[0]) @ rot(np.array([0, 0, 1.]), e[2])
-TOP = .0330; GOAL = dict(index=((-.052, TOP + .004, .001), (0, -1, .25)), middle=((-.078, TOP + .004, .001), (0, -1, .25)), ring=((-.1035, .0125, .0050), (0, -1, -.35)), pinky=((-.1265, .0115, .0010), (.1, -1, -.35)), thumb=((-.056, -.0080, -.038), (.1, 1, .45)))
-NAT = dict(index=(0, .55, .75), middle=(0, .60, .80), ring=(0, .85, 1.05), pinky=(0, .80, 1.0)); WE = dict(index=3., middle=3., ring=1.3, pinky=1.0, thumb=1.2)
+TOP = .0330; GOAL = dict(index=((-.052, TOP + .004, .001), (0, -1, -.45)), middle=((-.078, TOP + .004, .001), (0, -1, -.45)), ring=((-.1045, .0200, .0010), (0, -1, -.45)), pinky=((-.1300, .0195, -.0100), (0, -1, -.3)), thumb=((-.0270, .0215, -.0330), (.75, -.65, .1)))   # as on a piano: the four crystals stand a little higher, the other fingers lie on the ivory
+NAT = dict(index=(0, .40, .62), middle=(0, .45, .66), ring=(0, .50, .70), pinky=(0, .45, .62)); WE = dict(index=3., middle=3., ring=2.2, pinky=1.8, thumb=1.6)
 def split(x): return x[:3] * .1, x[3:6], {f: x[6 + 3 * i:9 + 3 * i] for i, f in enumerate(('index', 'middle', 'ring', 'pinky'))}, x[18:22]
 full = lambda q: np.array([q[0], q[1], q[2], q[2] * .62])
 def cost(x):
     c, e, q, th = split(x); R = eul(e); r = []
-    for f in F: t, n_ = pad(f, full(q[f]) if f != 'thumb' else th)[:2]; g_, m = GOAL[f]; m = np.array(m, float); m /= np.linalg.norm(m); r += list((R @ t + c - g_) * 300 * WE[f]); r += list((R @ n_ - m) * (2.2 if f in ('index', 'middle') else 1.2))
+    for f in F: t, n_ = pad(f, full(q[f]) if f != 'thumb' else th)[:2]; g_, m = GOAL[f]; m = np.array(m, float); m /= np.linalg.norm(m); r += list((R @ t + c - g_) * 300 * WE[f]); r += list((R @ n_ - m) * (3.2 if f != 'thumb' else 1.2))
     for f in q: r += list((q[f] - NAT[f]) * [2.2, .9, .7])
-    r += list((th - [0, .25, .25, .30]) * .45); r += list((e - [-.05, .15, -.05]) * [5., 4., 5.]); return np.array(r)
-x0 = np.r_[np.array([-.085, .055, -.120]) / .1, .1, .1, -.1, 0, .55, .75, 0, .6, .8, 0, .85, 1.05, 0, .8, 1., 0, .25, .25, .3]
-lo = np.r_[-1.25, .24, -1.6, -.7, -.6, -.7, np.tile([-.22, -.10, .10], 4), -.9, -.5, -.1, -.1]; hi = np.r_[1, 1.0, -.95, .8, .7, .6, np.tile([.22, 1.3, 1.3], 4), .9, .9, 1.0, 1.1]
+    r += list((th - [0, .25, .25, .30]) * .45); r += list((e - [-.12, .62, -.05]) * [5., 9., 5.]); return np.array(r)
+x0 = np.r_[np.array([-.13, .060, -.10]) / .1, .1, .1, -.1, 0, .4, .62, 0, .45, .66, 0, .5, .7, 0, .45, .62, 0, .25, .25, .3]
+lo = np.r_[-1.9, .30, -1.9, -.7, -.6, -.7, np.tile([-.22, -.10, .10], 4), -.9, -.5, -.1, -.1]; hi = np.r_[1, 1.0, -.6, .8, .9, .6, np.tile([.22, 1.3, 1.3], 4), .9, .9, 1.0, 1.1]
 s = least_squares(cost, x0, bounds=(lo, hi)); c, e, q, th = split(s.x); R = eul(e); print('wrist', c.round(3), 'turned', np.degrees(e).round(0))
 for f in F: z = full(q[f]) if f != 'thumb' else th; t, n_, _ = pad(f, z); print(f'{f:7s} misses its place by {1000 * np.linalg.norm(R @ t + c - GOAL[f][0]):.1f} mm; bends', np.degrees(z).round(0), 'pad looks', (R @ n_).round(2))
-def solve(f, g_, z0, m=(0, -1, .25)): # one finger alone, the hand stays
+def solve(f, g_, z0, m=(0, -1, -.45)): # one finger alone, the hand stays
     m = np.array(m, float) / np.linalg.norm(m)
     def k(z): t, n_, _ = pad(f, full(z)); return np.r_[(R @ t + c - g_) * 500, (R @ n_ - m) * .3, (z - z0) * [.5, .15, .15]]
     return least_squares(k, z0, bounds=([-.4, -.5, .02], [.4, 1.6, 1.8])).x
@@ -74,8 +74,8 @@ pose = {}
 for f in ('index', 'middle'):
     x = GOAL[f][0][0]; pose[f] = dict(rest=local(f, full(q[f])))
     for nm, dy, dz in (('press', -.0085, 0), ('lift', .0130, .003)): z = solve(f, np.array([x, TOP + .004 + dy, .001 + dz]), q[f]); t = pad(f, full(z))[0]; pose[f][nm] = local(f, full(z)); print(f, nm, 'off', round(1000 * float(np.linalg.norm(R @ t + c - [x, TOP + .004 + dy, .001 + dz])), 1), 'mm', np.degrees(full(z)).round(0))
-for f in ('ring', 'pinky'): pose[f] = dict(rest=local(f, full(q[f])), loose=local(f, full(q[f] - [0, .10, .16])), tight=local(f, full(q[f] + [0, .05, .06])))
-pose['thumb'] = dict(rest=local('thumb', th), loose=local('thumb', th - [0, .08, .06, .10]), tight=local('thumb', th + [0, .03, .03, .06]))
+for f in ('ring', 'pinky'): pose[f] = dict(rest=local(f, full(q[f])), loose=local(f, full(q[f] - [0, .16, .10])), tight=local(f, full(q[f] + [0, .03, .02])))
+pose['thumb'] = dict(rest=local('thumb', th), loose=local('thumb', th - [0, .06, .04, .06]), tight=local('thumb', th + [0, .02, .02, .02]))
 for f in F: # the hand as it hangs, and as it closes round something
     a = np.array([0, .32, .42, .26]) if f != 'thumb' else np.array([0, .18, .15, .2]); k = dict(index=.8, middle=1, ring=1.15, pinky=1.2, thumb=1)[f]; pose[f]['hang'] = local(f, a * k); pose[f]['grab'] = local(f, np.array([0, .95, 1.15, .7]) * k if f != 'thumb' else np.array([0, .55, .4, .5]))
     pose[f]['open'] = local(f, np.array([0, .08, .16, .1]) if f != 'thumb' else np.array([0, -.1, .05, .1]))

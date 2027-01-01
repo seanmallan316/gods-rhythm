@@ -18,7 +18,7 @@ func _physics_process(dt: float) -> void:
 		elif wait < 0 or q.length() <= .4 and w == 0 and wait < -6: goal = home + Vector3(randf_range(-walks, walks), 0, randf_range(-walks, walks)); wait = randf_range(3, 9)
 	v = move_toward(v, w, dt * 4); if v > .01: global_position += Vector3(sin(face), 0, cos(face)) * v * dt; global_position.y = lerpf(global_position.y, World.h(global_position.x, global_position.z), 1 - exp(-dt * 10))
 	if float_ > 0: position.y = home.y + float_ + sin(t * 1.3) * .12
-	if beast: beast.face = face; beast.v = v; beast.global_position = global_position; beast.stage = Snd.level() if speaking else 0.0; beast.look = beast.look.lerp(Vector2(clampf(angle_difference(face, atan2(p.x - global_position.x, p.z - global_position.z)), -1, 1), 0) if d < 12 else Vector2.ZERO, dt * 3); beast.pose(dt); return
+	if beast: beast.face = face; beast.v = v; beast.global_position = global_position; beast.stage = Snd.level() if speaking else 0.0; beast.says = speaking; beast.look = beast.look.lerp(Vector2(clampf(angle_difference(face, atan2(p.x - global_position.x, p.z - global_position.z)), -1, 1), 0) if d < 12 else Vector2.ZERO, dt * 3); beast.pose(dt); return
 	body.rotation.y = face
 	if v > .2: body.play("walk", .25, v / 1.42)
 	elif speaking:

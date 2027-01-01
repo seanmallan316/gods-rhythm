@@ -21,8 +21,9 @@ class Glb:
             if q.get('u') is not None: at['TEXCOORD_0'] = s.acc(q['u'], 'VEC2')
             if q.get('u2') is not None: at['TEXCOORD_1'] = s.acc(q['u2'], 'VEC2')
             if q.get('jt') is not None: at['JOINTS_0'] = s.acc(q['jt'], 'VEC4', 5121); at['WEIGHTS_0'] = s.acc(q['w'], 'VEC4')
-            P.append(dict(attributes=at, indices=s.acc(np.asarray(q['i']).reshape(-1, 1), 'SCALAR', 5125), material=s.mat(q['mat'])))
-        s.j['meshes'].append(dict(name=name, primitives=P)); m = len(s.j['meshes']) - 1
+            tg = [dict(POSITION=s.acc(d, 'VEC3', mm=True), NORMAL=s.acc(e, 'VEC3')) for _, d, e in q.get('shapes', [])]
+            P.append(dict(attributes=at, indices=s.acc(np.asarray(q['i']).reshape(-1, 1), 'SCALAR', 5125), material=s.mat(q['mat']), **(dict(targets=tg) if tg else {})))
+        nm = [x[0] for x in prims[0].get('shapes', [])]; s.j['meshes'].append(dict(name=name, primitives=P, **(dict(extras=dict(targetNames=nm), weights=[0.] * len(nm)) if nm else {}))); m = len(s.j['meshes']) - 1
         if node: s.j['nodes'].append(dict(name=name, mesh=m, **nk)); s.j['scenes'][0]['nodes'].append(len(s.j['nodes']) - 1)
         return m
     def save(s, f): s.b += b'\0' * (-len(s.b) % 4); s.j['buffers'] = [dict(byteLength=len(s.b))]; h = json.dumps(s.j, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); open(f, 'wb').write(b'glTF' + struct.pack('<II', 2, 28 + len(h) + len(s.b)) + struct.pack('<I', len(h)) + b'JSON' + h + struct.pack('<I', len(s.b)) + b'BIN\0' + s.b)

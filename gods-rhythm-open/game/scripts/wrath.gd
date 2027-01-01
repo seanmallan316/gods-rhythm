@@ -19,7 +19,7 @@ func box() -> Node3D: var n := Node3D.new(); add_child(n); return n
 func _physics_process(dt: float) -> void:
 	if Game.mode != "play": return
 	t += dt; tick -= dt; var h: Player = Game.hero; var p = h.global_position; h.blow = Vector3.ZERO
-	if tick < 0: tick = .5; agree(); near(p)
+	if tick < 0: tick = .5; agree(); near(p); note(p)
 	if tw: whirl(dt, h, p)
 	if tremble > 0: tremble -= dt; shaking(dt, p)
 	for k in logn: var n: Node3D = logn[k]; if n.visible and n.global_position.distance_to(p) < 1.9: pick_log(k); break
@@ -43,6 +43,10 @@ func agree() -> void:
 	var L: Array = Game.flags.get("logs", []); for k in logn.keys(): if int(k) >= L.size() or L[int(k)] == null: logn[k].queue_free(); logn.erase(k)
 	for i in L.size(): if L[i] != null and not logn.has(i): Kit.wreck(); var n := box(); n.add_child(Kit.node("woodlog", Vector3.ZERO, i * 1.9, 1.15)); n.position = World.on(L[i][0], L[i][1], .02); var c: MeshInstance3D = Game.main.wilds.pillar(Color(1, .80, .42)); c.position.y = .4; n.add_child(c); logn[i] = n
 	people()
+## the places he has come near to, so that the wind can find him a new one
+func note(p: Vector3) -> void:
+	if Game.inside: return
+	var B: Dictionary = Game.flags.get("been", {}); for z in Game.main.places.shrines: if not B.has(z[0]) and Vector2(z[1].x - p.x, z[1].z - p.z).length() < 240.0: B[z[0]] = 1; Game.flags["been"] = B
 func near(p: Vector3) -> void:
 	for k in logn: logn[k].visible = logn[k].global_position.distance_to(p) < 150
 	nearest_rift(p)
@@ -59,8 +63,14 @@ func storm_comes() -> void:
 	if Game.inside or Game.story.busy: wind_t = 40.0; return
 	if C.is_empty(): tornado(-1); return
 	C.sort_custom(func(a, b): return a.p.distance_to(p) < b.p.distance_to(p)); tornado(C[randi() % mini(C.size(), 6)].i)
+## how strong it is. No two are alike: many are small, a few tear up everything in their way
+const MIGHT := [[.55, 3.0, "A Small Whirlwind"], [.8, 3.0, "A Whirlwind"], [1.05, 2.4, "A Strong Whirlwind"], [1.35, 1.4, "A Great Whirlwind"], [1.7, .8, "A Monstrous Whirlwind"]]
+static func might() -> Array:
+	var s := 0.0; for m in MIGHT: s += m[1]
+	var x := randf() * s; for m in MIGHT: x -= m[1]; if x <= 0.0: return m
+	return MIGHT[1]
 ## i: which house it is after; -1: it only crosses the wild
-func tornado(i := -1, way := []) -> void:
+func tornado(i := -1, way := [], force := -1) -> void:
 	Kit.wreck(); var p = Game.hero.global_position; var a: Vector3; var dir: Vector3
 	if i >= 0:
 		a = houses[i].p; var n = null; for q in whole(): if q.i != i and q.p.distance_to(a) < 46 and (n == null or q.p.distance_to(a) < n.p.distance_to(a)): n = q
@@ -68,14 +78,15 @@ func tornado(i := -1, way := []) -> void:
 	else: var g := randf() * TAU; a = p + Vector3(sin(g), 0, cos(g)) * 75.0; dir = Vector3(cos(g), 0, -sin(g))
 	if way: dir = way[1] - way[0]
 	dir.y = 0; dir = dir.normalized(); if not way and (a - dir * 200).distance_to(p) < (a + dir * 200).distance_to(p) * .5: dir = -dir if i < 0 else dir
-	var n := box(); var L := []
+	var mt = might() if force < 0 else MIGHT[force]; var size_: float = .52 + .46 * mt[0]; var n := box(); var L := []
 	for k in 3:
 		var m := MeshInstance3D.new(); m.mesh = tube(); m.material_override = Kit.sm("twister"); m.material_override.set_shader_parameter("layer", float(k)); m.material_override.set_shader_parameter("power", 0.0); m.material_override.render_priority = 3 - k; m.custom_aabb = AABB(Vector3(-70, -10, -70), Vector3(140, 150, 140)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); L.append(m)
 	for k in 2:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2.ONE; mm.mesh = q; mm.instance_count = [420, 110][k]; for j in mm.instance_count: mm.set_instance_transform(j, Transform3D.IDENTITY)
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = Kit.sm("whirl"); m.material_override.set_shader_parameter("mode", k); m.material_override.set_shader_parameter("power", 0.0); m.material_override.render_priority = 4; m.custom_aabb = AABB(Vector3(-70, -20, -70), Vector3(140, 160, 140)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); L.append(m)
-	tw = {"n": n, "L": L, "a": a - dir * 230.0, "b": a + dir * 250.0, "dir": dir, "s": 0.0, "k": 0.0, "end": false, "aim": i, "broke": [], "fly": [], "tr": 0.0, "up": 0.0, "p": a - dir * 230.0}
+	tw = {"n": n, "L": L, "a": a - dir * 230.0, "b": a + dir * 250.0, "dir": dir, "e": mt[0] * randf_range(.94, 1.06), "nm": mt[2], "pace": randf_range(7.2, 11.5), "puppet": false, "safe": 0.0, "straight": false, "s": 0.0, "k": 0.0, "end": false, "aim": i, "broke": [], "fly": [], "tr": 0.0, "up": 0.0, "p": a - dir * 230.0}
 	if way: tw.a = way[0]; tw.b = way[1]; tw.p = way[0]
+	tw.size = size_; for m in L: m.material_override.set_shader_parameter("size", size_)
 	tw.sea = 1.0 if over(tw.p) else 0.0; tw.was = tw.sea > .5; tw.dr = 0.0; tw.shed = 0.0; tw.foam = null
 	Game.sky.storm_to = 1.0
 	if Film.can(): wind_film()
@@ -86,20 +97,40 @@ func tube() -> ArrayMesh:
 	for j in H: for i in W: var a := j * (W + 1) + i; ix.append_array([a, a + 1, a + W + 2, a, a + W + 2, a + W + 1])
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_TEX_UV] = u; A[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
 func whirl(dt: float, h: Player, p: Vector3) -> void:
-	var full: float = tw.a.distance_to(tw.b); tw.s += dt * 9.0; tw.k = move_toward(tw.k, 0.0 if tw.end else 1.0, dt * .35); var side := Vector3(tw.dir.z, 0, -tw.dir.x); var c: Vector3 = tw.a + tw.dir * tw.s + side * (sin(tw.s * .035) * 11.0 * smoothstep(0.0, 1.0, absf(tw.s - 230.0) / 60.0)); var wet_ := over(c); c.y = surface(c) if wet_ else maxf(World.h(c.x, c.z), 0.0); tw.p = c; tw.n.position = c; spout(dt, c, wet_)
+	var full: float = tw.a.distance_to(tw.b); tw.safe = maxf(0.0, tw.safe - dt); if not tw.puppet: tw.s += dt * tw.pace
+	tw.k = move_toward(tw.k, 0.0 if tw.end else 1.0, dt * .35); var side := Vector3(tw.dir.z, 0, -tw.dir.x); var c: Vector3 = tw.a + tw.dir * tw.s + side * (0.0 if tw.straight else sin(tw.s * .035) * 11.0 * smoothstep(0.0, 1.0, absf(tw.s - 230.0) / 60.0)); if tw.puppet: c = tw.p
+	var wet_ := over(c); c.y = surface(c) if wet_ else maxf(World.h(c.x, c.z), 0.0); tw.p = c; tw.n.position = c; spout(dt, c, wet_)
 	for m in tw.L: m.material_override.set_shader_parameter("power", tw.k); m.material_override.set_shader_parameter("sea", tw.sea); m.material_override.set_shader_parameter("level", c.y if wet_ else -999.0)
 	if tw.s > full: tw.end = true
 	if tw.end and tw.k <= 0.0: finish_wind(); return
-	var d := Vector2(c.x - p.x, c.z - p.z).length(); Snd.roar = clampf(1.0 - d / 260.0, 0, 1) * tw.k; if d < 120: Game.shake((1.0 - d / 120.0) * .16 * tw.k); Game.stir(c + Vector3(0, 1, 0), 5.0)
+	var d := Vector2(c.x - p.x, c.z - p.z).length(); Snd.roar = clampf(1.0 - d / 260.0, 0, 1) * tw.k; if d < 120: Game.shake((1.0 - d / 120.0) * .16 * tw.k * minf(1.3, .4 + .6 * tw.e)); Game.stir(c + Vector3(0, 1, 0), 5.0)
 	carry(dt, c)
-	if tw.k < .5: return
+	if tw.k < .5 or tw.puppet: return
 	# homes in its way
-	for q in houses: if q.door >= 3 and tw.aim >= 0 and tw.broke.size() < 2 and not ruins().has(str(q.i)) and Vector2(q.p.x - c.x, q.p.z - c.z).length() < 9.0: wreck(q)
+	for q in houses: if q.door >= 3 and tw.aim >= 0 and tw.broke.size() < (0 if tw.e < .7 else 1 if tw.e < 1.0 else 2 if tw.e < 1.3 else 3) and not ruins().has(str(q.i)) and Vector2(q.p.x - c.x, q.p.z - c.z).length() < 9.0 * maxf(1.0, tw.size): wreck(q)
 	tw.tr -= dt; if tw.tr < 0: tw.tr = .4; sweep(c)
 	# and he himself
-	if d < 36 and not Game.inside and not h.lock and not h.boat and not h.gone and not h.mount:
-		var k := 1.0 - d / 36.0; var to := Vector3(c.x - p.x, 0, c.z - p.z).normalized(); h.blow = (to * 6.5 + to.cross(Vector3.UP) * 6.0) * k * k; tw.up -= dt
-		if d < 6.0 and tw.up < 0: tw.up = 5.0; h.hit(2, c, true); h.go("air"); h.velocity = to.cross(Vector3.UP) * 9.0 + Vector3(0, 30.0, 0); h.body.play("jump", .05, 1.0, .42); Snd.play("vo_hurt_1", -2); Game.hint("twister", "Hold {jump} to open your cloak and ride the wind!", 5)
+	trouble = 0.0; if d < reach() and not Game.inside and not h.lock and not h.gone: drag(dt, h, c, p, d)
+## it draws everything to itself. Far out one only leans against it; the nearer, the harder every step away from it, until no legs are strong enough
+var trouble := 0.0
+func reach() -> float: return 34.0 + 26.0 * tw.e
+func pull(d: float) -> float: return (5.0 + 8.5 * tw.e) * pow(clampf(1.0 - d / reach(), 0.0, 1.0), 1.45) * (.22 if tw.safe > 0.0 else 1.0)
+func drag(dt: float, h: Player, c: Vector3, p: Vector3, d: float) -> void:
+	var v := pull(d); var to := Vector3(c.x - p.x, 0, c.z - p.z).normalized(); var b := to * v + to.cross(Vector3.UP) * v * .42; var low = p.y - tw.p.y < 9.0; tw.up -= dt
+	if h.boat: h.boat.drag_ = b * .8
+	elif h.mount: h.mount.global_position += b * .45 * dt if not h.mount.test_move(h.mount.global_transform, b * .45 * dt) else Vector3.ZERO
+	elif h.st != "climb": h.blow = b; h.gale = to * clampf(v / 9.0, 0.0, 1.0)
+	if v > 2.0 and randf() < dt * v * 3.0: var s := to.cross(Vector3.UP); Game.fx.put([0, 4][randi() % 2], p - to * randf_range(1, 5) + s * randf_range(-3, 3) + Vector3(0, randf_range(.1, 1.8), 0), to * (6.0 + v * 1.4), .10, .06, .8, Color(.55, .46, .30, .7), 0, randf_range(-6, 6), .3)
+	if v > 1.6: Game.hint("gale", "It drags at you! Run straight away from it. The nearer it is, the harder it pulls.", 5)
+	if low and v > 5.4: trouble = v; Game.hint("gale2", "Too strong to outrun! Grab hold of something: {use}", 4)
+	if d < 4.5 + 3.2 * tw.size and low and tw.safe <= 0.0 and Gale.ready_():
+		if h.mount: Game.dismount()
+		if h.boat: var bo = h.boat; h.boat = null; bo.left()
+		Gale.make(self).taken()
+## the moment it is too strong for him there is something to catch hold of
+func offer(p: Vector3) -> void:
+	if trouble <= 0.0 or tw.is_empty() or tw.end or not Gale.ready_() or Game.hero.st not in ["ground", "air", "hurt"]: return
+	var q := Gale.trunk(p); Game.near = {"p": (q[0] + Vector3(0, 1.9, 0)) if q else p + Vector3(0, 2.3, 0), "label": "Grab hold!", "f": func(): Gale.make(self).hold_on()}
 ## where there is water under it, and how high that stands
 func surface(p: Vector3) -> float: return World.water(p.x, p.z)
 func over(p: Vector3) -> bool: return World.h(p.x, p.z) < surface(p) - .35
@@ -153,7 +184,7 @@ func toss(mesh: String, p: Vector3, s := 1.0) -> void:
 	var n := Kit.node(mesh, p, 0, s); add_child(n); tw.fly.append({"n": n, "t": 0.0, "a": atan2(p.z - tw.p.z, p.x - tw.p.x), "h": randf_range(.6, 1.2), "life": randf_range(3.0, 7.5)})
 ## trees are torn out, fences and stalls fly, loose things follow
 func sweep(c: Vector3) -> void:
-	var up := []; for q in Game.main.flora.trees(c, 6.5): if q[1] != "bush" and up.size() < 2 and tw.get("felled", 0) < 12: up.append(q)
+	var up := []; for q in Game.main.flora.trees(c, 6.5): if q[1] != "bush" and up.size() < 2 and tw.get("felled", 0) < int(4 + 13 * tw.e): up.append(q)
 	for q in up: tw["felled"] = tw.get("felled", 0) + 1; Game.main.flora.fell(q[2]); toss(Game.main.flora.vk(q[1], q[2]) + "_1" if Kit.M.has(Game.main.flora.vk(q[1], q[2]) + "_1") else "log_0", q[0], q[3]); Snd.at("sfx_house_break", q[0], -4, 1.5); if F("torn"): pass
 	for k in Game.main.places.loose(c, 8.0): var H: Array = Game.flags.get("hid", []); if H.size() < 40 and k not in H: H.append(k); Game.flags["hid"] = H; hidn[k] = 1; var e = Game.main.places.spots[k]; Game.main.places.show_spot(k, false); toss(e[4], e[3].origin); Game.fx.chips(e[3].origin + Vector3(0, .6, 0), 8, Color(.6, .42, .26))
 	for o in Game.things: if is_instance_valid(o) and not o.freeze and o.global_position.distance_to(c) < 13: var to: Vector3 = c - o.global_position; to.y = 0; o.sleeping = false; o.linear_velocity = to.normalized() * 5.0 + to.normalized().cross(Vector3.UP) * 9.0 + Vector3(0, 11, 0)
@@ -175,7 +206,7 @@ func finish_wind() -> void:
 	var dir: Vector3 = tw.dir; tw = {}; Snd.roar = 0.0; Game.sky.storm_to = 0.0; Game.sky.wt = 260.0; if B.is_empty(): return
 	if Film.can() and houses[B[0]].p.distance_to(Game.hero.global_position) < 450.0: after_film(B[0])
 	Game.put("owner", "tove" if Game.num("rebuilt") % 2 == 0 else "gorm"); Game.flags.erase("hmet"); if not Game.flags.has("track"): Game.put("track", "s_hilde")
-	Game.hud.toast("%s in %s %s gone. Find Hilde the Carpenter among the ruins." % ["A home" if B.size() == 1 else "Two homes", VILLAGE[houses[B[0]].pre], "is" if B.size() == 1 else "are"], 8); Game.hud.goal(); Game.keep()
+	Game.hud.toast("%s in %s %s gone. Find Hilde the Carpenter among the ruins." % [["A home", "Two homes", "Three homes"][mini(B.size(), 3) - 1], VILLAGE[houses[B[0]].pre], "is" if B.size() == 1 else "are"], 8); Game.hud.goal(); Game.keep()
 # ---------------------------------------------------------------- the homes: 0 a ruin, 1 a frame, 2 whole
 func show_house(i: int, s: int) -> void:
 	var q: Dictionary = houses[i]; Kit.wreck(); if stagen.has(i): stagen[i].queue_free(); stagen.erase(i)
@@ -292,7 +323,7 @@ func wind_film() -> void:
 		if t < 5.4: var g := (t - 2.6) * .22; return [Film.over_land(c + (s * cos(g) - d * sin(g)) * 33.0 + Vector3(0, 2.4, 0), 2.0), c + Vector3(0, 13.0, 0), 62.0]
 		if home: var fr := front(tw.aim if tw else 0, 19.0 - (t - 5.4), 6.0) + Vector3(0, 3.4, 0); return [Film.over_land(fr, 2.2), home.p + Vector3(0, 5.5, 0), 58.0]
 		return [Film.over_land(p - d * 5.0 - s * 1.5 + Vector3(0, 2.0, 0), .9), c.lerp(p, .3) + Vector3(0, 9.0, 0), 50.0],
-		[[.5, func(): Film.title("A Waterspout" if tw and tw.was else "A Whirlwind", "It is after %s" % VILLAGE[home.pre] if home else "Stay out of its reach")]], func(): Game.hud.toast("Stay out of its reach!%s" % (" The Song of Quiet Skies can still it." if F("song_winds") else ""), 5))
+		[[.5, func(): Film.title((tw.nm.replace("Whirlwind", "Waterspout") if tw.was else tw.nm) if tw else "A Whirlwind", "It is after %s" % VILLAGE[home.pre] if home else "Stay out of its reach")]], func(): Game.hud.toast("Stay out of its reach!%s" % (" The Song of Quiet Skies can still it." if F("song_winds") else ""), 5))
 func wreck_film(q: Dictionary) -> void:
 	var c: Vector3 = q.p; var e: Vector3 = Film.clear_way(c, 19.0, 4.5, (front(q.i, 10.0) - c).normalized()); var s := e.cross(Vector3.UP)
 	Film.roll(3.2, func(t: float) -> Array: Film.kick(maxf(.9 - t * .2, .2)); return [Film.over_land(c + (e * cos(t * .16) + s * sin(t * .16)) * 19.0 + Vector3(0, 4.5, 0), 2.0), c + Vector3(0, 4.5 + t * .8, 0), 54.0])
@@ -328,9 +359,9 @@ func carve(k: int, e: float) -> void:
 func settle_(k: int) -> void:
 	var r: Dictionary = rifts[k]; r.p = World.on(r.x, r.z); Game.main.terrain.forget(Vector2(r.x, r.z), 50.0); Game.main.flora.reland(Vector2(r.x, r.z), 48.0); Game.main.terrain.firm(Game.hero.global_position, true); Kit.wreck(); var h: Player = Game.hero; if not Game.inside and h.global_position.distance_to(r.p) < 60: h.global_position.y = maxf(h.global_position.y, World.h(h.global_position.x, h.global_position.z) + .1); h.reset_physics_interpolation()
 	if doors.has(k): return
-	var n := box(); var a: float = r.a; var o := spot(k, 15.0, 0); o.y = r.lf; var m := Kit.node("riftdoor", o, a + PI, 1.05); n.add_child(m); solid(m, "riftdoor")
+	var n := box(); var a: float = r.a; var o := spot(k, 15.0, 0); o.y = r.lf; var m := Kit.node("riftdoor", o, a + PI, 1.05); n.add_child(m); solid(m, "riftdoor"); for i in 4: var z := Kit.relic("medal", "medal", true); z.position = Vector3(-.84 + i * .56, 3.16, .90); z.scale = Vector3.ONE * .27; z.rotation.z = i * 1.7; z.material_override.set_shader_parameter("hue", Game.hud.NC[i]); z.material_override.set_shader_parameter("lit", .5); m.add_child(z)
 	for q in [[9.0, 9.0, 1.0], [-6.0, -9.5, .8], [22.0, -10.0, 1.15]]: var b := Kit.node("basalt", spot(k, q[0], q[1]) - Vector3(0, .4, 0), q[0], q[2]); n.add_child(b); solid(b, "basalt")
-	for i in 7: var c := spot(k, -22.0 + i * 5.4, (3.1 if i % 2 else -3.3)); var b := Kit.node("riftcrystal", c - Vector3(0, .1, 0), i * 1.7, .7 + .13 * (i % 5)); n.add_child(b)
+	for i in 7: var c := spot(k, -22.0 + i * 5.4, (3.1 if i % 2 else -3.3)); var b := Kit.relic("crys", "crys", true); b.transform = Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (.7 + .13 * (i % 5))), c - Vector3(0, .1, 0)); b.material_override.set_shader_parameter("hue", [Color(.45, .95, .88), Color(.38, .66, 1.0), Color(.74, .62, 1.0)][i % 3]); b.material_override.set_shader_parameter("lit", .35); n.add_child(b)
 	var l := OmniLight3D.new(); l.position = o + Vector3(-sin(a) * 2.2, 1.6, -cos(a) * 2.2); l.light_color = Color(.5, 1, .9); l.light_energy = 2.2; l.omni_range = 9.0; n.add_child(l)
 	var d := {"id": "rift%d" % (k % 3), "key": "rift%d" % k, "p": Vector3(o.x - sin(a) * 1.5, r.lf, o.z - cos(a) * 1.5), "face": a + PI, "n": "A Hall of the First Singers", "label": "Enter the cave"}; Game.main.places.doors.append(d); doors[k] = [n, d]
 func solid(m: Node3D, k: String) -> void: var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; var c := CollisionShape3D.new(); c.shape = Kit.tri(k); b.add_child(c); m.add_child(b)
@@ -339,6 +370,11 @@ func close(k: int) -> void:
 	if doors.has(k): doors[k][0].queue_free(); Game.main.places.doors.erase(doors[k][1]); doors.erase(k)
 # ---------------------------------------------------------------- the halls below
 func dress(node: Node3D, d: Dictionary, q: Dictionary) -> void:
+	for z in q.get("medals", []): # the four notes, set into the wall by those who sang here first
+		var m := Kit.relic("medal", "medal", true); m.position = Vector3(z[0], z[1], z[2]); m.scale = Vector3.ONE * (z[3] / .95); m.rotation.z = z[4] * 1.7; m.material_override.set_shader_parameter("hue", Game.hud.NC[int(z[4])]); m.material_override.set_shader_parameter("lit", .55); node.add_child(m)
+	for z in q.get("crystals", []):
+		var m := Kit.relic("crys", "crys", true); m.transform = Transform3D(Basis(Vector3.UP, z[3]).scaled(Vector3.ONE * z[4]), Vector3(z[0], z[1], z[2])); m.material_override.set_shader_parameter("hue", Color(z[5], z[6], z[7])); m.material_override.set_shader_parameter("lit", .40); node.add_child(m)
+		var sb := StaticBody3D.new(); sb.collision_layer = 8; sb.collision_mask = 0; var sc := CollisionShape3D.new(); var sh := CylinderShape3D.new(); sh.radius = .55 * z[4]; sh.height = 1.0; sc.shape = sh; sc.position = Vector3(z[0], .5, z[2]); sb.add_child(sc); node.add_child(sb)
 	var k := int(d.key.substr(4)); var b := Body.make("teodor", 2.5); b.nm = "The First Singer"; node.add_child(b); b.position = Vector3(q.singer[0], q.singer[1], q.singer[2]); b.rotation.y = -PI / 2 - .35; b.play("idle"); b.ap.speed_scale = 0.0; for z in b.mats: z.set_shader_parameter("dye", Vector3(.74, .82, .84)); z.set_shader_parameter("grey", 1.0)
 	b.grey = 1.0; b.glow = Color(.10, .42, .40) if not F("rs_%d" % k) else Color(.25, .9, .8); statue = b
 	if F("rs_%d" % k): return

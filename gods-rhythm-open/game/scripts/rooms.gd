@@ -32,7 +32,7 @@ func enter(d: Dictionary, abed := false) -> void:
 	var u2 := MeshInstance3D.new(); u2.mesh = ub; u2.position.y = size.y + .42; u2.material_override = um; node.add_child(u2); entry = door - out * .85 + Vector3(0, .12, 0)
 	var i := 0
 	for z in q.chests:
-		var p := node.position + V(z); var k: String = "in_%s_%d" % [d.key, i]; i += 1; var m := Kit.node("chest", p, 0.0, .8); var l := Kit.node("chestlid", Vector3(0, .48, -.35)); m.add_child(l); add_child(m); props.append(m)
+		var p := node.position + V(z); var k: String = "in_%s_%d" % [d.key, i]; i += 1; var m := Kit.chest(p, 0.0, .8); var l: Node3D = m.get_child(0); add_child(m); props.append(m)
 		if Game.flag(k): l.rotation.x = -1.9
 		else: Game.main.life.quest[k] = {"p": p, "r": 1.5, "label": "Open", "f": treasure.bind(k, m, l, z[3] if k != "in_shrine_1" else {"seeing": 1}), "up": 1.0}
 	if not Game.flag("rm_" + d.key):
@@ -80,7 +80,7 @@ var lost := 0
 func thing(k: String, p: Vector3) -> void: var o := Thing.make(k, p); add_child(o); props.append(o)
 func up() -> void: for i in cover.size(): cover[i].visible = i == 1
 func treasure(k: String, m: Node3D, l: Node3D, gift: Dictionary) -> void:
-	Game.put(k); Game.main.life.quest.erase(k); create_tween().tween_property(l, "rotation:x", -1.9, .5).set_trans(Tween.TRANS_BACK); Snd.play("sfx_chest_1", 0); var p := m.global_position + Vector3(0, .7, 0); Game.fx.sparks(p, 12, Color(1, .85, .4)); var L = Game.main.life
+	Game.put(k); Game.main.life.quest.erase(k); Kit.unlock(l.get_parent()); Snd.play("sfx_chest_1", 0); var p := m.global_position + Vector3(0, .7, 0); Game.fx.sparks(p, 12, Color(1, .85, .4)); var L = Game.main.life
 	for g in gift:
 		var what: String = g; var n := int(gift[g]) if gift[g] is float else 1; if what == "arm" and Game.flag("arm_" + str(gift[g])): what = "gems"; n = 30
 		match what:

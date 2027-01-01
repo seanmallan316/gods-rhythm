@@ -1,6 +1,7 @@
 class_name Cam extends Camera3D
 const LENS := 40.0
 ## Follows him from behind, looks where it is told, never enters the hill.
+var chk := 0.0
 var yaw := 0.0; var pitch := .19; var dist := 8.0; var zoom := 1.0; var who: Player; var at := Vector3.ZERO; var d2 := 5.2; var still := 0.0; var shk := 0.0; var shot := []; var sens := 1.0; var flip := false; var lockon: Node3D; var fwd := 0.0; var foe: Node3D; var foet := 0.0; var off := Vector3.ZERO; var leapk := 0.0; var roll_ := 0.0
 func _ready() -> void: fov = LENS; near = .12; far = 7000; top_level = true; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 func turn(v: Vector2) -> void: yaw = wrapf(yaw - v.x * sens, -PI, PI); pitch = clampf(pitch + v.y * sens * (-1 if flip else 1), -1.15, 1.35); still = 0.0
@@ -33,6 +34,11 @@ func follow(dt: float) -> void:
 	for f in Game.foes: if is_instance_valid(f) and f.body: var a = f.global_position + Vector3(0, f.high * .5, 0); var o := Geometry3D.get_closest_point_to_segment(a, position, who.global_position + Vector3(0, 1, 0)); var hide_: bool = Vector2(o.x - a.x, o.z - a.z).length() < f.rad + .55 and absf(o.y - a.y) < f.high * .75 and o.distance_to(position) < position.distance_to(who.global_position) - 1.2; f.body.veil = move_toward(f.body.veil, .62 if hide_ else 0.0, dt * 3.0)
 	at = at.lerp(g + Vector3(0, hgt, 0), 1 - exp(-dt * 14)) if at.distance_to(g) < 12 else g + Vector3(0, hgt, 0)
 	if shot: position = position.lerp(shot[0], 1 - exp(-dt * shot[2])); var q := Basis.looking_at((shot[1] - position).normalized()); quaternion = quaternion.slerp(q.get_rotation_quaternion(), 1 - exp(-dt * shot[2])); fov = lerpf(fov, shot[3] if shot.size() > 3 else 34.0, 1 - exp(-dt * 3)); return
+	if who.st == "chute" and is_instance_valid(who.chute): # down the torrent: over the water behind him, and it looks where he is being swept to
+		var C: Chute = who.chute; var q := C.spot(maxf(who.chs, 0.0)); var d := C.way(who.chs); var nn: Vector3 = C.S[q[0]].cross(d).normalized(); if nn.y < 0.0: nn = -nn
+		var b := who.chs - 7.6 * zoom; var bp := C.on(maxf(b, 0.0), who.chx * .85) - Vector3(d.x, 0, d.z).normalized() * maxf(0.0, -b); var want := bp + nn * 3.3 + Vector3(0, 1.2, 0); want.y = maxf(want.y, World.h(want.x, want.z) + 1.5); var to := C.on(minf(who.chs + 4.5, C.long), who.chx * .7) + nn * .7
+		chk = minf(1.0, chk + dt * 1.7); var k := chk * chk * (3.0 - 2.0 * chk); position = position.lerp(want, 1 - exp(-dt * lerpf(4.0, 13.0, k))) + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; var ax := (to - position).normalized(); quaternion = quaternion.slerp(Basis.looking_at(ax).get_rotation_quaternion(), 1 - exp(-dt * lerpf(4.0, 11.0, k))); fov = lerpf(fov, LENS + 12.0, 1 - exp(-dt * 3.0)); yaw = atan2(-d.x, -d.z); pitch = .5; at = who.global_position + Vector3(0, .9, 0); d2 = 7.0; return
+	chk = 0.0
 	var mv := Keys.move(); if still > .9 and mv.length() > .3 and not who.lock and who.st not in ["climb", "glide"]: yaw = wrapf(yaw - mv.x * dt * (1.15 if Keys.mode == "touch" else .75), -PI, PI); if who.boat or who.mount: yaw = lerp_angle(yaw, who.face + PI, dt * 1.1)
 	if who.st == "glide" and still > .45: yaw = lerp_angle(yaw, who.face + PI, 1 - exp(-dt * 3.4)); pitch = lerpf(pitch, .24 - who.path * .42, 1 - exp(-dt * 2.6))
 	if who.st == "climb" and still > 1.0: yaw = lerp_angle(yaw, who.face + PI, dt * 1.5)

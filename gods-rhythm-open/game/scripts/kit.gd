@@ -30,6 +30,21 @@ static func start() -> void:
 		for n in s.find_children("*", "MeshInstance3D", true, false): var me: Mesh = n.mesh; var nm := str(n.name).rsplit("_rel", true, 1)[0]; me.surface_set_material(0, solid); if not R.has(nm): R[nm] = []
 		for n in s.find_children("*", "MeshInstance3D", true, false): R[str(n.name).rsplit("_rel", true, 1)[0]].append([n.mesh, n.position])
 		s.free()
+## old things with real relief (tools/relics.py): the chest, the medallions, crystals, the case of the Helix
+static var RM := {}; const LID := Vector3(0, .357, -.275)
+static func relic(n: String, kind: String, own := false) -> MeshInstance3D:
+	if RM.is_empty():
+		var s: Node = (load("res://things/relics.glb") as PackedScene).instantiate()
+		for q in s.find_children("*", "MeshInstance3D", true, false): RM[str(q.name)] = q.mesh
+		s.free()
+	if not RM.has(kind + "_m"): var m := sm("relic"); m.set_shader_parameter("tex", load("res://tex/relic_%s_c.webp" % kind)); m.set_shader_parameter("nrm", load("res://tex/relic_%s_n.webp" % kind)); RM[kind + "_m"] = m
+	var o := MeshInstance3D.new(); o.mesh = RM[n]; o.material_override = (RM[kind + "_m"] as ShaderMaterial).duplicate() if own else RM[kind + "_m"]; return o
+## a chest: first its lid (it turns on its hinge), then the gold, which is only there once it is open
+static func chest(p := Vector3.ZERO, ry := 0.0, s := 1.0) -> MeshInstance3D:
+	var c := relic("chest", "chest"); c.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); var l := relic("chestlid", "chest"); l.position = LID; c.add_child(l); var g := relic("chestgold", "chest"); g.visible = false; g.name = "gold"; c.add_child(g); return c
+static func unlock(c: Node3D) -> void: # it has not been opened for a very long time
+	var g: Node3D = c.get_node_or_null("gold"); if g: g.visible = true
+	var l: Node3D = c.get_child(0); var t := l.create_tween(); t.tween_property(l, "rotation:x", -.16, .32).set_trans(Tween.TRANS_SINE); t.tween_property(l, "rotation:x", -1.85, .75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 ## the stones that stand out of a wall (tools/masonry.py): only close to the eye
 static var R := {}
 static func clad(o: Node3D, n: String) -> void:
