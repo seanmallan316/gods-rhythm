@@ -1,9 +1,9 @@
 extends Node
 ## Voices, steps, weather and song.
 var pool: Array[AudioStreamPlayer] = []; var pool3: Array[AudioStreamPlayer3D] = []; var c := {}; var i := 0; var j := 0; var voice: AudioStreamPlayer; var amb := {}; var song := ""; var vol := {"music": .7, "sound": .9, "voice": 1.0}; var beat := 0.0; var roar := 0.0; var last := {}
-var lips := {}; var lm := PackedByteArray(); var lem := []; var who := ""; var lag := 0.0; var hum := 0.0; var humt := 0.0 # what the mouth does in every line (tools/mouth.py)
+var lips := {}; var lipb := PackedByteArray(); var lo := 0; var ln := 0; var vt := 0.0; var lem := []; var who := ""; var lag := 0.0; var hum := 0.0; var humt := 0.0 # what the mouth does in every line (tools/mouth.py)
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; lips = JSON.parse_string(FileAccess.get_file_as_string("res://people/mouths.json")); lag = clampf(AudioServer.get_output_latency(), 0.0, .25)
+	process_mode = Node.PROCESS_MODE_ALWAYS; lips = JSON.parse_string(FileAccess.get_file_as_string("res://people/mouths.json")); lipb = FileAccess.get_file_as_bytes("res://people/mouths.bin"); lag = clampf(AudioServer.get_output_latency(), 0.0, .25)
 	for k in 18: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	for k in 14: var p := AudioStreamPlayer3D.new(); p.unit_size = 7; p.max_distance = 90; add_child(p); pool3.append(p)
 	# music has a channel of its own: under water it comes through the water
@@ -23,16 +23,25 @@ func at(n: String, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
 	var p := pool3[j]; j = (j + 1) % pool3.size(); p.global_position = pos; p.stream = s; p.volume_db = db + 4 + linear_to_db(vol.sound + .001); p.pitch_scale = pitch; p.play()
 func say(id: String) -> float:
 	var f := "res://audio/voice/%s.mp3" % id; if not ResourceLoader.exists(f): return 0.0
-	var e: Dictionary = lips.get(id, {}); lm = Marshalls.base64_to_raw(e.m) if e else PackedByteArray(); lem = e.get("e", []); hum = 0.0; who = Game.story.lines[id][0] if Game.story and Game.story.lines.has(id) else ""; voice.stream = load(f); voice.volume_db = 2 + linear_to_db(vol.voice + .001); voice.play(); return voice.stream.get_length()
+	var e: Dictionary = lips.get(id, {}); lo = int(e.get("o", 0)); ln = int(e.get("n", 0)); vt = 0.0; lem = e.get("e", []); hum = 0.0; who = Game.story.lines[id][0] if Game.story and Game.story.lines.has(id) else ""; voice.stream = load(f); voice.volume_db = 2 + linear_to_db(vol.voice + .001); voice.play(); return voice.stream.get_length()
 func hush() -> void: voice.stop(); hum = 0.0
 func mumble(n: String, letters: int) -> void: who = n; hum = minf(6.0, letters * .055)
 func talking(n: String) -> bool: return n != "" and n == who and (voice.playing or hum > 0.0)
-func at_s() -> float: return maxf(0.0, voice.get_playback_position() + AudioServer.get_time_since_last_mix() - lag)
-## how far the speaker's mouth is open now, 0 to 1, and how round (-1) or wide (1)
-func mouth() -> Vector2:
-	if voice.playing and lm.size() > 4: var x := at_s() * 30.0; var a := clampi(int(x), 0, lm.size() / 2 - 2); var k := clampf(x - a, 0.0, 1.0); return Vector2(lerpf(lm[a * 2], lm[a * 2 + 2], k) / 255.0, lerpf(lm[a * 2 + 1], lm[a * 2 + 3], k) / 127.5 - 1.0)
-	if hum > 0.0: var z := humt * 6.2; return Vector2(maxf(0.0, sin(z) * .55 + sin(z * .53 + 1.0) * .35) * smoothstep(0.0, .15, hum), sin(z * .71) * .6)
-	return Vector2.ZERO
+## where in the line we are, as it is heard: a clock of our own that runs evenly, held to where the player says it is. (That alone jumps with every piece of sound that is mixed.)
+func at_s() -> float: return maxf(0.0, vt)
+func tick_voice(dt: float) -> void:
+	if not voice.playing: return
+	var p := voice.get_playback_position() + (0.0 if film_ else AudioServer.get_time_since_last_mix()) - (0.0 if film_ else lag); vt += dt; var d := p - vt; vt = p if absf(d) > .12 else vt + d * minf(1.0, dt * 6.0)
+var film_ := OS.has_feature("movie")
+## the mouth now: [jaw, wide, round, pressed], [lip under teeth, upper lip up, lower lip down, tongue]   (tools/mouth.py)
+func shape() -> Array:
+	if voice.playing and ln > 2:
+		var x := at_s() * 60.0; var a := clampi(int(x), 0, ln - 2); var k := clampf(x - a, 0.0, 1.0); var o := lo + a * 8; var q := PackedFloat32Array(); q.resize(8); for i in 8: q[i] = lerpf(lipb[o + i], lipb[o + 8 + i], k) / 255.0
+		return [Vector4(q[0], q[1], q[2], q[3]), Vector4(q[4], q[5], q[6], q[7])]
+	if hum > 0.0: var z := humt * 6.2; return [Vector4(maxf(0.0, sin(z) * .45 + sin(z * .53 + 1.0) * .30) * smoothstep(0.0, .15, hum), maxf(0.0, sin(z * .71)) * .5, maxf(0.0, -sin(z * .71)) * .6, 0.0), Vector4(0, .15, .2, 0)]
+	return [Vector4.ZERO, Vector4.ZERO]
+## for beasts and for the small pictures: how far open, and how round (-1) or wide (1)
+func mouth() -> Vector2: var q := shape(); var v: Vector4 = q[0]; return Vector2(v.x * (1.0 - v.w) * (1.0 - .7 * float(q[1].x)) * 1.15, v.y - v.z)
 ## the mood of the words he hears just now
 func mood() -> String:
 	if not voice.playing or lem.is_empty(): return "tender" if hum > 0.0 else ""
@@ -77,7 +86,7 @@ func waters(dt: float) -> float:
 	if abyss.playing: abyss.volume_db = linear_to_db(vol.music * (.6 if voice.playing else 1.0) * .72 * abyssk * abyssk + .0002)
 	return 1.0 - smoothstep(.0, HUSH, deep) if deep < HUSH else 0.0
 func _process(dt: float) -> void:
-	hum = maxf(0.0, hum - dt); humt += dt; var heard := waters(dt)
+	tick_voice(dt / maxf(.01, Engine.time_scale)); hum = maxf(0.0, hum - dt); humt += dt; var heard := waters(dt)
 	hush_ = move_toward(hush_, hushed, dt * .8)
 	for d in decks:
 		if d.wait: begin(d); continue

@@ -25,13 +25,36 @@ func faces(C: PackedStringArray) -> void:
 		var b: Body = r[0]; var f: Array = b.fd.f; var g: Transform3D = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; var z := g.basis.z.normalized(); var ec: Vector3 = g * Vector3((b.fd.eyes[0] + b.fd.eyes[2]) * .5, (b.fd.eyes[1] + b.fd.eyes[3]) * .22, 0); b.rotation.y = -atan2(z.x, z.z) + .25; var s = .092 / (g.basis.x.length() * (b.fd.eyes[2] - b.fd.eyes[0])); b.scale = Vector3.ONE * s; g = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; ec = g * Vector3((b.fd.eyes[0] + b.fd.eyes[2]) * .5, (b.fd.eyes[1] + b.fd.eyes[3]) * .22, 0); b.position += Vector3(.40 * r[1], 20.0 - .40 * r[2], r[2] * 1.5) - ec
 	for k in 5: await get_tree().process_frame
 	await Shot.snap(str(Shot.o.dir) + "/faces.png"); get_tree().quit()
-func portraits() -> void:
-	var t: Texture2D = load("res://ui/medals.png"); var ma: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ui/medals.json")); var i := 0; var cl := CanvasLayer.new(); add_child(cl)
-	for n in Portrait.MARKS:
-		for k in 2: var p := Portrait.new(t); cl.add_child(p); p.show_(n, ma[n], Vector2(66 + (i % 15) * 132, 70 + (i / 15) * 270 + k * 135), .8, 0, false); p.set_process(false); p.mt.set_shader_parameter("open", [.45, 1.0][k]); p.mt.set_shader_parameter("wide", [.6, -.2][k]); p.mt.set_shader_parameter("blink", [1.0, 0.0][k])
-		i += 1
+## test only: --clipview=mouths:asa:.25 : one face, every shape of speech
+const SHAPES := [["rest", [0, 0, 0, 0, 0, 0, 0, 0], "", 0.0], ["M B P", [.06, .05, 0, 1, 0, 0, 0, 0], "", 0.0], ["F V", [.13, .15, 0, 0, 1, .48, 0, 0], "", 0.0], ["TH", [.2, .2, 0, 0, 0, .22, .34, 1], "", 0.0], ["L", [.3, .18, 0, 0, 0, .15, .3, .8], "", 0.0], ["S", [.07, .42, 0, 0, 0, .34, .58, .15], "", 0.0], ["SH CH", [.09, 0, .58, 0, 0, .52, .62, .1], "", 0.0], ["EE", [.15, .9, 0, 0, 0, .35, .5, .35], "", 0.0], ["EH", [.47, .46, 0, 0, 0, .26, .38, .1], "", 0.0], ["A cat", [.7, .46, 0, 0, 0, .32, .38, 0], "", 0.0], ["AH", [.88, .06, 0, 0, 0, .18, .22, 0], "", 0.0], ["AH loud", [1.0, .06, 0, 0, 0, .18, .22, 0], "joy", 0.0], ["AW", [.6, 0, .5, 0, 0, .12, .22, 0], "", 0.0], ["OH", [.46, 0, .72, 0, 0, .1, .18, 0], "", 0.0], ["OO", [.2, 0, 1, 0, 0, .1, .16, 0], "", 0.0], ["R", [.2, 0, .55, 0, 0, .24, .28, .2], "", 1.0], ["glad", [0, 0, 0, 0, 0, 0, 0, 0], "joy", 0.0], ["sad", [.25, 0, .1, 0, 0, .1, .2, 0], "cry", 0.0]]
+func mouths(C: PackedStringArray, yw: float) -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_4X; var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(c); c.size = .30 * 3; c.position = Vector3(.2667 * 2.5, 20.0 - .30, 9); var B := []
+	for i in SHAPES.size(): var b := Body.make(C[0], 1.7); add_child(b); var v: Array = SHAPES[i][1]; b.fixed = [Vector4(v[0], v[1], v[2], v[3]), Vector4(v[4], v[5], v[6], v[7]), SHAPES[i][2], SHAPES[i][3]]; b.play("idle", 0); b.ap.seek(.2, true); b.ap.pause(); B.append(b)
+	for k in 3: await get_tree().process_frame
+	for i in B.size():
+		var b: Body = B[i]; var g: Transform3D = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; var z := g.basis.z.normalized(); b.rotation.y = -atan2(z.x, z.z) + yw; var s := .030 / g.basis.x.length(); var de: float = b.fd.eyes[2] - b.fd.eyes[0]; s = minf(s, .088 / (g.basis.x.length() * de)) if de > 2.9 else s; b.scale = Vector3.ONE * s; g = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; b.position += Vector3(.2667 * (i % 6), 20.0 - .30 * (i / 6) - .035, (i / 6) * 1.5) - g * Vector3(0, .25, 0)
+		var l := Label3D.new(); l.text = SHAPES[i][0]; l.pixel_size = .0005; l.font_size = 48; l.position = Vector3(.2667 * (i % 6), 20.0 - .30 * (i / 6) - .135, 8); add_child(l)
 	for k in 5: await get_tree().process_frame
 	await Shot.snap(str(Shot.o.dir) + "/faces.png"); get_tree().quit()
+func portraits() -> void:
+	var t: Texture2D = load("res://ui/medals.png"); var ma: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ui/medals.json")); var cl := CanvasLayer.new(); add_child(cl); var c := Camera3D.new(); add_child(c); c.position = Vector3(0, 30, 0); c.make_current(); var P := []
+	for n in Portrait.MARKS: var p := Portrait.new(t); cl.add_child(p); P.append([p, n])
+	for f in 8:
+		for i in P.size():
+			var p: Portrait = P[i][0]; p.show_(P[i][1], ma[P[i][1]], Vector2(80 + (i % 9) * 140, 80 + (i / 9) * 142), .62, 0, false); if p.mine: var v: Array = SHAPES[[0, 10, 7, 14, 5][(i + i / 9) % 5]][1]; p.mine.fixed = [Vector4(v[0], v[1], v[2], v[3]), Vector4(v[4], v[5], v[6], v[7]), "", 0.0]
+		await get_tree().process_frame
+	await Shot.snap(str(Shot.o.dir) + "/faces.png"); get_tree().quit()
+## talk:who:line,line,...  one head says real lines, close up; --write-movie films it with the sound, so that lips and voice can be measured against each other (tools/lipcheck.py)
+func talk(C: PackedStringArray, ids: PackedStringArray) -> void:
+	var c := Camera3D.new(); add_child(c); c.fov = 20.0; c.make_current(); var b := Body.make(C[0], 1.7); add_child(b); b.solo = true; b.play("idle", 0.0); var d := DirectionalLight3D.new(); add_child(d); d.rotation = Vector3(-.6, .5, 0)
+	for k in 4: await get_tree().process_frame
+	var g: Transform3D = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; var u := g.basis.x.length(); var z := g.basis.z; b.rotation.y = .12 - atan2(z.x, z.z); b.position.y = 30.0; g = b.sk.global_transform * b.sk.get_bone_global_pose(b.head) * b.F0; c.position = g * Vector3(0, .7, 0) + Vector3(0, 0, u * 22.0); var n0 := Engine.get_process_frames(); var L := []
+	for id in ids:
+		for k in 12: await get_tree().process_frame
+		var len_: float = Snd.say(id); var f0 := Engine.get_process_frames() - n0
+		while Snd.voice.playing: L.append("%d %s %.4f %.3f %.3f" % [Engine.get_process_frames() - n0, id, Snd.at_s(), b.A4.x, b.A4.w]); await get_tree().process_frame
+		print("SAID ", id, " ", len_, " ", f0)
+	print("TALK0 ", n0); var fa := FileAccess.open(str(Shot.o.dir) + "/talk.txt", FileAccess.WRITE); fa.store_string("\n".join(L)); fa.close(); get_tree().quit()
 func yaw_(q: PackedStringArray) -> float: return float(q[1]) if q.size() > 1 else .6
 func dragon(yw: float) -> void:
 	var P := [[0.0, Vector4.ZERO, 0.0, 0.0], [.35, Vector4.ZERO, 0.0, 0.0], [.7, Vector4(.2, .2, .05, .4), 1.0, 1.0], [1.0, Vector4(-.1, -.4, .1, .8), -1.0, 0.0], [1.25, Vector4(.5, .5, -.1, 1.0), 0.0, 0.0]]; var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(c); c.size = 1.12; c.position = Vector3(2.2, 20.5, 9)
@@ -45,7 +68,9 @@ func _ready() -> void:
 	Kit.start(); var q := str(Shot.o.clipview).split(":"); var C := q[1].split("+") if q.size() > 1 else PackedStringArray(); var n := 12; var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.35, .42, .5); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = .7; add_child(e); var s := DirectionalLight3D.new(); s.rotation = Vector3(-.8, .6, 0); add_child(s)
 	if q[0] == "cast": cast(); return
 	if q[0] == "faces": faces(C); return
+	if q[0] == "mouths": mouths(C, float(q[2]) if q.size() > 2 else .25); return
 	if q[0] == "portraits": portraits(); return
+	if q[0] == "talk": talk(C, q[2].split(",")); return
 	if q[0] == "dragon": dragon(yaw_(q)); return
 	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 2.3 * C.size(); add_child(c); c.position = Vector3(n * .95 - .95, C.size() * 1.15, 20); var W := q[2] if q.size() > 2 else ""; var yw := float(q[3]) if q.size() > 3 else 1.1
 	for j in C.size():

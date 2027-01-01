@@ -349,7 +349,7 @@ func dialog(W: float, H: float) -> void:
 		return
 	var w = minf(W - 40, 1040); var sz = 36; var nar = dn == "Narrator"; var face = "The Messenger" if nar else dface; var pic = ma.has(face); var tx = 178.0 if pic else 34.0; var L = fold(dx, sz, w - tx - 40); var h = maxf(150, L.size() * 42 + 58); var y = H - (h + 34) * ease(dk, .4); var r = Rect2((W - w) * .5, y, w, h); panel(r); var lv = Snd.level()
 	if "G A C, C A G" in dx: for i in 6: gem_note(Vector2(W * .5 + (i - 2.5) * 66, y - 36), 25, NL.find("GACCAG"[i]), dk, .5 if int(t * 2.6) % 8 == i else 0.0)
-	if pic: talker.show_(face, ma[face], Vector2(r.position.x + 88, r.end.y - 84 - lv * 3), .78 + lv * .02, sin(t * 1.1) * .012, true)
+	if pic: talker.show_(face, ma[face], Vector2(r.position.x + 88, r.end.y - 84), .80, sin(t * 1.1) * .012, true)
 	var nm := "The Singing Stone" if nar else dn; var nw := wid(nm, 28, fc) + 52; plank(Rect2(r.position.x + tx - 14, y - 30, nw, 50)); txt(nm, Vector2(r.position.x + tx - 14 + nw * .5, y + 4), 28, Color(1, .94, .76), fc, 1); var n := int(dc)
 	for i in L.size():
 		if n <= 0: break
