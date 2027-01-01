@@ -161,6 +161,8 @@ func _ready() -> void:
 			"quest": # plays the whole tale: walks to each thing the task names, uses it, and sees whether the tale moves on
 				var st: Node = Game.story; var same := 0; var lim := int(q[1]) if q.size() > 1 else 14
 				while Game.stage < lim and same < 3:
+					if Game.stage == 5 and h.global_position.distance_to(World.places.warden) < 40.0: # the fight itself is tried out by duel.gd
+						for f9 in Game.foes: if is_instance_valid(f9) and f9.kind == "warden" and f9.alive(): f9.hp = .5; f9.on = true; f9.open = 5.0; f9.hurt(3.0, f9.global_position - Vector3(sin(f9.face), 0, cos(f9.face)) * 2.0, true); await wait(8.0)
 					if Game.stage == 13: for k9 in ["k_done", "k_call", "passed", "brother"]: Game.put(k9) # the kingdom, the guard and his brother are played by king, tale and duel
 					await wait(.3); var T0: Array = st.task(); var g: Vector3 = T0[1]; var s0: int = Game.stage; var note_ := ""; h.hp = h.hpmax; h.wind = 1.0
 					if s0 == 2 and Game.flag("train0"):
