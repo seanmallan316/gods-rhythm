@@ -1,6 +1,6 @@
 extends Node
 ## Voices, steps, weather and song.
-var pool: Array[AudioStreamPlayer] = []; var pool3: Array[AudioStreamPlayer3D] = []; var c := {}; var i := 0; var j := 0; var voice: AudioStreamPlayer; var amb := {}; var song := ""; var vol := {"music": .7, "sound": .9, "voice": 1.0}; var beat := 0.0; var roar := 0.0; var last := {}
+var pool: Array[AudioStreamPlayer] = []; var pool3: Array[AudioStreamPlayer3D] = []; var c := {}; var i := 0; var j := 0; var voice: AudioStreamPlayer; var amb := {}; var song := ""; var vol := {"music": .7, "sound": .9, "voice": 1.0}; var beat := 0.0; var roar := 0.0; var world := 1.0; var world_ := 1.0; var last := {}
 var lips := {}; var lipb := PackedByteArray(); var lo := 0; var ln := 0; var vt := 0.0; var lem := []; var who := ""; var lag := 0.0; var hum := 0.0; var humt := 0.0 # what the mouth does in every line (tools/mouth.py)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; lips = JSON.parse_string(FileAccess.get_file_as_string("res://people/mouths.json")); lipb = FileAccess.get_file_as_bytes("res://people/mouths.bin"); lag = late()
@@ -94,7 +94,7 @@ func waters(dt: float) -> float:
 	return 1.0 - smoothstep(.0, HUSH, deep) if deep < HUSH else 0.0
 func _process(dt: float) -> void:
 	tick_voice(dt / maxf(.01, Engine.time_scale)); hum = maxf(0.0, hum - dt); humt += dt; var heard := waters(dt)
-	hush_ = move_toward(hush_, hushed, dt * .8)
+	hush_ = move_toward(hush_, hushed, dt * .8); world_ = move_toward(world_, world, dt * .7)
 	for d in decks:
 		if d.wait: begin(d); continue
 		if d.n == "": continue
@@ -105,4 +105,4 @@ func _process(dt: float) -> void:
 	for k in amb:
 		var q: Array = amb[k]; q[2] = move_toward(q[2], q[1], dt * .5); if q[2] > .01 and not q[0].playing: q[0].stream = get_s(k); if q[0].stream: q[0].stream.loop = true; q[0].play()
 		if q[2] <= .01 and q[0].playing: q[0].stop()
-		q[0].volume_db = linear_to_db(q[2] * vol.sound * .7 + .0002)
+		q[0].volume_db = linear_to_db(q[2] * vol.sound * .7 * world_ + .0002)

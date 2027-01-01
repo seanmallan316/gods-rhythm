@@ -1,7 +1,7 @@
 class_name Film extends Node
 ## A short film in the middle of the game: black bars, its own eye, a title. While it runs nothing can hurt him; any button ends it, and what had to happen in it still happens.
 static var now: Film
-const MEET := {"husk": ["Husk", "One of the silenced. Strike in time, and he remembers his song"], "sentry": ["Stone Sentry", "It hides behind its shield. Hold your blow, and break through"], "wisp": ["Wisp", "A thief of songs. It keeps its distance: bring it down with the sling"], "warden": ["The Grey Warden", "Once the guardian of the Whispering Woods"], "maestro": ["The Maestro", "Master of dark arts, and of the Silent Organ"], "hushfin": ["Hushfin", "A hunter of the deep, hollowed out by the silence"]}
+const MEET := {"husk": ["Husk", "One of the silenced. Strike in time, and he remembers his song"], "sentry": ["Stone Sentry", "It hides behind its shield. Hold your blow, and break through"], "wisp": ["Wisp", "A thief of songs. It keeps its distance: bring it down with the sling"], "warden": ["The Grey Warden", "Once the guardian of the Whispering Woods"], "umbral": ["The Umbralith", "Brother of the Moralith. Once he sang"], "maestro": ["The Maestro", "Master of dark arts, and of the Silent Organ"], "hushfin": ["Hushfin", "A hunter of the deep, hollowed out by the silence"]}
 var tm := 0.0; var long := 5.0; var eye: Callable; var marks := []; var done: Callable; var jolt := 0.0; var over := false
 static func can(ground := true) -> bool:
 	var h: Player = Game.hero

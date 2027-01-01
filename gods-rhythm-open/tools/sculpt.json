@@ -537,5 +537,90 @@
   ],
   "pic": 2048,
   "pic_n": 1024
+ },
+ "citower": {
+  "as": "citower",
+  "faces": 11000,
+  "fit": "h",
+  "size": 92.0,
+  "at": [
+   0,
+   -1.5,
+   0
+  ],
+  "pic": 2048
+ },
+ "cigate": {
+  "as": "cigate",
+  "faces": 8000,
+  "fit": "w",
+  "size": 38.0,
+  "at": [
+   0,
+   -0.5,
+   0
+  ],
+  "pic": 2048
+ },
+ "ciorgan": {
+  "as": "ciorgan",
+  "faces": 11000,
+  "fit": "w",
+  "size": 54.0,
+  "at": [
+   0,
+   -0.25,
+   0
+  ],
+  "pic": 2048
+ },
+ "cideadtree": {
+  "parts": [
+   [
+    "cideadtree",
+    3600,
+    1.0
+   ],
+   [
+    "cideadfar",
+    900,
+    1.0
+   ]
+  ],
+  "fit": "h",
+  "size": 13.0,
+  "at": [
+   0,
+   -0.7,
+   0
+  ],
+  "pic": 1024,
+  "hue": 1
+ },
+ "cistatue": {
+  "as": "cistatue",
+  "faces": 3600,
+  "fit": "h",
+  "size": 10.0,
+  "at": [
+   0,
+   -0.3,
+   0
+  ],
+  "pic": 1024,
+  "hue": 1
+ },
+ "ciwall": {
+  "as": "ciwall",
+  "faces": 2600,
+  "fit": "w",
+  "size": 25.0,
+  "at": [
+   0,
+   -1.0,
+   0
+  ],
+  "pic": 1024,
+  "hue": 1
  }
 }

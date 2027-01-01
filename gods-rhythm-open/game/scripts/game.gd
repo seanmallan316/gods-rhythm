@@ -35,7 +35,7 @@ func nearest_foe(p: Vector3, r: float, yaw: float) -> Node3D:
 ## a blow sweeping round a point
 func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> void:
 	var some := false
-	for f in foes + wild: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.hit(p.lerp(c, .55), HUE.get(hero.arm, Color(.45, .9, 1)) if not heavy else Color(1, .74, .34), 1.0 if not heavy else 1.55, (f.global_position - who.global_position).normalized()); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
+	for f in foes + wild: if is_instance_valid(f) and f.alive() and not seen.has(f): var c: Vector3 = f.heart(p) if f is Brother and f.u else f.global_position + Vector3(0, clampf(p.y - f.global_position.y, .2, f.high), 0); if c.distance_to(p) < r + f.rad: seen.append(f); some = true; if f.hurt(dmg * power(), who.global_position, heavy): fx.hit(p.lerp(c, .55), HUE.get(hero.arm, Color(.45, .9, 1)) if not heavy else Color(1, .74, .34), 1.0 if not heavy else 1.55, (f.global_position - who.global_position).normalized()); Snd.at("sfx_hit_%d" % (1 + randi() % 3), c, 0, randf_range(.9, 1.1)); shake(.16 if not heavy else .3); stop(.045 if not heavy else .09); rumble(.4 if not heavy else .8, .1)
 	for t in things: if is_instance_valid(t) and not seen.has(t) and t.global_position.distance_to(p) < r + .5 and t != hero.carry: seen.append(t); var d: Vector3 = (t.global_position - who.global_position); d.y = .5; t.apply_central_impulse(d.normalized() * t.mass * (6.0 if heavy else 4.0)); t.knock(9.0 if heavy else 6.0); some = true; Snd.at("sfx_bonk", p, -6)
 	if not seen.has("t"): seen.append("t"); for t in main.flora.trees(p, r * .85): if absf(t[0].y - p.y) < 3: seen.append(t[2]); shake_tree(t, heavy); if who == hero and main.lumber: main.lumber.hew(t, heavy)
 	if who == hero and main.lumber and not seen.has("v"):
@@ -87,10 +87,16 @@ func keep() -> void:
 	elif hero.mount: p = World.on(hero.mount.global_position.x, hero.mount.global_position.z)
 	if hero.boat or World.h(p.x, p.z) < -.6 and p.y < .5: p = shore if shore != Vector3.ZERO else World.on(-66, 1434)
 	var d := {"f": flags, "stage": stage, "gems": gems, "hp": hero.hp, "max": hero.hpmax, "wind": hero.windmax, "p": [p.x, p.y, p.z], "hour": sky.hour, "arm": hero.arm, "in": inside, "played": played, "boat": [boat.global_position.x, boat.global_position.z, boat.face]}; var f := FileAccess.open("user://save.json", FileAccess.WRITE); f.store_string(JSON.stringify(d))
+## a tale that was finished before its last chapters were written may be finished once more
+func again_() -> void:
+	if flag("done") and not flag("fin2"):
+		for k in ["done", "bossmet", "camp_maestro", "mercy", "good_maestro", "said_edran"]: flags.erase(k)
+		stage = 13; newtale = true
+var newtale := false
 func has_save() -> bool: return FileAccess.file_exists("user://save.json")
 func restore() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")); if not d is Dictionary: return false
-	flags = d.f; stage = int(d.stage); gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; main.pits.agree(); played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); story.resume(); return true
+	flags = d.f; stage = int(d.stage); again_(); gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; main.pits.agree(); played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); story.resume(); return true
 ## lets go of whatever carries him or he carries
 func dismount() -> void:
 	if hero.mount and is_instance_valid(hero.mount):
@@ -105,14 +111,18 @@ func dismount() -> void:
 func put_hero(p: Vector3) -> void: dismount(); hero.velocity = Vector3.ZERO; hero.global_position = p; hero.safe = p; hero.go("air"); hero.mantle = -1; hero.reset_physics_interpolation(); main.settle(p); if main.places: main.places.firm(p)
 func wake_up() -> void:
 	inside = false; main.life.quest.erase("door"); hero.lock = false
-	var b := World.on(-196, 1304, .4); var bd := 9e9; for s in main.places.shrines: if flag("shr_" + s[0]): var d: float = s[1].distance_to(hero.global_position); if d < bd: bd = d; b = main.places.landing(s[1])
+	var b := World.on(-196, 1304, .4); var bd := 9e9; for s in main.places.shrines: if flag("shr_" + s[0]): var d: float = s[1].distance_to(hero.global_position) + (1e6 if main.watch.closed(s[1]) else 0.0); if d < bd: bd = d; b = main.places.landing(s[1])
 	hero.gone = false; hero.hp = maxf(hero.hp, maxf(6, hero.hpmax * .6)); hero.inv = 3; put_hero(World.on(b.x, b.z, .4))
 	for f in foes:
 		if not is_instance_valid(f): continue
-		f.on = false
-		if f.alive(): f.hp = f.mx; f.st = "back"
+		var was_on: bool = f.on; f.on = false
+		if f.alive(): if f.boss and was_on: put("tries_" + f.kind, num("tries_" + f.kind) + 1)
+		if f.alive(): f.hp = f.mx * (worn(f.kind) if f.boss else 1.0); f.st = "back"
 		if f.body: f.body.glow = Color.BLACK
+		if f is Brother: f.reset.call_deferred()
 	hero.hp = maxf(hero.hp, hero.hpmax * .6); hud.toast("The song carried you home.")
+## a great one who has beaten him before is not quite as fresh the next time: each try a little shorter
+func worn(k: String) -> float: return 1.0 - minf(.36, .12 * num("tries_" + k))
 func call_horse() -> void:
 	if not flag("darach") or hero.mount or hero.boat or inside: return
 	Snd.play("sfx_echo", -2, 1.3); var a := cam.yaw + randf_range(-.6, .6); if horse.global_position.distance_to(hero.global_position) > 60: var p = hero.global_position + Vector3(sin(a), 0, cos(a)) * 38; horse.global_position = World.on(p.x, p.z)
@@ -123,14 +133,16 @@ func arms() -> Array:
 func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast({"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[hero.arm], 1.4)
 var bolts := []; var shore := Vector3.ZERO
 func spark() -> void: # the shepherd's sling: twice round above his head, and away
-	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.mount or hero.boat or hero.st in ["climb", "swim", "glide"]: return
-	hero.sparkcd = .72; hero.fightt = 4; var f := nearest_foe(hero.global_position, 26, hero.face); if f: var d = f.global_position - hero.global_position; hero.face = atan2(d.x, d.z)
+	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.boat or (hero.mount or hero.st == "glide") and not main.brother.mark() or hero.st in ["climb", "swim"]: return
+	hero.sparkcd = .72; hero.fightt = 4; var f: Node3D = main.brother if main.brother.mark() else nearest_foe(hero.global_position, 26, hero.face); if f: var d = f.global_position - hero.global_position; hero.face = atan2(d.x, d.z)
 	hero.body.play("cast", .06, 2.2, .7); Snd.play("sfx_sling", 0); var s := Sling.new(); s.f = f; add_child(s)
 func loose(p: Vector3, f: Node3D) -> void:
-	var v := Vector3(sin(hero.face), .06, cos(hero.face)) * 31.0; if is_instance_valid(f): v = (f.global_position + Vector3(0, f.high * .6, 0) - p).normalized() * 31.0
-	var m := Kit.node("rock0", p, 0, .085) if Kit.M.has("rock0") else Node3D.new(); main.add_child(m); m.global_position = p; bolts.append([p, v, 0.0, m]); fx.dust(p, 2)
+	var v := Vector3(sin(hero.face), .06, cos(hero.face)) * 31.0; if is_instance_valid(f): v = (f.aim() - p).normalized() * 52.0 if f is Brother else (f.global_position + Vector3(0, f.high * .6, 0) - p).normalized() * 31.0
+	var m := Kit.node("rock0", p, 0, .085) if Kit.M.has("rock0") else Node3D.new(); main.add_child(m); m.global_position = p; bolts.append([p, v, 0.0, m, f if f is Brother else null]); fx.dust(p, 2)
 func fly_bolts(dt: float) -> void:
 	for b in bolts.duplicate():
-		b[2] += dt; b[1].y -= dt * 5.0; b[0] += b[1] * dt; b[3].global_position = b[0]; b[3].rotation += Vector3(17, 9, 5) * dt; fx.put(0, b[0], b[1] * .04, .10, .26, .26, Color(.9, .92, .95, .30), 0, 0, 1.0); var hit_ := false
-		for f in foes + wild.filter(func(w): return not w.on): if is_instance_valid(f) and f.alive() and (f.global_position + Vector3(0, f.high * .5, 0)).distance_to(b[0]) < f.rad + .7: f.hurt(1.5 * power(), hero.global_position, false); hit_ = true
+		b[2] += dt; b[1].y -= dt * 5.0; if b[4] and is_instance_valid(b[4]) and b[4].u: b[1] = b[1].lerp((b[4].aim() - b[0]).normalized() * 52.0, minf(1.0, dt * 9.0))
+		b[0] += b[1] * dt; b[3].global_position = b[0]; b[3].rotation += Vector3(17, 9, 5) * dt; fx.put(0, b[0], b[1] * .04, .10, .26, .26, Color(.9, .92, .95, .30), 0, 0, 1.0); var hit_ := false
+		if b[4] and is_instance_valid(b[4]) and b[4].alive() and b[4].aim().distance_to(b[0]) < 1.9: hit_ = b[4].stone(b[0])
+		for f in foes + wild.filter(func(w): return not w.on): if is_instance_valid(f) and f.alive() and not f is Brother and (f.global_position + Vector3(0, f.high * .5, 0)).distance_to(b[0]) < f.rad + .7: f.hurt(1.5 * power(), hero.global_position, false); hit_ = true
 		if hit_ or b[2] > 1.6 or b[0].y < World.h(b[0].x, b[0].z): bolts.erase(b); b[3].queue_free(); fx.chips(b[0], 7, Color(.62, .64, .68)); fx.dust(b[0], 3); Snd.at("sfx_hit_2" if hit_ else "sfx_bonk", b[0], -3 if hit_ else -9, 1.25)

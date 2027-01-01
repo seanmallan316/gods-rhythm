@@ -1,6 +1,6 @@
 extends Node3D
 ## The hours, the weather, and the light they give.
-var hour := 9.0; var speed := 24.0 / 1500.0; var storm := 0.0; var storm_to := 0.0; var env: Environment; var sun: DirectionalLight3D; var sky: ShaderMaterial; var we: WorldEnvironment; var night := 0.0; var snow: GPUParticles3D; var wt := 90.0; var flash := 0.0; var cold := 0.0; var under := 0.0; var sunk := false; var glory := 0.0; var wassunk := false; var drift := 0.0; var pn := 0; var wasin := false; var lastc := {}; var lastd := 0.0; var lasts := 0.0; var aur := 0.0; var bow := 0.0; var wetness := 0.0; var fallt := -1.0; var fa := Vector3.UP; var fb := Vector3.RIGHT; var forced := false; var post: Post; var sund := Vector3(0, 1, 0); var roomy := 0.0
+var hour := 9.0; var speed := 24.0 / 1500.0; var storm := 0.0; var storm_to := 0.0; var env: Environment; var sun: DirectionalLight3D; var sky: ShaderMaterial; var we: WorldEnvironment; var night := 0.0; var snow: GPUParticles3D; var wt := 90.0; var flash := 0.0; var cold := 0.0; var under := 0.0; var sunk := false; var glory := 0.0; var wassunk := false; var drift := 0.0; var pn := 0; var wasin := false; var lastc := {}; var lastd := 0.0; var lasts := 0.0; var aur := 0.0; var bow := 0.0; var wetness := 0.0; var fallt := -1.0; var fa := Vector3.UP; var fb := Vector3.RIGHT; var forced := false; var post: Post; var sund := Vector3(0, 1, 0); var roomy := 0.0; var gloom := 0.0
 # the colour script of the first game: clear day, dusk, night, storm, storm at night
 const MOOD := {"sun": [Vector3(2.95, 2.46, 1.72), Vector3(3.3, 1.42, .62), Vector3(.26, .42, .95), Vector3(.34, .37, .46), Vector3(.10, .13, .24)], "up": [Vector3(.30, .43, .66), Vector3(.30, .25, .50), Vector3(.026, .060, .235), Vector3(.170, .210, .290), Vector3(.050, .062, .115)], "dn": [Vector3(.20, .21, .17), Vector3(.20, .115, .13), Vector3(.016, .030, .110), Vector3(.080, .092, .110), Vector3(.022, .024, .036)], "haze": [Vector3(.36, .72, .88), Vector3(.95, .44, .30), Vector3(.022, .070, .20), Vector3(.150, .215, .250), Vector3(.026, .032, .062)], "fill": [Vector3(.24, .22, .20), Vector3(.26, .18, .14), Vector3(.10, .12, .20), Vector3(.13, .14, .17), Vector3(.075, .085, .13)], "wt": [Vector3(.040, .40, .44), Vector3(.12, .22, .28), Vector3(.012, .070, .14), Vector3(.045, .15, .165), Vector3(.012, .045, .065)], "wd": [Vector3(.007, .078, .128), Vector3(.018, .045, .11), Vector3(.002, .012, .036), Vector3(.008, .030, .045), Vector3(.002, .008, .018)], "ex": [.80, .90, 1.55, 1.22, 1.8]}
 const ROOM := {"sun": Vector3(6.4, 4.5, 2.4), "up": Vector3(.36, .345, .38), "dn": Vector3(.25, .20, .165), "fill": Vector3(.34, .30, .26), "haze": Vector3(.014, .012, .012), "wt": Vector3.ZERO, "wd": Vector3.ZERO, "ex": 1.02}
@@ -24,7 +24,7 @@ func step(dt: float, at: Vector3, lands: String) -> void:
 	airrun += dt * (.62 + storm * 1.5)
 	hour = fposmod(hour + dt * speed, 24.0); wt -= dt
 	if wt < 0.0 and not forced: wt = randf_range(140, 320); storm_to = 1.0 if randf() < .26 and storm_to < .5 else 0.0
-	storm = move_toward(storm, storm_to, dt * .06); cold = move_toward(cold, 1.0 if lands in ["Frostcrown", "Frostvil"] and World.under(at.x, at.z) == 3 else 0.0, dt * .3); flash = maxf(0, flash - dt * 4.0); pn += 1
+	var gq := Vector2(at.x - 2330.0, at.z + 1880.0).length(); gloom = move_toward(gloom, 0.0 if Game.flag("done") or Game.main.finale.lightr_to > 40.0 else smoothstep(640.0, 330.0, gq), dt * .5); storm = move_toward(storm, maxf(storm_to, .28 * gloom), dt * (.06 if gloom < .01 else .22)); cold = move_toward(cold, 1.0 if lands in ["Frostcrown", "Frostvil"] and World.under(at.x, at.z) == 3 else 0.0, dt * .3); flash = maxf(0, flash - dt * 4.0); pn += 1
 	if pn % 3 == 0 or flash > 0.0 or lastc.is_empty() or Game.inside != wasin or sunk != wassunk: wasin = Game.inside; wassunk = sunk; paint(at)
 	else: lens(at, lastc, lastd, lasts)
 	if storm > .75 and cold < .5 and not sunk and randf() < dt * .07: flash = 1.0; Snd.thunder()
@@ -41,12 +41,15 @@ func paint(at: Vector3) -> void:
 	var md := Vector3(cos(na) * .85, .15 + .18 * clampf(sin(na), 0, 1), -.62).normalized()
 	var st := storm
 	var w := Vector4(day * (1.0 - night), dusk, night, 0) * (1.0 - st)
-	w.w = st; drift = fposmod(Time.get_ticks_msec() * .0000011, 1.0)
+	if not Game.inside: w = w.lerp(Vector4(0, 0, 0, 0), gloom); st = maxf(st, gloom)
+	w.w = st; st = storm; drift = fposmod(Time.get_ticks_msec() * .0000011, 1.0)
 	var ld := sd.lerp(md, smoothstep(.45, .55, night)).normalized(); sund = ld
 	roomy = 1.0 if Game.inside else 0.0
 	if Game.inside: ld = Vector3(-.30, .60, -.74).normalized(); sund = ld
 	var c := {}
 	for k in MOOD: c[k] = ROOM[k] if Game.inside else hue(k, dusk, st)
+	if gloom > .002 and not Game.inside: # over the Silent Kingdom the day is the colour of old bruises
+		var g := gloom * (1.0 - .6 * night); c.sun = c.sun.lerp(Vector3(1.10, .62, .40), g); c.up = c.up.lerp(Vector3(.112, .106, .132), g); c.dn = c.dn.lerp(Vector3(.060, .048, .050), g); c.haze = c.haze.lerp(Vector3(.082, .066, .078), g); c.fill = c.fill.lerp(Vector3(.17, .15, .16), g); c.ex = lerpf(c.ex, 1.15, g)
 	# between sun and moon there is a moment without either
 	c.sun = c.sun * smoothstep(.02, .30, absf(night - .5))
 	if sunk: # in the halls of Caer Maren: the light of the lamps, and a blue day that has come a long way down

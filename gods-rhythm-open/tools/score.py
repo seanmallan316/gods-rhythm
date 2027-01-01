@@ -3,7 +3,7 @@
 what comes before the first is heard only once, as the way in. Writes NAME.ogg and score.json (where each goes back to)"""
 import sys, os, json, glob, subprocess, numpy as np
 from concurrent.futures import ProcessPoolExecutor
-I, O = sys.argv[1:3]; SR = 44100; HOP = 1024; FAR = dict(frostvil=1.4, high=1.3, crown=1.2, moralith=1.2, sea=1.2, husk=.9, caer=.9); FIGHT = set('husk sentry wisp warden maestro hushfin beast storm'.split())
+I, O = sys.argv[1:3]; SR = 44100; HOP = 1024; FAR = dict(frostvil=1.4, high=1.3, crown=1.2, moralith=1.2, sea=1.2, husk=.9, caer=.9); FIGHT = set('husk sentry wisp warden maestro hushfin beast storm umbral'.split())
 def rd(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True).stdout, 'f4').reshape(-1, 2).copy()
 def lufs(x): r = subprocess.run(['ffmpeg', '-v', 'info', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-af', 'ebur128=framelog=quiet', '-f', 'null', '-'], input=x.astype('f4').tobytes(), capture_output=True).stderr.decode(); return float(r[r.rindex('I:') + 2:].split('LUFS')[0])
 def feat(x):

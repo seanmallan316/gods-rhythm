@@ -104,7 +104,7 @@ func play(dt: float, h: Player) -> void:
 	if not h.lock and Keys.hit("pause"): Keys.eat("pause"); open_menu("pause"); return
 	if not h.lock and Keys.hit("map"): Keys.eat("map"); open_menu("map"); return
 	if ask and ask.k >= 0 and Keys.stick.length() > .7: ask["away"] = ask.get("away", 0.0) + dt; if ask.away > .5: ask = {}; ask_rest = 5.0; Keys.touch.erase("helix")
-	ask_rest -= dt; var want: bool = Game.flag("helix") and (Keys.held("helix") or not fin.is_empty() or ask and ask.k >= 0) and not h.gone and h.st in ["ground", "swim"] and Game.story and not Game.story.busy; if want != hx: hx = want; h.lock = hx; all_songs = false; if hx: hist = ""; wanted_song()
+	ask_rest -= dt; var want: bool = Game.flag("helix") and (Keys.held("helix") or not fin.is_empty() or ask and ask.k >= 0) and not h.gone and h.st in ["ground", "swim"] and Game.story and not Game.story.busy or not Game.main.finale.tune.is_empty(); if want != hx: hx = want; h.lock = hx; all_songs = false; if hx: hist = ""; wanted_song()
 	if not hx: auto = {}
 	if auto: auto.t -= dt; if auto.t < 0: auto.t = .24; auto.i += 1; note(NL.find(Game.story.SONGS[auto.k][1][auto.i - 1])); if auto and auto.i >= 6: auto = {}
 	if fin: finish(dt)
@@ -145,7 +145,7 @@ func near_shot(h: Player, dt: float) -> void:
 		h.lock = true; h.velocity.x = 0; h.velocity.z = 0; h.body.play("breathe", .25)
 		if not hx and hmin <= 0.0: h.helix.close_()
 		if h.helix.on <= 0.0 or not hx and h.helix.u < .30: hview = false; Game.cam.shot = []; h.lock = hx or Game.story.busy; h.helix.close_()
-		else: Game.cam.shot = h.helix.shot()
+		elif not Game.main.finale.cut: Game.cam.shot = h.helix.shot()
 ## the way he looks where the most room is, as near to where he looks already as can be, and how far off the eye may stand
 func room_before(h: Player) -> Array:
 	var sp = h.get_world_3d().direct_space_state; var o = h.global_position + Vector3(0, 1.1, 0); var best := [h.face, .30]
@@ -158,6 +158,7 @@ func room_before(h: Player) -> Array:
 func note(i: int) -> void:
 	if fin: return
 	if hview: Game.hero.helix.note(i)
+	if Game.main.finale.tune: Snd.note(i); notes.append([i, 0.0]); Game.main.finale.note(i); return
 	Snd.note(i); hist = (hist + NL[i]).right(6); notes.append([i, 0.0])
 	if not hview: Game.fx.sparks(Game.hero.global_position + Vector3(0, 1.6, 0), 4, NC[i], .7)
 	if ask and ask.k >= 0:
@@ -232,6 +233,7 @@ func near_shrine(w: Vector3) -> Array:
 	var b := []; var bd := 260.0 / mapz; for s in Game.main.places.shrines: if Game.flag("shr_" + s[0]): var d := Vector2(s[1].x - w.x, s[1].z - w.z).length(); if d < bd: bd = d; b = s
 	return b
 func travel(s: Array) -> void:
+	if Game.main.watch.closed(s[1]): toast("The Moralith guards the way to the Silent Kingdom. No shrine will carry you past him.", 5); return
 	if s.is_empty() or Game.inside or Game.hero.lock: return
 	close_menu(); Gate.go(s)
 func draw_map() -> void: cm.draw()
@@ -338,10 +340,10 @@ func prompt(W: float, H: float) -> void:
 	if kw: skin(2, Rect2(r.position + Vector2(13, 8), Vector2(kw, 30)), 1.0, .8); txt(k, r.position + Vector2(13 + kw * .5, 31), 23, INK, fc, 1, 0)
 	txt(x, r.position + Vector2(25 + kw + (6.0 if kw else 0.0), 32), 27, Color(.98, .88, .68), fb, 0, 3)
 func foe_boss() -> bool:
-	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < 60: return true
+	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < (60 if not f is Brother else 400): return true
 	return false
 func boss(W: float, H: float) -> void:
-	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < 60: var y := H - 46 if Keys.mode != "touch" else 92.0; var k: float = 1 - f.hp / f.mx; strand(Vector2(W * .5 - 180, y), 360, 30, k * 30, 10); img(f.boss_name, Vector2(W * .5 - 214, y), .30); txt(f.boss_name, Vector2(W * .5, y - 22), 32, Color(1, .95, .84), fc, 1, 8)
+	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < (60 if not f is Brother else 400): var y := H - 46 if Keys.mode != "touch" else 92.0; var k: float = 1 - f.hp / f.mx; strand(Vector2(W * .5 - 180, y), 360, 30, k * 30, 10); img(f.boss_name, Vector2(W * .5 - 214, y), .30); txt(f.boss_name, Vector2(W * .5, y - 22), 32, Color(1, .95, .84), fc, 1, 8)
 func fold(x: String, sz: int, w: float, f: Font = null) -> Array:
 	if f == null: f = fb
 	var o := []; var l := ""
@@ -383,6 +385,7 @@ func draw_heart(o: Vector2, s: float, c: Color) -> void:
 	for k in [[1.22, Color(.35, .05, .08, c.a)], [1.0, c]]: draw_texture_rect_region(DT, Rect2(o - Vector2(s, s) * k[0] * 1.1, Vector2(s, s) * k[0] * 2.2), Rect2(128, 0, 128, 128), k[1])
 ## the notes to press now, left to right, and how many are done. The same letters, colours and order as on the buttons and on the Helix in his hands
 func tune() -> Array:
+	if Game.main.finale.tune: return [Game.main.finale.tune, Game.main.finale.at]
 	if ask: return [ask.n.map(func(i): return PAIR[i]), maxi(ask.k, 0)]
 	if follow == "": return [[], 0]
 	var s: String = Game.story.SONGS[follow][1]; var k := 0; for n in range(1, 6): if hist.length() >= n and hist.right(n) == s.left(n): k = n
@@ -391,6 +394,7 @@ const PAIR := [1, 0, 3, 2]; var follow := ""; var all_songs := false; var wrong 
 func wanted_song() -> void: # what the moment asks for comes first
 	if Game.flag("song_lio") and Game.story.has_method("lio_waits") and Game.story.lio_waits(): follow = "lio"
 	elif Game.flag("song_winds") and Game.main.wrath and Game.main.wrath.tw: follow = "winds"
+	if Game.main.watch.want: follow = ""; return
 	if follow and not Game.flag("song_" + follow): follow = ""
 	if follow == "" and known().size() == 1: follow = known()[0]
 func known() -> Array:
@@ -412,7 +416,7 @@ func helix(W: float, H: float) -> void:
 		if asking:
 			var x = W * .5 - 60.0 - ask.n.size() * 13.0; txt("The Stone sings", Vector2(x + 34, 40), 31, Color(1, .97, .84), fb, 2, 7); for k in ask.n.size(): if k < ask.i: gem_note(Vector2(x + 62 + k * 34, 32), 12, ask.n[k], .95, float(k == ask.i - 1 and ask.k < 0))
 			txt("and waits for its other half. Play:" if ask.k >= 0 else "Listen...", Vector2(x + 62 + ask.n.size() * 34, 40), 31, Color(1, .97, .84), fb, 0, 7)
-		else: txt(Game.story.SONGS[follow][0], Vector2(W * .5, 36), 34, Color(1, .95, .76), fc, 1, 8)
+		else: txt(Game.story.SONGS[follow][0] if Game.main.finale.tune.is_empty() else "Song of Breath", Vector2(W * .5, 36), 34, Color(1, .95, .76), fc, 1, 8)
 		if ask.is_empty() or ask.k >= 0:
 			for i in n:
 				var p := Vector2(W * .5 + (i - (n - 1) * .5) * gap + sin(wrong * 26.0) * wrong * 7.0, y + 6); var past := i < done; var now_ := i == done; if i: draw_line(p - Vector2(gap - 34, 0), p - Vector2(34, 0), Color(GOLD, .9 if i <= done else .35), 4)
@@ -425,7 +429,7 @@ func helix(W: float, H: float) -> void:
 		var p := note_at(i, W, H); var on := 0.0; for q in notes: if q[0] == i: on = maxf(on, 1 - q[1] * 2.5)
 		if i == want: disc(p, 60 + 5 * sin(t * 5), Color(1, .88, .45, .50)); arc(p, 52 + 4 * sin(t * 5), 0, TAU, 40, Color(1, .93, .6), 5)
 		disc(p, 48 + on * 12, Color(NC[i], .22 + on * .5)); gem_note(p + Vector2(0, on * 3), 38 - on * 3, i, 1.0, on); how(p + Vector2(0 if Keys.mode == "key" else -10, 74), i)
-	songr.clear(); if asking: return
+	songr.clear(); if asking or Game.main.finale.tune: return
 	var K := known(); if K.is_empty(): txt("Play what you like. People will teach you songs.", Vector2(W * .5, 46), 32, Color(1, .97, .84), fb, 1, 7); return
 	if follow and not all_songs: # one song: play it, let him play it, or look for another
 		var y2 := 186.0; var x2 := W - 292.0; for q in [["@auto", "Play it for me", "spark"], ["@all", "All my songs", "m_down"]]: var r := Rect2(x2, y2, 276, 54); songr[q[0]] = r; plank(r, 1.0 if q[0] == "@auto" and auto else 0.0); txt(q[1] + ("" if Keys.mode == "touch" else "  (%s)" % (Keys.name_of("spark") if q[2] == "spark" else "D-pad" if Keys.mode == "pad" else "arrows")), r.get_center() + Vector2(0, 10), 30 if Keys.mode == "touch" else 23, Color(1, .98, .90), fb, 1, 6); y2 += 66

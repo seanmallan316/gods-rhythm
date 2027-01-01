@@ -1,0 +1,114 @@
+"""The Umbralith, the Moralith's brother -> game/things/umbral.glb, umbral.json, game/tex/umbral_c.webp, umbral_n.webp.   python tools/umbral.py <folder with brother2.glb> <game folder>
+He comes from the sculptor standing, his head turned aside, his tail laid round to one side. Here he is thinned (as tools/sculpt.py), pulled straight, bound to bones, his mouth is cut open along his own lips and
+given a palate, a tongue and teeth. Colour of a corner: r = how much it belongs to the bare place at the root of his throat, g = skin of the wings."""
+import sys, os, io, json, numpy as np
+from scipy.interpolate import splprep, splev
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); SRC, GAME = sys.argv[1:3]; src = open(HERE + '/sculpt.py').read(); exec(src[:src.index('def old(')].replace("SRC, GAME = sys.argv[1:3]; ONLY = sys.argv[3:]", "ONLY = []").replace('os.path.abspath(__file__)', "HERE + '/x'"))
+ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); FACES, SIZE = 44000, 2048; key = f'{SRC}/umbral_{FACES}_{SIZE}.npz'
+if not os.path.exists(key): P, N, U, I, c, nm, mr = load(SRC + '/brother2.glb'); l = thin(P, N, I, FACES); q, n, u, t, a, b = bake((P.astype(float), N.astype(float), U.astype(float), I.astype(int), c, nm, mr), l, SIZE); np.savez(key, q=q, n=n, u=u, t=t, a=np.asarray(a), b=np.asarray(b))
+z = np.load(key); P, N, U, I = z['q'].astype(float), z['n'].astype(float), z['u'].astype(float), z['t'].astype(int)
+def spin(P, N, a, c, w):
+    a = np.radians(a) * w; co, s = np.cos(a), np.sin(a); x, z_ = P[:, 0] - c[0], P[:, 2] - c[1]; P[:, 0] = c[0] + x * co + z_ * s; P[:, 2] = c[1] - x * s + z_ * co; x, z_ = N[:, 0].copy(), N[:, 2].copy(); N[:, 0] = x * co + z_ * s; N[:, 2] = -x * s + z_ * co
+# the neck is turned back, head and all
+w = ss(.00, .24, P[:, 1]) * (np.abs(P[:, 0] + .03) < .22) * ss(.10, .14, P[:, 2] + .25 * ss(.05, .2, P[:, 1])); spin(P, N, 20., (-.06, .33), w); P[:, 0] += .055 * w
+# the tail is pulled straight
+C = np.array([(-.012, .05), (-.014, -.11), (.042, -.194), (.14, -.292), (.28, -.39), (.477, -.46), (.673, -.474), (.84, -.452), (.919, -.426)]); t_, _ = splprep(C.T, s=0); q = np.linspace(0, 1, 3000); Q = np.array(splev(q, t_)).T; D = np.array(splev(q, t_, der=1)).T; D /= np.linalg.norm(D, axis=1, keepdims=True); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; k0 = np.argmin(np.abs(s - .16)); z0 = -.11
+k = cKDTree(Q).query(P[:, [0, 2]])[1]; near = np.linalg.norm(P[:, [0, 2]] - Q[k], axis=1); tail = ((k > k0) & (near < .17) & (P[:, 1] < .03) & ((P[:, 2] < -.10) | (P[:, 0] > .25) & (P[:, 1] < -.28) & (P[:, 2] < -.10))); hl = (P[:, 1] < -.18) & (P[:, 2] > -.17) & (np.abs(P[:, 0]) < .17) & (P[:, 0] < .11); tail &= ~hl
+d = P[:, [0, 2]] - Q[k]; T = -D[k]; L = np.c_[T[:, 1], -T[:, 0]]; X = np.c_[(d * L).sum(1), P[:, 1], z0 - (s[k] - s[k0]) + (d * T).sum(1)]; NX = np.c_[(N[:, [0, 2]] * L).sum(1), N[:, 1], (N[:, [0, 2]] * T).sum(1)]; w = (tail * ss(0, .10, s[k] - s[k0]))[:, None]; w = np.where(tail[:, None], np.maximum(w, 0), 0); P = P * (1 - w) + X * w; N = un(N * (1 - w) + NX * w)
+J = dict(hip=(0, -.13, -.07), spine=(0, -.08, .05), chest=(0, -.05, .19), neck1=(0, .01, .29), neck2=(0, .11, .29), neck3=(0, .20, .28), head=(0, .275, .31), jaw=(0, .268, .372), nose=(0, .27, .50), throat=(0, .02, .43))
+legs = dict(FL=[(.115, -.07, .27), (.12, -.20, .29), (.115, -.37, .34), (.115, -.455, .44)], HL=[(.10, -.14, .02), (.115, -.26, .07), (.11, -.35, -.05), (.11, -.455, .04)])
+wing = [(.14, .025, .17), (.32, .11, .10), (.435, .31, .05)]; tips = [(.92, .446, .09), (.945, .18, .08), (.91, -.057, .06), (.71, -.267, .03)]; tl = [(0, -.17, -.16), (0, -.22, -.34), (0, -.28, -.54), (0, -.33, -.74), (0, -.37, -.93), (0, -.40, -1.10), (0, -.44, -1.28)]
+# where the feet really stand
+fl = P[:, 1].min(); low = P[(P[:, 1] < fl + .05) & (np.abs(P[:, 0]) < .25) & (P[:, 2] > -.2)]; off = {}
+for l, zz in (('F', .25), ('H', -.2)):
+    for sd, g in (('L', 1), ('R', -1)): f = low[((low[:, 2] > .2) == (l == 'F')) & (low[:, 0] * g > -.02 * g + 0)]; off[l + sd] = f.mean(0); print(l + sd, 'foot', f.mean(0).round(3), len(f), 'z', f[:, 2].min().round(2), f[:, 2].max().round(2))
+B = {}; UP = {}
+def bone(n, a, b, up=''): B[n] = (np.array(a, float), np.array(b, float)); UP[n] = up
+bone('hip', J['hip'], J['spine']); bone('spine', J['spine'], J['chest'], 'hip'); bone('chest', J['chest'], J['neck1'], 'spine'); bone('neck1', J['neck1'], J['neck2'], 'chest'); bone('neck2', J['neck2'], J['neck3'], 'neck1'); bone('neck3', J['neck3'], J['head'], 'neck2'); bone('head', J['head'], J['nose'], 'neck3'); bone('jaw', J['jaw'], J['nose'], 'head')
+for l in ('FL', 'FR', 'HL', 'HR'):
+    q = np.array(legs[l[0] + 'L'], float); f = off[l]; x = f[0]; q[:, 0] = [(.115 if l[1] == 'L' else -.115) * .8 + x * .2, x * .6 + .4 * np.sign(x) * .115, x, x]
+    for i, c in enumerate('abc'): bone(l + c, q[i], q[i + 1], ('chest' if l[0] == 'F' else 'hip') if i == 0 else l + 'abc'[i - 1])
+    J[l + 'd'] = tuple(q[3])
+for i in range(6): bone(f't{i + 1}', tl[i], tl[i + 1], 'hip' if i == 0 else f't{i}')
+J['tEnd'] = tl[6]
+for sd, g in (('L', 1), ('R', -1)):
+    m = np.array([g, 1, 1]); bone(f'w{sd}a', wing[0] * m, wing[1] * m, 'chest'); bone(f'w{sd}b', wing[1] * m, wing[2] * m, f'w{sd}a')
+    for i in range(4): bone(f'w{sd}{i + 1}', wing[2] * m, tips[i] * m, f'w{sd}b')
+names = list(B)
+# ---- the mouth is cut open
+up = (ss(0, 1, 0) * 0 + .2695 - .155 * np.clip(P[:, 2] - .372, 0, 1) + .9 * np.maximum(np.abs(P[:, 0]) - .02, 0) ** 2 * 3.0); inn = (P[:, 2] > .366) & (np.abs(P[:, 0]) < .13) & (P[:, 1] > .17) & (P[:, 1] < .36)
+mv = inn & (np.abs(P[:, 1] - up) < .0055) & (P[:, 2] > .376); P[mv, 1] = up[mv]; cent = P[I].mean(1); uc = .2695 - .155 * np.clip(cent[:, 2] - .372, 0, 1) + 2.7 * np.maximum(np.abs(cent[:, 0]) - .02, 0) ** 2; lowt = (cent[:, 2] > .374) & (np.abs(cent[:, 0]) < .13) & (cent[:, 1] < uc) & (cent[:, 1] > uc - .10 - .0 * cent[:, 2]) & (cent[:, 1] > .175 + .35 * np.maximum(0, .40 - cent[:, 2]))
+_, inv = np.unique(P.round(5), axis=0, return_inverse=True); inv = inv.ravel(); E = {}
+for f, (tri, lo_) in enumerate(zip(I, lowt)):
+    for a, b in ((0, 1), (1, 2), (2, 0)): E.setdefault(tuple(sorted((inv[tri[a]], inv[tri[b]]))), []).append((lo_, tri[a], tri[b]))
+rim = [v[0][1:] for v in E.values() if len(v) == 2 and v[0][0] != v[1][0]]; rp = P[np.unique(np.array(rim))]; rp = rp[np.abs(rp[:, 1] - (.2695 - .155 * np.clip(rp[:, 2] - .372, 0, 1) + 2.7 * np.maximum(np.abs(rp[:, 0]) - .02, 0) ** 2)) < .012]; print('lips', len(rp), rp.min(0).round(3), rp.max(0).round(3))
+n0 = len(P); new = np.arange(n0); lv = np.unique(I[lowt]); new2 = new.copy(); new2[lv] = n0 + np.arange(len(lv)); I2 = np.where(lowt[:, None], new2[I], I); P2, N2, U2 = np.vstack([P, P[lv]]), np.vstack([N, N[lv]]), np.vstack([U, U[lv]]); islow = np.zeros(len(P2)); islow[n0:] = 1; uy = .2695 - .155 * np.clip(P2[:, 2] - .372, 0, 1) + 2.7 * np.maximum(np.abs(P2[:, 0]) - .02, 0) ** 2; P2[:, 1] -= islow * np.maximum(uy - P2[:, 1], 0) * .75 * ss(.376, .42, P2[:, 2]) * ss(.19, .215, P2[:, 1]); src_ = np.r_[new, lv]
+# ---- what belongs to which bone: by the way through the body, not through the air
+def bind(p, tri):
+    h = .014; lo = p.min(0) - .05; dim = np.ceil((p.max(0) + .05 - lo) / h).astype(int); V = np.zeros(dim, bool); a, b, c = p[tri[:, 0]], p[tri[:, 1]], p[tri[:, 2]]
+    for u in np.linspace(0, 1, 7):
+        for w in np.linspace(0, 1 - u, 7): q = ((a + (b - a) * u + (c - a) * w - lo) / h).astype(int); V[q[:, 0], q[:, 1], q[:, 2]] = 1
+    F = np.zeros(dim, int)
+    for ax in range(3): F += np.logical_and(np.maximum.accumulate(V, ax), np.flip(np.maximum.accumulate(np.flip(V, ax), ax), ax))
+    F = (F >= 3) | V; id_ = -np.ones(dim, int); C = np.argwhere(F); id_[F] = np.arange(len(C)); R, K, D = [], [], []
+    for d in [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, -1, 0), (1, 0, 1), (1, 0, -1), (0, 1, 1), (0, 1, -1)]: q = C + d; ok = ((q >= 0) & (q < dim)).all(1); i = np.arange(len(C))[ok]; k = id_[tuple(q[ok].T)]; g = k >= 0; R.append(i[g]); K.append(k[g]); D.append(np.full(g.sum(), np.linalg.norm(d) * h))
+    n = len(C); A = coo_matrix((np.concatenate(D), (np.concatenate(R), np.concatenate(K))), (n, n)).tocsr(); ctr = lo + (C + .5) * h; tr = cKDTree(ctr); vi = tr.query(p)[1]; W = np.zeros((len(p), len(names)))
+    for nme, (s_, e) in B.items():
+        if nme == 'jaw': continue
+        L = np.linalg.norm(e - s_); pts = s_ + (e - s_) * np.linspace(.04, .96, max(2, int(L / h * 1.5)))[:, None]; seeds = np.unique(tr.query(pts)[1]); g = dijkstra(A, directed=False, indices=seeds, min_only=True); g = np.where(np.isfinite(g), g, 9); eu = p - s_; t = np.clip(eu @ (e - s_) / (L * L), 0, 1); eu = np.linalg.norm(eu - t[:, None] * (e - s_), axis=1); d = .5 * g[vi] + .5 * np.maximum(eu, g[vi] * .5); W[:, names.index(nme)] = 1 / (d + .010) ** 4.0
+    return W
+_, ix, g = np.unique(P.round(5), axis=0, return_index=True, return_inverse=True); g = g.ravel(); W = bind(P[ix], g[I])[g]; ib = {n: i for i, n in enumerate(names)}
+def only(mask, keep): # what lies there knows these bones alone
+    for n in names:
+        if not any(n.startswith(k) for k in keep): W[:, ib[n]] *= 1 - mask
+only(ss(.20, .30, np.abs(P[:, 0])) * (P[:, 2] > -.16), ['w', 'chest']); only(ss(-.12, -.2, P[:, 2]) * (np.abs(P[:, 0]) < .2) * 1.0, ['t', 'hip', 'HL', 'HR']); only(ss(-.26, -.34, P[:, 2]), ['t']); W[:, [ib[n] for n in names if n[0] == 'w']] *= (ss(.07, .15, np.abs(P[:, 0])) * (P[:, 2] > -.18))[:, None]
+hd = ss(.24, .30, P[:, 1]) * ss(.26, .32, P[:, 2] + .5 * np.maximum(0, P[:, 1] - .30)) * (np.abs(P[:, 0]) < .2); hd = np.maximum(hd, ss(.30, .335, P[:, 1]) * (np.abs(P[:, 0]) < .2) * (P[:, 2] > .06) ); W /= np.maximum(W.sum(1, keepdims=True), 1e-9); W = W * (1 - hd[:, None]); W[:, ib['head']] += hd; W /= W.sum(1, keepdims=True)
+# smoothed along the skin
+m = g.max() + 1; e = np.vstack([g[I][:, [0, 1]], g[I][:, [1, 2]], g[I][:, [2, 0]]]); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (m, m)).tocsr(); A.data[:] = 1; deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1); G_ = W[ix]
+for _ in range(6): G_ = .5 * G_ + .5 * (A @ G_) / deg[:, None]
+W = G_[g][src_]; jw = islow * ss(.374, .392, P2[:, 2]); W *= (1 - jw)[:, None]; W[:, ib['jaw']] += jw
+thr = np.exp(-(((P2[:, 1] - .03) / .060) ** 2 + (P2[:, 0] / .045) ** 2 + ((P2[:, 2] - .42) / .055) ** 2)) * (1 - islow); mem = ss(.25, .32, np.abs(P2[:, 0])) * (P2[:, 2] > -.16); col = np.c_[np.clip(thr * 1.25, 0, 1), mem, np.zeros(len(P2)), np.ones(len(P2))]
+# ---- palate, tongue, teeth
+rp = rp[np.argsort(rp[:, 2])]; LH, RH = rp[rp[:, 0] > 0], rp[rp[:, 0] < 0]; front = rp[np.abs(rp[:, 0]) < .012]; zf = front[:, 2].max() if len(front) else rp[:, 2].max(); K = 15
+def half(H, g):
+    zc = np.linspace(.376, zf - .006, K - 3); o = []
+    for v in zc: q = H[np.argsort(np.abs(H[:, 2] - v))[:6]]; o.append([np.abs(q[:, 0]).max() * g, np.median(q[:, 1]), v])
+    o = np.array(o); o[1:-1] = (o[:-2] + 2 * o[1:-1] + o[2:]) / 4; x1 = abs(o[-1, 0]); y1 = np.median(rp[rp[:, 2] > zf - .012][:, 1]); return np.vstack([o] + [[g * x1 * f, y1, zf - .006 + .004 * (1 - f)] for f in (.66, .33, .02)])
+A_, B_ = half(LH, 1), half(RH, -1); A_[:, 0], B_[:, 0] = (A_[:, 0] - B_[:, 0]) / 2, (B_[:, 0] - A_[:, 0]) / 2; A_[:, 1] = B_[:, 1] = (A_[:, 1] + B_[:, 1]) / 2; mp, mc, mi, mb, mu = [], [], [], [], []; S9 = np.linspace(-1, 1, 9)
+def sheet(sg, bone_): # one half of the mouth: from lip to lip, hollowed out; behind, it runs together in the gullet
+    b0 = len(mp); rows = [(0, .262, .300, .012)] + [(abs(A_[i, 0]) * (.97 - .05 * i / K), A_[i, 1] + sg * .0015, A_[i, 2] - .012 * i / K, (.018 + .008 * np.sin(i / K * np.pi)) if sg > 0 else .010) for i in range(K)]
+    for r_, (x, y, zz, dp) in enumerate(rows):
+        for v in S9: mp.append((v * max(x, .012), y + sg * dp * (1 - v * v) * .9, zz)); a = ss(.30, .46, zz); mc.append((.10 + .34 * a, .015 + .05 * a, .02 + .05 * a, 1)); mb.append(bone_ if r_ > 1 else 'head')
+    for r_ in range(len(rows) - 1):
+        for c in range(8): a, b, c_, d = b0 + r_ * 9 + c, b0 + r_ * 9 + c + 1, b0 + (r_ + 1) * 9 + c, b0 + (r_ + 1) * 9 + c + 1; mi.extend([(a, b, c_), (b, d, c_)] if sg > 0 else [(a, c_, b), (b, c_, d)])
+sheet(1, 'head'); sheet(-1, 'jaw')
+def cone(b, tip_, r, bone_, cb=(.62, .54, .40), ct=(.92, .88, .76)):
+    b, tip_ = np.array(b, float), np.array(tip_, float); d = tip_ - b; x = np.cross(d, (0, 0, 1.)); x = x / np.linalg.norm(x); y = np.cross(d, x); y /= np.linalg.norm(y); b0 = len(mp)
+    for k_ in range(6): a = k_ * np.pi / 3; mp.append(tuple(b + (x * np.cos(a) + y * np.sin(a)) * r)); mc.append((*cb, 1)); mb.append(bone_)
+    mp.append(tuple(tip_)); mc.append((*ct, 1)); mb.append(bone_)
+    for k_ in range(6): mi.append((b0 + k_, b0 + (k_ + 1) % 6, b0 + 6))
+for g_, H in ((1, A_), (-1, B_)):
+    for i in range(1, K - 1):
+        for sg, bn in ((-1, 'head'), (1, 'jaw')):
+            p = H[i] * (1 - .5) + H[i + 1] * .5 if sg > 0 and i < K - 2 else H[i]; ln = (.011 + .004 * (i % 2) + (.008 if i in (K - 5, K - 2) else 0)) * (1.0 if sg < 0 else .85) * (.6 + .4 * min(1, i / 4)); b = p + np.array([-g_ * .007, -sg * .004, -.002 - .008 * i / K]); cone(b, b + np.array([-g_ * .002, sg * ln, -.004]), .0042 + ln * .09, bn)
+tz = np.linspace(.385, zf - .022, 9); b0 = len(mp) # the tongue
+for i, v in enumerate(tz):
+    w_ = .020 * np.sin(min(1, (i + 2) / 6) * np.pi / 2) * (1 if i < 8 else .3); y = np.interp(v, A_[:, 2], A_[:, 1]) - .003 + .003 * np.sin(i * .6)
+    for a in np.arange(6) * np.pi / 3: mp.append((np.cos(a) * w_, y + np.sin(a) * .0042, v)); mc.append((.42, .06, .07, 1)); mb.append('jaw')
+for i in range(8):
+    for k_ in range(6): a, b = b0 + i * 6 + k_, b0 + i * 6 + (k_ + 1) % 6; mi += [(a, a + 6, b), (b, a + 6, b + 6)]
+mp, mc, mi = np.array(mp, float), np.array(mc, float), np.array(mi, int); fn = np.cross(mp[mi[:, 1]] - mp[mi[:, 0]], mp[mi[:, 2]] - mp[mi[:, 0]]); mn = np.zeros_like(mp); [np.add.at(mn, mi[:, k_], fn) for k_ in range(3)]; mn = un(mn)
+# ---- saved
+fl = P2[:, 1].min(); off_ = lambda v: [round(float(v[0]), 4), round(float(v[1] - fl), 4), round(float(v[2]), 4)]; O = {n: off_(B[n][0]) for n in names}; O.update({k: off_(v) for k, v in J.items() if k not in O}); [O.update({f'w{s_}{i + 1}e': off_(np.array(tips[i]) * [g_, 1, 1])}) for s_, g_ in (('L', 1), ('R', -1)) for i in range(4)]; O['tall'] = round(float(np.ptp(P2[:, 1])), 4)
+def four(W): o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); return o, w / w.sum(1, keepdims=True)
+o, w = four(W); mw = np.zeros((len(mp), len(names))); mw[np.arange(len(mp)), [ib[b] for b in mb]] = 1; mo, mw = four(mw); P2[:, 1] -= fl; mp[:, 1] -= fl; G = Glb(); [G.mat(k, baseColorFactor=[1, 1, 1, 1]) for k in ('skin', 'maw')]; ids = {n: i for i, n in enumerate(names)}
+for n in names: r = O[UP[n]] if UP[n] else [0, 0, 0]; d = dict(name=n, translation=[round(O[n][k] - r[k], 5) for k in range(3)]); ch = [ids[y] for y in names if UP[y] == n]; d.update(dict(children=ch) if ch else {}); G.j['nodes'].append(d)
+ibm = np.tile(np.eye(4), (len(names), 1, 1))
+for n in names: ibm[ids[n], 3, :3] = -np.array(O[n])
+me = G.mesh('umbral', [dict(p=P2, n=N2, c=col, i=I2.ravel(), u=U2, jt=o, w=w, mat='skin'), dict(p=mp, n=mn, c=mc, u=np.zeros((len(mp), 2)), i=mi.ravel(), jt=mo, w=mw, mat='maw')], node=False); G.j['skins'] = [dict(joints=list(range(len(names))), inverseBindMatrices=G.acc(ibm.reshape(-1, 16), 'MAT4'))]; G.j['nodes'].append(dict(name='body', mesh=me, skin=0)); G.j['scenes'][0]['nodes'] = [0, len(names)]
+G.save(GAME + '/things/umbral.glb'); json.dump(O, open(GAME + '/things/umbral.json', 'w')); Image.fromarray(z['a']).save(GAME + '/tex/umbral_c.webp', quality=92); Image.fromarray(z['b'], 'RGBA').resize((1024, 1024), Image.BOX).save(GAME + '/tex/umbral_n.webp', quality=92, exact=True); print(len(I2), '+', len(mi), 'faces,', len(names), 'bones,', os.path.getsize(GAME + '/things/umbral.glb') // 1024, 'KB')
+if os.environ.get('LOOK'): np.savez(os.environ['LOOK'], P=P2, I=I2, U=U2, W=W, names=names, mp=mp, mi=mi, mc=mc)

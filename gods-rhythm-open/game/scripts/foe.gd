@@ -1,9 +1,9 @@
 class_name Foe extends CharacterBody3D
 ## The silenced. They are not killed; struck in time, they remember their song.
-const K := {"husk": [1.75, 5.0, 3.3, 1.0, 15.0, 2.0], "sentry": [2.0, 9.0, 4.4, 2.0, 19.0, 2.3], "warden": [2.9, 34.0, 3.2, 2.0, 26.0, 3.2], "wisp": [1.1, 3.0, 4.0, 1.0, 20.0, 9.0], "maestro": [3.1, 60.0, 3.0, 2.0, 60.0, 14.0]}  # height, life, pace, harm, sight, reach
+const K := {"husk": [1.75, 5.0, 3.3, 1.0, 15.0, 2.0], "sentry": [2.0, 9.0, 4.4, 2.0, 19.0, 2.3], "warden": [2.9, 34.0, 3.2, 2.0, 26.0, 3.2], "wisp": [1.1, 3.0, 4.0, 1.0, 20.0, 9.0], "maestro": [3.1, 60.0, 3.0, 1.5, 60.0, 14.0]}  # height, life, pace, harm, sight, reach
 var kind := "husk"; var body: Body; var hp := 5.0; var mx := 5.0; var st := "idle"; var t := 0.0; var face := 0.0; var home := Vector3.ZERO; var goal := Vector3.ZERO; var high := 1.7; var rad := .45; var cd := 0.0; var free := false; var camp := ""; var struck := false; var fl := 0.0; var boss := false; var mesh: MeshInstance3D; var wmat: ShaderMaterial; var orbs := []; var phase := 0; var stagger := 0.0; var hold := 0.0; var boss_name := ""; var on := false; var clip := ""; var hum := randf() * 9; var sway := 0.0; var side := 0.0; var turn_t := 0.0; var stun := 0.0; var bold := 0.0; var backt := 0.0; var lastret := -1
 static func make(k: String, p: Vector3, camp_ := "") -> Foe:
-	var f := Foe.new(); f.kind = k; f.camp = camp_; var q: Array = K[k]; f.high = q[0]; f.mx = q[1]; f.hp = q[1]; f.home = p; f.goal = p; f.position = p + Vector3(0, .2, 0); f.face = randf() * TAU; f.boss = k in ["warden", "maestro"]; f.boss_name = {"warden": "The Grey Warden", "maestro": "The Maestro"}.get(k, ""); f.rad = .45 if not f.boss else .8; f.collision_layer = 16; f.collision_mask = 1 | 2 | 8 | 4 | 16; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = f.rad * .8; s.height = maxf(f.high * .95, f.rad * 1.7); c.shape = s; c.position.y = s.height * .5 + .03; f.add_child(c); f.floor_snap_length = .5; f.floor_max_angle = deg_to_rad(52)
+	var f: Foe = load("res://scripts/%s.gd" % k).new() if k in ["warden", "maestro"] else Foe.new(); f.kind = k; f.camp = camp_; var q: Array = K[k]; f.high = q[0]; f.mx = q[1]; f.hp = q[1]; f.home = p; f.goal = p; f.position = p + Vector3(0, .2, 0); f.face = randf() * TAU; f.boss = k in ["warden", "maestro"]; f.boss_name = {"warden": "The Grey Warden", "maestro": "The Maestro"}.get(k, ""); f.rad = .45 if not f.boss else .8; f.collision_layer = 16; f.collision_mask = 1 | 2 | 8 | 4 | 16; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = f.rad * .8; s.height = maxf(f.high * .95, f.rad * 1.7); c.shape = s; c.position.y = s.height * .5 + .03; f.add_child(c); f.floor_snap_length = .5; f.floor_max_angle = deg_to_rad(52)
 	if k == "wisp": var m: Node3D = (load("res://people/wisp.glb") as PackedScene).instantiate(); f.add_child(m); f.mesh = m.find_children("*", "MeshInstance3D", true, false)[0]; f.wmat = ShaderMaterial.new(); f.wmat.shader = load("res://shaders/person.gdshader"); f.wmat.set_shader_parameter("tex", (f.mesh.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); f.wmat.set_shader_parameter("grey", .55); f.mesh.material_override = f.wmat; m.scale = Vector3.ONE * 1.3 / f.mesh.mesh.get_aabb().size.y; m.position.y = .55
 	else: f.body = Body.make(k, f.high); f.body.nm = "The Maestro" if k == "maestro" else ""; f.add_child(f.body); f.body.grey = .62; for m in f.body.mats: m.set_shader_parameter("wild", .8)
 	return f
@@ -19,7 +19,6 @@ func hurt(n: float, from: Vector3, heavy: bool) -> bool:
 	if not alive(): return false
 	if kind == "sentry" and st in ["chase", "guard"] and not heavy and randf() < .4: Snd.at("sfx_shield_1", global_position, 0); Game.fx.sparks(global_position + Vector3(0, 1.2, 0), 8, Color(1, .9, .6)); cd = minf(cd, .2); return false
 	hp -= n; fl = 1.0; on = true; stagger += n; var d := global_position - from; d.y = 0; velocity = d.normalized() * (7.0 if heavy else 4.0) * (.25 if boss else 1.0); if body: body.flash = 1
-	if kind == "maestro" and hp > 0 and int((hp + n) / 14.0) != int(hp / 14.0): blink_away(Game.hero)
 	Snd.at("husk_hurt", global_position, -4, .7 if boss else randf_range(.9, 1.15)); if hp <= 0: release(); return true
 	if boss and stagger <= 9 or bold > 0: return true
 	stagger = 0; if body: body.glow = Color.BLACK
@@ -114,12 +113,15 @@ func fly_orbs(dt: float, h: Player) -> void:
 	for q in orbs.duplicate():
 		var o: MeshInstance3D = q[0]; var L: Array = q[1]; L[0] += dt; o.global_position += L[1] * dt; if randf() < .5: Game.fx.motes(o.global_position, 1, Color(.7, .4, 1), .1)
 		var done: bool = L[0] > 4 or o.global_position.y < World.h(o.global_position.x, o.global_position.z)
-		if not L[2] and h.st == "attack" and h.swt < .6 and (lastret != h.swings or not boss) and o.global_position.distance_to(h.global_position + Vector3(0, 1, 0)) < 2.3: lastret = h.swings; L[2] = true; L[1] = (global_position + Vector3(0, high * .6, 0) - o.global_position).normalized() * 22; L[0] = 0; Snd.play("sfx_parry", 0); Game.stop(.06)
+		if not L[2] and h.st == "attack" and h.swt < .6 and (lastret != h.swings or not boss) and o.global_position.distance_to(h.global_position + Vector3(0, 1, 0)) < 2.3:
+			lastret = h.swings; if L.size() > 3 and not L[3]: Snd.play("sfx_parry", -6, .7); Game.fx.hit(o.global_position, Color(.6, .3, 1), .9); o.queue_free(); orbs.erase(q); continue
+			L[2] = true; L[1] = (global_position + Vector3(0, high * .6, 0) - o.global_position).normalized() * 22; L[0] = 0; Snd.play("sfx_parry", 0); Game.stop(.06)
 		elif not L[2] and o.global_position.distance_to(h.global_position + Vector3(0, .9, 0)) < .75:
 			if h.hit(K[kind][3], o.global_position): done = true
-		elif L[2] and o.global_position.distance_to(global_position + Vector3(0, high * .6, 0)) < 1.4: hurt(4 if not boss else 3, h.global_position, true); done = true
+		elif L[2] and o.global_position.distance_to(global_position + Vector3(0, high * .6, 0)) < 1.4: noted(h); done = true
 		if not done and not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o.global_position - L[1] * dt * 1.5, o.global_position, 8)).is_empty(): done = true
 		if done: Game.fx.hit(o.global_position, Color(.8, .5, 1), .8); o.queue_free(); orbs.erase(q)
+func noted(h: Player) -> void: hurt(4, h.global_position, true)
 func _process(dt: float) -> void: if orbs: fly_orbs(dt, Game.hero)
 func wisp(dt: float, h: Player, to: Vector3, d: float) -> void:
 	hum += dt; var g := maxf(World.h(global_position.x, global_position.z), 0)

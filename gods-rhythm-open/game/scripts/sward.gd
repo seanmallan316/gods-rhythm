@@ -104,7 +104,7 @@ static func plant(c: Vector2i, C0: float, k: int, far: bool) -> Dictionary:
 		if World.h(x, z) - y > .075: continue # stones lie here (scripts/road.gd)
 		var lake_ := World.water(x, z); if lake_ > .5 and lake_ - y > .14 + r2 * .12: continue # a river or a lake stands here
 		var nx := World.low(x - 1.0, z) - World.low(x + 1.0, z); var nzz := World.low(x, z - 1.0) - World.low(x, z + 1.0); var ny := 2.0 / sqrt(nx * nx + 4.0 + nzz * nzz); if ny < .74: continue
-		if absf(x + 2330.0) < 15.6 and absf(z + 582.0) < 12.6 or Vector2(x - 2330.0, z + 1866.0).length() < 29.5: continue
+		if absf(x + 2330.0) < 15.6 and absf(z + 582.0) < 12.6 or Vector2(x - 2330.0, z + 1858.0).length() < 46.5: continue
 		if absf(x + 1034.0) < 60.0 and absf(z - 694.0) < 60.0: # the steps and the floor of the sanctuary
 			var su = (x + 1034.0) * .58392 - (z - 694.0) * .81181; var sv = (x + 1034.0) * .81181 + (z - 694.0) * .58392; var sq := Vector2(su, sv).length()
 			if sq < 59.4 and (sv < .3907 * sq + .7 or sq < 15.0 or absf(su) < 4.6 and sv < 50.0): continue

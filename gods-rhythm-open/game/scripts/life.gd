@@ -47,7 +47,7 @@ func wake(p: Vector3) -> void:
 	for c in P.camps:
 		var k: String = "camp_" + c[0]; var d: float = c[1].distance_to(p); if Game.flag(k): again(c, k, d); continue
 		if d < 95 and not made.has(k):
-			if c[0] == "maestro" and Game.stage < 13 or c[0] == "warden" and Game.stage < 5: continue
+			if c[0] == "maestro" and (Game.stage < 13 or not Game.flag("brother") or Game.main.finale.on) or c[0] == "warden" and Game.stage < 5: continue
 			made[k] = []; var i := 0
 			for w in c[2]: var a = i * TAU / c[2].size() + .8; var r := 0.0 if c[2].size() == 1 else 4.6; var fp := Vector3(c[1].x + cos(a) * r, 0, c[1].z + sin(a) * r); fp.y = ground(fp.x, fp.z); var f := Foe.make(w, fp, c[0]); add_child(f); made[k].append(f); i += 1
 		elif d > 150 and made.has(k):
@@ -72,7 +72,8 @@ func ground(x: float, z: float) -> float:
 func lights(dt: float, p: Vector3) -> void:
 	if greynow.x == greyto.x: greynow.w = move_toward(greynow.w, greyto.w, dt * 26)
 	else: greynow.w = move_toward(greynow.w, 0, dt * 40)
-	RenderingServer.global_shader_parameter_set("grey0", greynow); glow_t -= dt
+	if not Game.main.finale.on: RenderingServer.global_shader_parameter_set("grey0", greynow)
+	glow_t -= dt
 	if glow_t < 0:
 		glow_t = .5; var L: Array = Game.main.places.lamps + Game.main.places.fires; var o := []
 		for v in L: var d: float = v.distance_squared_to(p); if d < 3600: o.append([d, v])

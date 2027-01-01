@@ -16,6 +16,9 @@ func _ready() -> void:
 			"face": h.face = float(q[1])
 			"hour": Game.sky.hour = float(q[1])
 			"storm": Game.sky.storm = float(q[1]); Game.sky.storm_to = float(q[1]); Game.sky.forced = true
+			"what":
+				for m in Game.main.find_children("*", "MeshInstance3D", true, false): if m.is_visible_in_tree() and m.mesh and m.global_position.distance_to(Game.hero.global_position) < 40.0: print("WHAM ", m.get_path(), " ", m.mesh.resource_name, " ", m.mesh.get_aabb().size, " ", m.material_override.shader.resource_path if m.material_override is ShaderMaterial else "")
+				for m in Game.main.find_children("*", "MultiMeshInstance3D", true, false): if m.is_visible_in_tree() and m.multimesh: for i in m.multimesh.instance_count: if (m.global_transform * m.multimesh.get_instance_transform(i)).origin.distance_to(Game.hero.global_position) < 14.0: print("WHAT ", m.get_path(), " ", m.multimesh.mesh.resource_name, " ", m.multimesh.mesh.get_aabb().size, " mat ", m.material_override.shader.resource_path if m.material_override is ShaderMaterial else m.multimesh.mesh.surface_get_material(0)); break
 			"flag": for k in q[1].split("+"): Game.put(k)
 			"keep": Keys.touch[q[1]] = true
 			"tap": Keys.press(q[1])
@@ -198,6 +201,8 @@ func _ready() -> void:
 			"poi": # writes down everything there is to find
 				var o := {"doors": Game.main.places.doors.map(func(d): return [d.key, d.p.x, d.p.z]), "chests": Game.main.places.chests.map(func(c): return [c[0], c[1].x, c[1].z]), "shrines": Game.main.places.shrines.map(func(c): return [c[0], c[1].x, c[1].z]), "camps": Game.main.places.camps.map(func(c): return [c[0], c[1].x, c[1].z, str(c[2])]), "folk": Game.folk.values().map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "mounts": Game.main.life.mounts.map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "docks": Game.main.places.docks.map(func(d): return ["dock", d[2].x, d[2].z])}
 				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
+			"duel": var du := Duel.new(); add_child(du); await du.run(q[1], q[2], float(q[3]))
+			"tale": var dt_ := Duel.new(); add_child(dt_); await dt_.tale(q[1])
 			"king": await king()
 			"wild": await wild(q[1], int(q[2]) if q.size() > 2 else 0, int(q[3]) if q.size() > 3 else 99)
 			"placed": # where everything stands and what it looks like, for tools/afloat.py

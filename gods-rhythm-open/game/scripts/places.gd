@@ -220,7 +220,7 @@ func build() -> void:
 	for q in [["lookout", 300, 1120], ["w1", -520, 700], ["w2", 620, 240], ["w3", -1420, 640], ["w4", -20, -420], ["w5", 1250, 260], ["w6", -640, -1180], ["w7", 700, 1240]]: put("watchtower", q[1], q[2], 0.0 if q[0] == "lookout" else r.randf() * TAU, 1.0); chest("top_" + q[0], q[1] + (1.55 if q[0] == "lookout" else .6), q[2] - (1.55 if q[0] == "lookout" else 0.0), "gems", 8, 9.25)
 	for c in ["ruins", "shrine", "warden", "darach"]: var o := P(c); ring("pillar", o, 15, 8, .1, true, 1.0, .1); ring("pillarb", o, 21, 6, .5, true, 1.0, .5); ring("arch", o, 19, 3, .9, true, 1.15); ring("ruinwall", o, 26, 7, .3, true, 1.1, .4)
 	put("rockarch", 1420, -90, .5, 1.7, true, -2); put("rockarch", 1610, -420, 2.0, 1.4, true, -2); put("rockarch", 1300, -330, 1.2, 1.2, true, -2); put("wreck", 1235, 1560, .8, 1.5); put("wreck", -1560, 1180, 2.2, 1.5); put("wreck", -2090, 1500, .3, 1.5); put("wreck", 1880, 2100, 1.1, 1.5); for i in 9: var a := i * .7; put("icespire", -620 + sin(a) * (165 + i * 6), -1500 + cos(a) * (140 + i * 5), a, r.randf_range(.8, 1.7))
-	fortress(); put("organ", 2330, -1880, 0, 1.0, true, -.95); ring("banner", P("organ"), 56, 12, 0, true, 1.4)
+	fortress(); citadel()
 	ring("pillar", P("peak"), 11, 8, 0, true, 1.0); for k in SH: var q: Array = SH[k]; var u := flat(q[0], q[1], 3.2, 26.0); put("shrine", u.x, u.y, 0, 1.0, true, .1); shrines.append([k, World.on(u.x, u.y, .5)])
 	cavern("barrow", "door_stone", -790, 1086, PI, "The Barrow of Kings"); cavern("hollow", "door_root", -40, 1022, 0, "The Song Tree's Heart"); cavern("shrine", "door_stone", 2262, 1236, 2.4, "The Shrine of Tides"); cavern("vault", "door_stone", -2118, 1540, -1.0, "The Drowned Vault"); cavern("armoury", "door_iron", -2352, -602, .6, "The Hush Armoury")
 	var h := P("home"); var ring_ := Vector2(h.x - 62, h.y - 58); ring("ringstone", ring_, 9.4, 15, .1, true, 1.1, .3); put("totem", ring_.x, ring_.y - 6.6, 0, 1.15); for q in [[-3.4, -1.6], [3.4, -1.6], [-2.0, 3.0], [2.6, 3.2]]: put("dummy", ring_.x + q[0], ring_.y + q[1], atan2(-q[0], -q[1]), 1.05)
@@ -256,6 +256,35 @@ func fortress() -> void:
 	for q in [[-54, 40, 0], [54, 40, 0]]: put("fstair", c.x + q[0], c.y + q[1], q[2], 1.0, true, 0, y)
 	for q in [[-12, 12], [12, 12], [-20, 28], [20, 28], [0, 50], [-32, -34], [32, -34]]: put("lamp", c.x + q[0], c.y + q[1], q[0] * .1, 1.5)
 	put("well", c.x - 9, c.y + 26, .4, 1.3); put("stall0", c.x + 16, c.y + 34, -2.2, 1.2); put("stall2", c.x - 18, c.y + 36, 2.4, 1.2); things(c, 45, 26, ["crate", "barrel", "crate", "pot"])
+## the last island: a fallen kingdom. A wall with a gate, the court, the Silent Organ, and behind it the highest tower, on which the Umbralith sits
+var towertop := 81.4; var court := Vector3.ZERO
+func citadel() -> void:
+	var was := r.state; r.seed = 77; var o := P("organ"); var y := World.h(o.x, o.y); court = Vector3(o.x, y, o.y + 22.0); put("citower", o.x, o.y - 58, 0, 1.0, true, -1.0, INF); put("ciorgan", o.x, o.y - 19, 0, 1.0, true, 0, y - .1)
+	for q in [[-64, -26, .50, .7], [66, -30, .56, -.6], [-44, -78, .42, .3], [50, -84, .46, 2.6]]: put("citower", o.x + q[0], o.y + q[1], q[3], q[2], true, -2.5)
+	var c := o + Vector2(0, 20); var R := 78.0; var n := 20; put("cigate", c.x, c.y + R, 0, 1.0, true, -.8)
+	for i in n: # round the court, but for the gate in the south and the organ in the north
+		var a := (i + .5) * TAU / n; if absf(angle_difference(a, 0.0)) < .28 or absf(angle_difference(a, PI)) < .80: continue
+		var s := 1.0 + .10 * sin(i * 2.3); var x := c.x + sin(a) * R; var z := c.y + cos(a) * R; put("ciwall", x, z, a + (.04 * sin(i * 5.1)), s, true, -1.6 - spread(x, z, 9.0) * .45)
+	for i in range(0, n):
+		var a := i * TAU / n; if absf(angle_difference(a, 0.0)) < .35 or absf(angle_difference(a, PI)) < .7 or i % 2: continue
+		put("pillarb", c.x + sin(a) * (R - 9), c.y + cos(a) * (R - 9), a, 1.5)
+	var g := c + Vector2(0, R + 8); var e := Vector2(2283, -1712); var d := (e - g).normalized(); var sd := Vector2(d.y, -d.x)
+	for i in 6: for k in [-1.0, 1.0]: var q = g + d * (i * 15.0 + 6.0) + sd * k * 7.5; put("cistatue", q.x, q.y, atan2(-sd.x * k, -sd.y * k), r.randf_range(.72, .9), true, -.35)
+	for i in 8:
+		var a := (i + .5) * TAU / 8.0; if absf(angle_difference(a, PI)) < .6: continue
+		put("cistatue", c.x + sin(a) * 50.0, c.y + cos(a) * 50.0, a + PI, .62, true, -.2)
+	for i in 34: # dead trees inside and out
+		var a := r.randf() * TAU; var l := r.randf_range(56, 68) if i < 7 else r.randf_range(96, 215); var x := c.x + sin(a) * l; var z := c.y + cos(a) * l; if absf(angle_difference(a, 0.0)) < .5 or absf(angle_difference(a, PI)) < .7 and l < 150 or World.h(x, z) < 3.0 or World.normal(x, z, 3.0).y < .80 or Vector2(x, z).distance_to(e) < 16.0: continue
+		put("cideadtree" if l < 150 else "cideadfar", x, z, r.randf() * TAU, r.randf_range(.65, 1.25), true, -.5)
+	for i in 10:
+		var a := (i + .5) * TAU / 10.0; if absf(angle_difference(a, PI)) < .5: continue
+		var q := c + Vector2(sin(a), cos(a)) * 44.5; fires.append(World.on(q.x, q.y)); put("campfire", q.x, q.y, a, 1.0, true, -.1)
+	var fl := MeshInstance3D.new(); var am := ArrayMesh.new(); var A := []; A.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); const SG := 96; var top := 0.0 # a low round stage of stone, a step high, a little higher than the highest ground under it
+	for i in 60: var a := i * 2.4; var l := 45.0 * sqrt(i / 60.0); top = maxf(top, World.h(court.x + sin(a) * l, court.z + cos(a) * l) - y)
+	court.y = y + minf(top, 1.6) + .22; var RR := [0.0, 6.0, 12.0, 18.0, 24.0, 30.0, 36.0, 42.0, 45.0, 45.12, 45.2]
+	for j in RR.size(): for i in SG + 1: var a := i * TAU / SG; var l: float = RR[j]; v.append(Vector3(sin(a) * l, 0.0 if j < 9 else -.06 if j == 9 else -4.0, cos(a) * l)); nn.append(Vector3.UP if j < 9 else Vector3(sin(a), .2, cos(a)).normalized())
+	for j in RR.size() - 1: for i in SG: var p := j * (SG + 1) + i; var q := p + SG + 1; ix.append_array([p, p + 1, q, p + 1, q + 1, q])
+	A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = nn; A[Mesh.ARRAY_INDEX] = ix; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); var sb := StaticBody3D.new(); sb.collision_layer = 8; sb.collision_mask = 0; var cs := CollisionShape3D.new(); cs.shape = am.create_trimesh_shape(); (cs.shape as ConcavePolygonShape3D).backface_collision = true; sb.add_child(cs); fl.add_child(sb); fl.mesh = am; var mt := Kit.sm("plaza"); mt.set_shader_parameter("tile", load("res://tex/road_c.webp")); mt.set_shader_parameter("tilen", load("res://tex/road_n.webp")); mt.set_shader_parameter("grain", load("res://tex/noise.png")); fl.material_override = mt; fl.position = court; fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fl.visibility_range_end = 900.0; fl.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(fl); cleared.append(Vector3(court.x, court.z, 47.0)); plots.append(Vector3(court.x, court.z, 47.0)); r.state = was; for i in 24: r.randf_range(1, 1) # everything else in the world stays where it was
 func ice(l: Array) -> void:
 	var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; var c := CollisionShape3D.new(); var v := PackedVector3Array(); for i in 28: var a := i * TAU / 28; for y in [0.0, -1.0]: v.append(Vector3(cos(a) * l[3] * 1.3, y, sin(a) * l[4] * 1.3))
 	var s := ConvexPolygonShape3D.new(); s.points = v; c.shape = s; b.add_child(c); b.position = Vector3(l[1], l[5] - .02, l[2]); b.set_meta("ice", 1); add_child(b)

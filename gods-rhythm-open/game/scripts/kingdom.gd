@@ -115,8 +115,8 @@ func _physics_process(dt: float) -> void:
 	var h: Player = Game.hero; if not h or Game.mode != "play" or busy: return
 	var p := h.global_position
 	if not F("k_call"):
-		out = out + dt if h.boat and Game.main.pod.pod[0].visible and F("moralith") and Game.stage >= 8 else 0.0
-		if out > 24.0 and Game.main.pod.fins.is_empty() and Film.can(false): call_()
+		out = out + dt if h.boat and Game.main.pod.pod[0].visible and Game.stage >= 13 else 0.0
+		if out > 9.0 and Game.main.pod.fins.is_empty() and Film.can(false): call_()
 		return
 	if body == null: return
 	if h.st == "swim" and h.drown < .95 and far(p) < 330.0: h.drown = minf(1.0, h.drown + dt * .5)
@@ -164,7 +164,7 @@ func talk(id: String) -> void:
 			if not F("k_queen"): await Game.story.say(["morwenna_1", "morwenna_2", "morwenna_3", "morwenna_4"]); Game.put("k_queen")
 			elif F("k_pray") and not F("k_done"):
 				await Game.story.say(["morwenna_10"]); Game.fx.bloom(Game.hero.global_position, 3.0); Game.story.learn("tideborn", "Born of the Sea", "God wove the sea into you. You breathe under water as long as you wish, and you swim faster."); await get_tree().create_timer(4.2, false).timeout
-				await Game.story.say(["morwenna_11", "morwenna_12"]); Game.put("k_done")
+				await Game.story.say(["morwenna_11", "morwenna_12", "morwenna_f1"]); Game.put("k_done"); Game.hud.found("The Lamp-Pearl", "It was your mother's. Show it to the Moralith, who guards the way in the north.", "life")
 			else: await Game.story.say(["morwenna_13"] if F("k_done") else ["morwenna_4"] if not F("k_glass") else ["morwenna_13"])
 	Game.hud.goal(); Game.keep(); busy = false
 # ---------------------------------------------------------------- the Glass of Remembering

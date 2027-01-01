@@ -1,5 +1,5 @@
 extends Node3D
-var terrain; var press: Press; var sanct: Sanctuary; var road: Road; var king: Kingdom; var lumber: Lumber; var pits: Pits; var reef: Reef; var gusts: Gusts; var sunk := false; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
+var terrain; var press: Press; var sanct: Sanctuary; var road: Road; var king: Kingdom; var lumber: Lumber; var pits: Pits; var reef: Reef; var gusts: Gusts; var finale: Finale; var watch: Watch; var brother: Brother; var sunk := false; var fauna; var flora; var grass; var sea; var sky; var cam: Cam; var hero: Player; var places; var life; var shafts; var held := []; var keepers := []; var t := 0.0; var lands := ""; var under := false; var warm := 0
 func add(f: String) -> Node3D: var n := Node3D.new(); n.set_script(load("res://scripts/%s.gd" % f)); n.name = f; add_child(n); return n
 func _ready() -> void:
 	if Shot.has("clipview") or Shot.has("modelview"): add("clipview"); return
@@ -7,7 +7,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/places.gd"): places = add("places")
 	for q in Sanctuary.room(): places.cleared.append(q); places.plots.append(q)
 	flora.make_room(places.room_for())
-	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide"); fauna = add("fauna"); wrath = add("wrath"); road = Road.new(); add_child(road); sanct = Sanctuary.new(); add_child(sanct); king = Kingdom.new(); add_child(king); lumber = Lumber.new(); add_child(lumber); pits = Pits.new(); add_child(pits); reef = Reef.new(); add_child(reef); gusts = Gusts.new(); add_child(gusts); Gate.warm(self)
+	life = add("life"); rooms = add("rooms"); pod = add("pod"); wilds = add("wilds"); guide = add("guide"); fauna = add("fauna"); wrath = add("wrath"); road = Road.new(); add_child(road); sanct = Sanctuary.new(); add_child(sanct); king = Kingdom.new(); add_child(king); lumber = Lumber.new(); add_child(lumber); pits = Pits.new(); add_child(pits); reef = Reef.new(); add_child(reef); gusts = Gusts.new(); add_child(gusts); finale = Finale.new(); add_child(finale); watch = Watch.new(); add_child(watch); brother = Brother.new(); add_child(brother); Gate.warm(self)
 	if ResourceLoader.exists("res://scripts/hud.gd"): var l := CanvasLayer.new(); add_child(l); var h := Control.new(); h.set_script(load("res://scripts/hud.gd")); l.add_child(h); Game.hud = h
 	if ResourceLoader.exists("res://scripts/story.gd"): var s := Node.new(); s.set_script(load("res://scripts/story.gd")); add_child(s); Game.story = s
 	for k in ["husk", "sentry", "warden", "maestro", "wisp", "rowan", "elsie", "davin", "alaric", "keeper", "songbird", "gladfin"]: ResourceLoader.load_threaded_request("res://people/%s.glb" % k); held.append("res://people/%s.glb" % k)
@@ -24,6 +24,8 @@ func pixels(k: float) -> void:
 	else: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST; v.msaa_3d = Viewport.MSAA_DISABLED; v.scaling_3d_scale = clampf(lerpf(540, 270, k) / maxf(get_window().size.y, 1), .1, 1.0)
 func settle(p: Vector3) -> void: # the ground must be there before he is
 	terrain.firm(p, true); cam.at = p + Vector3(0, 1.4, 0); world_at(cam.at + Vector3(0, 1, 0), p, true); warm = 3
+## the eye goes somewhere far off for a moment (finale.gd)
+func settle_eye(p: Vector3) -> void: terrain.show_at(p); world_at(p, p, true)
 func world_at(p: Vector3, h: Vector3, all := false) -> void: RenderingServer.global_shader_parameter_set("cam_at", p); RenderingServer.global_shader_parameter_set("hero", h); terrain.show_at(p); flora.follow(h, all); grass.follow(p.lerp(h, .6), all); (road.follow(h, all) if road else null); (shafts.follow(h) if shafts else null); sea.follow(p)
 var slowt := 0.0; var calmt := 0.0; var relief := 0; var grown := 1.0
 ## how much is left out so that the picture runs smoothly. 0: nothing. 5: whatever can be spared

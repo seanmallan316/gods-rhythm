@@ -1,6 +1,6 @@
 extends Node
 ## The quest, told with the first game's own recordings, across the whole of the isles.
-const GOALS := [["", ""], ["Help the village: Marigold, Old Teodor and Pip", "home"], ["Meet Old Teodor in the training ring", "ring"], ["Pip is calling from the lookout tower", "lookout"], ["Find the Singing Stone in the meadow", "stone"], ["Free the Grey Warden in the Whispering Woods", "warden"], ["Follow the singing to the harbour", "dock"], ["Ask the Sea Elder on Shrine Isle, to the east, before you face the Fortress", "shrine"], ["Speak with the Sea Elder", "elder"], ["Cross the Cold Pass to Frostcrown. Something glows in the frozen lake", "icelake"], ["Climb the Crown and find the Rimewing", "peak"], ["The songs are locked in the Hush Fortress, far to the west", "fortress"], ["Open the Song Jar in the fortress", "jar"], ["The Silent Organ, in the north-east. Face the Maestro", "organ"], ["The isles sing again. Explore freely", ""]]
+const GOALS := [["", ""], ["Help the village: Marigold, Old Teodor and Pip", "home"], ["Meet Old Teodor in the training ring", "ring"], ["Pip is calling from the lookout tower", "lookout"], ["Find the Singing Stone in the meadow", "stone"], ["Free the Grey Warden in the Whispering Woods", "warden"], ["Follow the singing to the harbour", "dock"], ["Ask the Sea Elder on Shrine Isle, to the east, before you face the Fortress", "shrine"], ["Speak with the Sea Elder", "elder"], ["Cross the Cold Pass to Frostcrown. Something glows in the frozen lake", "icelake"], ["Climb the Crown and find the Rimewing", "peak"], ["The songs are locked in the Hush Fortress, far to the west", "fortress"], ["Open the Song Jar in the fortress", "jar"], ["The Silent Kingdom, in the north-east. Face the Maestro", "organ"], ["The isles sing again. Explore freely", ""]]
 const SONGS := {"breath": ["Song of Breath", "GACCAG", "Let everything that has breath praise the LORD. He sends a wind that lifts you up, or fills your sail"], "roots": ["Song of Roots", "ACTTCA", "A song of thanks for the harvest. God makes the seeds grow"], "still": ["Song of Still Waters", "CCGGTA", "“Peace! Be still!” God quiets the sea and the storm"], "morning": ["Song of Morning", "TAGGAT", "A morning song of praise, for a new day"], "mending": ["Song of Mending", "GGAATC", "A prayer for healing. God gives you new strength"], "seeing": ["Song of Seeing", "ATCGCA", "“Call to me, and I will answer you.” Hidden things are shown on your map"], "lio": ["Lio's Song", "TGCCGA", "A daughter's voice, for one who has forgotten it"], "winds": ["Song of Quiet Skies", "TTGGAC", "A prayer in the whirlwind. God lays it to rest"], "timber": ["Song of Timber", "ATGATG", "A prayer for daily bread and daily wood. God provides"], "deep": ["Song of Deep Stone", "GGCATC", "As at Jericho: you sing, and God opens the stone"]}
 var L := {}; var lines := {}; var busy := false; var skip := false; var spots := {}; var hits := 0; var t := 0.0; var moral: Node3D
 func v(p: String, s: String) -> Array: return Array(s.split(" ")).map(func(k): return p + k)
@@ -34,7 +34,8 @@ func resume() -> void:
 	if F("jar") and Game.stage in [11, 12]: s_on = true; await say([X + "86e82730"]); go(13)
 	elif F("stone") and not F("song_breath"): s_on = true; stone_sung()
 	elif F("camp_warden") and Game.stage == 5: s_on = true; warden(null)
-	elif F("camp_maestro") and not F("done"): s_on = true; ending(null)
+	elif (F("camp_maestro") or F("fin_on")) and not F("done"): s_on = true; ending(null)
+	if Game.newtale: Game.newtale = false; get_tree().create_timer(4.0, false).timeout.connect(func(): Game.hud.found("The Silence Has Returned", "The last chapter of the tale has been written anew. Two brothers, a kingdom under the sea, and the Maestro are waiting for you once more.", "song"); Game.hud.goal())
 	s_on = false
 var s_on := false
 func move(k: String, p: Vector3) -> void: var f: Folk = Game.folk[k]; f.global_position = p; f.home = p; f.goal = p
@@ -96,7 +97,11 @@ func task() -> Array:
 		10: x = "Climb the Crown and talk to the Rimewing"; w = [Game.griffin.global_position, 4.2]
 		11: x = "Fly west to the Hush Fortress"; w = [World.places.fortress, 9.0]
 		12: x = "Open the Song Jar in the great hall of the Fortress"; w = [L.quest.jar.p if L.quest.has("jar") else spots.jar, 3.2]
-		13: x = "Fly to the Silent Organ in the north-east. Face the Maestro"; w = [World.places.organ, 9.0]
+		13:
+			if not F("k_done"): x = "The sea is calling. Board the Refrain and sail out" if not Game.hero.boat else "Sail on. The Lumari want to show you something"; w = [Game.boat.global_position, 6.5] if not Game.hero.boat else [Vector3.INF, 2.0]
+			elif not F("passed"): x = "Show the Moralith what you have learned. He guards the sea before the Silent Kingdom, in the north-east"; w = [gate_at(), 14.0]
+			elif not F("brother"): x = "The Umbralith sits on the highest tower of the Silent Kingdom. Face him" if not Game.main.brother.on else Keys.say("When he draws his breath his throat glows: {spark}!" if Game.main.brother.st != "down" else "He is down! Strike at his throat!"); w = [World.places.organ + Vector3(0, 0, 30), 40.0] if not Game.main.brother.on else [Vector3.INF, 2.0]
+			else: x = "Face the Maestro at the Silent Organ"; w = [World.places.organ, 9.0]
 		14: x = "The isles sing again. Free the silent camps (%d of 21)" % Game.num("freed")
 	var kq: Array = Game.main.king.goal(); if kq: return kq
 	return [x, w[0], w[1]]
@@ -273,18 +278,14 @@ func freed(f: Foe) -> void:
 func film_over() -> void: while is_instance_valid(Film.now) or Game.mode != "play": await get_tree().process_frame
 func warden(_f: Foe) -> void:
 	await get_tree().create_timer(2.6, false).timeout; await film_over(); Game.folk.pip.hid = false; var p = Game.hero.global_position + Vector3(sin(Game.hero.face), 0, cos(Game.hero.face)) * 2.4; move("pip", World.on(p.x, p.z)); Game.fx.bloom(World.on(p.x, p.z), 2); await say(v(P, "3b73ffe2 b92f22a3 ff1df073 3257651c 7ef8363e")); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.put("warden"); Game.hud.fade(1); await get_tree().create_timer(.7, false).timeout; go(6); Game.hud.fade(0)
-func jar() -> void: take("jar"); Snd.play("sfx_chest_1", 0); Snd.play("sfx_restore_1", 0); Game.fx.bloom(Game.hero.global_position, 16); Game.shake(.5); await get_tree().create_timer(1.4, false).timeout; await say([X + "86e82730"]); go(13); Game.hud.toast("The stolen songs fly home. Only the Maestro is left, in the Silent Organ.", 8)
+func jar() -> void: take("jar"); Snd.play("sfx_chest_1", 0); Snd.play("sfx_restore_1", 0); Game.fx.bloom(Game.hero.global_position, 16); Game.shake(.5); await get_tree().create_timer(1.4, false).timeout; await say([X + "86e82730"]); go(13); Game.hud.toast("The stolen songs fly home. But something in the deep is still calling you. Sail out to sea.", 8)
 func boss_near() -> void:
-	if F("bossmet"): return
+	if F("bossmet") or not F("brother") or Game.main.finale.on or not Film.can(): return
 	Game.put("bossmet"); var mz = null; for z in Game.foes: if is_instance_valid(z) and z.kind == "maestro" and z.alive(): mz = z
 	if mz: busy = true; Film.tyrant(mz); while is_instance_valid(Film.now): await get_tree().process_frame
-	Film.freeze(40.0); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Film.freeze(.02); Game.hud.toast("Strike his notes back at him with {attack}." if not F("song_lio") else "You know his daughter's song. Hold {helix} and press the notes you see.", 8)
-func ending(f: Foe) -> void:
-	await get_tree().create_timer(.1 if F("mercy") else 1.4, false).timeout; Game.sky.storm_to = 0
-	if not F("mercy") and is_instance_valid(f):
-		var u := Game.hero.global_position - f.global_position; u.y = 0; u = u.normalized(); var p := f.global_position; keep_shot = [Film.over_land(p + u.rotated(Vector3.UP, .5) * 5.0 + Vector3(0, 2.3, 0), .6), p + Vector3(0, 2.2, 0), 3.0, 38.0]; Game.cam.shot = keep_shot; await say(["the_maestro_c5870e22"]); keep_shot = []; Game.cam.shot = []
-	if is_instance_valid(f) and f.turn: f.turn.begin(true); await get_tree().process_frame; await film_over()
-	await say([D + "a90d8cba", X + "ed349afa"] if not F("mercy") else [D + "a90d8cba"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
+	Film.freeze(40.0); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Film.freeze(.02); Game.hud.toast(Keys.say("No blow goes through his silence. Strike the golden notes back at him with {attack}!"), 8)
+## his end, and what comes after it, is told in finale.gd
+func ending(_f) -> void: Game.main.finale.resume()
 func serpent() -> void:
 	Game.put("moralith"); busy = true; Game.hud.film_to = 1.0; var b: Node3D = Game.boat; var h: Player = Game.hero; h.lock = true; b.v = minf(b.v, 2.0); Game.sky.forced = true; Game.sky.storm_to = .75
 	var f := Vector3(sin(b.face), 0, cos(b.face)); var r := Vector3(f.z, 0, -f.x); var p := b.global_position + f * 36.0 + r * 7.0; p.y = 0
@@ -300,7 +301,10 @@ func serpent() -> void:
 	keep_shot = []; song("roots"); tm = 0.0; Snd.play("sfx_moralith", 0, .85)
 	while tm < 4.0: await get_tree().process_frame; tm += get_process_delta_time(); moral.up = 1.0 - ease(tm / 4.0, 2.2); moral.eyes = 1.0 - tm / 4.0; Game.cam.shot = [c0[0], p + Vector3(0, 13.6 - tm * 2.6, 0), 1.6, 43.0]; b.bv += sin(tm * 3.4) * .12
 	Game.fx.splash(p, 4.0); moral.queue_free(); moral = null; Game.hud.film_to = 0.0; Game.hud.unreel(); Game.cam.shot = []; h.lock = false; Game.sky.storm_to = 0.0; Game.sky.forced = false; if Game.stage == 7: go(8)
+## where the Moralith waits: on the way from Asa to the last island, out in the sea
+func gate_at() -> Vector3: var o: Vector3 = World.places.organ; var p: Vector3 = Game.hero.global_position; var d := Vector3(p.x - o.x, 0, p.z - o.z); return Vector3(o.x, 0, o.z) + (d.normalized() if d.length() > 1.0 else Vector3.BACK) * 590.0
 func played(k: String) -> void: # a whole song from the Helix
+	if Game.main.watch.want: Game.main.watch.sang(k); return
 	var h: Player = Game.hero; if not F("song_" + k): return
 	Snd.play("sfx_restore_1", -2); Game.fx.bloom(h.global_position, 5); Grace.beam(h.global_position); Game.stir(h.global_position, 2); Game.main.fauna.sung(h.global_position)
 	match k:
@@ -343,11 +347,11 @@ func _process(dt: float) -> void:
 ## Lio's song, played before the Maestro: the fight ends, because there is nothing left to fight for
 func lio_waits() -> bool: return F("bossmet") and Game.stage == 13 and Game.hero.global_position.distance_to(World.places.organ) < 160.0
 func lio() -> void:
-	var f = null; for z in Game.foes: if is_instance_valid(z) and z.kind == "maestro" and z.alive() and z.global_position.distance_to(Game.hero.global_position) < 60: f = z
-	if f == null: Game.hud.toast("A small voice answers, from far under the sea."); return
-	f.set_physics_process(false); f.velocity = Vector3.ZERO; f.say("idle", .5); Game.put("mercy"); for o in f.orbs: if is_instance_valid(o[0]): o[0].queue_free()
-	f.orbs.clear(); Game.hero.lock = true; var h: Vector3 = Game.hero.global_position; var d: Vector3 = f.global_position - h; d.y = 0; var s := d.normalized().cross(Vector3.UP); keep_shot = [f.global_position - d.normalized() * 5.0 + s * 2.6 + Vector3(0, 3.2, 0), f.global_position + Vector3(0, 3.0, 0), 2.0, 36.0]; Game.cam.shot = keep_shot; Game.sky.storm_to = 0.0
-	await say(["the_maestro_b618cf8e", "the_maestro_db91f9ac", "the_maestro_11bbe6a5"]); keep_shot = []; Game.cam.shot = []; f.set_physics_process(true); f.hp = 0; f.release()
+	var f = null; for z in Game.foes: if is_instance_valid(z) and z is Maestro and z.alive() and z.global_position.distance_to(Game.hero.global_position) < 60: f = z
+	if f == null or F("done"): Game.hud.toast("A small voice answers, from far under the sea."); return
+	if f.called: Game.hud.toast("He has stopped his ears. That song has reached him once; now find another way to his heart."); return
+	f.called = true; f.velocity = Vector3.ZERO; f.say("idle", .5); Game.hero.lock = true; var h: Vector3 = Game.hero.global_position; var d: Vector3 = f.global_position - h; d.y = 0; var s := d.normalized().cross(Vector3.UP); Film.freeze(12.0); keep_shot = [f.global_position - d.normalized() * 5.0 + s * 2.6 + Vector3(0, 3.2, 0), f.global_position + Vector3(0, 3.0, 0), 2.0, 36.0]; Game.cam.shot = keep_shot
+	await say(["the_maestro_b618cf8e"]); keep_shot = []; Game.cam.shot = []; Film.freeze(.02); f.hold = 0.0; f.shaken()
 
 ## small firsts
 func told(k: String) -> void: if not F("told_" + k): Game.put("told_" + k); Game.hud.toast({"splash": "What a splash! Press {roll} in the air to roll up from any height."}.get(k, ""), 4.0)
