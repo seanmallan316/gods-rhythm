@@ -24,7 +24,7 @@ func dig(q: Array) -> Dictionary:
 		for i in W:
 			var a := ((j0 + j) * 3072 + i0 + i) * 2; var v := World.hb.decode_u16(a); var v0 := World.hb0.decode_u16(a); var d := Vector2((i0 + i) * 2.0 - 3072.0, (j0 + j) * 2.0 - 3072.0).distance_to(c) / R; var e := 0.0
 			if d < 1.0: e = -DEEP * pow(1.0 - d * d, .85) + (mid - (v * .009765774013885 - 120.0)) * .5 * (1.0 - d * d)
-			e += .62 * exp(-pow((d - 1.14) / .24, 2.0)); var s := int(round(e / .009765774013885)); o.append(v); o0.append(v0); g.append(clampi(v + s, 0, 65535)); g0.append(clampi(v0 + s, 0, 65535))
+			e += .40 * exp(-pow((d - 1.16) / .34, 2.0)); var s := int(round(e / .009765774013885)); o.append(v); o0.append(v0); g.append(clampi(v + s, 0, 65535)); g0.append(clampi(v0 + s, 0, 65535))
 	var D := {"c": c, "i": i0, "j": j0, "w": W, "old": o, "old0": o0, "n": null, "hot": 0.0, "mat": null}; write(D, g, g0); dug[key(q)] = D; return D
 func write(d: Dictionary, g: PackedInt32Array, g0: PackedInt32Array) -> void:
 	for j in d.w: for i in d.w: var a: int = ((d.j + j) * 3072 + d.i + i) * 2; World.hb.encode_u16(a, g[j * d.w + i]); World.hb0.encode_u16(a, g0[j * d.w + i])
@@ -52,7 +52,7 @@ func show_(d: Dictionary) -> void:
 	for g in G:
 		for s in S:
 			var a := s * TAU / S; var k := g / (G - 1.0); var l := .12 + k * R * 1.46 * (1.0 + (.07 * sin(a * 5.0 + f1) + .05 * sin(a * 11.0 + f2)) * k); var x := c.x + cos(a) * l; var z := c.y + sin(a) * l
-			var up := .07 + .05 * (1.0 - k) + (.20 * sin(a * 7.0 + f1) * sin(a * 3.0 + f2) + .16 * r.randf()) * exp(-pow((k - .74) / .15, 2.0)) + .05 * r.randf() * smoothstep(.1, .3, k) - .16 * smoothstep(.90, 1.0, k); v.append(Vector3(x - c.x, World.h(x, z) - y0 + up, z - c.y)); u.append(Vector2(k, s / float(S)))
+			var up := .07 + .05 * (1.0 - k) + (.16 * sin(a * 7.0 + f1) * sin(a * 3.0 + f2) + .12 * r.randf()) * exp(-pow((k - .74) / .20, 2.0)) + .05 * r.randf() * smoothstep(.1, .3, k) - .16 * smoothstep(.90, 1.0, k); v.append(Vector3(x - c.x, World.h(x, z) - y0 + up, z - c.y)); u.append(Vector2(k, s / float(S)))
 	for g in G - 1: for s in S: var a := g * S + s; var b := g * S + (s + 1) % S; ix.append_array([a, b, a + S, b, b + S, a + S])
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); for i in ix: st.set_uv(u[i]); st.set_smooth_group(0); st.add_vertex(v[i])
 	st.index(); st.generate_normals(); var n := Node3D.new(); add_child(n); n.position = Vector3(c.x, y0, c.y); var m := MeshInstance3D.new(); m.mesh = st.commit(); d.mat = Kit.sm("crater"); d.mat.set_shader_parameter("heat", d.hot); m.material_override = d.mat; n.add_child(m); d.n = n

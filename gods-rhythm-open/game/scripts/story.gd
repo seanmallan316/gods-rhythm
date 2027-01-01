@@ -268,7 +268,9 @@ func boss_near() -> void:
 	if mz: busy = true; Film.tyrant(mz); while is_instance_valid(Film.now): await get_tree().process_frame
 	Film.freeze(40.0); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Film.freeze(.02); Game.hud.toast("Strike his notes back at him with {attack}." if not F("song_lio") else "You know his daughter's song. Hold {helix} and press the notes you see.", 8)
 func ending(f: Foe) -> void:
-	await get_tree().create_timer(.1 if F("mercy") else 1.4, false).timeout; Game.sky.storm_to = 0; if not F("mercy"): await say(["the_maestro_c5870e22"])
+	await get_tree().create_timer(.1 if F("mercy") else 1.4, false).timeout; Game.sky.storm_to = 0
+	if not F("mercy") and is_instance_valid(f):
+		var u := Game.hero.global_position - f.global_position; u.y = 0; u = u.normalized(); var p := f.global_position; keep_shot = [Film.over_land(p + u.rotated(Vector3.UP, .5) * 5.0 + Vector3(0, 2.3, 0), .6), p + Vector3(0, 2.2, 0), 3.0, 38.0]; Game.cam.shot = keep_shot; await say(["the_maestro_c5870e22"]); keep_shot = []; Game.cam.shot = []
 	if is_instance_valid(f) and f.turn: f.turn.begin(true); await get_tree().process_frame; await film_over()
 	await say([D + "a90d8cba", X + "ed349afa"] if not F("mercy") else [D + "a90d8cba"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
 func serpent() -> void:

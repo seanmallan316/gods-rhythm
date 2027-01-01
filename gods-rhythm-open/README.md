@@ -66,6 +66,15 @@ Under water (`waters()`) the music comes through a filter, softer with depth, si
 ## Old stone
 `tools/weather.py` draws `tex/weather.webp`: cracks that branch, flakes, pits. `shaders/paint.gdshaderinc` looks into it on everything of stone. The sanctuary goes further: `slab()` in `tools/sanct.py` builds every block chipped, split or sunken (`sn_near*`, close to the eye) and once more plain (`sn_far*`).
 
+## From shrine to shrine
+Choosing a lit shrine on the map starts `scripts/gate.gd`: Asa plays that shrine's own song on the Helix by himself (`TUNE`: notes and beats, `HUE`: the light of the land), the shrine hears it, a way opens in the air (`shaders/way.gdshader`, a flat card whose depth is followed along the eye's ray; `way_in.gdshader` is the same throat from within, both from `way.gdshaderinc`), he jumps in, flies through while the land on the other side is made ready, and lands beside the shrine. It works on land, in the water and from the boat; any button or a touch ends it. In tests `travel:Palm Reach:1`.
+
+## Where stars fell
+`scripts/pits.gd` digs a real bowl into the heights (`World.hb`, `hb0`), keeps its place in the save (`flags.pits`), draws burnt earth on it and keeps the grass away (`pit0` in `common.gdshaderinc`, `Pits.bare()` in `sward.gd`). Nothing takes a crater away again but a new game.
+
+## Nobody is killed
+`scripts/turn.gd`: after the last blow the crust cracks, light falls, and there stands who he was before: Husks are villagers (rowan, elsie, davin, with other names and other colours of cloth each time), Stone Sentries guards (alaric), Wisps songbirds, the Grey Warden the Guardian of the woods (keeper), the Maestro Edran, Lio's father; Hushfins become Gladfins (`hushfin.gd`). The first of each kind, every great one and the last of a group get a film; in the middle of a fight it happens without taking the eye away. The freed stay where they were freed and are found there again (`life.gd again()`).
+
 ## Build
 `tools/build_apk.sh <version> <code> <out.apk>` makes the test app (needs Godot 4.8 with its export templates, and the Android SDK). The test key is only for test builds; the store key must never be put in this repository. A Windows preset is in `game/export_presets.cfg`.
 
