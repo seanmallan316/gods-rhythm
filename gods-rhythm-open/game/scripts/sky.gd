@@ -24,7 +24,7 @@ func step(dt: float, at: Vector3, lands: String) -> void:
 	airrun += dt * (.62 + storm * 1.5)
 	hour = fposmod(hour + dt * speed, 24.0); wt -= dt
 	if wt < 0.0 and not forced: wt = randf_range(140, 320); storm_to = 1.0 if randf() < .26 and storm_to < .5 else 0.0
-	var gq := Vector2(at.x - 2330.0, at.z + 1880.0).length(); gloom = move_toward(gloom, 0.0 if Game.flag("done") or Game.main.finale.lightr_to > 40.0 else smoothstep(640.0, 330.0, gq), dt * .5); storm = move_toward(storm, maxf(storm_to, .28 * gloom), dt * (.06 if gloom < .01 else .22)); cold = move_toward(cold, 1.0 if lands in ["Frostcrown", "Frostvil"] and World.under(at.x, at.z) == 3 else 0.0, dt * .3); flash = maxf(0, flash - dt * 4.0); pn += 1
+	var gq := Vector2(at.x - 2330.0, at.z + 1880.0).length(); gloom = move_toward(gloom, 0.0 if Game.flag("done") or Game.main.finale.lightr_to > 40.0 else smoothstep(640.0, 330.0, gq), dt * .5); storm = move_toward(storm, maxf(storm_to, .26 * gloom), dt * (.06 if gloom < .01 else .22)); cold = move_toward(cold, 1.0 if lands in ["Frostcrown", "Frostvil"] and World.under(at.x, at.z) == 3 else 0.0, dt * .3); flash = maxf(0, flash - dt * 4.0); pn += 1
 	if pn % 3 == 0 or flash > 0.0 or lastc.is_empty() or Game.inside != wasin or sunk != wassunk: wasin = Game.inside; wassunk = sunk; paint(at)
 	else: lens(at, lastc, lastd, lasts)
 	if storm > .75 and cold < .5 and not sunk and randf() < dt * .07: flash = 1.0; Snd.thunder()
@@ -62,6 +62,7 @@ func paint(at: Vector3) -> void:
 	G("pmix", w); G("pdx", Vector4(drift, c.ex, 0, 0)); G("sun_c", c.sun); G("sun_d", ld); G("amb_u", c.up); G("amb_d", c.dn); G("haze_c", c.haze); talkl = move_toward(talkl, 1.0 if Game.story and Game.story.busy else 0.0, get_process_delta_time() * .8); G("fill_c", c.fill + Vector3(.34, .33, .36) * talkl * maxf(st, night * .8)); G("mood", Vector4(dusk, st, roomy, 1.0 if under > .5 or sunk else 0.0)); var ak := Vector4(lerpf(.40, .62, maxf(st, night * .4)), lerpf(.00055, .0016, st), .5, flash * .8)
 	if sunk: ak.x = .013; ak.y = 34.0
 	elif under > .5: ak.x = lerpf(.034, .0135, glory); ak.y = lerpf(7.0, 14.0, glory)
+	if gloom > .002 and not Game.inside and not sunk: ak.x *= 1.0 - .62 * gloom; ak.y *= 1.0 - .55 * gloom; ak.z *= 1.0 - .5 * gloom # the air over it is dark, not thick
 	G("air_k", ak); G("night", night); wetland = maxf(smoothstep(.35, .8, storm), wetness * .8) * (1.0 - cold) * (1.0 - roomy) * float(not sunk); G("wet", wetland); G("wind", Vector3((.62 + storm * 1.5), airrun, .42 * (.62 + storm * 1.5)))
 	sun.light_color = Color.WHITE; sun.light_energy = 1.0; sun.look_at_from_position(Vector3.ZERO, -ld, Vector3.UP)
 	var cold_ := 1.0 if Game.main.lands in ["Frostcrown", "Frostvil", "The Crown"] else .35 if Game.main.lands == "The High Table" else 0.0

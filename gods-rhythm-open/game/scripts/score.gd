@@ -13,7 +13,7 @@ static func threat(p: Vector3) -> String:
 		if f is Brother: return "umbral"
 		if f is Foe:
 			if f.boss and f.on and near(f, p, 75.0): return f.kind
-			if f.on and near(f, p, 34.0): n[f.kind] = n.get(f.kind, 0.0) + {"sentry": 2.6, "husk": 1.0, "wisp": .9}.get(f.kind, 1.0)
+			if f.on and near(f, p, 34.0): n[f.kind] = n.get(f.kind, 0.0) + {"sentry": 2.6, "husk": 1.0, "wisp": .9}.get(f.kind, 1.0); if f.kind == "hushwing": n["wisp"] = n.get("wisp", 0.0) + 1.0; n.erase("hushwing")
 	if X and not X.tw.is_empty() and X.tw.k > .2 and X.tw.p.distance_to(p) < 230.0 or X and X.tremble > .4 or X and is_instance_valid(X.fire) and near(X.fire, p, 70.0) and X.fire.burning() > 0: return "storm"
 	for f in Game.main.pod.fins: if is_instance_valid(f) and f.alive() and near(f, p, 70.0): return "hushfin"
 	var best := ""; for k in n: if best == "" or n[k] > n[best]: best = k

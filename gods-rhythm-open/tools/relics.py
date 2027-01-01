@@ -66,25 +66,28 @@ G.mesh('chest', [body.prim('chest')]); G.mesh('chestlid', [lid.prim('chest')]); 
 P, N, U, I, c, nm, mr = load(SRC + '/medal.glb'); pictures('medal', c, nm, mr, 1024); r = np.hypot(P[:, 0], P[:, 1]); m = M(); col = np.tile(ONE, (len(P), 1)); col[:, 3] = np.where((r < .335) & (P[:, 2] > .0), .5, 1.); m.p.append(P * [1, 1, 1] - [0, 0, P[:, 2].min()]); m.n.append(N); m.c.append(col); m.u.append(U); m.i.append(I); m.k = len(P); G.mesh('medal', [m.prim('medal')])
 P, N, U, I, c, nm, mr = load(SRC + '/crys.glb'); pictures('crys', c, nm, mr, 1024); t = np.asarray(c.resize((512, 512))).astype(float)[(U[:, 1] % 1 * 511).astype(int), (U[:, 0] % 1 * 511).astype(int)]; col = np.tile(ONE, (len(P), 1)); col[:, 3] = np.where((t.mean(1) > 118) & (P[:, 1] > -.35), .5, 1.); m = M(); m.p.append(P - [0, P[:, 1].min() + .10, 0]); m.n.append(N); m.c.append(col); m.u.append(U); m.i.append(I); m.k = len(P); G.mesh('crys', [m.prim('crys')])
 # ---------------------------------------------------------------- the Helix: its case, in the frame of helixplay.gd (x to his left, z away from him, the keys at y .016)
-P, N, U, I, c, nm, mr = load(SRC + '/hx.glb'); pictures('helix', c, nm, mr, 2048); S = .242; m = M(); m.add(P * S + [0, .0035 - .070 * S, 0], N, I, ONE, U); G.mesh('hxcase', [m.prim('helix')])
-k = M(); IV, EB = [.90, .85, .74, .0], [.055, .045, .05, .2]
-for i in range(-6, 7): # naturals of old ivory, sharps of ebony; four of the naturals carry the crystals of the notes
-    x = i * .026; z1 = .0455 - .012 * (abs(i) / 6) ** 2
-    if abs(i) in (2, 3): continue
-    k.slab((x - .0123, .0035, -.049), (x + .0123, .0150, z1), IV, .0012)
-for i in range(-6, 6):
-    if (i + 7) % 7 in (2, 6): continue
-    k.slab((i * .026 + .013 - .0062, .0150, -.049), (i * .026 + .013 + .0062, .0245, -.006), EB, .0020)
-k.slab((-.170, .0035, -.0535), (.170, .0200, -.0495), [.62, .10, .10, .8], .001); G.mesh('hxkeys', [k.prim('helix')]); o = M(); o.slab((-.0123, -.0125, -.0495), (.0123, -.0010, .040), IV, .0012); G.mesh('hxkey', [o.prim('helix')])
+# a closed roll of old wood, roots wound about it, behind them a string of beads; on top four keys of coloured glass that go down when they are played. It is thinned as everything else is (tools/sculpt.py)
+S, Y0, Z0 = .155, -.0099, -.0065; key = SRC + '/helixx_22000.npz'
+if not os.path.exists(key):
+    q_ = open(os.path.dirname(os.path.abspath(__file__)) + '/sculpt.py').read(); ns = dict(__name__='x', __file__=os.path.abspath(__file__)); exec(q_[:q_.index('def old(')].replace("SRC, GAME = sys.argv[1:3]; ONLY = sys.argv[3:]", "ONLY = []"), ns); P, N, U, I, c, nm, mr = ns['load'](SRC + '/helixx.glb'); l = ns['thin'](P, N, I, 22000); q, n, u, t, a, b = ns['bake']((P.astype(float), N.astype(float), U.astype(float), I.astype(int), c, nm, mr), l, 2048); np.savez(key, q=q, n=n, u=u, t=t, a=np.asarray(a), b=np.asarray(b))
+z = np.load(key); P, N, U, I = z['q'].astype(float), z['n'].astype(float), z['u'].astype(float), z['t'].astype(int); Image.fromarray(z['a']).save(f'{GAME}/tex/relic_helix_c.webp', quality=92); Image.fromarray(z['b'], 'RGBA').save(f'{GAME}/tex/relic_helix_n.webp', quality=92, exact=True)
+KX, KZ = [-.513, -.158, .163, .513], .045; ce = P[I].mean(1); own = np.full(len(I), -1)
+for i, x in enumerate(KX): own[(np.abs(ce[:, 0] - x) < .149) & (ce[:, 1] > .196) & (ce[:, 2] > KZ - .148) & (ce[:, 2] < KZ + .148)] = i
+m = M(); m.add(P * S + [0, Y0, Z0], N, I[own < 0], ONE, U)
+for x in KX: m.slab((x * S - .0222, .08 * S + Y0, (KZ - .143) * S + Z0), (x * S + .0222, .205 * S + Y0, (KZ + .143) * S + Z0), [.10, .07, .05, .2], .0005)
+G.mesh('hxcase', [m.prim('helix')]); tops = []
+for i, x in enumerate(KX):
+    f = I[own == i]; v, t_ = np.unique(f, return_inverse=True); p_ = P[v] - [x, 0, KZ]; top = np.percentile(p_[:, 1], 97); tops.append(round(float(top), 3)); col = np.tile(ONE, (len(v), 1)); ax, az = np.abs(p_[:, 0]), np.abs(p_[:, 2]); col[:, 3] = np.where((ax < .124) & (az < .128) & (ax + az < .212) & (p_[:, 1] > top - .03), .5, 1.); k = M(); k.add((p_ - [0, top, 0]) * S, N[v], t_, col, U[v]); G.mesh(f'hxk{i}', [k.prim('helix')]); print('key', i, len(t_) // 3, 'faces, top', round(float(top * S + Y0), 4), 'at x', round(x * S, 4))
+json.dump(dict(x=[round(x * S, 4) for x in KX], y=round(float(np.mean(tops) * S + Y0), 4), z=round(KZ * S + Z0, 4)), open(GAME + '/things/hxkeys.json', 'w'))
 # the straps: two from the rings over his shoulders, one round his waist. Each point is laid on his skin as he stands there
-Q = np.load(SRC + '/surf.npy'); REST = np.array([0, 1.005, .315]) * 1.0; PL = np.array(json.load(open(SRC + '/hxplace.json')) if os.path.exists(SRC + '/hxplace.json') else [0, .90, .275]); ring = np.array([.895 * S, .225 * S, .10 * S])
+Q = np.load(SRC + '/surf.npy'); REST = np.array([0, 1.005, .315]) * 1.0; PL = np.array(json.load(open(SRC + '/hxplace.json')) if os.path.exists(SRC + '/hxplace.json') else [0, .905, .245]); ring = np.array([.638 * S, .345 * S + Y0, -.137 * S + Z0])
 def front(x, y, r=.035): d = np.hypot(Q[:, 0] - x, Q[:, 1] - y); w = d < r; return Q[w, 2].max() if w.any() else .05
 def rear(x, y, r=.04): d = np.hypot(Q[:, 0] - x, Q[:, 1] - y); w = d < r; return Q[w, 2].min() if w.any() else -.06
 def smooth(P, n=70): P = np.array(P, float); P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); o = []; L = len(P) - 3; return np.array([.5 * (2 * P[i + 1] + (P[i + 2] - P[i]) * f + (2 * P[i] - 5 * P[i + 1] + 4 * P[i + 2] - P[i + 3]) * f * f + (3 * P[i + 1] - P[i] - 3 * P[i + 2] + P[i + 3]) * f ** 3) for v in np.linspace(0, L - 1e-6, n) for i, f in [(int(v), v - int(v))]])
 cx = -.008; st = M(); LE = [.34, .19, .10, .8]
 for sg in (-1, 1):
     a = PL + ring * [sg, 1, 1] + [0, -.006, -.004]; w = [a]
-    for y, x, z_ in ((.972, .192, .212), (1.010, .164, .158), (1.045, .140, .122), (1.072, .122, .088)): w.append([cx + sg * x, y, z_])
+    for y, x, z_ in ((.978, .108, .206), (1.014, .120, .166), (1.048, .125, .128), (1.074, .121, .090)): w.append([cx + sg * x, y, z_])
     w.append([cx + sg * .112, 1.092, .045]); w.append([cx + sg * .104, 1.086, .0]); w.append([cx + sg * .085, 1.045, rear(cx + sg * .08, 1.05) - .014]); w.append([cx - sg * .0, .985, rear(cx, .985) - .016]); w.append([cx - sg * .10, .925, rear(cx - sg * .09, .925) - .012]); w = smooth(w, 84); T = un(np.gradient(w, axis=0)); C = np.array([cx, 0, .035]); nn = un(np.c_[w[:, 0] - cx, np.zeros(len(w)), w[:, 2] - .035]); nn[:, 1] += np.clip((w[:, 1] - 1.03) * 18, 0, 1.2); fr_ = np.clip((w[:, 2] - .05) / .05, 0, 1)[:, None]; nn = nn * (1 - fr_) + np.array([.45 * sg, .80, .62]) * fr_; st.belt(w, nn, .0155, .0045, LE)
     b = w[14]; st.add(*(lambda a_: (np.vstack([b + nn[14] * .006 + np.c_[np.cos(a_) * .020, np.sin(a_) * .022, a_ * 0] * rr + [0, 0, dz] for rr, dz in ((1, .002), (1, .006), (.66, .006), (.66, .002))]), np.vstack([np.c_[np.cos(a_), np.sin(a_), a_ * 0], np.c_[np.cos(a_), np.sin(a_), a_ * 0 + 1], np.c_[-np.cos(a_), -np.sin(a_), a_ * 0 + 1], np.c_[-np.cos(a_), -np.sin(a_), a_ * 0]]), [[r * 24 + k_, r * 24 + (k_ + 1) % 24, r * 24 + 24 + k_] for r in range(3) for k_ in range(24)] + [[r * 24 + (k_ + 1) % 24, r * 24 + 24 + (k_ + 1) % 24, r * 24 + 24 + k_] for r in range(3) for k_ in range(24)]))(np.arange(24) * TAU / 24), [1, .72, .30, .6])
 t = np.linspace(-1, 1, 90) * np.pi * .985; y = .895; rx = lambda a: .178; path = []

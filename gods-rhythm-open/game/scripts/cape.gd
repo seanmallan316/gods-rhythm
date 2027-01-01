@@ -3,31 +3,30 @@ class_name Cape extends Node3D
 ## The cloth is a coarse net of points moved here; the graphics card lays a fine smooth sheet through them.
 class Net:
 	var W: int; var H: int; var ring: bool; var p := PackedVector3Array(); var q := PackedVector3Array(); var old := PackedVector3Array(); var pins: Array; var A := PackedInt32Array(); var B := PackedInt32Array(); var L := PackedFloat32Array(); var K := PackedFloat32Array(); var mi := MeshInstance3D.new(); var mat := ShaderMaterial.new(); var len_ := PackedFloat32Array(); var out := PackedVector3Array(); var top := PackedVector3Array(); var rest := PackedVector3Array(); var kind := 0; var half := 0.0; var Lk := PackedFloat32Array(); var kkk := 0.0
-var body: Body; var spread := 0.0; var storm_v := Vector3.ZERO; var calm := 0.0; var nets: Array[Net] = []; var last := Vector3.ZERO; var fresh := true; var sk: Skeleton3D; var bind := []; var bone_of := PackedInt32Array(); var kk := 1.0; var b := {}; var wear: MeshInstance3D; var clock := 0.0; var vel := Vector3.ZERO; var X := []; var beat := 0; var tips := []; var poser: Poser; var W0 := PackedVector3Array()
+var body: Body; var spread := 0.0; var storm_v := Vector3.ZERO; var calm := 0.0; var nets: Array[Net] = []; var last := Vector3.ZERO; var fresh := true; var sk: Skeleton3D; var bind := []; var bone_of := PackedInt32Array(); var kk := 1.0; var b := {}; var low: Array = []; var clock := 0.0; var vel := Vector3.ZERO; var X := []; var beat := 0; var tips := []; var poser: Poser; var W0 := PackedVector3Array()
 func _init(bd: Body) -> void:
 	body = bd; sk = bd.sk; top_level = true; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://people/asa_wear.json"))
 	var src: MeshInstance3D
 	for m in bd.model.find_children("*", "MeshInstance3D", true, false):
-		if m.skin: src = m
+		if m.skin and str(m.name) != "Dress": src = m
 	var sn: Skin = src.skin
 	for j in sn.get_bind_count():
 		bind.append(sn.get_bind_pose(j)); var i := sn.get_bind_bone(j); bone_of.append(i if i >= 0 else sk.find_bone(sn.get_bind_name(j)))
 	for n in ["Hips", "Spine02", "Spine", "neck", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"]: b[n] = sk.find_bone(n)
-	wear = MeshInstance3D.new(); wear.mesh = stitched(J); wear.skin = sn; wear.extra_cull_margin = 2.0; var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/wear.gdshader"); wear.material_override = wm; src.get_parent().add_child(wear); wear.transform = src.transform; wear.skeleton = wear.get_path_to(sk) if wear.is_inside_tree() else src.skeleton
-	nets.append(net(J.cape, 8, .114, false, 0)); nets.append(net(J.kilt, 4, .092, true, 1))
-func stitched(J: Dictionary) -> ArrayMesh:
-	var A := []; A.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray()
-	for i in range(0, J.v.size(), 3): v.append(Vector3(J.v[i], J.v[i + 1], J.v[i + 2])); n.append(Vector3(J.n[i], J.n[i + 1], J.n[i + 2])); c.append(Color(J.c[i], J.c[i + 1], J.c[i + 2]))
-	A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = n; A[Mesh.ARRAY_COLOR] = c; A[Mesh.ARRAY_BONES] = PackedInt32Array(J.b); A[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array(J.w); A[Mesh.ARRAY_INDEX] = PackedInt32Array(J.i); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
-func net(pins: Array, H: int, gap: float, ring: bool, kind: int) -> Net:
-	var n := Net.new(); n.W = pins.size(); n.H = H; n.ring = ring; n.pins = pins; n.kind = kind
-	# the shares of the bones must make up exactly one: what is missing is multiplied by how far he stands from the middle of the map
+	nets.append(net(J.cape, 8, .114, false, 0)); nets.append(net(J.kilt, 4, .092, true, 1)); low = even(J.cape1)
+## the shares of the bones must make up exactly one: what is missing is multiplied by how far he stands from the middle of the map
+func even(pins: Array) -> Array:
 	for w in pins:
 		var sum := 0.0
-		for k in 4: if w[1][k] <= .01: w[1][k] = 0.0
-		for k in 4: sum += w[1][k]
+		for k in 4:
+			if w[1][k] <= .01: w[1][k] = 0.0
+			sum += w[1][k]
 		for k in 4: w[1][k] = w[1][k] / sum
+	return pins
+func net(pins: Array, H: int, gap: float, ring: bool, kind: int) -> Net:
+	var n := Net.new(); n.W = pins.size(); n.H = H; n.ring = ring; n.pins = pins; n.kind = kind
+	even(pins)
 	for j in H:
 		for i in n.W:
 			var a := Vector3(pins[i][2][0], pins[i][2][1], pins[i][2][2]); var d := Vector3(a.x, 0, a.z).normalized(); var f := j * gap
@@ -41,7 +40,7 @@ func net(pins: Array, H: int, gap: float, ring: bool, kind: int) -> Net:
 			if j and (i < n.W - 1 or ring): tie.call(a, j * n.W + (i + 1) % n.W, .9)
 			if j > 1: tie.call(a - n.W * 2, a, .12)
 			if j and (i < n.W - 1 or ring): tie.call(a - n.W, j * n.W + (i + 1) % n.W, .35)
-	n.mat.shader = load("res://shaders/cloth.gdshader"); n.mat.set_shader_parameter("nx", n.W); n.mat.set_shader_parameter("ny", H); n.mat.set_shader_parameter("ring", ring); n.mat.set_shader_parameter("kind", kind)
+	n.mat.shader = load("res://shaders/cloth.gdshader"); n.mat.set_shader_parameter("plaid", load("res://tex/plaid.webp")); n.mat.set_shader_parameter("braid", load("res://tex/braid.webp")); n.mat.set_shader_parameter("nx", n.W); n.mat.set_shader_parameter("ny", H); n.mat.set_shader_parameter("ring", ring); n.mat.set_shader_parameter("kind", kind)
 	var v := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var FX := 36; var FY := 28 if not ring else 12
 	for j in FY + 1: for i in FX + 1: v.append(Vector3(i, j, 0)); u.append(Vector2(i / float(FX), j / float(FY)))
 	for j in FY: for i in FX: var a := j * (FX + 1) + i; ix.append_array([a, a + 1, a + FX + 1, a + 1, a + FX + 2, a + FX + 1])
@@ -125,6 +124,8 @@ func _physics_process(dt0: float) -> void:
 		var wk := smoothstep(0.0, 1.0, poser.wing) if poser else 0.0
 		if wk > .001: # while he flies the cloth is a wing, not a rag; it only remembers where it is, for when he folds it
 			var T := skin(sk.global_transform, n); for i in range(W, N): p[i] = p[i].lerp(T[i], wk); q[i] = p[i] - vel * dt * .92
+		if cape and wk < .999: # under the mantle it lies still on his back
+			for i in W: var s := sewn(low[i]); p[W + i] = p[W + i].lerp(s, .9 * (1.0 - wk)); q[W + i] = q[W + i].lerp(s, .9 * (1.0 - wk))
 		n.p = p; n.q = q
 	fresh = false
 func _process(_dt: float) -> void:
@@ -134,7 +135,7 @@ func _process(_dt: float) -> void:
 		# drawn between two steps, just as he is; the seam always where his shoulders are now
 		var f := Engine.get_physics_interpolation_fraction(); pose(sk.get_global_transform_interpolated())
 		for n in nets:
-			n.mi.visible = true; var W := n.W; var o := n.out; var df := PackedVector3Array(); df.resize(W); for i in W: var s := sewn(n.pins[i]); df[i] = s - n.old[i].lerp(n.p[i], (f + n.half) * .5); o[i] = s
+			n.mi.visible = true; n.mat.set_shader_parameter("flash", body.flash); var W := n.W; var o := n.out; var df := PackedVector3Array(); df.resize(W); for i in W: var s := sewn(n.pins[i]); df[i] = s - n.old[i].lerp(n.p[i], (f + n.half) * .5); o[i] = s
 			for i in range(W, W * n.H): o[i] = n.old[i].lerp(n.p[i], (f + n.half) * .5) + df[i % W] * maxf(0.0, 1.0 - (i / W) * .16)
 			var wk := smoothstep(0.0, 1.0, poser.wing) if poser else 0.0
 			if wk > .001: var T := skin(sk.get_global_transform_interpolated(), n); for i in range(W, W * n.H): o[i] = o[i].lerp(T[i], wk)

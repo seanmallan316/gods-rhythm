@@ -282,7 +282,7 @@ func hud(W: float, H: float, h: Player) -> void:
 	# wind left in him, beside his shoulder
 	var show = h.wind < h.windmax - .01 or h.drown < .98; if show and not Game.cam.is_position_behind(h.global_position): var s := Game.cam.unproject_position(h.global_position + Vector3(0, 1.5, 0)) * (size / Vector2(get_viewport().get_visible_rect().size)) + Vector2(64, 0); var k = h.wind / h.windmax; arc(s, 17, 0, TAU, 30, Color(.05, .05, .1, .75), 9, true); arc(s, 17, -PI / 2, -PI / 2 + TAU * k, 30, (Color(1, .35, .3) if h.tired else Color(.5, 1, .45) if k > .3 else Color(1, .75, .3)), 6, true); if h.drown < .98: arc(s, 27, -PI / 2, -PI / 2 + TAU * h.drown, 30, Color(.5, .85, 1), 5, true)
 	if Game.near and not h.lock: prompt(W, H)
-	boss(W, H); if regt > 0 and regt < 4.2 and goalt > 6.5 and toastt <= 0 and ask.is_empty() and not dx and not card and not foe_boss() and Game.hero.fightt <= 0 and not Game.cam.shot: var a := smoothstep(0, .7, regt) * (1 - smoothstep(3.3, 4.2, regt)); var y := H * (.27 if toastt < -.2 else .40); draw_texture_rect_region(DT, Rect2(W * .5 - 620, y - 118, 1240, 220), Rect2(0, 0, 128, 128), Color(.02, .02, .07, .62 * a)); txt(reg, Vector2(W * .5, y), 60, Color(1, .96, .82, a), fc, 1, 12); var w := wid(reg, 60, fc) * .5 * smoothstep(.2, 1.2, regt); for i in int(w / 5): var x := W * .5 - w + i * 10; disc(Vector2(x, y + 26 + sin(x * .06 + t * 2) * 5), 2.6, Color(NC[i % 4], a)); disc(Vector2(x, y + 26 - sin(x * .06 + t * 2) * 5), 2.6, Color(GOLD, a))
+	boss(W, H); if regt > 0 and regt < 4.2 and goalt > 6.5 and toastt <= 0 and ask.is_empty() and not dx and not card and not foe_boss() and Game.hero.fightt <= 0 and not Game.cam.shot: var a := smoothstep(0, .7, regt) * (1 - smoothstep(3.3, 4.2, regt)); var y := H * .40; draw_texture_rect_region(DT, Rect2(W * .5 - 620, y - 118, 1240, 220), Rect2(0, 0, 128, 128), Color(.02, .02, .07, .62 * a)); txt(reg, Vector2(W * .5, y), 60, Color(1, .96, .82, a), fc, 1, 12); var w := wid(reg, 60, fc) * .5 * smoothstep(.2, 1.2, regt); for i in int(w / 5): var x := W * .5 - w + i * 10; disc(Vector2(x, y + 26 + sin(x * .06 + t * 2) * 5), 2.6, Color(NC[i % 4], a)); disc(Vector2(x, y + 26 - sin(x * .06 + t * 2) * 5), 2.6, Color(GOLD, a))
 	toast_in = toast_in + get_process_delta_time() if toastt > 0 else 0.0
 	if toastt > 0 and toastx and not card and not Game.cam.shot:
 		var tz := 28; var L = fold(toastx, tz, minf(W - 160, 720)); var w = 0.0; for l in L: w = maxf(w, wid(l, tz, fb))
@@ -342,8 +342,15 @@ func prompt(W: float, H: float) -> void:
 func foe_boss() -> bool:
 	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < (60 if not f is Brother else 400): return true
 	return false
+var bossk := 1.0
+## what the silence still holds of a great one: a dark rod with violet fire in it, which goes out as Asa strikes; what has just been taken glows for a moment
+func rod(p: Vector2, w: float, k: float, was: float) -> void:
+	draw_texture_rect_region(DT, Rect2(p.x - 40, p.y - 34, w + 80, 68), Rect2(0, 0, 128, 128), Color(.02, .02, .06, .5)); var B := func(a: float, b: float, h: float, c: Color) -> void: draw_rect(Rect2(p.x + w * a, p.y - h, w * (b - a), h * 2.0), c)
+	B.call(-.006, 1.006, 10.0, Color(.78, .58, .26)); B.call(-.003, 1.003, 8.0, Color(.20, .13, .07)); B.call(0.0, 1.0, 6.0, Color(.05, .03, .08)); B.call(k, was, 6.0, Color(1.0, .86, .55)); B.call(0.0, k, 6.0, Color(.42, .12, .62)); B.call(0.0, k, 2.6, Color(.72, .32, .95))
+	for i in int(w * k / 7.0): var x := i * 7.0 + 3.0; var z := sin(t * 3.1 + i * 1.7) * .5 + .5; draw_rect(Rect2(p.x + x, p.y - 6.0 + 7.0 * z, 3.0, 4.0), Color(1.0, .74, 1.0, .18 + .34 * z))
+	for q in [.25, .5, .75]: B.call(q - .002, q + .002, 7.0, Color(.78, .58, .26, .9))
 func boss(W: float, H: float) -> void:
-	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < (60 if not f is Brother else 400): var y := H - 46 if Keys.mode != "touch" else 92.0; var k: float = 1 - f.hp / f.mx; strand(Vector2(W * .5 - 180, y), 360, 30, k * 30, 10); img(f.boss_name, Vector2(W * .5 - 214, y), .30); txt(f.boss_name, Vector2(W * .5, y - 22), 32, Color(1, .95, .84), fc, 1, 8)
+	for f in Game.foes: if is_instance_valid(f) and f.boss and f.on and f.alive() and f.global_position.distance_to(Game.hero.global_position) < (60 if not f is Brother else 400): var y := H - 46 if Keys.mode != "touch" else 92.0; var k: float = f.hp / f.mx; bossk = minf(bossk, 1.0) if bossk >= k and bossk - k < .5 else k; bossk = move_toward(bossk, k, get_process_delta_time() * .22); rod(Vector2(W * .5 - 230, y), 460, k, bossk); img(f.boss_name, Vector2(W * .5 - 262, y), .30); txt(f.boss_name, Vector2(W * .5, y - 22), 32, Color(1, .95, .84), fc, 1, 8)
 func fold(x: String, sz: int, w: float, f: Font = null) -> Array:
 	if f == null: f = fb
 	var o := []; var l := ""
@@ -576,7 +583,7 @@ func sheet(W: float, H: float) -> void:
 	var y := 142.0
 	if tab == "tasks": tasks(r, H)
 	elif tab == "moves":
-		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Second Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down.", "staff"], ["Shepherd's Sling", "{spark} slings a smooth stone at the nearest foe.", "spark"], ["Squirrel Flight", "Hold {jump} while falling. Stick back climbs, forward dives. Swirling leaves show warm air that lifts you.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
+		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Second Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down; high up, every blow carries you to your foe.", "staff"], ["Shepherd's Sling", "{spark} slings a smooth stone at the nearest foe.", "spark"], ["Squirrel Flight", "Hold {jump} while falling. Stick back climbs, forward dives. {roll}: barrel roll. {jump} lets go of the cape, so you can fight, and opens it again.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
 		for m in M:
 			var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); var ms := Keys.say(m[1]) if ok else "Not learned yet"; var mz := 27; while mz > 15 and wid(ms, mz, fb) > r.size.x - 280: mz -= 1
 			txt(ms, Vector2(r.position.x + 250, y), mz, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250) / 10
@@ -638,7 +645,7 @@ func sling_icon(p: Vector2, q: float) -> void:
 	for z in [[4.6, Color(.20, .10, .05)], [2.6, Color(.78, .52, .28)]]: poly(L, z[1], z[0] * k); poly(M, z[1], z[0] * k)
 	disc(p + Vector2(12, 11) * k, 10.5 * k, Color(.24, .13, .07)); disc(p + Vector2(12, 11) * k, 8.6 * k, Color(.60, .38, .20)); disc(p + Vector2(12.5, 9.5) * k, 6.2 * k, Color(.62, .66, .72)); disc(p + Vector2(10.8, 7.8) * k, 2.6 * k, Color(.90, .93, .96))
 # ---------------------------------------------------------------- the films
-var film := 0.0; var film_to := 0.0; var rt := ["", ""]; var rk := -1.0; var rfade := 1.0
+var film := 0.0; var film_to := 0.0; var reely := .74; var rt := ["", ""]; var rk := -1.0; var rfade := 1.0
 ## how much strength is left in his fingers
 var grip := -1.0; var gript := 0.0
 func gripping(W: float, H: float) -> void:
@@ -654,7 +661,7 @@ func bars(W: float, H: float) -> void:
 	if out: rfade = move_toward(rfade, 0.0, get_process_delta_time() * 1.8)
 	else: rfade = 1.0
 	var k := smoothstep(0.0, .5, rk) if not out else minf(rfade, film); if out and k <= .02: rk = -1.0; return
-	var u := 1.0 - pow(1.0 - minf(1.0, rk), 3.0) if not out else 1.0; var x := W * .075; var y := H * .74; var wt := maxf(wid(rt[0], 62, fc), wid(rt[1], 30, fb)) + 60.0
+	var u := 1.0 - pow(1.0 - minf(1.0, rk), 3.0) if not out else 1.0; var x := W * .075; reely = lerpf(reely, .56 if dx else .74, minf(1.0, get_process_delta_time() * 5.0)) if rk > .08 else .56 if dx else .74; var y := H * reely; var wt := maxf(wid(rt[0], 62, fc), wid(rt[1], 30, fb)) + 60.0
 	var dc_ := Color(.02, .02, .04, .66 * k); var no := Color(.02, .02, .04, 0.0); var xr := x + wt + 170.0; draw_polygon(PackedVector2Array([Vector2(-90, y - 84), Vector2(xr, y - 84), Vector2(xr, y - 30), Vector2(-90, y - 30)]), PackedColorArray([no, no, no, dc_])); draw_polygon(PackedVector2Array([Vector2(-90, y - 30), Vector2(xr, y - 30), Vector2(xr, y + 70), Vector2(-90, y + 70)]), PackedColorArray([dc_, no, no, dc_]))
 	txt(rt[0], Vector2(x - 24.0 * (1.0 - u), y), 62, Color(1, .90, .66, k), fc, 0, 5); draw_rect(Rect2(x, y + 15, (wt - 40) * u, 3), Color(1, .78, .36, k)); txt(rt[1], Vector2(x + 18.0 * (1.0 - u), y + 54), 30, Color(1, .97, .90, k * smoothstep(.25, .8, rk) if not out else k), fb, 0, 4)
 

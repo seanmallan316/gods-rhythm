@@ -21,7 +21,9 @@ func run(who: String, how: String, most: float) -> void:
 			Game.put_hero(Vector3(2330, World.h(2330, -1846) + 1.0, -1840)); h.hpmax = 18.0
 	h.hp = h.hpmax; var tm := 0.0; var f: Node = null; var lost := 0.0; var last := h.hp; var hits := 0; var won := false; var dead := false; var hist := []; var was := ""
 	while tm < most:
-		await get_tree().physics_frame; tm += 1.0 / 60.0; if Game.story.skip == false and (is_instance_valid(Film.now) or Game.story.busy): Game.story.skip = true; Game.hud.type_all(); continue
+		await get_tree().physics_frame; tm += 1.0 / 60.0
+		if Shot.has("show") and f and f.on and (is_instance_valid(Film.now) or Game.story.busy): Keys.stick = Vector2.ZERO; continue # for a film nothing is hurried
+		if Game.story.skip == false and (is_instance_valid(Film.now) or Game.story.busy): Game.story.skip = true; Game.hud.type_all(); continue
 		if f == null or not is_instance_valid(f): f = find(who); if f == null: if who != "umbral" and tm > 20.0: break
 		if f == null: continue
 		if h.hp < last: lost += last - h.hp; hits += 1
@@ -37,7 +39,11 @@ func run(who: String, how: String, most: float) -> void:
 			"warden": warden(f, d, tm)
 			"maestro": maestro(f, d, tm)
 			"umbral": umbral(f, d, tm)
-	Keys.stick = Vector2.ZERO; Keys.touch.clear(); print("DUEL %s %s: %s after %.0f s, life left %.0f of %.0f, taken %.0f in %d hits, foe %.0f of %.0f, states %s" % [who, how, "WON" if won else "DIED" if dead else "not over", tm, h.hp, h.hpmax, lost, hits, f.hp if f else -1.0, f.mx if f else -1.0, log_])
+		if Shot.has("short") and f is Brother and f.st == "down" and f.round_ > 1: f.hp = minf(f.hp, 7.0)
+	Keys.stick = Vector2.ZERO; Keys.touch.clear(); if Shot.has("show"): await wait(1.0)
+	while Shot.has("show") and (is_instance_valid(Film.now) or Game.story.busy or Game.main.brother.busy and Game.main.brother.free): await wait(.5)
+	if Shot.has("show"): await wait(4.0)
+	print("DUEL %s %s: %s after %.0f s, life left %.0f of %.0f, taken %.0f in %d hits, foe %.0f of %.0f, states %s" % [who, how, "WON" if won else "DIED" if dead else "not over", tm, h.hp, h.hpmax, lost, hits, f.hp if f else -1.0, f.mx if f else -1.0, log_])
 var rollt := 0.0; var ring0 := -1.0
 func dodge(side: Vector3) -> void: if rollt < Time.get_ticks_msec() and h.st == "ground": toward(h.global_position + side); Keys.press("roll"); rollt = Time.get_ticks_msec() + 0.0
 func warden(f: Warden, d: float, tm: float) -> void:
@@ -129,3 +135,47 @@ func pictures(s: float) -> void:
 	while true:
 		await wait(s); get_viewport().disable_3d = false; for i in 4: await get_tree().process_frame
 		await Shot.snap(str(Shot.o.dir) + "/e_%03d.png" % n); n += 1; get_viewport().disable_3d = true
+
+## test only: comes flying towards the highest tower, and sees what happens
+func fly(secs: float) -> void:
+	h = Game.hero; Game.stage = 13; h.hpmax = 18.0; h.hp = 18.0; seed(3); for k in ["passed", "k_done", "dash", "echo", "spark", "glide", "staff", "h_squirrel", "h_letgo"]: Game.put(k)
+	Game.put_hero(Vector3(2330 + 60, World.h(2330, -1938) + 120.0, -1420)); h.face = atan2(-60.0, -517.0); await wait(.1); Keys.touch["jump"] = true; await wait(.5); Keys.touch.clear(); var tm := 0.0
+	var b: Brother = Game.main.brother; var rolls := 0; var was := ""; var log2 := []; var air_ := 0
+	while tm < secs:
+		await get_tree().physics_frame; tm += 1.0 / 60.0; if b.st != was: was = b.st; log2.append("%.0f %s/%s %.0f" % [tm, b.st, h.st, b.hp])
+		if is_instance_valid(Film.now) or Game.story.busy or h.lock: Keys.stick = Vector2.ZERO; continue
+		if b.free or "ended" in b and b.ended or b.on and b.hp <= 0.0: break
+		if h.gone: log2.append("DIED"); break
+		if Shot.has("short") and b.st == "down" and tm > 70.0: b.hp = minf(b.hp, 7.0) # for the film: the fourth round is the last
+		if Shot.has("short"): h.hp = maxf(h.hp, 4.0)
+		Keys.touch["jump"] = false; var d := flat(b.pos, h.global_position); var p: Vector3 = b.pos if b.on else b.perch; Game.cam.yaw = atan2(h.global_position.x - p.x, h.global_position.z - p.z)
+		if h.st == "glide":
+			var tu := angle_difference(h.face, atan2(p.x - h.global_position.x, p.z - h.global_position.z)) # he turns towards him and keeps his height
+			Keys.stick = Vector2(clampf(-tu * 1.6, -1, 1), .9 if h.global_position.y < b.perch.y + (18.0 if not b.on else 0.0) else -.15) if b.on else Vector2(0, -1) if fmod(tm, 4.6) < 1.1 and tm < 5.0 else Vector2(0, .7)
+			if b.st in ["fall", "down"]: var up_ := h.global_position.y - b.pos.y; Keys.stick = Vector2(clampf(-tu * 2.0, -1, 1), -1.0 if up_ > d * .9 and up_ > 14.0 else -.25 if up_ > d * .35 else .2); if d < 5.0 and up_ < 9.0: Keys.press("jump")
+			if b.st == "swoop" and b.pos.distance_to(h.global_position) < 21.0 and h.brl <= 0.0: Keys.press("roll"); rolls += 1
+			if b.st == "draw" and b.t > .4 and b.aim().distance_to(h.global_position) < 16.5: Keys.press("attack"); air_ += 1
+		elif h.st == "air" and h.airt > .5 and h.aloft() and (b.st not in ["fall", "down"] or flat(b.pos, h.global_position) > 6.0): Keys.press("jump")
+		elif h.st in ["air", "attack", "hurt"] and h.aloft(): Keys.stick = Vector2.ZERO
+		else: umbral(b, d, tm)
+	Keys.stick = Vector2.ZERO; Keys.touch.clear(); await wait(1.0)
+	while is_instance_valid(Film.now) or Game.story.busy or Game.main.brother.busy and Game.main.brother.free: await wait(.5)
+	await wait(4.0); print("FLY %.0f s, rolls %d, struck from the air %d, life %.0f, %s" % [tm, rolls, air_, h.hp, log2])
+## test only: high in the air against a flock of Hushwings: rolls out of their way, lets go of the cape, strikes, opens it again
+func sky(secs: float, how: String) -> void:
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "h_squirrel", "h_letgo"]: Game.put(k)
+	if Shot.has("every"): pictures(float(Shot.o.every))
+	var p0 := Vector3(-420, 0, 1180); Game.put_hero(Vector3(p0.x, 190.0, p0.z)); h.face = PI * .8; await wait(.1); Keys.touch["jump"] = true; await wait(.5); Keys.touch.clear(); await wait(1.0); Hushwing.flock(3); var tm := 0.0; var was := ""; var hp0: float = h.hp; var opened := 0; var arms_ := ["staff", "blade", "axe", "spear", "hammer"]; var n := 0; var freed0: int = Game.num("good_hushwing"); var low := 999.0; var rolls := 0
+	while tm < secs:
+		await get_tree().physics_frame; tm += 1.0 / 60.0; if h.st != was: log_[h.st] = log_.get(h.st, 0) + 1; if h.st == "glide": opened += 1
+		was = h.st; low = minf(low, h.global_position.y); var q: Node3D = h.sky_foe(40.0); Keys.touch["jump"] = false; var close := q != null and h.heart_of(q).distance_to(h.global_position) < 15.0
+		if h.brl > 0.0 and h.brl < .03: rolls += 1
+		if h.st == "glide":
+			Keys.stick = Vector2(.25, 1.0) if fmod(tm, 4.0) > 1.3 or h.global_position.y < 120.0 else Vector2(0, -.4)
+			if Hushwing.diving and is_instance_valid(Hushwing.diving) and Hushwing.diving.st == "dive" and Hushwing.diving.global_position.distance_to(h.global_position) < 10.0 and h.brl <= 0.0: Keys.press("roll")
+			elif how == "fight" and close and h.airt > 1.6 and h.global_position.y > 90.0: Keys.press("attack"); n += 1; h.arm = arms_[n % 5]
+		elif h.st == "attack":
+			Keys.stick = Vector2.ZERO; if int(tm * 60) % 12 == 0: Keys.press("attack")
+		elif h.st == "air": if h.airt > .25: if close and n % 3 and h.airt < .5: Keys.press("spark" if n % 2 else "attack")
+		if h.st == "air" and h.airt > .55: Keys.press("jump")
+	Keys.stick = Vector2.ZERO; Keys.touch.clear(); print("SKY %s: %.0f s, states %s, rolls %d, freed %d, life %.0f -> %.0f, lowest %.0f m, now %.0f m" % [how, tm, log_, rolls, Game.num("good_hushwing") - freed0, hp0, h.hp, low, h.global_position.y])

@@ -1,0 +1,14 @@
+"""The cloth of Asa's cloak and kilt, thread by thread -> tex/plaid.webp (colour, height in alpha; repeats), tex/braid.webp (the plaited gold edge, repeats along x).   python tools/plaid.py <game folder>"""
+import sys, numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter as gf
+G = sys.argv[1]; n, th = 1024, 4; m = n // th; r = np.random.default_rng(7); deep, navy, steel, grey, gold = [np.array(c, float) for c in ((45, 62, 100), (22, 29, 52), (84, 104, 138), (122, 128, 140), (168, 128, 66))]
+sett = [(deep, 46), (navy, 6), (steel, 14), (navy, 6), (deep, 22), (gold, 2), (deep, 22), (navy, 44), (gold, 2), (navy, 30), (grey, 10), (navy, 6), (deep, 46)]; L = np.vstack([np.repeat(c[None], k, 0) for c, k in sett]); L = L[:m] if len(L) >= m else np.vstack([L, np.repeat(L[:1], m - len(L), 0)])
+L = L * (1 + r.normal(0, .055, (m, 1))) + r.normal(0, 2.5, (m, 3)) # no two threads took the dye alike
+y, x = np.mgrid[0:n, 0:n]; i, j = x // th, y // th; up = ((i + j) % 4) < 2; fx, fy = (x % th + .5) / th * 2 - 1, (y % th + .5) / th * 2 - 1; c = np.where(up[..., None], L[i], L[j]); cross = np.where(up, fx, fy); along = np.where(up, fy, fx); h = np.sqrt(np.clip(1 - .85 * cross ** 2, 0, 1)) * (1 - .22 * along ** 2)
+tw = .5 + .5 * np.sin((np.where(up, y, x) * 2 + np.where(up, x, -y) * 1.2) * 1.57); noise = gf(r.normal(0, 1, (n, n)), 1.0, mode='wrap'); noise /= noise.std(); big = gf(r.normal(0, 1, (n, n)), 26, mode='wrap'); big /= big.std(); fuzz = gf(r.normal(0, 1, (n, n)), (0, 3), mode='wrap') + gf(r.normal(0, 1, (n, n)), (3, 0), mode='wrap'); fuzz /= fuzz.std()
+c = c * (.62 + .46 * h)[..., None] * (1 + .05 * noise + .045 * fuzz + .05 * big)[..., None] * (.95 + .08 * tw)[..., None]; a = np.clip(h * .8 + .1 * tw + .03 * fuzz + .05, 0, 1); im = np.dstack([np.clip(c, 0, 255), np.clip(a * 255, 4, 255)]).astype('u1'); Image.fromarray(im, 'RGBA').save(G + '/tex/plaid.webp', quality=88, exact=True)
+W, H = 512, 128; y, x = np.mgrid[0:H, 0:W]; v = y / H * 2 - 1; t = x / W * 2 * np.pi * 4; C, Z = np.full((H, W, 3), 14.), np.full((H, W), -1.)
+for k, col in enumerate(((196, 148, 66), (196, 148, 66), (92, 58, 34))): # three strands, over and under
+    f = t + k * 2 * np.pi / 3; yc = .52 * np.sin(f); zc = .45 * np.sin(2 * f); w = .36; d = (v - yc) / (w * np.sqrt(1 + (.52 * np.cos(f)) ** 2 * 1.4)); z = zc + .55 * np.sqrt(np.clip(1 - d * d, 0, 1)); on = (np.abs(d) < 1) & (z > Z); ply = .5 + .5 * np.sin(d * 7 + f * 9 + k); s = (.45 + .62 * np.sqrt(np.clip(1 - d * d, 0, 1))) * (.72 + .36 * ply) * (1 + .06 * r.normal(0, 1, (H, W))); C = np.where(on[..., None], np.array(col)[None, None] * s[..., None], C); Z = np.where(on, z + .10 * ply, Z)
+Image.fromarray(np.dstack([np.clip(C, 0, 255), np.where(Z <= -1, 0, np.clip(70 + Z * 110, 6, 255))]).astype('u1'), 'RGBA').save(G + '/tex/braid.webp', quality=90, exact=True); print('plaid and braid')

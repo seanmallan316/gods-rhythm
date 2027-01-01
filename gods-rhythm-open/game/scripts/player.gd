@@ -145,10 +145,13 @@ func air(dt: float, w: Vector3) -> void:
 	airt += dt; var v := Vector3(velocity.x, 0, velocity.z); var top := maxf(v.length(), RUN * .9); off_ = maxf(0.0, off_ - dt); v = v.move_toward(w * top, dt * (15.0 if off_ <= 0.0 else 0.0)); velocity.x = v.x; velocity.z = v.z; velocity.y -= GRAV * dt * (1.0 if velocity.y > 0 and Keys.held("jump") else 1.45); velocity.y = maxf(velocity.y, -46.0); fallv = velocity.y; if w.length() > .1: turn(atan2(w.x, w.z), 6.0, dt)
 	move_and_slide(); if is_on_floor(): land(); return
 	over_water(dt, w)
+	if hang_t > 0.0: hang_t -= dt; velocity.y = maxf(velocity.y, -2.5)
+	if flew and buf > 0.0 and airt > .12 and can("glide") and not carry: open_wings(); return
 	if buf > 0.0:
 		if can("echo") and jumps < 1 and airt > .12: jumps = 1; buf = 0; velocity.y = 7.6; airt = 0; body.play("jump", .05, 1.2, .42); body.model.rotation.x = 0; spin_t = .46; Snd.play("sfx_jump", -6, 1.18); Snd.play("sfx_swing_1", -14, 1.3); Game.fx.puff(global_position + Vector3(0, .3, 0)); return
 	if can("glide") and Keys.held("jump") and velocity.y < -2.0 and airt > (.28 if leapw == "" else .60) and not carry: open_wings(); return
 	if w.length() > .4 and airt > .08 and is_on_wall() and not carry: try_wall(w)
+	if armed() and Keys.hit("attack") and not lock and aloft(): Keys.eat("attack"); sky_strike(1); return
 	if armed() and Keys.hit("attack") and not lock: Keys.eat("attack"); sw = 6; swt = 0.0; hits.clear(); go("attack"); velocity.y = maxf(velocity.y, 3.0) if velocity.y > -6.0 else velocity.y; body.play("jumpatk", .06, 1.7, .9); Snd.play("vo_attack_2", -5); return
 	if velocity.y < -15.0 and airt > .9: body.play("fall", .35)
 	elif body.cur == "jump" and body.at() > .95: body.play("jump", .1, .02)
@@ -327,8 +330,8 @@ func airborne(dt: float) -> void:
 ## A dive winds him up for the climb that follows, so that down and up, in rhythm, take him higher and higher.
 var air_v := 0.0; var path := 0.0; var bank := 0.0; var surge := .5; var stalled := false; var warm := 0.0; var skim := 0.0; var eddy := 0.0; var fold := 0.0; var folded := false
 func open_wings() -> void:
-	flew = true; go("glide"); buf = 0.0; var hv := Vector2(velocity.x, velocity.z).length(); air_v = clampf(Vector2(hv, velocity.y * .8).length(), 9.0, 26.0); path = clampf(atan2(velocity.y, maxf(hv, 3.0)), -.95, .35); surge = .5; stalled = false; warm = 0.0; bank = 0.0; fold = 0.0; folded = false
-	Snd.play("sfx_wing_open", 1); Game.rumble(.25, .12); Game.fx.puff(global_position + Vector3(0, .9, 0)); Game.hint("squirrel", "You can let go of {jump}: the cape stays open. Pull the stick back to climb, push it forward and he tucks his arms in and drops fast. Dive, then climb, again and again, and you rise higher. {roll} folds the cape.", 11)
+	flew = true; brl = 0.0; hang_t = 0.0; go("glide"); buf = 0.0; var hv := Vector2(velocity.x, velocity.z).length(); air_v = clampf(Vector2(hv, velocity.y * .8).length(), 9.0, 26.0); path = clampf(atan2(velocity.y, maxf(hv, 3.0)), -.95, .35); surge = .5; stalled = false; warm = 0.0; bank = 0.0; fold = 0.0; folded = false
+	Snd.play("sfx_wing_open", 1); Game.rumble(.25, .12); Game.fx.puff(global_position + Vector3(0, .9, 0)); Game.hint("squirrel", "You can let go of {jump}: the cape stays open. Pull the stick back to climb, push it forward and he tucks his arms in and drops fast. Dive, then climb, again and again, and you rise higher. {roll} rolls him once round himself, and nothing can hit him. {jump} lets go of the cape.", 11)
 func fold_wings() -> void: go("air"); buf = 0.0; bufroll = 0.0; airt = 0.0; Snd.play("sfx_cloak", -5)
 func glide(dt: float, w: Vector3) -> void:
 	airt += dt; var s := Keys.move() if not lock else Vector2.ZERO; var up := s.y * (-1.0 if Game.hud.setv.get("fly", 0.0) > .5 else 1.0); if absf(up) < .22: up = 0.0
@@ -352,7 +355,7 @@ func glide(dt: float, w: Vector3) -> void:
 	if path < -.35: surge = minf(1.0, surge + dt * .55)
 	if on: surge = maxf(0.0, surge - dt * .36)
 	air_v = clampf(air_v + (-(14.0 + 10.0 * fold) * sin(path) - lerpf(.0097, .0045, fold) * air_v * air_v + (12.0 if on else 0.0)) * dt, 5.0, 48.0); wind -= dt * (.006 + (.016 if on else 0.0)) * (1.0 if lift <= 0.0 else .2)
-	bank = lerpf(bank, s.x, 1 - exp(-dt * 4.2)); face = wrapf(face - bank * dt * 1.75 * clampf(14.0 / air_v, .62, 1.25), -PI, PI); var f := Vector3(sin(face), 0, cos(face)); velocity = f * cos(path) * air_v + Vector3(0, sin(path) * air_v + warm * (1.0 - fold), 0); move_and_slide(); spd = air_v; fallv = -3.0
+	bank = lerpf(bank, s.x, 1 - exp(-dt * 4.2)); face = wrapf(face - bank * dt * 1.75 * clampf(14.0 / air_v, .62, 1.25), -PI, PI); var f := Vector3(sin(face), 0, cos(face)); velocity = f * cos(path) * air_v + Vector3(0, sin(path) * air_v + warm * (1.0 - fold), 0) + Vector3(-f.z, 0, f.x) * brs * sin(brl * PI) * 11.0; move_and_slide(); spd = air_v; fallv = -3.0
 	global_position.x = clampf(global_position.x, -3000, 3000); global_position.z = clampf(global_position.z, -3000, 3000); body.play("armsopen", .2, .0, 1.35); if body.cur == "armsopen": body.ap.speed_scale = 0
 	var p := global_position; var sea := Game.sea.height(p.x, p.z) as float; skim -= dt; eddy -= dt
 	if p.y - sea < 1.5 and p.y > sea - .3 and air_v > 9.0 and skim < 0.0: skim = .07; Game.fx.splash(Vector3(p.x, sea, p.z) + f * .4, .55); Game.fx.ring(Vector3(p.x, sea + .03, p.z), 1.6); Snd.at("sfx_splash", p, -20, 1.5)
@@ -367,9 +370,52 @@ func glide(dt: float, w: Vector3) -> void:
 		if air_v > 13.0: Game.shake(.35); Game.rumble(.5, .15); Snd.play("sfx_bonk", -4); Game.fx.dust(global_position + f * .5, 5)
 		try_wall(f); if st == "glide": velocity = n * 3.0 + Vector3(0, 1.0, 0); fold_wings()
 		return
-	if airt > .35 and (bufroll > 0.0 or buf > 0.0): fold_wings()
+	if brl > 0.0: brl += dt / (.74 if fold < .5 else .55)
+	if brl >= 1.0: brl = 0.0
+	if bufroll > 0.0 and brl <= 0.0 and airt > .15: bufroll = 0.0; barrel(s.x)
+	if brl > 0.0 and eddy < .02: for q in cape.tips: Game.fx.put(0, q, velocity * .05, .07, .30, .75, Color(1, 1, 1, .34), 0, 0, 1.0)
+	if lock or airt < .2: return
+	if Keys.hit("attack") and armed(): Keys.eat("attack"); fold_wings(); sky_strike(1); return
+	if airt > .35 and buf > 0.0: fold_wings(); Game.hint("letgo", "You let go of the cape. Now your hands are free: {attack} strikes, {spark} slings, {weapon} changes what you hold. {jump} opens the cape again.", 7)
+# ---------------------------------------------------------------- once round himself, and what would have struck him goes past
+var brl := 0.0; var brs := 1.0; var brn := 1.0; var flyq := Quaternion.IDENTITY; var hang_t := 0.0; var sway_v := Vector3.ZERO
+func barrel(x: float) -> void:
+	if wind < .05: return
+	brs = signf(x) if absf(x) > .2 else -brs; brl = .001; brn = 1.0 if fold < .6 else 2.0; inv = maxf(inv, .60); wind -= .03; air_v = minf(air_v + 2.5, 48.0); Snd.play("sfx_cloak", 1, 1.2); Snd.play("sfx_swing_2", -5, .72); Game.rumble(.35, .18); if randf() < .5: Snd.play("vo_roll_%d" % (1 + randi() % 2), -8)
+# ---------------------------------------------------------------- the fight in the air: the cape let go, both hands free. Every blow carries him to his foe and holds him up a little
+func aloft() -> bool: var p := global_position; return p.y - maxf(World.h(p.x, p.z), Game.sea_at(p)) > 4.5 and ray(p, p + Vector3(0, -4.0, 0)).is_empty()
+func sky_foe(r: float) -> Node3D:
+	var b: Node3D = null; var bd := 1e9; var p := global_position + Vector3(0, .9, 0)
+	for f in Game.foes:
+		if not is_instance_valid(f) or not f.alive(): continue
+		var c := heart_of(f); var l := c.distance_to(p); if l > r + f.rad or f is Brother and not f.mark() and f.st != "down": continue
+		var a := absf(angle_difference(face, atan2(c.x - p.x, c.z - p.z))); var q := l + a * 2.0; if q < bd: bd = q; b = f
+	return b
+func heart_of(f: Node3D) -> Vector3: return f.aim() if f is Brother else f.global_position + Vector3(0, f.high * .5, 0)
+func sky_strike(n: int) -> void:
+	if wind < .04 and n > 1: go("air"); return
+	wind -= .035; swings += 1; sw = 6 + n; swt = 0.0; hits.clear(); swbuf = 0.0; held_t = 0.0; lunge = 0.0; go("attack"); flew = true; fightt = 5.0; charge = 0.0; body.glow = Color.BLACK; var q: Array = COMBO[sw]; body.play(q[0], .06, q[2] / (1.0 + (ARMS[arm][1] - 1.0) * .6), q[1]); target = sky_foe(17.0); if leapw != "": leapw = ""; leapq = 0.0
+	Snd.play("sfx_swing_%d" % n, -3, randf_range(.95, 1.12)); if randf() < .6: Snd.play("vo_attack_%d" % (1 + randi() % 4), -6)
+var held_t := 0.0; var lunge := 0.0
+func sky_attack(dt: float, w: Vector3) -> void:
+	var q: Array = COMBO[sw]; var A: Array = ARMS[arm]; swt += dt / (1.0 + (A[1] - 1.0) * .6); var p := global_position + Vector3(0, .95, 0); var f := Vector3(sin(face), 0, cos(face)); var on = target != null and is_instance_valid(target) and target.alive(); var d := (heart_of(target) - p) if on else Vector3.ZERO
+	if on: face = lerp_angle(face, atan2(d.x, d.z), 1 - exp(-dt * 18)); f = d.normalized()
+	var apart = on and d.length() > A[0] * .6 + target.rad * .5; if apart and lunge < .62 and swt >= q[3] - .03: swt = q[3] - .03; lunge += dt # the blow waits until he is there
+	if apart and swt < q[3] + .10: velocity = velocity.lerp(f * clampf(d.length() * 8.0, 9.0, 34.0), 1 - exp(-dt * 15)) # he flies at him
+	else: var v := (target.velocity if on and "velocity" in target else w * 7.0 + Vector3(sin(face), 0, cos(face)) * 3.0) as Vector3; v.y = clampf(v.y, -2.0, 3.0) if on else -7.0; velocity = velocity.lerp(v, 1 - exp(-dt * 5.0))
+	move_and_slide(); if is_on_floor(): fallv = -6.0; airt = .2; land(); return
+	if swt > q[3] and swt < q[4]:
+		var was := hits.size(); Game.strike(self, p + f * A[0] * (.5 if sw != 9 else .1), A[0] * (.85 if sw != 9 else 1.25), q[6] * A[2] * (2.0 if boost > 0 else 1.0), hits, sw == 9 or boost > 0)
+		if on and hits.has(target) and hits.size() > was: velocity = -f * 2.0 + Vector3(0, 4.2, 0); wind = minf(windmax, wind + .05)
+	if Keys.hit("attack") and not lock: swbuf = .35; Keys.eat("attack")
+	held_t = held_t + dt if Keys.held("attack") else 0.0
+	if held_t > .42: held_t = 0.0; sw = 6; swt = 0.0; hits.clear(); velocity = Vector3(velocity.x * .3, -14.0, velocity.z * .3); body.play("jumpatk", .06, 1.7, .9); Snd.play("vo_attack_2", -3); return # held: straight down with all his weight
+	if swt < q[3]: return
+	if buf > 0.0 and can("glide") and not lock: open_wings(); return
+	if swbuf > 0.0 and swt > q[4]: sky_strike(sw - 5 if sw < 9 else 1); return
+	if swt > q[5]: go("air"); hang_t = .16; airt = .14
 # ---------------------------------------------------------------- the staff
-const COMBO := {1: ["atk1", .22, 1.45, .20, .34, .50, 1.0], 2: ["atk2", .46, 1.7, .16, .34, .54, 1.0], 3: ["atk3", .42, 1.75, .27, .44, .60, 1.2], 4: ["atk4", .34, 1.75, .40, .66, .92, 2.4], 5: ["spin", .34, 1.7, .22, .52, .70, 2.2], 6: ["jumpatk", .9, 1.7, .12, .5, .7, 1.8]}  # clip, from, speed, strike on, strike off, over, harm
+const COMBO := {1: ["atk1", .22, 1.45, .20, .34, .50, 1.0], 2: ["atk2", .46, 1.7, .16, .34, .54, 1.0], 3: ["atk3", .42, 1.75, .27, .44, .60, 1.2], 4: ["atk4", .34, 1.75, .40, .66, .92, 2.4], 5: ["spin", .34, 1.7, .22, .52, .70, 2.2], 6: ["jumpatk", .9, 1.7, .12, .5, .7, 1.8], 7: ["atk1", .22, 1.75, .13, .32, .42, 1.2], 8: ["atk2", .46, 1.95, .13, .32, .44, 1.2], 9: ["spin", .34, 1.9, .16, .48, .62, 2.0]}  # clip, from, speed, strike on, strike off, over, harm
 const ARMS := {"staff": [2.0, 1.0, 1.0], "blade": [1.9, .85, 1.1], "axe": [1.9, 1.15, 1.6], "spear": [2.7, 1.0, 1.15], "hammer": [2.1, 1.35, 2.1]}
 func want_strike(dt: float) -> void:
 	if Keys.held("attack") and not Keys.mode == "none": charge += dt
@@ -385,6 +431,7 @@ func strike(n: int) -> void:
 	elif w.length() > .2: face = atan2(w.x, w.z)
 	Snd.play("sfx_swing_%d" % (1 + (n - 1) % 3), -4, randf_range(.92, 1.08)); if randf() < .5 or n >= 4: Snd.play("vo_attack_%d" % (1 + randi() % 4), -6)
 func attack(dt: float, w: Vector3) -> void:
+	if sw > 6: sky_attack(dt, w); return
 	var q: Array = COMBO[sw]; var A: Array = ARMS[arm]; swt += dt / A[1]; var f := Vector3(sin(face), 0, cos(face)); var push := (4.6 if sw != 4 else 6.5) * (1.0 - smoothstep(.05, q[4], swt)) if sw != 5 else 1.0; if target and is_instance_valid(target) and global_position.distance_to(target.global_position) < 1.5: push = 0
 	velocity.x = f.x * push; velocity.z = f.z * push; velocity.y -= GRAV * dt * (1.6 if sw == 6 else 1.0); move_and_slide(); if swt > q[3] and swt < q[4]: Game.strike(self, global_position + Vector3(0, .95, 0) + (f * A[0] * .52 if sw != 5 else Vector3.ZERO), A[0] * (.72 if sw != 5 else 1.15), q[6] * A[2] * (2.0 if boost > 0 else 1.0), hits, sw >= 4 or boost > 0)
 	if Keys.hit("attack") and not lock: swbuf = .35; Keys.eat("attack")
@@ -407,7 +454,7 @@ func perfect(from: Vector3) -> void:
 	if can("dash"): boost = 3.0; Game.hud.toast("In time! Your next blow lands twice as hard.", 1.6)
 var boost := 0.0
 func hit(n: float, from: Vector3, soft := false) -> bool:
-	if st == "roll" and swt < .34 and not soft and not gone and not lock: perfect(from); return false
+	if (st == "roll" and swt < .34 or st == "glide" and brl > 0.0 and brl < .8) and not soft and not gone and not lock: perfect(from); return false
 	if inv > 0 or gone or lock: return false
 	hp = maxf(0, hp - n); inv = 1.0; body.flash = 1.0; Snd.play("vo_hurt_%d" % (1 + randi() % 2), -3); Game.shake(.35); Game.rumble(.6, .2); if carry: Game.drop(self)
 	if hp <= 0:
@@ -416,7 +463,10 @@ func hit(n: float, from: Vector3, soft := false) -> bool:
 	if soft: return true
 	var d := global_position - from; d.y = 0; velocity = d.normalized() * 6.5 + Vector3(0, 4.0, 0); face = atan2(-d.x, -d.z); if st != "swim" and not mount and not boat: go("hurt"); swt = 0; body.play("hit", .06, 1.9, .25)
 	return true
-func hurt(dt: float) -> void: swt += dt; velocity.y -= GRAV * dt; velocity.x *= 1 - dt * 3; velocity.z *= 1 - dt * 3; move_and_slide(); if swt > .42 and is_on_floor(): go("ground"); fightt = 5
+func hurt(dt: float) -> void:
+	swt += dt; velocity.y -= GRAV * dt; velocity.x *= 1 - dt * 3; velocity.z *= 1 - dt * 3; move_and_slide()
+	if swt > .42 and is_on_floor(): go("ground"); fightt = 5
+	elif swt > .55 and aloft(): go("air"); flew = true; airt = .1 # struck out of the sky he can catch himself again
 # ---------------------------------------------------------------- carried by others
 func ride(dt: float, w: Vector3) -> void:
 	velocity = Vector3.ZERO; mount.drive(dt, w); global_position = mount.seat(); face = mount.face; body.play("sit", .2); if (bufroll > 0 or Keys.hit("use")) and not lock and mount.may_leave(): Keys.eat("use"); bufroll = 0; var m := mount; mount = null; m.freed(); go("air"); velocity = Vector3(cos(face), 0, -sin(face)) * 2.4 + Vector3(0, 5, 0)
@@ -435,6 +485,7 @@ func step_up(w: Vector3) -> void:
 	var y := up.y + c.get_travel().y; if y < .04 or c.get_normal().y < .7: return
 	global_position += Vector3(0, y + .01, 0) + d * .35
 func finish(dt: float) -> void:
+	Hushwing.watch(dt)
 	if blow != Vector3.ZERO and st in ["ground", "air", "glide", "roll", "attack"]: move_and_collide(blow * dt)
 	perf = maxf(0, perf - dt); boost = maxf(0, boost - dt)
 	if st == "attack" and body.held and band.d > .8: var B := body.blade(); var q: Array = COMBO[sw]; Game.fx.swing(B[0], B[1], swt > q[3] - .16 and swt < q[4] + .04, Game.HUE.get(arm, Color.WHITE))
@@ -449,6 +500,7 @@ func finish(dt: float) -> void:
 	elif st == "chute": tx = -1.02 - asin(clampf(-chute.way(chs).y, 0.0, .95)) * .62 if is_instance_valid(chute) else 0.0; tz = clampf(-chxv * .035, -.4, .4) + chroll; lean = 0.0; by = .22
 	elif st == "climb": tx = -asin(clampf(-wall.y, -.8, .8)) * -1.0; lean = 0
 	elif st == "swim": var under := dep_now() > 1.75; var a := velocity.length(); tx = clampf(-velocity.y * .22, -1.1, 1.1) if under and a > .6 else 0.0; by = .55 if body.cur == "swim" else -.12; lean = 0
+	elif st == "attack" and sw > 6: tx = clampf(-velocity.y * .035, -.6, .6) + .22; lean = 0.0
 	else: lean *= 1 - dt * 6
 	airborne(dt)
 	if spin_t > 0: tx += (1.0 - spin_t / .46) * TAU
@@ -461,7 +513,8 @@ func finish(dt: float) -> void:
 	elif st != "glide": body.model.quaternion = body.model.quaternion.slerp(goal, 1 - exp(-dt * 11))
 	var flying := st == "glide"; poser.wing_to = 1.0 if flying else 0.0; poser.dive = clampf(-path * 1.1, 0.0, 1.0) if flying else 0.0; poser.fold = fold if flying else 0.0; poser.tilt = bank if flying else 0.0
 	if flying or poser.wing > .02: # he lies on the air: nose where he flies, leaning into the turn
-		var wg := smoothstep(0.0, 1.0, poser.wing); var lie := Quaternion(Vector3(0, 0, 1), bank * .95) * Quaternion(Vector3.RIGHT, 1.32 - path * (.86 + .06 * fold)); body.model.quaternion = body.model.quaternion.slerp(Quaternion.IDENTITY.slerp(lie, wg), 1 - exp(-dt * 14)); body.model.position = Vector3(0, .85, 0) - body.model.quaternion * Vector3(0, .85, 0)
+		var wg := smoothstep(0.0, 1.0, poser.wing); var lie := Quaternion(Vector3(0, 0, 1), bank * .95) * Quaternion(Vector3.RIGHT, 1.32 - path * (.86 + .06 * fold)); if poser.wing < .06: flyq = body.model.quaternion
+		flyq = flyq.slerp(Quaternion.IDENTITY.slerp(lie, wg), 1 - exp(-dt * 14)); body.model.quaternion = Quaternion(Vector3(0, 0, 1), brs * brn * TAU * smoothstep(.0, 1.0, brl)) * flyq if brl > 0.0 and flying else flyq; body.model.position = Vector3(0, .85, 0) - body.model.quaternion * Vector3(0, .85, 0)
 	pop = pop.lerp(Vector3.ZERO, 1 - exp(-dt * 12)); if st == "climb": body.model.position = body.global_basis.orthonormalized().inverse() * pop
 	lastface = face; show_arm(); shoe(); if throwt >= 0: throwt -= dt; if throwt < .16 and carry: Game.hurl(self)
 	if liftt > 0 and carry: liftt -= dt

@@ -133,8 +133,10 @@ func arms() -> Array:
 func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast({"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[hero.arm], 1.4)
 var bolts := []; var shore := Vector3.ZERO
 func spark() -> void: # the shepherd's sling: twice round above his head, and away
-	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.boat or (hero.mount or hero.st == "glide") and not main.brother.mark() or hero.st in ["climb", "swim"]: return
-	hero.sparkcd = .72; hero.fightt = 4; var f: Node3D = main.brother if main.brother.mark() else nearest_foe(hero.global_position, 26, hero.face); if f: var d = f.global_position - hero.global_position; hero.face = atan2(d.x, d.z)
+	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.boat or hero.mount and not main.brother.mark() or hero.st in ["climb", "swim"]: return
+	var sky_: bool = hero.st in ["air", "glide", "attack"] and hero.aloft(); if hero.st == "glide" and not main.brother.mark(): hero.fold_wings() # a sling wants both hands
+	if sky_ and hero.st == "air": hero.hang_t = .75
+	hero.sparkcd = .72; hero.fightt = 4; var f: Node3D = main.brother if main.brother.mark() else hero.sky_foe(34.0) if sky_ else nearest_foe(hero.global_position, 26, hero.face); if f: var d = f.global_position - hero.global_position; hero.face = atan2(d.x, d.z)
 	hero.body.play("cast", .06, 2.2, .7); Snd.play("sfx_sling", 0); var s := Sling.new(); s.f = f; add_child(s)
 func loose(p: Vector3, f: Node3D) -> void:
 	var v := Vector3(sin(hero.face), .06, cos(hero.face)) * 31.0; if is_instance_valid(f): v = (f.aim() - p).normalized() * 52.0 if f is Brother else (f.global_position + Vector3(0, f.high * .6, 0) - p).normalized() * 31.0

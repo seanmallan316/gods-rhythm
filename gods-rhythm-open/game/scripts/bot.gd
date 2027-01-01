@@ -161,6 +161,7 @@ func _ready() -> void:
 			"quest": # plays the whole tale: walks to each thing the task names, uses it, and sees whether the tale moves on
 				var st: Node = Game.story; var same := 0; var lim := int(q[1]) if q.size() > 1 else 14
 				while Game.stage < lim and same < 3:
+					if Game.stage == 13: for k9 in ["k_done", "k_call", "passed", "brother"]: Game.put(k9) # the kingdom, the guard and his brother are played by king, tale and duel
 					await wait(.3); var T0: Array = st.task(); var g: Vector3 = T0[1]; var s0: int = Game.stage; var note_ := ""; h.hp = h.hpmax; h.wind = 1.0
 					if s0 == 2 and Game.flag("train0"):
 						await walk(g + Vector3(2.0, 0, 2.0), 6.0, 1.0)
@@ -202,6 +203,8 @@ func _ready() -> void:
 				var o := {"doors": Game.main.places.doors.map(func(d): return [d.key, d.p.x, d.p.z]), "chests": Game.main.places.chests.map(func(c): return [c[0], c[1].x, c[1].z]), "shrines": Game.main.places.shrines.map(func(c): return [c[0], c[1].x, c[1].z]), "camps": Game.main.places.camps.map(func(c): return [c[0], c[1].x, c[1].z, str(c[2])]), "folk": Game.folk.values().map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "mounts": Game.main.life.mounts.map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "docks": Game.main.places.docks.map(func(d): return ["dock", d[2].x, d[2].z])}
 				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
 			"duel": var du := Duel.new(); add_child(du); await du.run(q[1], q[2], float(q[3]))
+			"flyin": var dv := Duel.new(); add_child(dv); await dv.fly(float(q[1]))
+			"skyfight": var ds := Duel.new(); add_child(ds); await ds.sky(float(q[1]), q[2])
 			"tale": var dt_ := Duel.new(); add_child(dt_); await dt_.tale(q[1])
 			"king": await king()
 			"wild": await wild(q[1], int(q[2]) if q.size() > 2 else 0, int(q[3]) if q.size() > 3 else 99)
@@ -439,7 +442,7 @@ func seen_() -> void: while is_instance_valid(Film.now): await get_tree().physic
 ## the whole tale of the kingdom under the sea, played with the hands
 func king() -> void:
 	var h: Player = Game.hero; var k = Game.main.king; var st = Game.story; var say_ := func(x: String) -> void: print("KING ", x, " | asked: ", k.goal().slice(0, 1), " at ", k.loc(h.global_position).snapped(Vector3.ONE * .1), " st ", h.st, " drown ", snappedf(h.drown, .01), " hp ", h.hp)
-	Game.put("moralith"); Game.stage = maxi(Game.stage, 8); Game.boat.global_position = Vector3(500, 0, 2100); Game.boat.face = -2.4; h.boat = Game.boat; await wait(5.0); k.out = 30.0; await wait(1.0); await hush(60.0); say_.call("called" if Game.flag("k_call") else "NOT CALLED")
+	Game.put("moralith"); Game.stage = maxi(Game.stage, 13); Game.boat.global_position = Vector3(500, 0, 2100); Game.boat.face = -2.4; h.boat = Game.boat; await wait(5.0); k.out = 30.0; await wait(1.0); await hush(60.0); say_.call("called" if Game.flag("k_call") else "NOT CALLED")
 	var tm := 0.0; var g: Vector3 = k.at(0, 0, 150)
 	while tm < 60.0 and Vector2(h.global_position.x - g.x, h.global_position.z - g.z).length() > 30.0: var a := atan2(g.x - h.global_position.x, g.z - h.global_position.z); var df := angle_difference(Game.boat.face, a); Keys.stick = Vector2(clampf(-df * 2.0, -1, 1), -1.0); await get_tree().physics_frame; tm += 1.0 / 60
 	Keys.stick = Vector2.ZERO; print("   sailed there in %.0f s, the nearest Lumari %.0f m" % [tm, Game.main.pod.pod[0].global_position.distance_to(h.global_position)]); Game.boat.v = 0.0; await wait(1.0); for z9 in 14: if h.boat: print("   leaves her: lock ", h.lock, " busy ", st.busy, " film ", is_instance_valid(Film.now), " mode ", Game.mode); Keys.press("jump"); await wait(1.6)
