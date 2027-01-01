@@ -21,7 +21,7 @@ func add(g: String, p: Vector3, n: String, d: String, z := 0.0, gl := "", pr := 
 func at_(k: String) -> Vector3: var v = World.places[k]; return Vector3(v.x, v.y, v.z)
 func collect() -> void:
 	items.clear(); var P = Game.main.places; var g: Vector3 = Game.story.goal_at(); if g != Vector3.INF: add("goal", g, "Your task", Keys.say(Game.story.now[0]), 0.0, "goal", 0)
-	for s in P.shrines: var on := Game.flag("shr_" + s[0]); add("shrine", s[1], s[0] + " shrine", "Awake. You can travel here from anywhere." if on else "Still asleep. Walk there and wake it, then you can travel to it.", 0.0, "shrine", 1, {"s": s, "on": on})
+	for s in P.shrines: var on := Game.flag("shr_" + s[0]); add("shrine", s[1], s[0] + " shrine", "Awake. Asa knows its song: play it from anywhere, and a way opens." if on else "Still asleep. Walk there and wake it, then you can travel to it.", 0.0, "shrine", 1, {"s": s, "on": on})
 	for q in [["Hearthhaven", "home", "Your home village. Marigold, Old Teodor and Pip live here."], ["Amber", "amber", "A farming village among golden trees."], ["Saltwick", "seavil", "The harbour village. The Captain and her crew know the sea."], ["Frostvil", "frostvil", "The village in the snow."]]: add("town", at_(q[1]), q[0] if q[0] != "Amber" else "Amber village", q[2].replace("her crew", "the crew"), 0.0, "home", 1)
 	for k in Game.folk: var f = Game.folk[k]; if is_instance_valid(f) and not f.hid and f.global_position.y > -50 and f.global_position.y < 900: add("people", f.global_position, f.nm, "Go to them and talk.", 4.0, "face", 3, {"nm": f.nm})
 	var W2 = Game.main.wilds

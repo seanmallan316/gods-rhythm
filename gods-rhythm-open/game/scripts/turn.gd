@@ -39,7 +39,7 @@ func begin(must := false) -> void:
 func eye(t: float, u: Vector3, hi: float) -> Array:
 	var p := f.global_position if is_instance_valid(f) else Game.hero.global_position; var up := Vector3.UP; var k := maxf(1.0, T / 1.9)
 	if who == "": var a := p + up * .9; var w := smoothstep(1.2, 2.6, t); return [Film.over_land(a + d.rotated(up, .25 * t) * lerpf(3.0, 1.9, w) + up * .35, .5), a, 44.0]
-	if t < 1.25: return [Film.over_land(p + d * (3.3 - .35 * t) * k + up * T * .46, .35), p + up * T * .56, 46.0]
+	if t < 1.25: return [Film.over_land(p + d * (3.8 - .35 * t) * k + up * T * .46, .35), p + up * T * .62, 46.0]
 	if t < 2.35: var w := (t - 1.25) / 1.1; return [Film.over_land(p + d.rotated(up, .55 * w) * lerpf(2.9, 3.3, w) * k + up * lerpf(T * .46, hi * .72, w), .35), p + up * lerpf(T * .56, hi * .60, w), 48.0]
 	var z := clampf((t - 2.35) / maxf(.1, long - 2.35), 0.0, 1.0); var g := hi / 1.75; var hd := nb.bone("Head") + up * .07 * g if nb else p + up * hi * .9; return [Film.over_land(hd + d.rotated(up, .38 - .16 * z) * (1.55 - .18 * z) * g - up * .05, .4), hd.lerp(p + up * hi * .8, .28), 34.0]
 func once(k: String, at: float) -> bool:

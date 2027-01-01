@@ -77,7 +77,7 @@ func ask_stone(n: Array, f: Callable) -> void: if ask.is_empty(): ask = {"n": n,
 func _process(dt: float) -> void:
 	t += dt; mt += dt; var h: Player = Game.hero; if not h: return
 	fadev = move_toward(fadev, fade_to, dt * 1.6); dk = move_toward(dk, 1.0 if dx else 0.0, dt * 5); if dx: dc += dt * 44
-	toastt -= dt if not card and not Game.cam.shot else 0.0; cardt += dt if not hview else 0.0; goalt += dt; for k in pl.keys(): pl[k] = maxf(0, pl[k] - dt * 2.5)
+	toastt -= dt if not card and not Game.cam.shot else 0.0; cardt += dt if not hview and film < .3 else 0.0; goalt += dt; for k in pl.keys(): pl[k] = maxf(0, pl[k] - dt * 2.5)
 	life = lerpf(life, h.hp, 1 - exp(-dt * 7)); if card and cardt > card_time() and not menu: card.pop_front(); cardt = 0; if card: Snd.play("ui_unfold", -6)
 	if Input.get_vector("left", "right", "up", "down").length() > .3 and Input.get_connected_joypads().size() and absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_X)) + absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)) > .3: Keys.mode = "pad"
 	if menu: menus(dt)
@@ -247,7 +247,7 @@ func _draw() -> void:
 	if Game.mode == "play" and film < .5 and menu != "title" and menu != "pause" and menu != "settings" and menu != "book": hud(W, H, h)
 	film = move_toward(film, film_to, get_process_delta_time() * 2.4); if film > .004: bars(W, H)
 	if dk > .01: dialog(W, H)
-	if card and not menu and not hview: draw_card(W, H)
+	if card and not menu and not hview and film < .3: draw_card(W, H)
 	match menu:
 		"title": title(W, H)
 		"pause", "settings", "book": sheet(W, H)
