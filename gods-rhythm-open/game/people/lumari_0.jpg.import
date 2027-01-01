@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://becxsluyyoehv"
-path="res://.godot/imported/lumari_0.jpg-75b12f7da0a48d27adc8116dcf5e41e7.ctex"
+path.s3tc="res://.godot/imported/lumari_0.jpg-75b12f7da0a48d27adc8116dcf5e41e7.s3tc.ctex"
+path.etc2="res://.godot/imported/lumari_0.jpg-75b12f7da0a48d27adc8116dcf5e41e7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "279ff088f402ca2d0498693f0c728619"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/lumari_0.jpg"
-dest_files=["res://.godot/imported/lumari_0.jpg-75b12f7da0a48d27adc8116dcf5e41e7.ctex"]
+dest_files=["res://.godot/imported/lumari_0.jpg-75b12f7da0a48d27adc8116dcf5e41e7.s3tc.ctex", "res://.godot/imported/lumari_0.jpg-75b12f7da0a48d27adc8116dcf5e41e7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdj4unirwcx5m"
-path="res://.godot/imported/fernhorn_0.jpg-3419507aa1fe3e16d5c23baf071d79cc.ctex"
+path.s3tc="res://.godot/imported/fernhorn_0.jpg-3419507aa1fe3e16d5c23baf071d79cc.s3tc.ctex"
+path.etc2="res://.godot/imported/fernhorn_0.jpg-3419507aa1fe3e16d5c23baf071d79cc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "42b167ad5e9fa26b1b82f620247cc14c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://things/fernhorn_0.jpg"
-dest_files=["res://.godot/imported/fernhorn_0.jpg-3419507aa1fe3e16d5c23baf071d79cc.ctex"]
+dest_files=["res://.godot/imported/fernhorn_0.jpg-3419507aa1fe3e16d5c23baf071d79cc.s3tc.ctex", "res://.godot/imported/fernhorn_0.jpg-3419507aa1fe3e16d5c23baf071d79cc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

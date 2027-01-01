@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wyxxprkk3064"
-path="res://.godot/imported/elder_elder.jpg-263fddf00cdb2bb2db14e7600d543c66.ctex"
+path.s3tc="res://.godot/imported/elder_elder.jpg-263fddf00cdb2bb2db14e7600d543c66.s3tc.ctex"
+path.etc2="res://.godot/imported/elder_elder.jpg-263fddf00cdb2bb2db14e7600d543c66.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "74773d5849ab6a095565d25164ad0331"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/elder_elder.jpg"
-dest_files=["res://.godot/imported/elder_elder.jpg-263fddf00cdb2bb2db14e7600d543c66.ctex"]
+dest_files=["res://.godot/imported/elder_elder.jpg-263fddf00cdb2bb2db14e7600d543c66.s3tc.ctex", "res://.godot/imported/elder_elder.jpg-263fddf00cdb2bb2db14e7600d543c66.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

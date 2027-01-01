@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tb1o4ersad85"
-path="res://.godot/imported/cradle_cradle.jpg-580670d98dd019527ca0a8bcc2bf5447.ctex"
+path.s3tc="res://.godot/imported/cradle_cradle.jpg-580670d98dd019527ca0a8bcc2bf5447.s3tc.ctex"
+path.etc2="res://.godot/imported/cradle_cradle.jpg-580670d98dd019527ca0a8bcc2bf5447.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "510efcbc66ed8227f6d89b79b23da69f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/cradle_cradle.jpg"
-dest_files=["res://.godot/imported/cradle_cradle.jpg-580670d98dd019527ca0a8bcc2bf5447.ctex"]
+dest_files=["res://.godot/imported/cradle_cradle.jpg-580670d98dd019527ca0a8bcc2bf5447.s3tc.ctex", "res://.godot/imported/cradle_cradle.jpg-580670d98dd019527ca0a8bcc2bf5447.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

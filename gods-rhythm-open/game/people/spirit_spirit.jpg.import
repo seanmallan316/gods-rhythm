@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfyrqcjoo36em"
-path="res://.godot/imported/spirit_spirit.jpg-2faee27a93e48a7a0fc6f37f398bcfd7.ctex"
+path.s3tc="res://.godot/imported/spirit_spirit.jpg-2faee27a93e48a7a0fc6f37f398bcfd7.s3tc.ctex"
+path.etc2="res://.godot/imported/spirit_spirit.jpg-2faee27a93e48a7a0fc6f37f398bcfd7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "99a1ac7877bc7811f1f0563ff823ef14"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/spirit_spirit.jpg"
-dest_files=["res://.godot/imported/spirit_spirit.jpg-2faee27a93e48a7a0fc6f37f398bcfd7.ctex"]
+dest_files=["res://.godot/imported/spirit_spirit.jpg-2faee27a93e48a7a0fc6f37f398bcfd7.s3tc.ctex", "res://.godot/imported/spirit_spirit.jpg-2faee27a93e48a7a0fc6f37f398bcfd7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

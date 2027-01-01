@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dovcl1llgser4"
-path="res://.godot/imported/oyo_oyo.jpg-242c138e350d07f28d206729dd470552.ctex"
+path.s3tc="res://.godot/imported/oyo_oyo.jpg-242c138e350d07f28d206729dd470552.s3tc.ctex"
+path.etc2="res://.godot/imported/oyo_oyo.jpg-242c138e350d07f28d206729dd470552.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86b0a0e112290707f77f3fb0d4ffd3cd"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/oyo_oyo.jpg"
-dest_files=["res://.godot/imported/oyo_oyo.jpg-242c138e350d07f28d206729dd470552.ctex"]
+dest_files=["res://.godot/imported/oyo_oyo.jpg-242c138e350d07f28d206729dd470552.s3tc.ctex", "res://.godot/imported/oyo_oyo.jpg-242c138e350d07f28d206729dd470552.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8u2v3qnob57n"
-path="res://.godot/imported/edda_edda.jpg-0296404ec10efc0c1c3406932793f3dc.ctex"
+path.s3tc="res://.godot/imported/edda_edda.jpg-0296404ec10efc0c1c3406932793f3dc.s3tc.ctex"
+path.etc2="res://.godot/imported/edda_edda.jpg-0296404ec10efc0c1c3406932793f3dc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "14276477793f0845d641038cf0ba090f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/edda_edda.jpg"
-dest_files=["res://.godot/imported/edda_edda.jpg-0296404ec10efc0c1c3406932793f3dc.ctex"]
+dest_files=["res://.godot/imported/edda_edda.jpg-0296404ec10efc0c1c3406932793f3dc.s3tc.ctex", "res://.godot/imported/edda_edda.jpg-0296404ec10efc0c1c3406932793f3dc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

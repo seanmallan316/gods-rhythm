@@ -1,0 +1,6 @@
+// thin.js <folder> : p.bin (xyz), a.bin (u v nx ny nz), i.bin, job.json {faces, mode} -> o.bin.  form: only the shape counts, loose crumbs may go; far: seen from a distance, the picture may slip a little    (needs: npm i meshoptimizer, NODE_PATH)
+const fs=require('fs'),D=process.argv[2];(async()=>{const {MeshoptSimplifier:S}=await import(require.resolve('meshoptimizer'));await S.ready;const r=(f,T)=>{const b=fs.readFileSync(D+'/'+f);return new T(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))};
+const P=r('p.bin',Float32Array),A=r('a.bin',Float32Array),I=r('i.bin',Uint32Array),J=JSON.parse(fs.readFileSync(D+'/job.json')),n=J.faces*3;let o;
+if(J.mode=='form'){o=S.simplifyWithAttributes(I,P,3,A,5,[0,0,.12,.12,.12],null,n,.01,['RegularizeLight'])[0];if(o.length>n*1.1)o=S.simplifyWithAttributes(o,P,3,A,5,[0,0,.05,.05,.05],null,n,.03,['Prune'])[0];if(o.length>n*1.1)o=S.simplify(o,P,3,n,.12,['Prune'])[0]}
+else{o=S.simplifyWithAttributes(I,P,3,A,5,[1.5,1.5,.25,.25,.25],null,n,.05,['Permissive'])[0];if(o.length>n*1.15)o=S.simplifyWithAttributes(o,P,3,A,5,[.3,.3,.05,.05,.05],null,n,.4,['Permissive','Prune'])[0]}
+fs.writeFileSync(D+'/o.bin',Buffer.from(o.buffer,o.byteOffset,o.byteLength))})()

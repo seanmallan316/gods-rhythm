@@ -5,7 +5,7 @@ static func make(i: String, n: String, model: String, h: float, p: Vector3, yaw 
 	var f := Folk.new(); f.id = i; f.nm = n; f.tall = h; f.position = p; f.home = p; f.goal = p; f.face = yaw
 	if model in ["neve", "rimewing", "purr", "darach"]: f.beast = Beast.make(model, h); f.add_child(f.beast)
 	else: f.body = Body.make(model, h); f.body.nm = n; f.add_child(f.body)
-	f.mark = Node3D.new(); f.add_child(f.mark); var l := Label3D.new(); l.text = "!"; l.font = load("res://ui/fonts/UncialAntiqua-Regular.ttf"); l.font_size = 120; l.pixel_size = .006; l.outline_size = 34; l.modulate = Color(1, .82, .35); l.outline_modulate = Color(.25, .12, .05); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = false; l.position.y = h + .55; f.mark.add_child(l); f.mark.visible = false; Game.folk[i] = f; return f
+	f.mark = Node3D.new(); f.add_child(f.mark); var l := Label3D.new(); l.text = "!"; l.font = load("res://ui/fonts/Quill.ttf"); l.font_size = 120; l.pixel_size = .006; l.outline_size = 34; l.modulate = Color(1, .82, .35); l.outline_modulate = Color(.25, .12, .05); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = false; l.position.y = h + .55; f.mark.add_child(l); f.mark.visible = false; Game.folk[i] = f; return f
 func head() -> Vector3: return global_position + Vector3(0, tall * .9, 0)
 func _physics_process(dt: float) -> void:
 	var p: Vector3 = Game.hero.global_position; var d := global_position.distance_to(p); visible = d < 160 and not hid; if not visible: return

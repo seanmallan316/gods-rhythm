@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlt8lsix16v1e"
-path="res://.godot/imported/cloudwool_0.jpg-6bcb72538d80824fa1fa14a3d2c2ed61.ctex"
+path.s3tc="res://.godot/imported/cloudwool_0.jpg-6bcb72538d80824fa1fa14a3d2c2ed61.s3tc.ctex"
+path.etc2="res://.godot/imported/cloudwool_0.jpg-6bcb72538d80824fa1fa14a3d2c2ed61.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "59f488a3c72ae34861bb244b19bcd43e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://things/cloudwool_0.jpg"
-dest_files=["res://.godot/imported/cloudwool_0.jpg-6bcb72538d80824fa1fa14a3d2c2ed61.ctex"]
+dest_files=["res://.godot/imported/cloudwool_0.jpg-6bcb72538d80824fa1fa14a3d2c2ed61.s3tc.ctex", "res://.godot/imported/cloudwool_0.jpg-6bcb72538d80824fa1fa14a3d2c2ed61.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

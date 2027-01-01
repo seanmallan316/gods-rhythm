@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5i1d3q1s48da"
-path="res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.ctex"
+path.s3tc="res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.s3tc.ctex"
+path.etc2="res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "23b7a21ba949dd8842e7a05ded524e2a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/moralith_0.jpg"
-dest_files=["res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.ctex"]
+dest_files=["res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.s3tc.ctex", "res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

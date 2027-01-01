@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvxc6gm2x3fdc"
-path="res://.godot/imported/gorm_gorm.jpg-27da8c7e0ced921ca672475dcb292133.ctex"
+path.s3tc="res://.godot/imported/gorm_gorm.jpg-27da8c7e0ced921ca672475dcb292133.s3tc.ctex"
+path.etc2="res://.godot/imported/gorm_gorm.jpg-27da8c7e0ced921ca672475dcb292133.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "486551cf7741f61159c00a8c0ebf53db"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/gorm_gorm.jpg"
-dest_files=["res://.godot/imported/gorm_gorm.jpg-27da8c7e0ced921ca672475dcb292133.ctex"]
+dest_files=["res://.godot/imported/gorm_gorm.jpg-27da8c7e0ced921ca672475dcb292133.s3tc.ctex", "res://.godot/imported/gorm_gorm.jpg-27da8c7e0ced921ca672475dcb292133.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

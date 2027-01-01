@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2o7q31kxg7hb"
-path="res://.godot/imported/darach_0.jpg-650a92cdc7983c9eb81703bbf567a4e2.ctex"
+path.s3tc="res://.godot/imported/darach_0.jpg-650a92cdc7983c9eb81703bbf567a4e2.s3tc.ctex"
+path.etc2="res://.godot/imported/darach_0.jpg-650a92cdc7983c9eb81703bbf567a4e2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "16529ecfff3c8b069b2fe608ef9cb2da"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://things/darach_0.jpg"
-dest_files=["res://.godot/imported/darach_0.jpg-650a92cdc7983c9eb81703bbf567a4e2.ctex"]
+dest_files=["res://.godot/imported/darach_0.jpg-650a92cdc7983c9eb81703bbf567a4e2.s3tc.ctex", "res://.godot/imported/darach_0.jpg-650a92cdc7983c9eb81703bbf567a4e2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

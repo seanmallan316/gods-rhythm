@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6xvigpr1n5hg"
-path="res://.godot/imported/pip_pip.jpg-ad7c714019a2911dff7ace3a1e10e5f0.ctex"
+path.s3tc="res://.godot/imported/pip_pip.jpg-ad7c714019a2911dff7ace3a1e10e5f0.s3tc.ctex"
+path.etc2="res://.godot/imported/pip_pip.jpg-ad7c714019a2911dff7ace3a1e10e5f0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ba64b5f218941933267df5b50d2cd853"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/pip_pip.jpg"
-dest_files=["res://.godot/imported/pip_pip.jpg-ad7c714019a2911dff7ace3a1e10e5f0.ctex"]
+dest_files=["res://.godot/imported/pip_pip.jpg-ad7c714019a2911dff7ace3a1e10e5f0.s3tc.ctex", "res://.godot/imported/pip_pip.jpg-ad7c714019a2911dff7ace3a1e10e5f0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

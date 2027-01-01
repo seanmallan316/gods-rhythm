@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://whsnet5f8sm7"
-path="res://.godot/imported/davin_davin.jpg-d4b764612d56640c462d290fab6c9210.ctex"
+path.s3tc="res://.godot/imported/davin_davin.jpg-d4b764612d56640c462d290fab6c9210.s3tc.ctex"
+path.etc2="res://.godot/imported/davin_davin.jpg-d4b764612d56640c462d290fab6c9210.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "44d4d21cae19198204bbf864f36af6ab"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/davin_davin.jpg"
-dest_files=["res://.godot/imported/davin_davin.jpg-d4b764612d56640c462d290fab6c9210.ctex"]
+dest_files=["res://.godot/imported/davin_davin.jpg-d4b764612d56640c462d290fab6c9210.s3tc.ctex", "res://.godot/imported/davin_davin.jpg-d4b764612d56640c462d290fab6c9210.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

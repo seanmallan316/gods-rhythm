@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c872exrt6giaw"
-path="res://.godot/imported/darro_darro.jpg-2c9780a55907fa363a13b94dddf35fa8.ctex"
+path.s3tc="res://.godot/imported/darro_darro.jpg-2c9780a55907fa363a13b94dddf35fa8.s3tc.ctex"
+path.etc2="res://.godot/imported/darro_darro.jpg-2c9780a55907fa363a13b94dddf35fa8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7a881702d9424865f91a17b45b218d1b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/darro_darro.jpg"
-dest_files=["res://.godot/imported/darro_darro.jpg-2c9780a55907fa363a13b94dddf35fa8.ctex"]
+dest_files=["res://.godot/imported/darro_darro.jpg-2c9780a55907fa363a13b94dddf35fa8.s3tc.ctex", "res://.godot/imported/darro_darro.jpg-2c9780a55907fa363a13b94dddf35fa8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

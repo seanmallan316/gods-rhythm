@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ua1ww55tj0i5"
-path="res://.godot/imported/hushfin_0.jpg-b22db24d39073f98b644fa43380c57f9.ctex"
+path.s3tc="res://.godot/imported/hushfin_0.jpg-b22db24d39073f98b644fa43380c57f9.s3tc.ctex"
+path.etc2="res://.godot/imported/hushfin_0.jpg-b22db24d39073f98b644fa43380c57f9.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "04d8db2bf14e32afb7515bb7b59bb38a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/hushfin_0.jpg"
-dest_files=["res://.godot/imported/hushfin_0.jpg-b22db24d39073f98b644fa43380c57f9.ctex"]
+dest_files=["res://.godot/imported/hushfin_0.jpg-b22db24d39073f98b644fa43380c57f9.s3tc.ctex", "res://.godot/imported/hushfin_0.jpg-b22db24d39073f98b644fa43380c57f9.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

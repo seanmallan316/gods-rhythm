@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btbxth3js8e8"
-path="res://.godot/imported/harl_harl.jpg-856c46ba6d9e239788d7ce9e3603bd06.ctex"
+path.s3tc="res://.godot/imported/harl_harl.jpg-856c46ba6d9e239788d7ce9e3603bd06.s3tc.ctex"
+path.etc2="res://.godot/imported/harl_harl.jpg-856c46ba6d9e239788d7ce9e3603bd06.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "71e1b5daba42d5aed7874ec8d98da715"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/harl_harl.jpg"
-dest_files=["res://.godot/imported/harl_harl.jpg-856c46ba6d9e239788d7ce9e3603bd06.ctex"]
+dest_files=["res://.godot/imported/harl_harl.jpg-856c46ba6d9e239788d7ce9e3603bd06.s3tc.ctex", "res://.godot/imported/harl_harl.jpg-856c46ba6d9e239788d7ce9e3603bd06.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

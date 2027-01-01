@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0yirp2dsucpm"
-path="res://.godot/imported/brenna_brenna.jpg-bb1657b85a9e4176e030976a0085fe2c.ctex"
+path.s3tc="res://.godot/imported/brenna_brenna.jpg-bb1657b85a9e4176e030976a0085fe2c.s3tc.ctex"
+path.etc2="res://.godot/imported/brenna_brenna.jpg-bb1657b85a9e4176e030976a0085fe2c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "649de53d1bc3d3f29f58fed6acffa1c0"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/brenna_brenna.jpg"
-dest_files=["res://.godot/imported/brenna_brenna.jpg-bb1657b85a9e4176e030976a0085fe2c.ctex"]
+dest_files=["res://.godot/imported/brenna_brenna.jpg-bb1657b85a9e4176e030976a0085fe2c.s3tc.ctex", "res://.godot/imported/brenna_brenna.jpg-bb1657b85a9e4176e030976a0085fe2c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

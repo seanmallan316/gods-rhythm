@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmcpvphkyei38"
-path="res://.godot/imported/morwenna_morwenna.jpg-3b4b9b311bae3781366bd1e12b2ffaf1.ctex"
+path.s3tc="res://.godot/imported/morwenna_morwenna.jpg-3b4b9b311bae3781366bd1e12b2ffaf1.s3tc.ctex"
+path.etc2="res://.godot/imported/morwenna_morwenna.jpg-3b4b9b311bae3781366bd1e12b2ffaf1.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fe1c7dd12ee4c9a9bf48273b849b9a48"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/morwenna_morwenna.jpg"
-dest_files=["res://.godot/imported/morwenna_morwenna.jpg-3b4b9b311bae3781366bd1e12b2ffaf1.ctex"]
+dest_files=["res://.godot/imported/morwenna_morwenna.jpg-3b4b9b311bae3781366bd1e12b2ffaf1.s3tc.ctex", "res://.godot/imported/morwenna_morwenna.jpg-3b4b9b311bae3781366bd1e12b2ffaf1.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

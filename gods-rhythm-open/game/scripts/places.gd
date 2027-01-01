@@ -10,7 +10,7 @@ func put(n: String, x: float, z: float, ry := 0.0, s := 1.0, solid := true, dy :
 	if n == "icespire": dy -= spread(x, z, 2.7) * .5 + .3
 	var p := World.on(x, z, dy) if y == INF else Vector3(x, y, z); var t := Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * s), p); return lay(n, t, solid, pal)
 func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
-	var p := t.origin; var x := p.x; var z := p.z; var ry := t.basis.get_euler().y; var k := Vector2i(floori(x / 160.0), floori(z / 160.0)); var key := [n, k]; if not batch.has(key): batch[key] = []
+	var p := t.origin; var x := p.x; var z := p.z; var ry := t.basis.get_euler().y; var ck_ := 56.0 if Kit.SC.has(n) else 160.0; var k := Vector2i(floori(x / ck_), floori(z / ck_)); var key := [n, k]; if not batch.has(key): batch[key] = []
 	if Shot.has("play"): placed.append([n, t])
 	if Kit.M.has(n + "_g"):
 		var kg := [n + "_g", Vector2i(floori(x / 56.0), floori(z / 56.0))]; if not batch.has(kg): batch[kg] = []
@@ -23,7 +23,7 @@ func lay(n: String, t: Transform3D, solid := true, pal := -1) -> Vector3:
 	if solid:
 		var q := Vector2i(floori(x / 64.0), floori(z / 64.0)); if not solids.has(q): solids[q] = []
 		solids[q].append([n, t])
-	if n == "lamp": lamps.append(p + Basis(Vector3.UP, ry) * Vector3(.52, 2.08, 0))
+	if n == "lamp": lamps.append(p + t.basis * (Vector3(1.1, 1.75, 0) if Kit.SC.has("lamp") else Vector3(.52, 2.08, 0)))
 	return p
 var walls := {}; var clad := {}
 ## walls near by get their stones; one a frame, so that nothing stutters
@@ -54,11 +54,12 @@ var pals := {}; var placed := []
 const SLIM := ["stall0", "stall2", "lamp", "flags", "flagpole", "wash", "nets", "sign", "banner", "totem", "fence"]
 func flush() -> void:
 	for key in batch:
-		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var fit := str(key[0]).ends_with("_g"); var ce := 56.0 if fit else 160.0; var c := Vector3((key[1].x + .5) * ce, L[0].origin.y, (key[1].y + .5) * ce); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); spots["%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)]] = [mm, i, Transform3D(L[i].basis, L[i].origin - c), L[i], key[0]]; if str(key[0]).begins_with("oak"): trees_.append("%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)])
+		var L: Array = batch[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.mesh(key[0]); mm.instance_count = L.size(); var fit := str(key[0]).ends_with("_g"); var ce := 56.0 if fit or Kit.SC.has(key[0]) else 160.0; var c := Vector3((key[1].x + .5) * ce, L[0].origin.y, (key[1].y + .5) * ce); for i in L.size(): mm.set_instance_transform(i, Transform3D(L[i].basis, L[i].origin - c)); spots["%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)]] = [mm, i, Transform3D(L[i].basis, L[i].origin - c), L[i], key[0]]; if str(key[0]).begins_with("oak"): trees_.append("%s|%d|%d" % [key[0], roundi(L[i].origin.x * 10), roundi(L[i].origin.z * 10)])
 		for i in L.size(): mm.set_instance_custom_data(i, Color((float(pals.get(L[i].origin, 0)) + .5) / 16.0, fposmod(i * .618, 1.0), 0, 1))
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.position = c; var big: float = Kit.mesh(key[0]).get_aabb().size.length(); m.visibility_range_end = clampf(big * 95.0, 130.0, 6000.0); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; if fit: m.visibility_range_end = (105.0 if big < 25.0 else 190.0) * lerpf(.45, 1.0, Game.quality); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if big < 1.6: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if key[0] in SLIM or Game.quality > .4 and str(key[0]).trim_suffix("_g").rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
+		if Kit.SC.has(key[0]): pass
+		elif key[0] in SLIM or Game.quality > .4 and str(key[0]).trim_suffix("_g").rstrip("0123456789") in ["home", "amberh", "sea", "frost"]: m.material_override = Kit.slim
 		add_child(m)
 	batch.clear(); kindle()
 func firm(p: Vector3) -> void:
@@ -115,7 +116,7 @@ var doors: Array[Dictionary] = []
 const WD := {"home0": [104, 66], "home1": [88, 62], "home2": [122, 70], "home3": [92, 62], "home4": [84, 60], "amberh0": [100, 66], "amberh1": [92, 62], "amberh2": [110, 66], "sea0": [86, 60], "sea1": [98, 62], "sea2": [80, 58], "frost0": [96, 66], "frost1": [84, 62], "frost2": [112, 68]}
 func door_of(pre: String, k: int, p: Vector2, b: Basis, ry: float, g: float) -> void:
 	var q: Array = WD["%s%d" % [pre, k]]
-	var o := b * Vector3(-q[0] * .16, 0, q[1] * .5 + 12.0) / 18.0 * g
+	var o := b * Vector3(-q[0] * .16, 0, q[1] * .5 + 12.0) / 18.0 * g; var sc: Dictionary = Kit.SC.get("%s%d" % [pre, k], {}); if sc.has("door"): o = b * Vector3(sc.door[0], 0, sc.door[1] + .65) * g
 	var n := doors.size()
 	var id: String = ["asa", "kitchen", "workshop"][n] if n < 3 else {"home": ["kitchen", "workshop", "hut"], "amberh": ["hut", "kitchen", "workshop"], "sea": ["workshop", "hut", "kitchen"], "frost": ["lodge", "hut", "lodge"]}[pre][n % 3]
 	var nm: String = ["Your own house", "Marigold's Kitchen", "Teodor's Workshop"][n] if n < 3 else ["A quiet house", "A warm house", "A weaver's house", "A fisher's house", "An old house"][n % 5]

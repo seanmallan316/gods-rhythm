@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0eg6f8h6vx45"
-path="res://.godot/imported/hilde_hilde.jpg-9e50bf2682a4b968e9bef2e8fbdf7efb.ctex"
+path.s3tc="res://.godot/imported/hilde_hilde.jpg-9e50bf2682a4b968e9bef2e8fbdf7efb.s3tc.ctex"
+path.etc2="res://.godot/imported/hilde_hilde.jpg-9e50bf2682a4b968e9bef2e8fbdf7efb.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "55f714315e800d0524a91012fa53181c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/hilde_hilde.jpg"
-dest_files=["res://.godot/imported/hilde_hilde.jpg-9e50bf2682a4b968e9bef2e8fbdf7efb.ctex"]
+dest_files=["res://.godot/imported/hilde_hilde.jpg-9e50bf2682a4b968e9bef2e8fbdf7efb.s3tc.ctex", "res://.godot/imported/hilde_hilde.jpg-9e50bf2682a4b968e9bef2e8fbdf7efb.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

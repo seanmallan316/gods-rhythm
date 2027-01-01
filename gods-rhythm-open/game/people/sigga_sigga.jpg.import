@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmvoevv8dkmjr"
-path="res://.godot/imported/sigga_sigga.jpg-543bd4394963db1730f9e09b72431b50.ctex"
+path.s3tc="res://.godot/imported/sigga_sigga.jpg-543bd4394963db1730f9e09b72431b50.s3tc.ctex"
+path.etc2="res://.godot/imported/sigga_sigga.jpg-543bd4394963db1730f9e09b72431b50.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "72da53bd5592f023e5c83e240f84627b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/sigga_sigga.jpg"
-dest_files=["res://.godot/imported/sigga_sigga.jpg-543bd4394963db1730f9e09b72431b50.ctex"]
+dest_files=["res://.godot/imported/sigga_sigga.jpg-543bd4394963db1730f9e09b72431b50.s3tc.ctex", "res://.godot/imported/sigga_sigga.jpg-543bd4394963db1730f9e09b72431b50.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

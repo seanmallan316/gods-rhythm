@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgnohfrng3yro"
-path="res://.godot/imported/gladfin_0.jpg-a267bf2689906b3e6e5df4acba725c89.ctex"
+path.s3tc="res://.godot/imported/gladfin_0.jpg-a267bf2689906b3e6e5df4acba725c89.s3tc.ctex"
+path.etc2="res://.godot/imported/gladfin_0.jpg-a267bf2689906b3e6e5df4acba725c89.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9334e04ca7139a9d5247dc095aa9da10"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/gladfin_0.jpg"
-dest_files=["res://.godot/imported/gladfin_0.jpg-a267bf2689906b3e6e5df4acba725c89.ctex"]
+dest_files=["res://.godot/imported/gladfin_0.jpg-a267bf2689906b3e6e5df4acba725c89.s3tc.ctex", "res://.godot/imported/gladfin_0.jpg-a267bf2689906b3e6e5df4acba725c89.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

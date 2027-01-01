@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bekngwkhhgkx5"
-path="res://.godot/imported/arms_0.jpg-4264d1b8f27b550447849c357f8a31cf.ctex"
+path.s3tc="res://.godot/imported/arms_0.jpg-4264d1b8f27b550447849c357f8a31cf.s3tc.ctex"
+path.etc2="res://.godot/imported/arms_0.jpg-4264d1b8f27b550447849c357f8a31cf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d050709cbf5662f5cc2672abf5baf38e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://things/arms_0.jpg"
-dest_files=["res://.godot/imported/arms_0.jpg-4264d1b8f27b550447849c357f8a31cf.ctex"]
+dest_files=["res://.godot/imported/arms_0.jpg-4264d1b8f27b550447849c357f8a31cf.s3tc.ctex", "res://.godot/imported/arms_0.jpg-4264d1b8f27b550447849c357f8a31cf.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

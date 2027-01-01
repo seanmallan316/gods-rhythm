@@ -30,6 +30,7 @@ static func start() -> void:
 		for n in s.find_children("*", "MeshInstance3D", true, false): var me: Mesh = n.mesh; var nm := str(n.name).rsplit("_rel", true, 1)[0]; me.surface_set_material(0, solid); if not R.has(nm): R[nm] = []
 		for n in s.find_children("*", "MeshInstance3D", true, false): R[str(n.name).rsplit("_rel", true, 1)[0]].append([n.mesh, n.position])
 		s.free()
+	carve()
 ## old things with real relief (tools/relics.py): the chest, the medallions, crystals, the case of the Helix
 static var RM := {}; const LID := Vector3(0, .357, -.275)
 static func relic(n: String, kind: String, own := false) -> MeshInstance3D:
@@ -67,6 +68,17 @@ static func rooms() -> void:
 		var me: Mesh = n.mesh
 		for i in me.get_surface_count(): me.surface_set_material(i, leaf if "lea" in str(me.surface_get_material(i).resource_name) else slim)
 		M[str(n.name)] = me
+	s.free()
+## what was sculpted whole (tools/sculpt.py) takes the place of what was once put together out of boxes
+static var SC := {}; static var SCM := {}
+static func carve() -> void:
+	if not ResourceLoader.exists("res://things/sculpt.glb") or Shot.has("plain"): return
+	SC = JSON.parse_string(FileAccess.get_file_as_string("res://things/sculpt.json")); var s: Node = (load("res://things/sculpt.glb") as PackedScene).instantiate()
+	for q in s.find_children("*", "MeshInstance3D", true, false):
+		var n := str(q.name); var d: Dictionary = SC[n]; var m := sm("sculpted"); m.set_shader_parameter("tex", load("res://tex/sc_%s_c.webp" % d.tex)); m.set_shader_parameter("nrm", load("res://tex/sc_%s_n.webp" % d.tex)); m.set_shader_parameter("grain", load("res://tex/noise.png")); m.set_shader_parameter("slim", 1.0 if d.has("slim") else 0.0); m.set_shader_parameter("lamp", 1.0 if d.has("glow") else 0.0); m.set_shader_parameter("tint", 1.0 if d.has("tint") else 0.0); m.set_shader_parameter("hue", 1.0 if d.has("hue") else 0.0)
+		if not SCM.has(d.tex): SCM[d.tex] = m
+		for i in q.mesh.get_surface_count(): q.mesh.surface_set_material(i, SCM[d.tex] if i == 0 else slim)
+		for k in [n] + d.get("kin", []): M[k] = q.mesh; M.erase(k + "_g"); R.erase(k); SC[k] = d
 	s.free()
 static func mesh(n: String) -> Mesh: return M.get(n)
 static func hull(k: String) -> Shape3D:

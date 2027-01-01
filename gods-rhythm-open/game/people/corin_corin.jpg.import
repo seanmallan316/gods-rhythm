@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cu3bt0mqcy4lp"
-path="res://.godot/imported/corin_corin.jpg-44c4d757d7ddebe2ef0f6d1efdc4de12.ctex"
+path.s3tc="res://.godot/imported/corin_corin.jpg-44c4d757d7ddebe2ef0f6d1efdc4de12.s3tc.ctex"
+path.etc2="res://.godot/imported/corin_corin.jpg-44c4d757d7ddebe2ef0f6d1efdc4de12.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4004f47f51a09f5b6e733f0042340bf5"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/corin_corin.jpg"
-dest_files=["res://.godot/imported/corin_corin.jpg-44c4d757d7ddebe2ef0f6d1efdc4de12.ctex"]
+dest_files=["res://.godot/imported/corin_corin.jpg-44c4d757d7ddebe2ef0f6d1efdc4de12.s3tc.ctex", "res://.godot/imported/corin_corin.jpg-44c4d757d7ddebe2ef0f6d1efdc4de12.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3q5fekmd3oj1"
-path="res://.godot/imported/elsie_elsie.jpg-bdd92ee1fa71d37b7671fefcf477ff55.ctex"
+path.s3tc="res://.godot/imported/elsie_elsie.jpg-bdd92ee1fa71d37b7671fefcf477ff55.s3tc.ctex"
+path.etc2="res://.godot/imported/elsie_elsie.jpg-bdd92ee1fa71d37b7671fefcf477ff55.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "37b78d6c68b976fcbb7de04509ddfd2d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/elsie_elsie.jpg"
-dest_files=["res://.godot/imported/elsie_elsie.jpg-bdd92ee1fa71d37b7671fefcf477ff55.ctex"]
+dest_files=["res://.godot/imported/elsie_elsie.jpg-bdd92ee1fa71d37b7671fefcf477ff55.s3tc.ctex", "res://.godot/imported/elsie_elsie.jpg-bdd92ee1fa71d37b7671fefcf477ff55.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

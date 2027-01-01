@@ -1,6 +1,6 @@
 class_name Poser extends SkeletonModifier3D
 ## Moves his arms after the clip has spoken: up to the band when something comes out of it, and to the Helix when he plays.
-var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var sky := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0; var wing := 0.0; var wing_to := 0.0; var dive := 0.0; var tilt := 0.0; var fold := 0.0; var dv := 0.0; var kept := {}; var moved := false; var kneel := 0.0; var kneel_to := 0.0; var cling := 0.0; var clingp := []; var slip := 0.0; var flail := 0.0
+var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var sky := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0; var wing := 0.0; var wing_to := 0.0; var dive := 0.0; var tilt := 0.0; var fold := 0.0; var dv := 0.0; var kept := {}; var moved := false; var kneel := 0.0; var kneel_to := 0.0; var cling := 0.0; var clingp := []; var slip := 0.0; var flail := 0.0; var fist := 0.0
 func _init(b: Body) -> void: body = b
 func _ready() -> void:
 	var sk := get_skeleton()
@@ -21,7 +21,7 @@ func reach(side: String, p: Vector3, bend: Vector3, w: float, back := Vector3.ZE
 ## after all the bones have found their place the cape is told where they are: it is sewn to what is seen, not to the clip
 func _process_modification_with_delta(dt: float) -> void:
 	work(dt); if ix.is_empty() or not body: return
-	moved = wing > .001 or kneel > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
+	moved = wing > .001 or kneel > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03 or fist > 0.0; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
 	var sk := get_skeleton(); for i in sk.get_bone_count(): kept[i] = sk.get_bone_global_pose(i)
 func work(dt: float) -> void:
 	var sk := get_skeleton(); if ix.is_empty() or not body: return
@@ -34,6 +34,10 @@ func work(dt: float) -> void:
 		var w := smoothstep(0.0, 1.0, pet); var q := body.global_transform.affine_inverse() * pet_at; q += Vector3(sin(clock * 4.2) * .07, cos(clock * 4.2) * .025, 0); reach("Right", k * q, k.basis * Vector3(-.7, -.7, 0), w, k.basis * Vector3(-.2, 1.0, .1)); face(sk, (q - Vector3(0, 1.25, 0)).normalized(), w * .7); return
 	kneel = move_toward(kneel, kneel_to, dt * .85); if kneel > .001: bow(sk, k, smoothstep(0.0, 1.0, kneel)); return
 	if cling > .001: hang(sk, smoothstep(0.0, 1.0, cling)); return
+	if fist > 0.0:
+		fist += dt
+		if fist > 1.15: fist = 0.0
+		else: three_point(sk, k, smoothstep(0.0, .07, fist) * (1.0 - smoothstep(.56, 1.12, fist))); return
 	wing = move_toward(wing, wing_to, dt * (4.2 if wing_to > wing else 3.0)); if wing > .001: soar(sk, smoothstep(0.0, 1.0, wing), dt); return
 	if tuck + arrow + swan > .004: leap(sk); return
 	if sky > .001: face(sk, Vector3(.10, .62, .80).normalized(), smoothstep(0.0, 1.0, sky)); return
@@ -74,6 +78,16 @@ func bow(sk: Skeleton3D, k: Transform3D, w: float) -> void:
 	var c := sk.get_bone_global_pose(ix.Spine02).origin; var l := sk.get_bone_global_pose(ix.LeftArm).origin.distance_to(sk.get_bone_global_pose(ix.LeftForeArm).origin); var hw := smoothstep(.35, 1.0, w)
 	for s in [["Right", -1.0], ["Left", 1.0]]:
 		reach(s[0], c + f * l * 1.02 + u * l * (-.10 + br * 2.0) + r * l * .10 * s[1], (r * s[1] * .8 - u * .75).normalized(), hw, (r * s[1]).normalized()); lay(sk, s[0] + "Hand", (u * .93 + f * .30 - r * .10 * s[1]).normalized(), hw)
+## down on one knee, his fist in the earth, the other arm flung back; then he lifts his head
+func three_point(sk: Skeleton3D, k: Transform3D, w: float) -> void:
+	square(sk, w); var a: Vector3 = sk.get_bone_global_pose(ix.LeftLeg).origin; var b: Vector3 = sk.get_bone_global_pose(ix.LeftFoot).origin; var th: float = sk.get_bone_global_pose(ix.LeftUpLeg).origin.distance_to(a); var shin := a.distance_to(b); var u := (k.basis * Vector3.UP).normalized(); var f := (k.basis * Vector3(0, 0, 1)).normalized(); var r := (k.basis * Vector3.RIGHT).normalized()
+	var sink := 1.0 + .10 * exp(-fist * 9.0) * sin(fist * 26.0); var hp := sk.get_bone_global_pose(ix.Hips); hp.origin -= u * (shin * .98 + th * .26) * w * sink; hp.origin -= f * th * .22 * w; sk.set_bone_global_pose(ix.Hips, hp); var br := sin(clock * 3.0) * .010; var head := smoothstep(.26, .50, fist)
+	lean(sk, "Hips", .30 * w); for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (.24 + br) * w)
+	lean(sk, "neck", lerpf(.20, -.34, head) * w); lean(sk, "Head", lerpf(.24, -.52, head) * w)
+	lay(sk, "RightUpLeg", (-u * .95 + f * .30 - r * .22).normalized(), w); lay(sk, "RightLeg", (-f - u * .16 - r * .05).normalized(), w); lay(sk, "RightFoot", (-u * .80 - f * .60).normalized(), w)
+	lay(sk, "LeftUpLeg", (f * .90 + u * .10 + r * .42).normalized(), w); lay(sk, "LeftLeg", (-u - f * .06).normalized(), w); lay(sk, "LeftFoot", (f * .92 - u * .38 + r * .15).normalized(), w)
+	reach("Right", k * Vector3(-.15, .07, .46), (r * -.8 - f * .3 + u * .2).normalized(), w, (f * .8 + u * .3).normalized()); lay(sk, "RightHand", (-u + f * .12).normalized(), w)
+	reach("Left", k * Vector3(.60, .92 + .05 * sin(clock * 5.0), -.34), (r * .6 - f * .8 + u * .4).normalized(), w, (u * .8 - f * .3).normalized()); lay(sk, "LeftHand", (r * .75 + u * .45 - f * .45).normalized(), w)
 ## both hands round a trunk, the rest of him streaming in the wind. slip: the right hand has lost it
 func hang(sk: Skeleton3D, w: float) -> void:
 	var inv := sk.global_transform.affine_inverse(); var k := inv * body.model.global_transform; square(sk, w); var f1 := sin(clock * 13.0) * .16; var f2 := sin(clock * 15.5 + 1.6) * .16; var bow_ := sin(clock * 6.1) * .05

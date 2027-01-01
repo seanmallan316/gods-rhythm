@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqo07be2gplgi"
-path="res://.godot/imported/brannoc_brannoc.jpg-6f0dc2ee5f251b919698ec0728a4470d.ctex"
+path.s3tc="res://.godot/imported/brannoc_brannoc.jpg-6f0dc2ee5f251b919698ec0728a4470d.s3tc.ctex"
+path.etc2="res://.godot/imported/brannoc_brannoc.jpg-6f0dc2ee5f251b919698ec0728a4470d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8e9d12467bc8245fc0fa0b67d92f091b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/brannoc_brannoc.jpg"
-dest_files=["res://.godot/imported/brannoc_brannoc.jpg-6f0dc2ee5f251b919698ec0728a4470d.ctex"]
+dest_files=["res://.godot/imported/brannoc_brannoc.jpg-6f0dc2ee5f251b919698ec0728a4470d.s3tc.ctex", "res://.godot/imported/brannoc_brannoc.jpg-6f0dc2ee5f251b919698ec0728a4470d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

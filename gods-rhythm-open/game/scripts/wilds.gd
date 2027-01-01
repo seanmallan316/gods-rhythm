@@ -322,7 +322,7 @@ func signs(q: Dictionary, L: Dictionary) -> void:
 	for z in T:
 		var a := atan2(z[2].x - c.x, z[2].z - c.z); if z[0] < 60 or used.any(func(u): return absf(angle_difference(u, a)) < .7): continue
 		used.append(a); var b := Kit.node("arrowboard", c + Vector3(0, y, 0), a - PI / 2, 1.35); L.n.add_child(b); y -= .52
-		for s in [1, -1]: var l := Label3D.new(); l.text = "%s  %d m" % [z[1], roundi(z[0] / 10.0) * 10]; l.font = load("res://ui/fonts/Cinzel-Bold.ttf"); l.font_size = 64; l.pixel_size = minf(.0030, .98 / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x); l.modulate = Color(.16, .07, .03); l.outline_size = 0; l.position = Vector3(.62, 0, .042 * s); l.rotation.y = 0.0 if s > 0 else PI; l.double_sided = false; l.shaded = false; b.add_child(l)
+		for s in [1, -1]: var l := Label3D.new(); l.text = "%s  %d m" % [z[1], roundi(z[0] / 10.0) * 10]; l.font = load("res://ui/fonts/Quill.ttf"); l.font_size = 64; l.pixel_size = minf(.0030, .98 / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x); l.modulate = Color(.16, .07, .03); l.outline_size = 0; l.position = Vector3(.62, 0, .042 * s); l.rotation.y = 0.0 if s > 0 else PI; l.double_sided = false; l.shaded = false; b.add_child(l)
 		if used.size() == 4: break
 func rest(q: Dictionary) -> void: var h: Player = Game.hero; h.hp = h.hpmax; h.wind = h.windmax; Snd.play("ui_mend", 0); Game.hud.pulse("life"); Game.fx.bloom(h.global_position, 2.5); Game.hud.toast("Rested. Life and wind are full."); Game.keep()
 # ---------------------------------------------------------------- stars that fall, and trouble on the road

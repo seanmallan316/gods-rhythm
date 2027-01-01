@@ -154,7 +154,20 @@ func air(dt: float, w: Vector3) -> void:
 	elif body.cur == "jump" and body.at() > .95: body.play("jump", .1, .02)
 	elif body.cur != "jump" and body.cur != "fall": body.play("jump", .2, .05, .86)
 var spin_t := 0.0; var swings := 0; var airfall := 0.0; var perf := 0.0; var pop := Vector3.ZERO
+## out of the sky: coming in flat he rolls and is up again, still running; coming down steep he lands on one knee with his fist in the earth
+var flew := false
+func touch_down(f: Vector3, v: float, sink: float) -> void:
+	flew = false; var along := sqrt(maxf(0.0, v * v - sink * sink)); var high := airt > .8; go("ground"); jumps = 0; fallv = 0.0; ground_kind = World.under(global_position.x, global_position.z)
+	if not high and v < 9.0: velocity = f * minf(along, 6.0); Snd.play("sfx_land_%d" % (1 + randi() % 2), -10); Game.fx.dust(global_position, 5); return
+	if lock: velocity = Vector3.ZERO; return
+	if along > 9.0 and sink < along * .52 and fold < .35 and sink < 11.0: # flat: over the shoulder and on
+		velocity = f * clampf(along, 9.0, 15.0); wind = maxf(wind, .08); start_roll(f); Snd.play("sfx_land_%d" % (1 + randi() % 2), -6); Snd.play("sfx_cloak", -8, 1.1); Game.fx.dust(global_position, 14); Game.stir(global_position, 2.0); Game.shake(.10 + .01 * along); Game.rumble(.35, .1); return
+	var hard := clampf((sink - 4.0) / 18.0, 0.0, 1.0); velocity = f * minf(along, 7.0) * .35; face = atan2(f.x, f.z); lastface = face; body.play("idle", .04); poser.fist = .0001; liftt = .80; inv = maxf(inv, .7)
+	Snd.play("sfx_hero_land", 2.0 + 3.0 * hard, randf_range(.96, 1.03) - .08 * hard); Snd.play("vo_attack_2" if hard > .45 else "vo_climb_1", -7); Touchdown.strike(global_position + f * .42, hard); Game.slow(.30, .07 + .05 * hard)
+	if sink > 30.0: hit(minf(4.0, (sink - 28.0) * .3), global_position, true)
 func land() -> void:
+	if flew and not lock and airt > .35 and -fallv < 30.0 and -fallv > 5.0: var hv := Vector3(velocity.x, 0, velocity.z); touch_down(hv.normalized() if hv.length() > .5 else Vector3(sin(face), 0, cos(face)), sqrt(hv.length_squared() + fallv * fallv), -fallv); return
+	flew = false
 	jumps = 0; var f := -fallv; go("ground"); ground_kind = World.under(global_position.x, global_position.z); Snd.play("sfx_land_%d" % (1 + randi() % 2), -14 + minf(f, 16) * .5); Game.fx.dust(global_position, 4 + int(f * .5))
 	if f > 26.0: hit(minf(8, (f - 22) * .4), global_position, true); body.play("dead", .1, 1.4, 1.0); liftt = 1.0
 	elif f > 12.0 and Keys.move().length() > .4: start_roll(wish())
@@ -314,7 +327,7 @@ func airborne(dt: float) -> void:
 ## A dive winds him up for the climb that follows, so that down and up, in rhythm, take him higher and higher.
 var air_v := 0.0; var path := 0.0; var bank := 0.0; var surge := .5; var stalled := false; var warm := 0.0; var skim := 0.0; var eddy := 0.0; var fold := 0.0; var folded := false
 func open_wings() -> void:
-	go("glide"); buf = 0.0; var hv := Vector2(velocity.x, velocity.z).length(); air_v = clampf(Vector2(hv, velocity.y * .8).length(), 9.0, 26.0); path = clampf(atan2(velocity.y, maxf(hv, 3.0)), -.95, .35); surge = .5; stalled = false; warm = 0.0; bank = 0.0; fold = 0.0; folded = false
+	flew = true; go("glide"); buf = 0.0; var hv := Vector2(velocity.x, velocity.z).length(); air_v = clampf(Vector2(hv, velocity.y * .8).length(), 9.0, 26.0); path = clampf(atan2(velocity.y, maxf(hv, 3.0)), -.95, .35); surge = .5; stalled = false; warm = 0.0; bank = 0.0; fold = 0.0; folded = false
 	Snd.play("sfx_wing_open", 1); Game.rumble(.25, .12); Game.fx.puff(global_position + Vector3(0, .9, 0)); Game.hint("squirrel", "You can let go of {jump}: the cape stays open. Pull the stick back to climb, push it forward and he tucks his arms in and drops fast. Dive, then climb, again and again, and you rise higher. {roll} folds the cape.", 11)
 func fold_wings() -> void: go("air"); buf = 0.0; bufroll = 0.0; airt = 0.0; Snd.play("sfx_cloak", -5)
 func glide(dt: float, w: Vector3) -> void:
@@ -347,7 +360,7 @@ func glide(dt: float, w: Vector3) -> void:
 	Game.thermal_signs(p, dt)
 	if fold > .6 and deep and p.y - sea < 1.0: leapw = "dive"; leapq = 1.0 # straight in, hands first
 	if is_on_floor():
-		var v := air_v; fallv = -3.0 - maxf(0.0, -sin(path) * v - 13.0) * .9; land(); velocity = f * minf(v, 11.0); if v > 12.5 and st == "ground": start_roll(f)
+		touch_down(f, air_v, -sin(path) * air_v)
 		return
 	if is_on_wall():
 		var n := get_wall_normal(); if n.dot(f) > -.5: air_v *= 1.0 - dt * .8; return

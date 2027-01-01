@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cny3ppx7ymfjs"
-path="res://.godot/imported/teodor_teodor.jpg-0bcf89ffc64f1b743a72f79fb52e92b5.ctex"
+path.s3tc="res://.godot/imported/teodor_teodor.jpg-0bcf89ffc64f1b743a72f79fb52e92b5.s3tc.ctex"
+path.etc2="res://.godot/imported/teodor_teodor.jpg-0bcf89ffc64f1b743a72f79fb52e92b5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5938566300f8465fb55471ea56384cea"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://people/teodor_teodor.jpg"
-dest_files=["res://.godot/imported/teodor_teodor.jpg-0bcf89ffc64f1b743a72f79fb52e92b5.ctex"]
+dest_files=["res://.godot/imported/teodor_teodor.jpg-0bcf89ffc64f1b743a72f79fb52e92b5.s3tc.ctex", "res://.godot/imported/teodor_teodor.jpg-0bcf89ffc64f1b743a72f79fb52e92b5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

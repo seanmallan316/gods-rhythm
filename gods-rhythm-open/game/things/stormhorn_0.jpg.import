@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqe7wbpgy5n8j"
-path="res://.godot/imported/stormhorn_0.jpg-11421a05857eb98f4c7ad4235f00464e.ctex"
+path.s3tc="res://.godot/imported/stormhorn_0.jpg-11421a05857eb98f4c7ad4235f00464e.s3tc.ctex"
+path.etc2="res://.godot/imported/stormhorn_0.jpg-11421a05857eb98f4c7ad4235f00464e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3b9242e9983e133bb4a41f871f371a66"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://things/stormhorn_0.jpg"
-dest_files=["res://.godot/imported/stormhorn_0.jpg-11421a05857eb98f4c7ad4235f00464e.ctex"]
+dest_files=["res://.godot/imported/stormhorn_0.jpg-11421a05857eb98f4c7ad4235f00464e.s3tc.ctex", "res://.godot/imported/stormhorn_0.jpg-11421a05857eb98f4c7ad4235f00464e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
