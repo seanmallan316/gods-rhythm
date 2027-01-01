@@ -232,6 +232,10 @@ func _ready() -> void:
 			"wait": await wait(float(q[1]))
 			"do": var e := Expression.new(); e.parse(c.substr(3), ["g", "h", "w"]); var r = e.execute([Game, h, World], self); print("do ", c.substr(3).left(60), " = ", r); if e.has_execute_failed(): print("DO FAILED ", e.get_error_text())
 			"say": print(q[1], " st=", h.st, " pos=", h.global_position.snapped(Vector3.ONE * .01), " spd=%.1f" % h.spd, " wind=%.2f" % h.wind, " hp=", h.hp, " clip=", h.body.cur)
+			"travel": # travel:The Cold Pass  as from the map; travel:name:1 waits and tells where he came out
+				Game.put("helix"); for k9 in 60: if h.st not in ["ground", "swim"]: await wait(.1)
+				for z in Game.main.places.shrines: if z[0] == q[1]: Game.put("shr_" + z[0]); Game.hud.travel(z); if q.size() > 2: var tt := 0.0; while is_instance_valid(Gate.now) and tt < 30.0: await get_tree().process_frame; tt += get_process_delta_time()
+				if q.size() > 2: await wait(.8); for z in Game.main.places.shrines: if z[0] == q[1]: var gp: Vector3 = h.global_position; print("travel ", q[1], " st=", h.st, " off %.1f" % Vector2(gp.x - z[1].x, gp.z - z[1].z).length(), " over %.2f" % (gp.y - World.h(gp.x, gp.z)), " lock=", h.lock, " busy=", Game.story.busy, " seen=", h.visible, " warp=", h.warp, " in ", World.region(gp))
 			"snap":
 				get_viewport().disable_3d = false
 				for i in 3: await get_tree().process_frame

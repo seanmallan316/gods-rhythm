@@ -93,12 +93,14 @@ static func push(B: PackedFloat32Array, x: float, y: float, z: float, a: float, 
 	var ca := cos(a) * s; var sa := sin(a) * s; B.append_array([ca, 0.0, sa, x, -(nx * ca - nz_ * sa) * .8, sy, -(nx * sa + nz_ * ca) * .8, y, -sa, 0.0, ca, z, c.r, c.g, c.b, c.a, k.r, k.g, k.b, k.a])
 ## what stands in a cell: five lists of numbers for the graphics card
 static func plant(c: Vector2i, C0: float, k: int, far: bool) -> Dictionary:
-	var r := RandomNumberGenerator.new(); r.seed = hash(c) ^ (77 if far else 0); var T := PackedFloat32Array(); var F := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]; var L := PackedFloat32Array(); var V := PackedFloat32Array(); var E := PackedFloat32Array(); var x0 := c.x * C0; var z0 := c.y * C0; var y0 := World.h(x0 + C0 * .5, z0 + C0 * .5); var O := Vector3(x0, y0, z0); var lo := 1e9; var hi := -1e9; var order := range(k * k); for i in range(order.size() - 1, 0, -1): var j := r.randi() % (i + 1); var t_: int = order[i]; order[i] = order[j]; order[j] = t_
+	var r := RandomNumberGenerator.new(); r.seed = hash(c) ^ (77 if far else 0); var T := PackedFloat32Array(); var F := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]; var L := PackedFloat32Array(); var V := PackedFloat32Array(); var E := PackedFloat32Array(); var x0 := c.x * C0; var z0 := c.y * C0; var y0 := World.h(x0 + C0 * .5, z0 + C0 * .5); var O := Vector3(x0, y0, z0); var lo := 1e9; var hi := -1e9; var hole := false; for q in Pits.P: hole = hole or absf(q.x - x0 - C0 * .5) < C0 * .5 + q.z and absf(q.y - z0 - C0 * .5) < C0 * .5 + q.z
+	var order := range(k * k); for i in range(order.size() - 1, 0, -1): var j := r.randi() % (i + 1); var t_: int = order[i]; order[i] = order[j]; order[j] = t_
 	for i in order:
 		var u := r.randf(); var v := r.randf(); var x = x0 + ((i % k) + u) / k * C0; var z = z0 + ((i / k) + v) / k * C0; var r1 := r.randf(); var r2 := r.randf(); var r3 := r.randf(); var y := World.low(x, z); if y < 1.7 + r1 * .9: continue
 		var p1 := (clampi(int((z + 3072.0) / 6144.0 * N1), 0, N1 - 1) * N1 + clampi(int((x + 3072.0) / 6144.0 * N1), 0, N1 - 1)); var gr := g1[p1 * 4] / 255.0; var gg := g1[p1 * 4 + 1] / 255.0; var gb := g1[p1 * 4 + 2] / 255.0; var ga := g1[p1 * 4 + 3] / 255.0; if gb > .42: continue
 		var hr := g2[p1 * 3] / 255.0; var hg := g2[p1 * 3 + 1] / 255.0; var hb := g2[p1 * 3 + 2] / 255.0; if hg > .5: continue
 		var p2 := (clampi(int((z + 3072.0) / 6.0), 0, 1023) * 1024 + clampi(int((x + 3072.0) / 6.0), 0, 1023)) * 3; var sr := shade[p2] / 255.0; var sg := shade[p2 + 1] / 255.0; var sb := shade[p2 + 2] / 255.0
+		if hole and Pits.bare(x, z): continue # a star fell here
 		if World.h(x, z) - y > .075: continue # stones lie here (scripts/road.gd)
 		var nx := World.low(x - 1.0, z) - World.low(x + 1.0, z); var nzz := World.low(x, z - 1.0) - World.low(x, z + 1.0); var ny := 2.0 / sqrt(nx * nx + 4.0 + nzz * nzz); if ny < .74: continue
 		if absf(x + 2330.0) < 15.6 and absf(z + 582.0) < 12.6 or Vector2(x - 2330.0, z + 1866.0).length() < 29.5: continue

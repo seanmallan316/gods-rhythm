@@ -56,6 +56,7 @@ fill_c={"type":"vec3","value":Vector3(0.24,0.22,0.20)}
 mood={"type":"vec4","value":Vector4(0,0,0,0)}
 pano_t={"type":"sampler2D","value":"res://tex/sky.webp"}
 pmix={"type":"vec4","value":Vector4(1,0,0,0)}
+pit0={"type":"vec4","value":Vector4(0,0,0,0)}
 rift={"type":"vec4","value":Vector4(0,0,0,0)}
 pdx={"type":"vec4","value":Vector4(0,0.8,0,0)}
 air_k={"type":"vec4","value":Vector4(0.42,0.0006,0.5,0)}

@@ -1,4 +1,4 @@
-global uniform vec3 hero; global uniform vec3 cam_at; global uniform float night; global uniform float wet; global uniform vec3 wind; global uniform vec4 stir0; global uniform vec4 stir1; global uniform vec4 grey0; global uniform vec4 rift;
+global uniform vec3 hero; global uniform vec3 cam_at; global uniform float night; global uniform float wet; global uniform vec3 wind; global uniform vec4 stir0; global uniform vec4 stir1; global uniform vec4 grey0; global uniform vec4 rift; global uniform vec4 pit0;
 global uniform sampler2D height_map : filter_nearest, repeat_disable;
 global uniform sampler2D slope_map : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D ground_map : filter_linear_mipmap, repeat_disable;
@@ -11,7 +11,7 @@ float h_lin(vec2 w) { vec2 p = (w + W_HALF) / W_CELL; ivec2 i = ivec2(floor(p));
 bool roofed(vec2 w) { vec2 q = w - vec2(-1034.0, 694.0); if (dot(q, q) < 3500.0) { float r = length(q); q = vec2(q.x * .58392 - q.y * .81181, q.x * .81181 + q.y * .58392); if (q.y < .3907 * r || r < 14.6 || abs(q.x) < 4.3 && q.y < 50.0) return true; } return abs(w.x + 2330.0) < 15.6 && abs(w.y + 582.0) < 12.6 || distance(w, vec2(2330.0, -1866.0)) < 29.5; }
 vec2 w_uv(vec2 w) { return (w + W_HALF + 1.0) / (W_HALF * 2.0); }
 // how much of the ground here was torn open: rift is where, how wide, and ten plus the way it runs
-float cleft(vec2 w) { if (rift.w < 5.0) return 0.0; vec2 d = w - rift.xy; if (dot(d, d) > 2500.0) return 0.0; float a = rift.w - 10.0, u = d.x * sin(a) + d.y * cos(a), v = d.x * cos(a) - d.y * sin(a); return smoothstep(10.5, 6.5, abs(v) + max(0.0, -20.0 - u) * .28) * smoothstep(-37.0, -29.0, u) * smoothstep(24.0, 18.0, u); }
+float cleft(vec2 w) { float pt = pit0.z > .5 ? smoothstep(pit0.z * 1.22, pit0.z * .92, distance(w, pit0.xy)) : 0.0; /* a star fell here */ if (rift.w < 5.0) return pt; vec2 d = w - rift.xy; if (dot(d, d) > 2500.0) return pt; float a = rift.w - 10.0, u = d.x * sin(a) + d.y * cos(a), v = d.x * cos(a) - d.y * sin(a); return max(pt, smoothstep(10.5, 6.5, abs(v) + max(0.0, -20.0 - u) * .28) * smoothstep(-37.0, -29.0, u) * smoothstep(24.0, 18.0, u)); }
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
 // lands that lost their song are drained of colour until it comes back

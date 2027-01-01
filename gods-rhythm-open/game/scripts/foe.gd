@@ -27,10 +27,15 @@ func hurt(n: float, from: Vector3, heavy: bool) -> bool:
 	if not boss or stagger == 0: stun += 1.0; st = "hurt"; t = 0; say("hit", .05, 1.7, .2)
 	return true
 func release() -> void:
-	free = true; st = "free"; t = 0; collision_layer = 0; velocity = Vector3.ZERO; Snd.at("husk_freed", global_position, 2); Snd.play("sfx_restore_%d" % (1 + randi() % 2), -4); Game.fx.bloom(global_position, 2.0 if not boss else 7.0); for i in 2 + int(boss) * 8: Game.main.drop(global_position + Vector3(0, 1, 0), "gem")
+	free = true; st = "free"; t = 0; collision_layer = 0; collision_mask = 1 | 2 | 8; velocity = Vector3.ZERO; Snd.at("husk_freed", global_position, 0); for i in 2 + int(boss) * 8: Game.main.drop(global_position + Vector3(0, 1, 0), "gem")
 	if randf() < .35 or boss: Game.main.drop(global_position + Vector3(0, 1, 0), "heart")
-	say("freed", .5, 1.0); if body: for m in body.mats: m.set_shader_parameter("wild", 0.0)
+	for o in orbs: if is_instance_valid(o[0]): o[0].queue_free()
+	orbs.clear(); say("freed", .5, 1.0); if body: for m in body.mats: m.set_shader_parameter("wild", 0.0)
+	Turn.of(self); if kind != "maestro": turn.begin() # his own is told in the tale (story.gd)
 	Game.story.freed(self)
+var turn: Turn; var bird: Node3D; var waved := false
+## one who was freed here before
+func restored() -> void: free = true; st = "free"; hp = 0; collision_layer = 0; collision_mask = 1 | 2 | 8; Turn.of(self); turn.at_once(); goal = position; cd = randf_range(1, 6)
 func see() -> bool:
 	var h: Player = Game.hero; if h.gone or h.lock or Game.inside: return false
 	var d := global_position.distance_to(h.global_position); var r: float = K[kind][4] * (1.5 if on else 1.0) * (.55 if Keys.move().length() < .5 and not on else 1.0); return d < r and h.global_position.distance_to(home) < r * 2.4
@@ -118,13 +123,25 @@ func fly_orbs(dt: float, h: Player) -> void:
 func _process(dt: float) -> void: if orbs: fly_orbs(dt, Game.hero)
 func wisp(dt: float, h: Player, to: Vector3, d: float) -> void:
 	hum += dt; var g := maxf(World.h(global_position.x, global_position.z), 0)
-	if free:
-		position.y += dt * 1.4; wmat.set_shader_parameter("grey", maxf(0, .55 - t)); wmat.set_shader_parameter("glow", Color(1, .8, .5) * minf(1, t)); wmat.set_shader_parameter("ghost", smoothstep(2.0, 3.5, t)); if t > 3.6: Game.foes.erase(self); queue_free()
+	if free: # the songbird circles over the place and sings
+		if turn: velocity = velocity.lerp(Vector3.ZERO, 1 - exp(-dt * 4)); move_and_slide(); if bird: turn.bm.set_shader_parameter("beat", hum * 17.0); bird.rotation = Vector3(.25, atan2(to.x, to.z), 0)
+		if turn: wmat.set_shader_parameter("flash", 0.0); get_child(1).rotation = Vector3(0, atan2(to.x, to.z), 0); return
+		if d > 130.0: Game.foes.erase(self); queue_free(); return
+		var r := 5.0 + 2.5 * sin(hum * .31); var w := home + Vector3(cos(hum * .55) * r, 3.6 + sin(hum * .9) * 1.3, sin(hum * .55) * r); w.y = maxf(w.y, g + 2.2); velocity = velocity.lerp((w - global_position).limit_length(5.0), 1 - exp(-dt * 2.4)); move_and_slide(); face = lerp_angle(face, atan2(velocity.x, velocity.z), dt * 5); bird.rotation = Vector3(.85 - velocity.y * .12, face, clampf(angle_difference(bird.rotation.y, atan2(velocity.x, velocity.z)) * -.8, -.6, .6)); (bird.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_override.set_shader_parameter("beat", hum * 14.0); cd -= dt; if cd < 0.0: cd = randf_range(6, 15); Snd.at("sfx_songbird", global_position, -5, randf_range(.92, 1.12)); Game.fx.motes(global_position + Vector3(0, .6, 0), 5, Color(1, .88, .5), .3)
 		return
 	var goal2 := home + Vector3(sin(hum * .5) * 4, 2.4 + sin(hum * 1.3) * .4, cos(hum * .4) * 4); if see(): goal2 = h.global_position - to.normalized() * 8 + Vector3(sin(hum) * 3, 2.7, cos(hum * .8) * 3); cd -= dt * .4; if cd <= 0: cd = 2.6; orb(global_position + Vector3(0, .6, 0), (h.global_position + Vector3(0, .9, 0) - global_position - Vector3(0, .6, 0)).normalized() * 9.5)
 	goal2.y = maxf(goal2.y, g + 1.2) - 1.0; velocity = velocity.lerp((goal2 - global_position).limit_length(4.0), 1 - exp(-dt * 2)); move_and_slide(); face = lerp_angle(face, atan2(to.x, to.z), dt * 4); get_child(1).rotation = Vector3(sin(hum * 1.7) * .1, face, sin(hum * 1.1) * .12); wmat.set_shader_parameter("flash", fl)
+## freed: he looks about, thanks with a wave, and stays near the place where he found himself again
 func wake(dt: float, h: Player, d: float) -> void:
-	body.grey = maxf(0, body.grey - dt * .5); body.glow = Color(1, .85, .5) * maxf(0, 1 - t * .5); velocity = Vector3(0, velocity.y - 20 * dt, 0); move_and_slide(); body.rotation.y = face; if d < 6: face = lerp_angle(face, atan2(h.global_position.x - global_position.x, h.global_position.z - global_position.z), dt * 3)
-	if t > 14 and not boss:
-		for m in body.mats: m.set_shader_parameter("ghost", (t - 14) / 2)
-		if t > 16: Game.foes.erase(self); queue_free()
+	velocity = Vector3(0, velocity.y - 20 * dt, 0); if turn or boss and t < 1.0: move_and_slide(); if body: body.rotation.y = face
+	if turn: return
+	if d > 130.0: Game.foes.erase(self); queue_free(); return
+	var to := h.global_position - global_position; body.grey = 0.0; body.glow = Color.BLACK; cd -= dt; var w := 0.0; var q := goal - global_position; q.y = 0
+	if d < 4.2 and not h.lock:
+		face = lerp_angle(face, atan2(to.x, to.z), 1 - exp(-dt * 4)); goal = global_position; cd = maxf(cd, 1.5); if not waved and d < 4.0: waved = true; hold = 2.6
+	elif cd < 0.0 and q.length() < .6:
+		goal = home + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7)); cd = randf_range(3, 9) if randf() < .6 else 0.0; if World.h(goal.x, goal.z) < .6: goal = global_position
+	elif cd < 0.0: w = 1.25; face = lerp_angle(face, atan2(q.x, q.z), 1 - exp(-dt * 4)); stun += dt; if stun > 9.0 or is_on_wall() and stun > 1.0: stun = 0.0; goal = global_position; cd = 2.0
+	if w == 0.0: stun = 0.0
+	hold = maxf(0.0, hold - dt); velocity.x = sin(face) * w; velocity.z = cos(face) * w; move_and_slide(); body.rotation.y = face; body.play("walk" if w > 0.0 else "wave" if hold > 0.0 and body.has("wave") else "cheer" if body.has("cheer") and fmod(hum + t, 26.0) < 4.5 and d > 6.0 else "idle", .35, .9 if w > 0.0 else 1.0)
+	body.gaze_to = Vector2(clampf(angle_difference(face, atan2(to.x, to.z)), -.7, .7), 0) if d < 7.0 else Vector2.ZERO

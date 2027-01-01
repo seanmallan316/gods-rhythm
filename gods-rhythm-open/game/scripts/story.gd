@@ -253,19 +253,24 @@ func freed(f: Foe) -> void:
 	if f.camp.begins_with("w_"): Game.main.wilds.freed(f); return
 	for o in Game.foes: if is_instance_valid(o) and o != f and o.camp == f.camp and o.alive(): return
 	Game.put("camp_" + f.camp); if not f.camp.begins_with("f"): Game.put("freed", Game.num("freed") + 1)
-	for i in 5: Game.main.life.pick("gem", f.global_position + Vector3(0, 1.2, 0))
+	var fp := f.global_position; for i in 5: Game.main.life.pick("gem", fp + Vector3(0, 1.2, 0))
+	Game.keep(); await film_over()
 	if f.camp.begins_with("f"): Game.hud.toast("The guards remember their song.")
-	else: Snd.play("sfx_restore_1", 2); Game.fx.bloom(f.global_position, 14); Game.hud.found("The land sings again", "Colour returns. %d of 21 silent camps freed." % Game.num("freed"), "song")
+	else: Snd.play("sfx_restore_1", 2); Game.fx.bloom(fp, 14); Game.hud.found("The land sings again", "Colour returns. %d of 21 silent camps freed." % Game.num("freed"), "song")
 	Game.keep()
+func film_over() -> void: while is_instance_valid(Film.now) or Game.mode != "play": await get_tree().process_frame
 func warden(_f: Foe) -> void:
-	await get_tree().create_timer(2.6, false).timeout; Game.folk.pip.hid = false; var p = Game.hero.global_position + Vector3(sin(Game.hero.face), 0, cos(Game.hero.face)) * 2.4; move("pip", World.on(p.x, p.z)); Game.fx.bloom(World.on(p.x, p.z), 2); await say(v(P, "3b73ffe2 b92f22a3 ff1df073 3257651c 7ef8363e")); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.put("warden"); Game.hud.fade(1); await get_tree().create_timer(.7, false).timeout; go(6); Game.hud.fade(0)
+	await get_tree().create_timer(2.6, false).timeout; await film_over(); Game.folk.pip.hid = false; var p = Game.hero.global_position + Vector3(sin(Game.hero.face), 0, cos(Game.hero.face)) * 2.4; move("pip", World.on(p.x, p.z)); Game.fx.bloom(World.on(p.x, p.z), 2); await say(v(P, "3b73ffe2 b92f22a3 ff1df073 3257651c 7ef8363e")); Game.hero.hpmax += 2; Game.hero.hp = Game.hero.hpmax; Game.put("warden"); Game.hud.fade(1); await get_tree().create_timer(.7, false).timeout; go(6); Game.hud.fade(0)
 func jar() -> void: take("jar"); Snd.play("sfx_chest_1", 0); Snd.play("sfx_restore_1", 0); Game.fx.bloom(Game.hero.global_position, 16); Game.shake(.5); await get_tree().create_timer(1.4, false).timeout; await say([X + "86e82730"]); go(13); Game.hud.toast("The stolen songs fly home. Only the Maestro is left, in the Silent Organ.", 8)
 func boss_near() -> void:
 	if F("bossmet"): return
 	Game.put("bossmet"); var mz = null; for z in Game.foes: if is_instance_valid(z) and z.kind == "maestro" and z.alive(): mz = z
 	if mz: busy = true; Film.tyrant(mz); while is_instance_valid(Film.now): await get_tree().process_frame
 	Film.freeze(40.0); await say([Z + "4a18f884"] + v(X, "88229439 7774a034 c2eb10f7")); Film.freeze(.02); Game.hud.toast("Strike his notes back at him with {attack}." if not F("song_lio") else "You know his daughter's song. Hold {helix} and press the notes you see.", 8)
-func ending(_f: Foe) -> void: await get_tree().create_timer(2.0, false).timeout; Game.sky.storm_to = 0; await say(["the_maestro_c5870e22", D + "a90d8cba", X + "ed349afa"] if not F("mercy") else [D + "a90d8cba"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
+func ending(f: Foe) -> void:
+	await get_tree().create_timer(.1 if F("mercy") else 1.4, false).timeout; Game.sky.storm_to = 0; if not F("mercy"): await say(["the_maestro_c5870e22"])
+	if is_instance_valid(f) and f.turn: f.turn.begin(true); await get_tree().process_frame; await film_over()
+	await say([D + "a90d8cba", X + "ed349afa"] if not F("mercy") else [D + "a90d8cba"]); Game.sky.hour = 7.2; Game.fx.bloom(Game.hero.global_position, 30); await say(v(Z, "c27ab44c 674fec34 5deeb181")); Game.put("done"); go(14); Game.hud.credits()
 func serpent() -> void:
 	Game.put("moralith"); busy = true; Game.hud.film_to = 1.0; var b: Node3D = Game.boat; var h: Player = Game.hero; h.lock = true; b.v = minf(b.v, 2.0); Game.sky.forced = true; Game.sky.storm_to = .75
 	var f := Vector3(sin(b.face), 0, cos(b.face)); var r := Vector3(f.z, 0, -f.x); var p := b.global_position + f * 36.0 + r * 7.0; p.y = 0

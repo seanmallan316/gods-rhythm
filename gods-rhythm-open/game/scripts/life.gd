@@ -20,6 +20,13 @@ func fly_birds(dt: float, p: Vector3) -> void:
 		var f: Array = flock[i]
 		if f[4] == Vector3.ZERO or Vector2(f[4].x - p.x, f[4].z - p.z).length() > 170: var a := randf() * TAU; f[4] = p + Vector3(cos(a), 0, sin(a)) * randf_range(20, 120)
 		f[0] += dt * f[3] * 2.2; var y = maxf(World.h(f[4].x, f[4].z), 0) + f[2]; var o: Vector3 = Vector3(f[4].x + cos(f[0]) * f[1], y + sin(f[0] * 2.3) * 3, f[4].z + sin(f[0]) * f[1]); var d := Vector3(-sin(f[0]), 0, cos(f[0])) * signf(f[3]); birds.multimesh.set_instance_transform(i, Transform3D(Basis.looking_at(-d).rotated(d, -.35 * signf(f[3])), o))
+## a camp that was freed is a place where people live again
+func again(c: Array, k: String, d: float) -> void:
+	if d < 95.0 and not made.has(k) and c[0] != "maestro" and not Game.inside:
+		made[k] = []; var i := 0; for w in c[2]: var a = i * TAU / c[2].size() + .8; var r := 0.0 if c[2].size() == 1 else 4.6; var fp := Vector3(c[1].x + cos(a) * r, 0, c[1].z + sin(a) * r); fp.y = ground(fp.x, fp.z); var f := Foe.make(w, fp, c[0]); add_child(f); f.restored(); made[k].append(f); i += 1
+	elif d > 135.0 and made.has(k):
+		for f in made[k]: if is_instance_valid(f): Game.foes.erase(f); f.queue_free()
+		made.erase(k)
 func near(p: Vector3, r: float) -> bool: return Game.hero.global_position.distance_squared_to(p) < r * r
 func _physics_process(dt: float) -> void:
 	if Game.mode == "title": return
@@ -38,7 +45,7 @@ func wake(p: Vector3) -> void:
 			var t = made[k]; if is_instance_valid(t) and t != Game.hero.carry: Game.things.erase(t); t.queue_free()
 			if not is_instance_valid(t) or t != Game.hero.carry: made.erase(k)
 	for c in P.camps:
-		var k: String = "camp_" + c[0]; var d: float = c[1].distance_to(p); if Game.flag(k): continue
+		var k: String = "camp_" + c[0]; var d: float = c[1].distance_to(p); if Game.flag(k): again(c, k, d); continue
 		if d < 95 and not made.has(k):
 			if c[0] == "maestro" and Game.stage < 13 or c[0] == "warden" and Game.stage < 5: continue
 			made[k] = []; var i := 0

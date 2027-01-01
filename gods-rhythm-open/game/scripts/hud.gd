@@ -63,7 +63,8 @@ func hot(id: String, r: Rect2) -> bool: btn.append([id, r]); return hov == id or
 # ---------------------------------------------------------------- calls from the tale
 func toast(x: String, s := 4.0) -> void: toastx = Keys.say(x); toastt = maxf(s, 1.6 + toastx.length() * .062); Snd.play("ui_sail", -10)
 func found(a: String, b: String, ic: String, tn := "") -> void: card.append([a, Keys.say(b), ic, tn]); if card.size() == 1: cardt = 0; Snd.play("ui_unfold", -4)
-func speak(n: String, x: String) -> void: dn = n; dx = x; dc = 0
+var dface := ""
+func speak(n: String, x: String, pic := "") -> void: dface = pic if pic else n; dn = n; dx = x; dc = 0
 func typed() -> bool: return dc >= dx.length()
 func type_all() -> void: dc = dx.length()
 func goal() -> void: goalt = 0
@@ -219,14 +220,7 @@ func near_shrine(w: Vector3) -> Array:
 	return b
 func travel(s: Array) -> void:
 	if s.is_empty() or Game.inside or Game.hero.lock: return
-	close_menu(); var h: Player = Game.hero; var land: Vector3 = Game.main.places.landing(s[1]); if h.mount or h.boat: Game.dismount()
-	h.lock = true; h.velocity = Vector3.ZERO; h.inv = 9.0; var f: float = room_before(h)[0]; h.face = f; h.lastface = f; var d := Vector3(sin(f), 0, cos(f)); var walk := func(a: Vector3, b: Vector3, tm: float) -> void: var u := 0.0; while u < 1.0: await get_tree().physics_frame; u += get_physics_process_delta_time() / tm; var q := a.lerp(b, minf(u, 1.0)); q.y = maxf(World.h(q.x, q.z), lerpf(a.y, b.y, minf(u, 1.0))) if a.y - World.h(a.x, a.z) < 1.0 else a.y; h.global_position = q; h.velocity = Vector3.ZERO; h.body.play("walk", .15, 1.1)
-	# the old pilgrims' road: he sets out on foot, the land passes below, and he walks up to the other place
-	var a0 = h.global_position; var sd := d.cross(Vector3.UP); var tm := 0.0; Snd.play("ui_unfold", -2); toast("The old pilgrims' road, to %s" % s[0], 3.4)
-	var up := create_tween(); up.tween_method(func(k: float): Game.cam.shot = [a0 - d * (4.2 + 5.0 * k) + sd * (1.6 + 2.0 * k) + Vector3(0, 1.7 + 11.0 * k * k, 0), a0 + d * (2.0 + 9.0 * k) + Vector3(0, 1.2, 0), 6.0, 48.0], 0.0, 1.0, 2.6)
-	await walk.call(a0, a0 + d * 3.4, 1.9); fade_to = 1; await get_tree().create_timer(.75, false).timeout; up.kill()
-	Game.put_hero(land); h.lock = true; await get_tree().create_timer(.3, false).timeout; f = atan2(h.global_position.x - s[1].x, h.global_position.z - s[1].z) + PI; d = Vector3(sin(f), 0, cos(f)); h.face = f; h.lastface = f; var b1 = h.global_position; var b0 = b1 - d * 2.6; b0.y = maxf(World.h(b0.x, b0.z), b1.y - 1.0); h.global_position = b0; var ce = b1 - d * 6.6 + d.cross(Vector3.UP) * 2.4; ce.y = maxf(World.h(ce.x, ce.z) + 1.7, b1.y + 2.1); Game.cam.shot = [ce, b1 + d * 2.0 + Vector3(0, 1.5, 0), 99.0, 48.0]; fade_to = 0
-	await walk.call(b0, b1, 1.5); await get_tree().create_timer(.35, false).timeout; Game.cam.shot = []; Game.cam.yaw = f + PI; h.lock = false; h.inv = 1.0; toast(s[0], 2.5)
+	close_menu(); Gate.go(s)
 func draw_map() -> void: cm.draw()
 func strokes(a: Array, p: Vector2, c: Color, s: float) -> void:
 	var P := PackedVector2Array()
@@ -353,7 +347,7 @@ func dialog(W: float, H: float) -> void:
 			if gn <= 0: break
 			var gl: String = G_[i]; txt(gl.left(gn), Vector2(W * .5 - wid(gl, gz, fc) * .5, gy + 22 + i * 56), gz, Color(1, .92, .70, gk), fc, 0, 5); gn -= gl.length() + 1
 		return
-	var w = minf(W - 40, 1040); var sz = 36; var nar = dn == "Narrator"; var face = "The Messenger" if nar else dn; var pic = ma.has(face); var tx = 178.0 if pic else 34.0; var L = fold(dx, sz, w - tx - 40); var h = maxf(150, L.size() * 42 + 58); var y = H - (h + 34) * ease(dk, .4); var r = Rect2((W - w) * .5, y, w, h); panel(r); var lv = Snd.level()
+	var w = minf(W - 40, 1040); var sz = 36; var nar = dn == "Narrator"; var face = "The Messenger" if nar else dface; var pic = ma.has(face); var tx = 178.0 if pic else 34.0; var L = fold(dx, sz, w - tx - 40); var h = maxf(150, L.size() * 42 + 58); var y = H - (h + 34) * ease(dk, .4); var r = Rect2((W - w) * .5, y, w, h); panel(r); var lv = Snd.level()
 	if "G A C, C A G" in dx: for i in 6: gem_note(Vector2(W * .5 + (i - 2.5) * 66, y - 36), 25, NL.find("GACCAG"[i]), dk, .5 if int(t * 2.6) % 8 == i else 0.0)
 	if pic: talker.show_(face, ma[face], Vector2(r.position.x + 88, r.end.y - 84 - lv * 3), .78 + lv * .02, sin(t * 1.1) * .012, true)
 	var nm := "The Singing Stone" if nar else dn; var nw := wid(nm, 28, fc) + 52; plank(Rect2(r.position.x + tx - 14, y - 30, nw, 50)); txt(nm, Vector2(r.position.x + tx - 14 + nw * .5, y + 4), 28, Color(1, .94, .76), fc, 1); var n := int(dc)
@@ -482,7 +476,7 @@ func _input(e: InputEvent) -> void:
 			else: Game.cam.zoom = clampf(Game.cam.zoom / k, .45, 2.4)
 		if e.button_index == MOUSE_BUTTON_LEFT and menu: tap(p, e.pressed)
 		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed and not menu and Game.mode == "play" and Keys.mode != "touch" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; Keys.mode = "key"
-		if e.pressed and Game.story and Game.story.busy: Game.story.skip = true
+		if e.pressed and Game.story and (Game.story.busy or is_instance_valid(Film.now)): Game.story.skip = true
 	elif e is InputEventScreenTouch: Keys.mode = "touch"; finger(e.index, to_local2(e.position), e.pressed)
 	elif e is InputEventScreenDrag: dragf(e.index, to_local2(e.position), e.relative)
 func slide(p: Vector2) -> void: for b in btn: if b[0] == row: setv[b[0].substr(2)] = clampf((p.x - b[1].position.x - 250) / (b[1].size.x - 290), 0, 1); store()
@@ -512,7 +506,7 @@ func finger(i: int, p: Vector2, on: bool) -> void:
 			if down: tap(p, false)
 		return
 	if on:
-		if Game.story and Game.story.busy: Game.story.skip = true; return
+		if Game.story and (Game.story.busy or is_instance_valid(Film.now)): Game.story.skip = true; return
 		if hx: for k in 4: if note_at(k, size.x, size.y).distance_to(p) < 64: note(k); fingers[i] = ["note", p]; return
 		if hx: for k in songr: if songr[k].has_point(p): press_song(k); fingers[i] = ["note", p]; return
 		for k in tb:

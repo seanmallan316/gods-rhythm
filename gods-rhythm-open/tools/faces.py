@@ -36,6 +36,7 @@ def shot(V,U,I,T,c,half,N=640,yaw=0.,pitch=0.):
 
 # mouth x, y, half width; eyes; brow y; how much the mouth moves; eye half width and height as part of the distance between the eyes
 A={'morwenna':[318,484,58,248,362,388,362,320,1],'brannoc':[310,470,62,235,325,402,326,285,1],'wenna':[328,455,40,262,372,398,372,312,1],'merrin':[310,487,65,228,358,395,357,300,1],'callum':[322,492,62,242,340,402,340,290,1],
+'rowan':[322,476,80,238,324,400,324,265,.9],'elsie':[322,489,92,225,345,410,345,272,1],'davin':[355,521,74,282,370,432,370,293,.9],'alaric':[325,507,62,232,345,395,345,300,1],'keeper':[320,531,36,270,442,360,442,416,1],'edran':[325,497,85,240,335,400,335,278,1],
 'asa':[315,508,58,230,360,397,360,315,1],'bessa':[330,490,45,258,373,402,373,312,1],'brenna':[298,500,70,205,338,388,338,292,1],'captain':[305,423,48,243,325,350,318,297,1],'corin':[330,547,45,265,420,390,420,380,1],
 'darro':[320,520,70,235,330,410,330,290,1],'edda':[323,472,80,248,335,398,335,280,1],'elder':[285,420,60,215,310,355,310,250,1],'gorm':[320,495,75,215,285,425,285,240,1],'harl':[312,532,80,228,362,400,360,305,1],
 'hilde':[320,472,88,230,338,402,338,280,1],'ilse':[325,490,65,240,342,415,342,285,1],'maestro':[320,515,55,240,360,400,360,330,.4],'marigold':[363,440,75,280,320,438,302,255,1],'nan':[320,442,75,245,335,388,335,265,1],
@@ -51,14 +52,14 @@ def face(n):
     m=A[n]; M=near(pos,m[0],m[1]); a=near(pos,m[3],m[4]); b=near(pos,m[5],m[6]); X=b-a; de=np.linalg.norm(X); X/=de; Y=(a+b)/2-M; Y[2]*=0 if n=='oyo' else .35; Y-=X*(Y@X); Y/=np.linalg.norm(Y); Z=np.cross(X,Y); u=m[2]/640*2*half
     F=np.eye(4); F[:3,0]=X*u; F[:3,1]=Y*u; F[:3,2]=Z*u; F[:3,3]=M; inv=np.linalg.inv(F); e=[(inv@np.r_[p,1])[:3] for p in (a,b)]; rx,ry=EYE.get(n,(.21,.12)); D=de/u; br=near(pos,(m[3]*2+m[5])//3,m[7]); by=(inv@np.r_[br,1])[1] if br is not None else e[0][1]+.3*D
     q=m[4]+int(.25*(m[5]-m[3])); k=im[q-7:q+7,m[3]-12:m[3]+12].reshape(-1,3); L=np.median(k,0)/255.
-    G=ibm@F; return {'f':[round(float(v),5) for v in (*G[:3,0],*G[:3,1],*G[:3,2],*G[:3,3])],'eyes':[round(float(v),3) for v in (e[0][0],e[0][1],e[1][0],e[1][1],rx*D,ry*D)],'brow':round(float(by),3),'chin':round(float(-.72*(e[0][1]+e[1][1])/2),3),'lid':[round(float(v),3) for v in L],'k':m[8],'curve':{'oyo':.30,'pip':.49,'nan':.12,'tamsin':.10}.get(n,0),'rest':{'pip':.47}.get(n,0),'tooth':{'tamsin':2,'maestro':0,'oyo':0}.get(n,1)},im,pos,inv
+    G=ibm@F; return {'f':[round(float(v),5) for v in (*G[:3,0],*G[:3,1],*G[:3,2],*G[:3,3])],'eyes':[round(float(v),3) for v in (e[0][0],e[0][1],e[1][0],e[1][1],rx*D,ry*D)],'brow':round(float(by),3),'chin':round(float(-.72*(e[0][1]+e[1][1])/2),3),'lid':[round(float(v),3) for v in L],'k':m[8],'curve':{'oyo':.30,'pip':.49,'nan':.12,'tamsin':.10,'rowan':.16,'elsie':.26,'davin':.18,'edran':.18}.get(n,0),'rest':{'pip':.47,'rowan':.24,'davin':.26}.get(n,0),'tooth':{'tamsin':2,'maestro':0,'oyo':0}.get(n,1)},im,pos,inv
 if __name__=='__main__':
     from concurrent.futures import ProcessPoolExecutor
     ns=sorted(A)
     with ProcessPoolExecutor(4) as ex: R=dict(zip(ns,ex.map(face,ns)))
     json.dump({n:R[n][0] for n in ns},open(P+'faces.json','w'),separators=(',',':'))
     if '--look' in sys.argv:
-        o=Image.new('RGB',(6*400,5*400))
+        o=Image.new('RGB',(6*400,6*400))
         for i,n in enumerate(ns):
             d,im,pos,inv=R[n]; q=pos@inv[:3,:3].T+inv[:3,3]; ok=np.abs(pos).sum(2)>0; x,y,z=q[...,0],q[...,1],q[...,2]; ok&=np.abs(z)<3; E=d['eyes']; im=im.copy(); im[ok&(np.abs(y-d['curve']*x*x)<.03)&(np.abs(x)<1)]=(0,255,255)
             for k in (0,2): r=((x-E[k])/E[4])**2+((y-E[k+1])/E[5])**2; im[ok&(np.abs(r-1)<.12)]=(255,0,255)

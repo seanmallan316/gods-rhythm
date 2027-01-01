@@ -8,7 +8,8 @@ static func can(ground := true) -> bool:
 	return not is_instance_valid(now) and Game.mode == "play" and not Game.inside and not Game.story.busy and not h.lock and not h.gone and not Game.hud.menu and Game.hud.card.is_empty() and (not ground or h.st == "ground" and not h.mount and not h.boat)
 ## s: how long. e(t) says where the eye is: [place, looks at, how wide]. m: [when, what, must it happen even if he skips]
 static func roll(s: float, e: Callable, m := [], d := Callable()) -> Film:
-	var f := Film.new(); f.long = s; f.eye = e; f.marks = m; f.done = d; now = f; Game.main.add_child(f); return f
+	var f := Film.new(); f.long = s; f.eye = e; f.marks = m; f.done = d; now = f; if Game.story: Game.story.skip = false
+	Game.main.add_child(f); return f
 static func over_land(p: Vector3, up := .4) -> Vector3: p.y = maxf(p.y, maxf(World.h(p.x, p.z), Game.sea.height(p.x, p.z) if Game.sea else -99.0) + up); return p
 ## the side from which no tree, bush or hill stands between the eye and c. first: the side he would like best
 static func clear_way(c: Vector3, r: float, up: float, first: Vector3) -> Vector3:
@@ -28,9 +29,9 @@ func _process(dt: float) -> void:
 	if over: return
 	tm += dt; jolt = maxf(0.0, jolt - dt * .9); hold()
 	for m in marks.duplicate(): if tm >= m[0]: marks.erase(m); m[1].call()
-	if tm > .5 and (Keys.hit("use") or Keys.hit("jump") or Keys.hit("attack") or Keys.hit("roll")):
+	if tm > .5 and (Keys.hit("use") or Keys.hit("jump") or Keys.hit("attack") or Keys.hit("roll") or Game.story and Game.story.skip):
 		for q in ["use", "jump", "attack", "roll"]: Keys.eat(q)
-		tm = long
+		tm = long; Game.story.skip = false
 	if tm >= long: end(); return
 	look()
 func end() -> void:

@@ -6,11 +6,17 @@ A = cv2.imread(U + 'medals.png', -1); J = json.load(open(U + 'medals.json'))
 N = {'Edda the Miller': ('edda', 438, 165, 150, (205, 160, 90)), 'Bessa': ('bessa', 452, 205, 285, (120, 190, 235)), 'Ilse the Healer': ('ilse', 446, 175, 150, (150, 170, 60)), 'Old Harl': ('harl', 448, 190, 165, (170, 120, 60)), 'Brenna Bellringer': ('brenna', 455, 150, 150, (80, 150, 220)), 'Corin the Trader': ('corin', 446, 178, 165, (150, 90, 170)), 'Wren the Mapmaker': ('wren', 448, 175, 150, (110, 190, 130)), 'Sigga of the Pass': ('sigga', 452, 175, 165, (220, 190, 150)), 'Ser Darro': ('darro', 448, 165, 155, (80, 80, 170)), 'Hilde the Carpenter': ('hilde', 453, 172, 150, (90, 190, 235)), 'Tove': ('tove', 474, 158, 155, (235, 180, 200)), 'Gorm': ('gorm', 448, 205, 165, (110, 190, 140)), 'Quill the Lorekeeper': ('quill', 458, 205, 205, (150, 90, 70)), 'The First Singer': ('singer', 512, 420, 560, (150, 150, 90)), 'The Lumari': ('lumari', 448, 575, 640, (190, 130, 110)), 'Nan Perrin': ('nan', 455, 255, 215, (90, 170, 235)),
      # added later, on slots of their own: only these three were drawn in that run
      'Queen Morwenna': ('morwenna', 448, 160, 150, (205, 150, 70)), 'Brannoc': ('brannoc', 420, 150, 150, (150, 160, 60)), 'Wenna': ('wenna', 448, 265, 270, (190, 170, 80))}
+# those the silence had bound: medals.py freed draws only them, below all others
+F = {'Rowan': ('rowan', 450, 145, 150, (90, 170, 120)), 'Elsie': ('elsie', 454, 168, 160, (200, 170, 90)), 'Davin': ('davin', 458, 172, 160, (110, 180, 240)), 'Sir Alaric': ('alaric', 454, 150, 155, (200, 170, 140)), 'The Guardian': ('keeper', 428, 232, 210, (110, 190, 120)), 'Edran': ('edran', 462, 164, 155, (150, 190, 235))}
+import sys
+if 'freed' in sys.argv: N = F
 def piece(k): x, y, w, h = J[k]; return A[y:y + h, x:x + w].astype('f4')
 def ring(k): r = cv2.resize(piece(k), None, fx=.875, fy=.875, interpolation=cv2.INTER_AREA); o = np.zeros((256, 256, 4), 'f4'); y, x = 146 - r.shape[0] // 2, 128 - r.shape[1] // 2; h = min(256 - y, r.shape[0]); o[y:y + h, x:x + r.shape[1]] = r[:h]; return o
 def over(b, f, a): return np.dstack([b[:, :, :3] * (1 - a[..., None]) + f * a[..., None], np.maximum(b[:, :, 3], a * 255)])
-if A.shape[0] < 2560: A = np.vstack([A, np.zeros((2560 - A.shape[0], A.shape[1], 4), 'u1')])
+HG = 3072 if N is F else 2560
+if A.shape[0] < HG: A = np.vstack([A, np.zeros((HG - A.shape[0], A.shape[1], 4), 'u1')])
 yy, xx = np.mgrid[:256, :256].astype('f4'); r = np.hypot(xx - 128, yy - 146); disc = np.clip(82 - r, 0, 1); slot = [(x, y) for y in (1280, 1536, 1792, 2048, 2304) for x in range(0, 2048, 256)][1:]; i = 0
+if N is F: slot = [(x, y) for y in (2560, 2816) for x in range(0, 2048, 256)]
 for n, (f, cx, cy, s, col) in N.items():
     im = cv2.imread(f'{D}/cast/{f}.jpg'); m = np.full(im.shape[:2], cv2.GC_PR_BGD, 'u1'); bg = cv2.GaussianBlur(im, (0, 0), 2).astype('f4'); far = np.abs(bg - np.median(np.vstack([bg[:, :20].reshape(-1, 3), bg[:, -20:].reshape(-1, 3)]), 0)).max(2); m[far > 26] = cv2.GC_PR_FGD; m[far > 70] = cv2.GC_FGD; m[:, :60] = m[:, -60:] = 0; m[:12] = 0
     if f == 'nan': cv2.ellipse(m, (452, 246), (112, 118), 0, 0, 360, int(cv2.GC_FGD), -1)

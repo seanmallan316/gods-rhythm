@@ -90,7 +90,7 @@ func keep() -> void:
 func has_save() -> bool: return FileAccess.file_exists("user://save.json")
 func restore() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")); if not d is Dictionary: return false
-	flags = d.f; stage = int(d.stage); gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); story.resume(); return true
+	flags = d.f; stage = int(d.stage); gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; main.pits.agree(); played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); story.resume(); return true
 ## lets go of whatever carries him or he carries
 func dismount() -> void:
 	if hero.mount and is_instance_valid(hero.mount):

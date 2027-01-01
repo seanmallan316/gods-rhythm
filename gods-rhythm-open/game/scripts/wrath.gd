@@ -298,7 +298,7 @@ func wreck_film(q: Dictionary) -> void:
 	Film.roll(3.2, func(t: float) -> Array: Film.kick(maxf(.9 - t * .2, .2)); return [Film.over_land(c + (e * cos(t * .16) + s * sin(t * .16)) * 19.0 + Vector3(0, 4.5, 0), 2.0), c + Vector3(0, 4.5 + t * .8, 0), 54.0])
 ## the quiet afterwards
 func after_film(i: int) -> void:
-	var c: Vector3 = houses[i].p; var ew := Film.clear_way(c, 17.0, 4.0, (front(i, 10.0) - c).normalized()); var a0 := atan2(ew.x, ew.z) - .35; Snd.play("amb_wind_1", -8)
+	var c: Vector3 = houses[i].p; var ew = Film.clear_way(c, 17.0, 4.0, (front(i, 10.0) - c).normalized()); var a0 := atan2(ew.x, ew.z) - .35; Snd.play("amb_wind_1", -8)
 	Film.roll(5.4, func(t: float) -> Array: var a := a0 + t * .13; return [Film.over_land(c + Vector3(sin(a), 0, cos(a)) * (15.0 + t * 1.1) + Vector3(0, 2.2 + t * 1.5, 0), 1.6), c + Vector3(0, 1.6, 0), 48.0], [[.5, func(): Film.title("It has passed", "%s will need every hand to build again" % VILLAGE[houses[i].pre])]])
 func shaking(dt: float, p: Vector3) -> void:
 	var k := clampf(minf(tremble, 7.5 - tremble) * .6, 0, 1); Game.shake(.20 * k); Game.rumble(.35 * k, .1); if Game.inside: return

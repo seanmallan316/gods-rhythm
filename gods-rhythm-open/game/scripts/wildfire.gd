@@ -42,7 +42,7 @@ func _ready() -> void:
 	var p: Vector3 = Game.hero.global_position; var t0: Vector3 = T[0][0]; var u := t0 - p; u.y = 0; u = u.normalized(); var s := u.cross(Vector3.UP); Game.sky.storm_to = .34; Game.sky.wt = 150.0
 	if not Film.can(): strike(); while lit < 4 and lit < T.size(): kindle()
 	if B: tell(); return
-	var h: Player = Game.hero; h.face = atan2(u.x, u.z); h.lastface = h.face; Snd.play("sfx_thunder_far_2", 2); var e1 := Film.clear_way(t0, 12.0, 2.0, -u); var e2 := Film.clear_way(c, 15.0, 7.0, s); var e3 := Film.clear_way(c, 4.6, 1.2, -u)
+	var h: Player = Game.hero; h.face = atan2(u.x, u.z); h.lastface = h.face; Snd.play("sfx_thunder_far_2", 2); var e1 = Film.clear_way(t0, 12.0, 2.0, -u); var e2 = Film.clear_way(c, 15.0, 7.0, s); var e3 = Film.clear_way(c, 4.6, 1.2, -u)
 	Film.roll(9.6, func(t: float) -> Array:
 		if t < 1.7: return [Film.over_land(p - u * 4.4 + s * 1.5 + Vector3(0, 1.0, 0), .8), t0 + Vector3(0, 9.0, 0), 54.0]
 		if t < 4.0: return [Film.over_land(t0 + e1 * (13.5 - (t - 1.7) * .9) + Vector3(0, 1.6, 0), 1.2), t0 + Vector3(0, 4.2, 0), 58.0]

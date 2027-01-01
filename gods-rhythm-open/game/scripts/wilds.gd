@@ -334,7 +334,7 @@ func sky_falls(dt: float, p: Vector3) -> void:
 		star_t = randf_range(260, 430) * (.65 if Game.sky.night > .5 else 1.0); fall_star(p)
 		return
 	star.t += dt; var v: Vector3 = star.p; if not star.s.down: return
-	if star.n == null: star.t = 0.0
+	if star.n == null: star.t = 0.0; star.p = World.on(v.x, v.z); v = star.p
 	if star.n == null: var n := box(); star.n = n; var m := Kit.node("bellshard", v + Vector3(0, .9, 0), 0, 1.7); n.add_child(m); var c := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE; c.mesh = qm; c.material_override = Kit.sm("beacon"); c.custom_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 200, 60)); c.position = v; n.add_child(c); pass
 	if randf() < dt * 12: Game.fx.motes(v + Vector3(0, .8, 0), 1, Color(.75, .9, 1), 1.2)
 	if Game.hero.global_position.distance_to(v) < 2.6:
@@ -348,7 +348,7 @@ func in_wood(a: Vector3, b: Vector3) -> bool:
 func fall_star(p: Vector3) -> bool:
 	for i in 24:
 		var a: float = Game.cam.yaw + PI + randf_range(-.9, .9) * (1.0 + i * .08); var r := randf_range(38, 60); var v := World.on(p.x + sin(a) * r, p.z + cos(a) * r)
-		if v.y < 2 or World.lake(v.x, v.z) or World.normal(v.x, v.z, 3.0).y < .93 or World.normal(v.x, v.z, 7.0).y < .93 or absf(v.y - p.y) > 20 or not Starfall.can_see(p + Vector3(0, 2.2, 0), v + Vector3(0, 2.5, 0)) or not Game.main.places.clear(v.x, v.z, 6.0) or in_wood(p, v): continue
+		if v.y < 2 or World.lake(v.x, v.z) or World.normal(v.x, v.z, 3.0).y < .93 or World.normal(v.x, v.z, 7.0).y < .93 or absf(v.y - p.y) > 20 or not Starfall.can_see(p + Vector3(0, 2.2, 0), v + Vector3(0, 2.5, 0)) or not Game.main.places.clear(v.x, v.z, 12.0) or Game.main.places.paved(v.x, v.z) or not Game.main.places.open_lane(v.x, v.z, 9.5) or Game.main.pits.dug.values().any(func(q): return q.c.distance_to(Vector2(v.x, v.z)) < 26.0) or in_wood(p, v): continue
 		var s := Starfall.make(v); add_child(s); star = {"p": v, "t": 0.0, "n": null, "s": s}; return true
 	star_t = 8.0; return false
 func road_life(dt: float, p: Vector3) -> void:
