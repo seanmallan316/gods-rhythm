@@ -179,3 +179,13 @@ func sky(secs: float, how: String) -> void:
 		elif h.st == "air": if h.airt > .25: if close and n % 3 and h.airt < .5: Keys.press("spark" if n % 2 else "attack")
 		if h.st == "air" and h.airt > .55: Keys.press("jump")
 	Keys.stick = Vector2.ZERO; Keys.touch.clear(); print("SKY %s: %.0f s, states %s, rolls %d, freed %d, life %.0f -> %.0f, lowest %.0f m, now %.0f m" % [how, tm, log_, rolls, Game.num("good_hushwing") - freed0, hp0, h.hp, low, h.global_position.y])
+
+## test only: low over the isles, rolling left and right, and once like a drill in the dive
+func rolls(secs: float) -> void:
+	h = Game.hero; for k in ["glide", "staff", "h_squirrel", "h_letgo"]: Game.put(k)
+	Game.put_hero(Vector3(-330, 46.0, 1620)); h.face = atan2(190.0, -290.0); await wait(.1); Keys.touch["jump"] = true; await wait(.5); Keys.touch.clear(); var tm := 0.0; var done_ := {}
+	while tm < secs:
+		await get_tree().physics_frame; tm += 1.0 / 60.0; Keys.stick = Vector2(0, .55)
+		for q in [[1.2, 1.0], [2.7, -1.0], [4.2, 1.0], [6.4, -1.0]]: if tm > q[0] - .1 and tm < q[0] + .5: Keys.stick = Vector2(q[1] * .8, .3)
+		for q in [1.2, 2.7, 4.2, 6.4]: if tm > q and not done_.has(q): done_[q] = 1; Keys.press("roll")
+	Keys.stick = Vector2.ZERO

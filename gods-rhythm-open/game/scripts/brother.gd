@@ -146,7 +146,8 @@ func fall(dt: float, h: Player) -> void:
 	pos = line; u.bank = 0.0; u.tilt = 0.0; if not struck: struck = true; Game.fx.slam(pos, 8.0); Game.shake(1.2); Game.rumble(1.0, .6); Snd.at("sfx_slam", pos, 8, .7); u.fly_to = 0.0; u.fold_to = .55; u.drop_to = 1.0; u.bow_to = 1.0; for i in 26: var a := randf() * TAU; Game.fx.put(0, pos + Vector3(cos(a) * 3, .5, sin(a) * 3), Vector3(cos(a) * 10, 2, sin(a) * 10), 1.0, 4.5, 1.6, Color(.5, .47, .48, .5), 0, 0, 1.2)
 	if t > 1.7: become("down"); dropt = 0.0; var d := h.global_position - pos; face = lerp_angle(face, atan2(d.x, d.z), 1.0)
 func down(dt: float, h: Player) -> void:
-	u.fly_to = 0.0; u.fold_to = .55; u.drop_to = 1.0; u.bow_to = 1.0; u.throat_to = .9; u.jaw_to = .22 + .1 * sin(t * 6); u.look_to = Vector2(sin(t * 1.7) * .12, 0); u.tilt = 0.0; u.bank = 0.0; pos.y = lerpf(pos.y, floor_(pos), dt * 6); if h.global_position.distance_to(u.throat_at()) < 15.0: dropt += dt
+	u.fly_to = 0.0; u.fold_to = .55; u.drop_to = 1.0; u.bow_to = 1.0; u.throat_to = .9; u.jaw_to = .22 + .1 * sin(t * 6); u.look_to = Vector2(sin(t * 1.7) * .12, 0); u.tilt = 0.0; u.bank = 0.0; pos.y = lerpf(pos.y, floor_(pos), dt * 6); if h.global_position.distance_to(pos) > 34.0 and fmod(t, .5) < dt: Game.fx.put(8, u.throat_at() + Vector3(0, 2, 0), Vector3.ZERO, 7.0, 15.0, .6, Color(1.0, .66, .25, .8)) # from the air he is seen lying there
+	if h.global_position.distance_to(u.throat_at()) < 15.0: dropt += dt
 	if dropt > [7.0, 6.2, 5.6, 5.2][mini(round_ - 1, 3)] or t > 16.0: up_again()
 func up_again() -> void:
 	become("rise"); Snd.at("sfx_dragon_roar", pos, 7); u.throat_to = 0.0; for i in 2: Game.main.drop(Game.hero.global_position + Vector3(1.0 - i * 2.0, 2, 0), "heart")

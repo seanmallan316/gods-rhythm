@@ -37,7 +37,7 @@ func _process(dt: float) -> void:
 		if not ready_: ready_ = true
 		else: P = out; lay_new()
 	if not ready_ or Game.mode != "play": return
-	var h: Player = Game.hero; var p := Vector2(h.global_position.x, h.global_position.z); var g: Vector3 = Game.story.goal_at(); var on: bool = Game.hud.setv.get("thread", 1.0) > .5 and g != Vector3.INF and not Game.inside and not (h.st == "swim" and h.dep_now() > 2.2) and not Game.main.king.within(h.global_position) and not h.boat and not Game.main.wilds.run and h.st not in ["glide", "swim", "dive"] and not (h.mount and h.mount.nm == "The Rimewing" and h.mount.global_position.y > World.h(p.x, p.y) + 5) and not Game.story.busy; var near_ := g != Vector3.INF and Vector2(g.x - p.x, g.z - p.y).length() < 7.0
+	var h: Player = Game.hero; var p := Vector2(h.global_position.x, h.global_position.z); var g: Vector3 = Game.story.goal_at(); var on: bool = Game.hud.setv.get("thread", 1.0) > .5 and g != Vector3.INF and not Game.inside and not (h.st == "swim" and h.dep_now() > 2.2) and not Game.main.king.within(h.global_position) and not h.boat and not Game.main.wilds.run and h.st not in ["glide", "swim", "dive"] and not (h.mount and h.mount.nm == "The Rimewing" and h.mount.global_position.y > World.h(p.x, p.y) + 5) and not Game.story.busy and Game.hud.film < .1; var near_ := g != Vector3.INF and Vector2(g.x - p.x, g.z - p.y).length() < 7.0
 	tick -= dt
 	if tick < 0 and on and job < 0:
 		tick = .5; if goal.distance_to(g) > 6.0 or P.is_empty() and from.distance_to(p) > 40 or P.size() and off(p) > 26.0: goal = g; from = p; job = WorkerThreadPool.add_task(solve.bind(p, Vector2(g.x, g.z)))

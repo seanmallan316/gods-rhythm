@@ -203,6 +203,7 @@ func _ready() -> void:
 				var o := {"doors": Game.main.places.doors.map(func(d): return [d.key, d.p.x, d.p.z]), "chests": Game.main.places.chests.map(func(c): return [c[0], c[1].x, c[1].z]), "shrines": Game.main.places.shrines.map(func(c): return [c[0], c[1].x, c[1].z]), "camps": Game.main.places.camps.map(func(c): return [c[0], c[1].x, c[1].z, str(c[2])]), "folk": Game.folk.values().map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "mounts": Game.main.life.mounts.map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "docks": Game.main.places.docks.map(func(d): return ["dock", d[2].x, d[2].z])}
 				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
 			"duel": var du := Duel.new(); add_child(du); await du.run(q[1], q[2], float(q[3]))
+			"rolls": var dr := Duel.new(); add_child(dr); await dr.rolls(float(q[1]))
 			"flyin": var dv := Duel.new(); add_child(dv); await dv.fly(float(q[1]))
 			"skyfight": var ds := Duel.new(); add_child(ds); await ds.sky(float(q[1]), q[2])
 			"tale": var dt_ := Duel.new(); add_child(dt_); await dt_.tale(q[1])

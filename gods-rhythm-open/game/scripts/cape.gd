@@ -114,7 +114,7 @@ func _physics_process(dt0: float) -> void:
 			for z in (legs if not cape or i >= W * 3 else arms):
 				var a: Vector3 = z[0]; var ab: Vector3 = z[1] - a; var t := clampf((v - a).dot(ab) / ab.length_squared(), 0, 1); var d := v - (a + ab * t); var l := d.length(); if l < z[2]: v += d * ((z[2] - l) / maxf(l, 1e-4)); hit = true
 			if cape:
-				var t := (v - hips).dot(upv) / maxf((chest - hips).length(), .01); if t > -.35 and t < 1.25: var o := hips.lerp(chest, clampf(t, 0, 1)); var e := .135 * kk - (v - o).dot(back); var sd := absf((v - o).dot(side)); if e > 0.0 and sd < .24 * kk: v += back * e * (1.0 - smoothstep(.13, .24, sd / kk)); hit = true
+				var t := (v - hips).dot(upv) / maxf((chest - hips).length(), .01); if t > -.35 and t < 1.25: var o := hips.lerp(chest, clampf(t, 0, 1)); var e := (.135 + .022 * smoothstep(.45, .0, t)) * kk - (v - o).dot(back); var sd := absf((v - o).dot(side)); if e > 0.0 and sd < .24 * kk: v += back * e * (1.0 - smoothstep(.13, .24, sd / kk)); hit = true
 			else:
 				var ax := v - hips; ax.y = 0; var l := ax.length(); var r2 := .150 * kk; if l < r2: v += ax / maxf(l, 1e-4) * (r2 - l); hit = true
 			if v.y < floor_: v.y = floor_; hit = true
@@ -126,6 +126,7 @@ func _physics_process(dt0: float) -> void:
 			var T := skin(sk.global_transform, n); for i in range(W, N): p[i] = p[i].lerp(T[i], wk); q[i] = p[i] - vel * dt * .92
 		if cape and wk < .999: # under the mantle it lies still on his back
 			for i in W: var s := sewn(low[i]); p[W + i] = p[W + i].lerp(s, .9 * (1.0 - wk)); q[W + i] = q[W + i].lerp(s, .9 * (1.0 - wk))
+			for i in W: var s := sewn(low[i]); var k := 2 * W + i; var o_ := (p[k] - s).dot(back) - .006 * kk; if o_ > 0.0: p[k] -= back * o_ * .85 * (1.0 - wk); q[k] -= back * o_ * .85 * (1.0 - wk) # the hood's point lies over it
 		n.p = p; n.q = q
 	fresh = false
 func _process(_dt: float) -> void:

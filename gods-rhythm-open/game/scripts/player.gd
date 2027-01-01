@@ -332,7 +332,7 @@ var air_v := 0.0; var path := 0.0; var bank := 0.0; var surge := .5; var stalled
 func open_wings() -> void:
 	flew = true; brl = 0.0; hang_t = 0.0; go("glide"); buf = 0.0; var hv := Vector2(velocity.x, velocity.z).length(); air_v = clampf(Vector2(hv, velocity.y * .8).length(), 9.0, 26.0); path = clampf(atan2(velocity.y, maxf(hv, 3.0)), -.95, .35); surge = .5; stalled = false; warm = 0.0; bank = 0.0; fold = 0.0; folded = false
 	Snd.play("sfx_wing_open", 1); Game.rumble(.25, .12); Game.fx.puff(global_position + Vector3(0, .9, 0)); Game.hint("squirrel", "You can let go of {jump}: the cape stays open. Pull the stick back to climb, push it forward and he tucks his arms in and drops fast. Dive, then climb, again and again, and you rise higher. {roll} rolls him once round himself, and nothing can hit him. {jump} lets go of the cape.", 11)
-func fold_wings() -> void: go("air"); buf = 0.0; bufroll = 0.0; airt = 0.0; Snd.play("sfx_cloak", -5)
+func fold_wings() -> void: brl = 0.0; go("air"); buf = 0.0; bufroll = 0.0; airt = 0.0; Snd.play("sfx_cloak", -5)
 func glide(dt: float, w: Vector3) -> void:
 	airt += dt; var s := Keys.move() if not lock else Vector2.ZERO; var up := s.y * (-1.0 if Game.hud.setv.get("fly", 0.0) > .5 else 1.0); if absf(up) < .22: up = 0.0
 	var lift: float = Game.updraft(global_position); warm = lerpf(warm, lift, 1 - exp(-dt * 2.4)); var to := lerpf(-.10, .80, up) if up > 0.0 else lerpf(-.10, -.92, -up)
