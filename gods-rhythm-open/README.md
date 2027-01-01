@@ -34,6 +34,8 @@ Everybody has a real mouth. `tools/lips.py` cuts each head along its own line be
 
 What the mouth does is made once, on the computer: `tools/phones.py` hears which sounds are in every line (wav2vec2, Apache 2.0), `tools/lengths.py` sets where each begins and ends (Charsiu, listed as MIT; only its timings are used, nothing of it is in the game; within about a hundredth of a second of the raw wave), `tools/mouth.py` turns the sounds into eight movements sixty times a second (`people/mouths.bin`). `sound.gd shape()` reads them by the clock of the voice. A new recording needs all three again. `tools/lipcheck.py` measures lips against voice in a finished film (`--clipview=talk:who:line`).
 
+In a talk (`story.gd frame_on()`) the camera comes close, goes softly with the face, and a mild lamp lights the one who speaks; he looks half at Asa, half at us. `Snd.late()` holds the lips back by what a phone needs to bring the sound out (70 ms, with wireless headphones 150 more).
+
 The round picture beside the words (`portrait.gd`) is the same head, alive, in a small world of its own; beasts keep their paintings. `--clipview=mouths:who:yaw` shows a head in eighteen shapes, `--clipview=portraits:x` all pictures.
 
 What is felt comes from `tools/voice_moods.json` (`Snd.mood()`); `live()` in `scripts/body.gd` moves head, lids and brows with it. The Moralith has real jaws (`shaders/dragon.gdshader`), beasts a jaw bone. `tools/cheek.py` was run once to take a second nose off Marigold's cheek.

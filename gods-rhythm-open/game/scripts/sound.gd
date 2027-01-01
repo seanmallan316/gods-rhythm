@@ -3,7 +3,7 @@ extends Node
 var pool: Array[AudioStreamPlayer] = []; var pool3: Array[AudioStreamPlayer3D] = []; var c := {}; var i := 0; var j := 0; var voice: AudioStreamPlayer; var amb := {}; var song := ""; var vol := {"music": .7, "sound": .9, "voice": 1.0}; var beat := 0.0; var roar := 0.0; var last := {}
 var lips := {}; var lipb := PackedByteArray(); var lo := 0; var ln := 0; var vt := 0.0; var lem := []; var who := ""; var lag := 0.0; var hum := 0.0; var humt := 0.0 # what the mouth does in every line (tools/mouth.py)
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; lips = JSON.parse_string(FileAccess.get_file_as_string("res://people/mouths.json")); lipb = FileAccess.get_file_as_bytes("res://people/mouths.bin"); lag = clampf(AudioServer.get_output_latency(), 0.0, .25)
+	process_mode = Node.PROCESS_MODE_ALWAYS; lips = JSON.parse_string(FileAccess.get_file_as_string("res://people/mouths.json")); lipb = FileAccess.get_file_as_bytes("res://people/mouths.bin"); lag = late()
 	for k in 18: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	for k in 14: var p := AudioStreamPlayer3D.new(); p.unit_size = 7; p.max_distance = 90; add_child(p); pool3.append(p)
 	# music has a channel of its own: under water it comes through the water
@@ -21,9 +21,16 @@ func play(n: String, db := 0.0, pitch := 1.0) -> void:
 func at(n: String, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
 	var s := get_s(n); if s == null: return
 	var p := pool3[j]; j = (j + 1) % pool3.size(); p.global_position = pos; p.stream = s; p.volume_db = db + 4 + linear_to_db(vol.sound + .001); p.pitch_scale = pitch; p.play()
+## how much later than mixed the voice is heard. A phone does not tell (the driver says 0): two buffers and the way to the speaker. Headphones without a wire are later still.
+func late() -> float:
+	var l := AudioServer.get_output_latency()
+	if OS.has_feature("android"):
+		l = maxf(l, .070); var rt = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null; var cx = rt.getApplicationContext() if rt else null; var am = cx.getSystemService("audio") if cx else null
+		if am and am.isBluetoothA2dpOn(): l += .150
+	return clampf(l, 0.0, .30)
 func say(id: String) -> float:
 	var f := "res://audio/voice/%s.mp3" % id; if not ResourceLoader.exists(f): return 0.0
-	var e: Dictionary = lips.get(id, {}); lo = int(e.get("o", 0)); ln = int(e.get("n", 0)); vt = 0.0; lem = e.get("e", []); hum = 0.0; who = Game.story.lines[id][0] if Game.story and Game.story.lines.has(id) else ""; voice.stream = load(f); voice.volume_db = 2 + linear_to_db(vol.voice + .001); voice.play(); return voice.stream.get_length()
+	var e: Dictionary = lips.get(id, {}); lo = int(e.get("o", 0)); ln = int(e.get("n", 0)); vt = 0.0; lem = e.get("e", []); hum = 0.0; lag = late(); who = Game.story.lines[id][0] if Game.story and Game.story.lines.has(id) else ""; voice.stream = load(f); voice.volume_db = 2 + linear_to_db(vol.voice + .001); voice.play(); return voice.stream.get_length()
 func hush() -> void: voice.stop(); hum = 0.0
 func mumble(n: String, letters: int) -> void: who = n; hum = minf(6.0, letters * .055)
 func talking(n: String) -> bool: return n != "" and n == who and (voice.playing or hum > 0.0)

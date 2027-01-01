@@ -28,3 +28,4 @@ func _physics_process(dt: float) -> void:
 	else: body.play(idle, .35)
 	if d < 9 and d > 3.5 and body.has("wave") and said == 0 and randf() < dt * .3: wavet = 2.4
 	body.gaze_to = Vector2(clampf(angle_difference(face, atan2(p.x - global_position.x, p.z - global_position.z)), -.7, .7), clampf((head().y - p.y - 1.5) * .3, -.3, .3)) if d < 7 else Vector2.ZERO
+	if speaking and not Game.cam.shot.is_empty(): var cp: Vector3 = Game.cam.global_position; body.gaze_to = Vector2(clampf(angle_difference(face, atan2(cp.x - global_position.x, cp.z - global_position.z)) * .7, -.5, .5), clampf((head().y - cp.y) * .25, -.22, .12)) # half to Asa, half to us, as actors do: so the lips can be read

@@ -21,8 +21,12 @@ func enter(n: String) -> void:
 		if cast.size() > 3: var old: String = cast.keys()[0]; cast[old].queue_free(); cast.erase(old)
 		var b := Body.make(m, 1.7); b.solo = true; root.add_child(b); cast[m] = b; b.rotation.y = .38; b.play("idle", 0.0); b.ap.advance(.0)
 	mine = cast[m]; mine.visible = true; mine.process_mode = Node.PROCESS_MODE_INHERIT; mine.position = Vector3.ZERO
-	var g := mine.global_transform.affine_inverse() * mine.sk.global_transform * mine.sk.get_bone_global_pose(mine.head) * mine.F0; var u := g.basis.x.length(); var ey: float = mine.fd.eyes[1]; var k := 256.0 / clampf(30.0 * 2.1 / maxf(ey, 1.3), 26.0, 34.0); var hh := ey * u * k; var z := g.basis.z; var tw := .36 - atan2(z.x, z.z); mine.rotation.y = tw; var mid := Basis(Vector3.UP, tw) * (g * Vector3(0, ey * .35, -1.2)); var dist := hh * .5 / tan(deg_to_rad(10.0))
-	eyeoff = mid + Vector3(0, hh * (145.0 - 138.0) / 256.0 - hh * .0, dist); cam.position = eyeoff; cam.rotation = Vector3.ZERO
+	hold(1.0); cam.rotation = Vector3.ZERO
+## whatever his body does, the head stays in the ring and looks past us at the words; what is left of the movement keeps him alive
+func hold(q: float) -> void:
+	var g := mine.global_transform.affine_inverse() * mine.sk.global_transform * mine.sk.get_bone_global_pose(mine.head) * mine.F0; var u := g.basis.x.length(); var ey: float = mine.fd.eyes[1]; var k := 256.0 / clampf(30.0 * 2.1 / maxf(ey, 1.3), 28.0, 34.0); var hh := ey * u * k; var z := g.basis.z
+	var tw := .36 - atan2(z.x, z.z); mine.rotation.y = tw if q >= 1.0 else lerp_angle(mine.rotation.y, tw, q * .7)
+	var mid := Basis(Vector3.UP, mine.rotation.y) * (g * Vector3(0, ey * .35, -1.2)); var to := mid + Vector3(0, hh * 7.0 / 256.0, hh * .5 / tan(deg_to_rad(10.0))); eyeoff = to if q >= 1.0 else eyeoff.lerp(to, q); cam.position = eyeoff
 func _init(t: Texture2D) -> void: tex = t; mt = ShaderMaterial.new(); mt.shader = load("res://shaders/portrait.gdshader"); material = mt; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false; mt.set_shader_parameter("whole", tex.get_size())
 ## asked for anew in every picture of the talk; if nobody asks, it is gone
 func show_(n: String, r: Array, c: Vector2, s: float, l: float, sp: bool) -> void:
@@ -38,6 +42,7 @@ func _process(dt: float) -> void:
 		return
 	if vp: vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live() else SubViewport.UPDATE_DISABLED
 	if live():
+		hold(1.0 - exp(-dt * 7.0))
 		var w := get_viewport().get_camera_3d(); if w: root.global_position = w.global_position - eyeoff # where the painted world thinks the eye is
 		return
 	clock += dt; var to := Snd.mouth() if speaks else Vector2.ZERO; open = lerpf(open, to.x, 1.0 - exp(-dt * 34.0)); wide = lerpf(wide, to.y, 1.0 - exp(-dt * 20.0)); blinkt -= dt; if blinkt < 0.0: blinkt = randf_range(1.8, 5.0); blink = 1.0

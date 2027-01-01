@@ -53,7 +53,8 @@ func live(dt: float) -> void:
 		if alive: alive = false; for m in mats: m.set_shader_parameter("alive", 0.0)
 		if whole: whole = false; for s in skins: s.lod_bias = 1.0
 		return
-	if whole != (far_ < 14.0): whole = far_ < 14.0; for s in skins: s.lod_bias = 64.0 if whole else 1.0 # the plainer shapes for far away have no lips
+	var full_ := far_ < (18.0 if solo or Snd.talking(nm) else 7.0)
+	if whole != full_: whole = full_; for s in skins: s.lod_bias = 64.0 if whole else 1.0 # the plainer shapes for far away have no lips
 	alive = true; var on := Snd.talking(nm) or (solo and (Snd.voice.playing or Snd.hum > 0.0)); mood = Snd.mood() if on else ""; var M: Array = MOODS.get(mood, MOODS[""]); for i in 7: feel[i] = lerpf(feel[i], M[i], 1.0 - exp(-dt * (6.0 if on else 2.2)))
 	var sh := Snd.shape() if on else [Vector4.ZERO, Vector4.ZERO]; var qk := 1.0 if on else 1.0 - exp(-dt * 16.0); A4 = A4.lerp(sh[0], qk); B4 = B4.lerp(sh[1], qk); if A4.x > push + .30 and beat <= 0.0: beat = .34 # exactly what is heard now, without delay
 	push = lerpf(push, A4.x, 1.0 - exp(-dt * 5.0)); beat = maxf(0.0, beat - dt); var e: float = feel[5]; var nod := sin(clampf(1.0 - beat / .34, 0, 1) * PI) if beat > 0.0 else 0.0

@@ -125,20 +125,30 @@ func say(q: Array, who = null) -> void:
 				Game.hud.type_all()
 		Snd.hush()
 	for k in Game.folk: Game.folk[k].speaking = false
+	if lamp: lamp.visible = false
 	Game.hud.speak("", ""); Game.cam.shot = keep_shot; Game.hero.lock = false; busy = false
 ## as in a film: chest and hands for one line, the face for the next, from that side of Asa's shoulder where nothing is in the way
-var takes := 0; var side_ := 1.0
+var takes := 0; var side_ := 1.0; var lamp: OmniLight3D
+func face_of(f: Folk) -> Vector3: var T := maxf(f.tall, .7); return f.body.bone("Head") + Vector3(0, T * .045, 0) if f.body else f.beast.sk.global_transform * f.beast.sk.get_bone_global_pose(f.beast.B.head).origin if f.beast.B.has("head") else f.head()
+var framed: Folk; var aim := Vector3.ZERO; var mine := []
+## whoever stands up or leans stays in the picture: the camera goes softly with the face
+func follow(dt: float) -> void:
+	if not busy or mine.is_empty() or not is_same(Game.cam.shot, mine) or not is_instance_valid(framed): return
+	var d = (face_of(framed) + aim - mine[1]) * (1.0 - exp(-dt * 4.0)); mine[1] += d; mine[0] += d * .8; lamp.global_position += d
 func frame_on(f: Folk) -> void:
 	var h: Vector3 = Game.hero.global_position; var d := f.global_position - h; d.y = 0; if d.length() > 14: return
 	if d.length() < .05: d = Vector3(0, 0, 1)
-	Game.hero.face = atan2(d.x, d.z); d = d.normalized(); var T := maxf(f.tall, .7); var face := f.body.bone("Head") + Vector3(0, T * .045, 0) if f.body else f.beast.sk.global_transform * f.beast.sk.get_bone_global_pose(f.beast.B.head).origin if f.beast.B.has("head") else f.head()
-	var close := takes % 2 == 1; takes += 1; var r := T * (.92 if close else 1.55) if f.body else T * (1.7 if close else 2.4); var best := []
+	Game.hero.face = atan2(d.x, d.z); d = d.normalized(); var T := maxf(f.tall, .7); var face := face_of(f)
+	var bow := 0.0; if f.body and f.body.fd: bow = clampf((f.body.sk.global_transform * f.body.sk.get_bone_global_pose(f.body.head) * f.body.F0).basis.z.normalized().y * .8, -.34, .15) # who bows his head is seen from lower down
+	var close := takes % 2 == 1; takes += 1; var r := minf(T, 2.2) * (.80 if close else 1.22) if f.body else T * (1.7 if close else 2.4); var best := []
 	for z in [side_, -side_]:
 		for a in [.40, .70, .24]:
-			var v := (-d).rotated(Vector3.UP, a * z); var c := face + v * r + Vector3(0, T * (.02 if close else .06), 0); c.y = maxf(c.y, World.h(c.x, c.z) + .45) if not Game.inside else c.y
+			var v := (-d).rotated(Vector3.UP, a * z); var c := face + v * r + Vector3(0, T * (.02 if close else .06), 0); c.y += bow * r; c.y = maxf(c.y, World.h(c.x, c.z) + .45) if not Game.inside else c.y
 			if best.is_empty() and _clear(face, c) and Vector2(c.x - h.x, c.z - h.z).length() > .5: best = [c, z]
 	if best.is_empty(): var s := d.cross(Vector3.UP); var m := h.lerp(f.global_position, .55); best = [m + s * (1.9 + f.tall * .9) - d * (1.1 + f.tall * .4) + Vector3(0, f.tall * .55 + .75, 0), 1.0]; best[0].y = maxf(best[0].y, World.h(best[0].x, best[0].z) + .5)
-	side_ = best[1]; var to := face - Vector3(0, T * (.040 if close else .135), 0) + d.cross(Vector3.UP) * T * .05 * side_; var fv := 37.0 if close else 40.0; var c0: Vector3 = best[0]; Game.cam.shot = [c0.lerp(to, .07), to, .55, fv - 1.5]
+	var T2 := minf(T, 2.2); side_ = best[1]; var to := face - Vector3(0, T2 * (.045 if close else .105), 0) + d.cross(Vector3.UP) * T2 * .05 * side_; var fv := 37.0 if close else 40.0; var c0: Vector3 = best[0]; mine = [c0.lerp(to, .07), to, .55, fv - 1.5]; Game.cam.shot = mine; framed = f; aim = to - face
+	if not lamp: lamp = OmniLight3D.new(); lamp.shadow_enabled = false; lamp.light_color = Color(1, .93, .82); lamp.omni_attenuation = .8; add_child(lamp)
+	lamp.visible = true; lamp.omni_range = T2 * 1.5; lamp.light_energy = 1.8; lamp.global_position = face + (c0 - face).normalized().rotated(Vector3.UP, .55 * side_) * T2 * .75 + Vector3(0, T2 * .22, 0) # a soft light on the one who speaks
 	Game.cam.position = c0; Game.cam.look_at(to); Game.cam.fov = fv; Game.cam.reset_physics_interpolation() # a clean cut, and then ever so slowly nearer
 func _clear(a: Vector3, b: Vector3) -> bool: var q := PhysicsRayQueryParameters3D.create(a, b + (b - a).normalized() * .3, 1 | 2 | 8 | 16); q.exclude = [Game.hero.get_rid()]; return Game.hero.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 func learn(k: String, n: String, how: String) -> void: Game.put(k); Snd.play("sfx_learned_1", 0); Game.hud.found(n, how, "move"); Game.keep()
@@ -311,6 +321,7 @@ func fallen() -> void: await get_tree().create_timer(2.4, false).timeout; Game.h
 func intro() -> void:
 	Game.hero.lock = true; Game.hero.bed = true; Game.stage = 1; place(); var o: Vector3 = Game.main.room.global_position; var S1 := [o + Vector3(.35, 1.75, .95), o + Vector3(-2.1, .62, -1.2), 60.0, 46.0]; Game.cam.position = S1[0]; Game.cam.look_at(S1[1]); Game.cam.shot = S1; keep_shot = S1; await say(v(Z, "7adaed3b 947beb20 2a5b01b9 fa55b252 0a7da3a2")); Game.hero.lock = true; Game.hero.bed = false; Game.main.rooms.up(); Game.hero.body.play("wake", .3, 1.0, .0); await get_tree().create_timer(3.3, false).timeout; keep_shot = []; Game.cam.shot = []; var hp = Game.hero.global_position; Game.hero.body.play("jump", .15, 1.3, .42); var tw := create_tween(); tw.tween_method(func(k: float): Game.hero.global_position = hp.lerp(Vector3(hp.x + .7, 1500.05, hp.z + 1.35), k) + Vector3(0, .35 * sin(k * PI), 0); Game.hero.velocity = Vector3.ZERO, 0.0, 1.0, .5); Game.hero.face = .6; await tw.finished; Game.cam.yaw = 2.2; Game.cam.pitch = .24; Game.hero.lock = false; Game.hud.goal(); Game.hud.toast("Move with the stick, in any direction. Drag to look around. Go outside." if Keys.mode == "touch" else "Move freely in every direction. Look around with the mouse or right stick.", 7); Game.keep()
 func _process(dt: float) -> void:
+	follow(dt)
 	if Game.mode != "play": return
 	nowt -= dt
 	if nowt <= 0.0:
