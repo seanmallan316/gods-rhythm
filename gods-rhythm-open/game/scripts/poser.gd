@@ -1,6 +1,9 @@
 class_name Poser extends SkeletonModifier3D
 ## Moves his arms after the clip has spoken: up to the band when something comes out of it, and to the Helix when he plays.
 var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0.0; var lookx := 0.0; var pet := 0.0; var pet_to := 0.0; var pet_at := Vector3.ZERO; var clock := 0.0; var sky := 0.0; var tuck := 0.0; var arrow := 0.0; var swan := 0.0; var up := 0.0; var up_to := 0.0; var wing := 0.0; var wing_to := 0.0; var dive := 0.0; var tilt := 0.0; var fold := 0.0; var dv := 0.0; var kept := {}; var moved := false; var kneel := 0.0; var kneel_to := 0.0; var cling := 0.0; var clingp := []; var slip := 0.0; var flail := 0.0; var fist := 0.0
+## falling free, as one who has jumped out of an aeroplane: belly to the wind, hips pushed forward, knees bent, arms wide and bent, head up. fall: how much; track: stick forward, arms swept back and legs straight, he shoots ahead;
+## ready: the ground is near, the feet come down; flop: he has been hit and has no hold yet; trail: only the legs, while his arms fight
+var fall := 0.0; var fall_to := 0.0; var track := 0.0; var ready_ := 0.0; var flop := 0.0; var trail := 0.0; var trail_to := 0.0; var gale_ := 0.0; var bankf := 0.0
 func _init(b: Body) -> void: body = b
 func _ready() -> void:
 	var sk := get_skeleton()
@@ -21,7 +24,7 @@ func reach(side: String, p: Vector3, bend: Vector3, w: float, back := Vector3.ZE
 ## after all the bones have found their place the cape is told where they are: it is sewn to what is seen, not to the clip
 func _process_modification_with_delta(dt: float) -> void:
 	work(dt); if ix.is_empty() or not body: return
-	moved = wing > .001 or kneel > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03 or fist > 0.0; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
+	moved = wing > .001 or fall > .001 or trail > .001 or kneel > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03 or fist > 0.0; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
 	var sk := get_skeleton(); for i in sk.get_bone_count(): kept[i] = sk.get_bone_global_pose(i)
 func work(dt: float) -> void:
 	var sk := get_skeleton(); if ix.is_empty() or not body: return
@@ -38,7 +41,10 @@ func work(dt: float) -> void:
 		fist += dt
 		if fist > 1.15: fist = 0.0
 		else: three_point(sk, k, smoothstep(0.0, .07, fist) * (1.0 - smoothstep(.56, 1.12, fist))); return
-	wing = move_toward(wing, wing_to, dt * (4.2 if wing_to > wing else 3.0)); if wing > .001: soar(sk, smoothstep(0.0, 1.0, wing), dt); return
+	wing = move_toward(wing, wing_to, dt * (4.2 if wing_to > wing else 3.0)); fall = move_toward(fall, fall_to, dt * (3.6 if fall_to > fall else 5.0)); trail = move_toward(trail, trail_to, dt * 6.0)
+	if wing > .001: soar(sk, smoothstep(0.0, 1.0, wing) if fall < .001 else smoothstep(0.0, 1.0, wing) * (1.0 - smoothstep(0.0, 1.0, fall) * .0), dt)
+	if fall > .001 or trail > .001: freefall(sk, smoothstep(0.0, 1.0, fall), smoothstep(0.0, 1.0, maxf(fall, trail)))
+	if wing > .001 or fall > .001 or trail > .001: return
 	if tuck + arrow + swan > .004: leap(sk); return
 	if sky > .001: face(sk, Vector3(.10, .62, .80).normalized(), smoothstep(0.0, 1.0, sky)); return
 	if flail > .03: # no hold under his feet: his arms go out and row in the air
@@ -99,6 +105,17 @@ func hang(sk: Skeleton3D, w: float) -> void:
 			var o: float = s[1]; var p: Vector3 = inv * (clingp[s[2]] as Vector3); if s[0] == "Right": p = p.lerp(k * Vector3(-.42 + sin(clock * 11.0) * .10, 1.50 + sin(clock * 8.0) * .12, .38), slip)
 			reach(s[0], p, (k.basis * Vector3(.6 * o, .0, -.5)).normalized(), w, (k.basis * Vector3(.9 * o, .1, .25)).normalized()); lay(sk, s[0] + "Hand", (k.basis * Vector3(-.30 * o, .95, .0)).normalized(), w * (1.0 if s[0] == "Left" else 1.0 - slip))
 	lean(sk, "neck", -.20 * w); lean(sk, "Head", (-.30 + .25 * slip) * w)
+func freefall(sk: Skeleton3D, w: float, lw: float) -> void:
+	var k := sk.global_transform.affine_inverse() * body.model.global_transform; square(sk, lw); var g := clampf(gale_, 0.0, 1.0); var arch := (1.0 - track) * (1.0 - ready_)
+	for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (-.115 * arch + .030 * track + .05 * ready_ + .10 * flop * sin(clock * 7.3)) * w)
+	lean(sk, "neck", (-.30 * arch - .22 * track + .05 * ready_) * w); lean(sk, "Head", (-.40 * arch - .30 * track + .18 * ready_) * w)
+	for s in [["Right", -1.0], ["Left", 1.0]]:
+		var o: float = s[1]; var b := sin(clock * 11.3 + o * 1.9) * .6 + sin(clock * 17.1 + o) * .4; var jit := b * .030 * g; var row := sin(clock * 6.1 + o * 1.6); var t := bankf * o # the wind shakes what sticks out
+		var th := Vector3(.34 * o, -.92, -.20 + .5 * jit).lerp(Vector3(.14 * o, -.99, -.05), track).lerp(Vector3(.20 * o, -.90, .36), ready_).lerp(Vector3(.40 * o, -.75, .35 * row), flop); var sh := Vector3(.18 * o, -.66, -.73 + jit).lerp(Vector3(.10 * o, -.99, -.08 + jit), track).lerp(Vector3(.06 * o, -.97, -.22), ready_).lerp(Vector3(.25 * o, -.6, -.55 * row - .3), flop)
+		lay(sk, s[0] + "UpLeg", th.normalized(), lw); lay(sk, s[0] + "Leg", sh.normalized(), lw); lay(sk, s[0] + "Foot", Vector3(.10 * o, -.62, -.78).lerp(Vector3(.05 * o, -.99, -.1), track).lerp(Vector3(.05 * o, -.55, .84), ready_).normalized(), lw)
+		if w < .001: continue
+		var hp := Vector3(.46 * o, 1.60 + .05 * t, .03 - .10 * t + jit).lerp(Vector3(.40 * o, .84, -.16 + jit), track).lerp(Vector3(.60 * o, 1.16 + .03 * row, .14), ready_).lerp(Vector3(.50 * o, 1.35 + .35 * row, .22 * cos(clock * 5.3 + o)), flop); var el := Vector3(1.0 * o, -.35, -.22).lerp(Vector3(.6 * o, .2, -.9), track).lerp(Vector3(.3 * o, -.8, -.5), ready_)
+		reach(s[0], k * hp, (k.basis * el).normalized(), w, (k.basis * Vector3(.0, .15, -1.0)).normalized()); lay(sk, s[0] + "Hand", (k.basis * Vector3(.22 * o, 1.0, .10 + jit * 3.0).lerp(Vector3(.45 * o, -.9, .05), track).lerp(Vector3(.9 * o, .1, .2), ready_)).normalized(), w * .9)
 ## flat on the air, arms and legs flung wide; in a dive he draws them in, in a turn the lower hand drops
 func soar(sk: Skeleton3D, w: float, dt: float) -> void:
 	var k := sk.global_transform.affine_inverse() * body.model.global_transform; square(sk, w); dv = lerpf(dv, dive, 1 - exp(-dt * 5.0)); var q := smoothstep(0.0, 1.0, fold); var fl := sin(clock * 19.0) * .010 + sin(clock * 11.3 + 1.0) * .012

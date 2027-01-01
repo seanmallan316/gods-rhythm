@@ -1,6 +1,6 @@
 """The Umbralith, the Moralith's brother -> game/things/umbral.glb, umbral.json, game/tex/umbral_c.webp, umbral_n.webp.   python tools/umbral.py <folder with brother2.glb> <game folder>
 He comes from the sculptor standing, his head turned aside, his tail laid round to one side. Here he is thinned (as tools/sculpt.py), pulled straight, bound to bones, his mouth is cut open along his own lips and
-given a palate, a tongue and teeth. Colour of a corner: r = how much it belongs to the bare place at the root of his throat, g = skin of the wings."""
+given a palate, a tongue and teeth. Colour of a corner: r = how much it belongs to the bare place at the root of his throat, g = skin of the wings, b = the ribs, a = how much the wind can fill the skin there."""
 import sys, os, io, json, numpy as np
 from scipy.interpolate import splprep, splev
 from scipy.spatial import cKDTree
@@ -71,7 +71,10 @@ hd = ss(.24, .30, P[:, 1]) * ss(.26, .32, P[:, 2] + .5 * np.maximum(0, P[:, 1] -
 m = g.max() + 1; e = np.vstack([g[I][:, [0, 1]], g[I][:, [1, 2]], g[I][:, [2, 0]]]); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (m, m)).tocsr(); A.data[:] = 1; deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1); G_ = W[ix]
 for _ in range(6): G_ = .5 * G_ + .5 * (A @ G_) / deg[:, None]
 W = G_[g][src_]; jw = islow * ss(.374, .392, P2[:, 2]); W *= (1 - jw)[:, None]; W[:, ib['jaw']] += jw
-thr = np.exp(-(((P2[:, 1] - .03) / .060) ** 2 + (P2[:, 0] / .045) ** 2 + ((P2[:, 2] - .42) / .055) ** 2)) * (1 - islow); mem = ss(.25, .32, np.abs(P2[:, 0])) * (P2[:, 2] > -.16); col = np.c_[np.clip(thr * 1.25, 0, 1), mem, np.zeros(len(P2)), np.ones(len(P2))]
+thr = np.exp(-(((P2[:, 1] - .03) / .060) ** 2 + (P2[:, 0] / .045) ** 2 + ((P2[:, 2] - .42) / .055) ** 2)) * (1 - islow); mem = ss(.25, .32, np.abs(P2[:, 0])) * (P2[:, 2] > -.16); bd = np.full(len(P2), 9.)
+for nme, (s_, e) in B.items(): # how far from the nearest bone of the wing: there the skin can fill with air
+    if nme[0] == 'w': L_ = e - s_; t_ = np.clip((P2 - s_) @ L_ / (L_ @ L_), 0, 1); bd = np.minimum(bd, np.linalg.norm(P2 - s_ - t_[:, None] * L_, axis=1))
+rib = ss(-.10, .02, P2[:, 2]) * ss(.36, .25, P2[:, 2]) * ss(-.31, -.20, P2[:, 1]) * ss(.11, .02, P2[:, 1]) * ss(.24, .17, np.abs(P2[:, 0])); col = np.c_[np.clip(thr * 1.25, 0, 1), mem, rib * (1 - mem), mem * ss(.012, .085, bd)]
 # ---- palate, tongue, teeth
 rp = rp[np.argsort(rp[:, 2])]; LH, RH = rp[rp[:, 0] > 0], rp[rp[:, 0] < 0]; front = rp[np.abs(rp[:, 0]) < .012]; zf = front[:, 2].max() if len(front) else rp[:, 2].max(); K = 15
 def half(H, g):

@@ -377,6 +377,21 @@ func glide(dt: float, w: Vector3) -> void:
 	if lock or airt < .2: return
 	if Keys.hit("attack") and armed(): Keys.eat("attack"); fold_wings(); sky_strike(1); return
 	if airt > .35 and buf > 0.0: fold_wings(); Game.hint("letgo", "You let go of the cape. Now your hands are free: {attack} strikes, {spark} slings, {weapon} changes what you hold. {jump} opens the cape again.", 7)
+# ---------------------------------------------------------------- falling free
+## What a body does that has nothing to stand on: it lies down on the wind. At first the wind comes from ahead, so he lies slanting, breast to where he is going; the faster he falls, the flatter he lies (the hill of the parachutists).
+## Stick forward: arms back, head low, he shoots ahead; back: he sits up into the wind and slows; sideways: one shoulder drops and he turns. Hit, he tumbles until he has found his arch again. Near the ground his feet come down.
+var skyf := 0.0; var skyp := 0.0; var skyr := 0.0; var skyt := 0.0; var toss := 0.0; var tossa := 0.0; var wasf := false
+func falling(dt: float) -> float:
+	var free_ := (st == "air" and flew or st == "attack" and sw > 6 or st == "hurt") and leapw == "" and not lock and aloft(); var fight := st == "attack" and sw > 6; var p := global_position; var h := p.y - maxf(World.h(p.x, p.z), Game.sea_at(p)); var v := velocity; var hv := Vector2(v.x, v.z).length(); var sp := v.length()
+	if free_ and not wasf: skyt = 0.0; skyp = clampf(1.32 - path * .5, .7, 1.7) if poser.wing > .3 else skyp
+	wasf = free_; skyt += dt; skyf = move_toward(skyf, 1.0 if free_ else 0.0, dt * (5.0 if free_ else 4.0)); if skyf <= 0.0: poser.fall_to = 0.0; poser.trail_to = 0.0; toss = 0.0; return 0.0
+	var m := Keys.move(); var fwd := clampf(-m.y, -1, 1) if st == "air" else 0.0; var rd := smoothstep(6.0 + sp * .16, 3.0 + sp * .08, h) if st == "air" else 0.0; poser.ready_ = lerpf(poser.ready_, rd, 1 - exp(-dt * 9)); poser.track = lerpf(poser.track, maxf(0.0, fwd) * (1.0 - rd), 1 - exp(-dt * 4)); poser.gale_ = clampf(sp / 30.0, 0.0, 1.0)
+	if st == "hurt": toss = 1.0
+	toss = move_toward(toss, 0.0, dt * .9); tossa = fposmod(tossa + dt * 9.0 * toss, TAU) if toss > .05 else lerp_angle(tossa, 0.0, 1 - exp(-dt * 8)); poser.flop = lerpf(poser.flop, toss, 1 - exp(-dt * 10))
+	var wind_ := atan2(-v.y, maxf(hv, .5)); var want := clampf(wind_, 1.02, 1.62) + .30 * maxf(0.0, fwd) - .45 * maxf(0.0, -fwd); want = lerpf(want, .10, rd); if fight: want = .95 if lunge > 0.0 and swt < COMBO[sw][3] else .42
+	skyp = lerpf(skyp, want + .05 * sin(t * 3.1) + .025 * sin(t * 7.7), 1 - exp(-dt * (5.0 if fight else 3.2))); var turn_v := angle_difference(lastface, face) / maxf(dt, .001); skyr = lerpf(skyr, clampf(-turn_v * .16, -.6, .6) + .06 * sin(t * 2.3), 1 - exp(-dt * 5)); poser.bankf = clampf(-turn_v * .3, -1, 1)
+	poser.fall_to = 0.0 if fight else 1.0; poser.trail_to = 1.0 if fight else 0.0
+	return smoothstep(0.0, 1.0, skyf)
 # ---------------------------------------------------------------- once round himself, and what would have struck him goes past
 var brl := 0.0; var brs := 1.0; var brn := 1.0; var flyq := Quaternion.IDENTITY; var hang_t := 0.0; var sway_v := Vector3.ZERO
 func barrel(x: float) -> void:
@@ -500,16 +515,17 @@ func finish(dt: float) -> void:
 	elif st == "chute": tx = -1.02 - asin(clampf(-chute.way(chs).y, 0.0, .95)) * .62 if is_instance_valid(chute) else 0.0; tz = clampf(-chxv * .035, -.4, .4) + chroll; lean = 0.0; by = .22
 	elif st == "climb": tx = -asin(clampf(-wall.y, -.8, .8)) * -1.0; lean = 0
 	elif st == "swim": var under := dep_now() > 1.75; var a := velocity.length(); tx = clampf(-velocity.y * .22, -1.1, 1.1) if under and a > .6 else 0.0; by = .55 if body.cur == "swim" else -.12; lean = 0
-	elif st == "attack" and sw > 6: tx = clampf(-velocity.y * .035, -.6, .6) + .22; lean = 0.0
 	else: lean *= 1 - dt * 6
 	airborne(dt)
 	if spin_t > 0: tx += (1.0 - spin_t / .46) * TAU
+	var wf := falling(dt); if wf > .001: tx = lerp_angle(tx, skyp + tossa, wf); tz = lerpf(tz, skyr, wf); by = lerpf(by, 0.0, wf)
 	if tumble != 0.0: tx = tumble + tx * (1.0 - leapq); by = 0.0
 	
 	heel = heel.lerp(gale if st in ["ground", "hurt"] else Vector3.ZERO, 1.0 - exp(-dt * 5.0)); if heel.length() > .01: var hl := body.global_basis.inverse() * heel; tx -= hl.z * .42; tz += hl.x * .42 # he leans against what drags at him
 	on_ice(dt); if flail > .02: tz += sin(t * 9.3) * .20 * flail + sin(t * 15.1) * .07 * flail; tx += sin(t * 7.1 + 1.0) * .15 * flail
 	poser.flail = flail if st == "ground" and fell <= 0.0 else .8 if st == "chute" and not Keys.held("roll") else 0.0; poser.tuck = lerpf(poser.tuck, .9 if st == "chute" and Keys.held("roll") else 0.0, 1.0 - exp(-dt * 9.0)) if st == "chute" else poser.tuck; gale = Vector3.ZERO; var goal := Quaternion.from_euler(Vector3(tx, 0, tz)); body.model.position = body.model.position.lerp(Vector3(0, by, 0), 1 - exp(-dt * 8))
-	if spin_t > 0 or tumble != 0.0: body.model.quaternion = goal; body.model.position = Vector3(0, .8, 0) - goal * Vector3(0, .8, 0)
+	if wf > .001 and spin_t <= 0 and tumble == 0.0: goal = Quaternion(Vector3.UP, 0.0) * Quaternion(Vector3.RIGHT, tx) * Quaternion(Vector3.UP, -tz) # he turns about the middle of his body, not about his feet
+	if spin_t > 0 or tumble != 0.0 or wf > .001 and st != "glide" and poser.wing < .06: body.model.quaternion = goal; body.model.position = Vector3(0, .8, 0) - goal * Vector3(0, .8, 0)
 	elif st != "glide": body.model.quaternion = body.model.quaternion.slerp(goal, 1 - exp(-dt * 11))
 	var flying := st == "glide"; poser.wing_to = 1.0 if flying else 0.0; poser.dive = clampf(-path * 1.1, 0.0, 1.0) if flying else 0.0; poser.fold = fold if flying else 0.0; poser.tilt = bank if flying else 0.0
 	if flying or poser.wing > .02: # he lies on the air: nose where he flies, leaning into the turn

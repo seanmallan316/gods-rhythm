@@ -1,0 +1,44 @@
+class_name UmbralView extends Node3D
+## test only: --clipview=umove:what : the dragon moving, a strip of pictures from the side, from ahead or from a quarter. what: cruise hover turn dive takeoff land walk run spin fall fire bite down threat
+var u: Umbral; var br: Breath; var cam := Camera3D.new(); var n := 0
+func ground_(_p: Vector3) -> float: return 0.0
+func run(what: String, view: String, every: float) -> void:
+	for q in [["sun_c", Vector3(.95, .84, .72)], ["amb_u", Vector3(.30, .32, .42)], ["amb_d", Vector3(.16, .14, .16)], ["fill_c", Vector3(.20, .19, .22)], ["sun_d", Vector3(.5, .7, .5).normalized()], ["haze_c", Vector3(.3, .3, .4)]]: RenderingServer.global_shader_parameter_set(q[0], q[1])
+	add_child(cam); cam.fov = 34; cam.far = 1500; u = Umbral.new(); add_child(u); u.top_level = true; u.floor_at = ground_; br = Breath.new(); br.floor_at = ground_; add_child(br); var fm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded; varying vec3 w; void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment(){ vec2 g = abs(fract(w.xz / 5.0) - .5); ALBEDO = mix(vec3(.25,.27,.31), vec3(.42,.44,.48), step(.47, max(g.x, g.y))); }"; fm.shader = sh
+	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(900, 900); fl.mesh = pm; fl.material_override = fm; add_child(fl); var tm := 0.0; var p := Vector3.ZERO; var v := Vector3.ZERO; var dur := 6.0; var dt := 1.0 / 60.0; var snap := 0.0
+	if what in ["cruise", "hover", "turn", "dive", "land", "fall", "fire", "rise"]: p.y = 34.0; u.fly = 1.0; u.fly_to = 1.0; u.fold = 0.0; u.fold_to = 0.0
+	var lead := 2.0 if what in ["cruise", "turn", "walk", "run", "hover"] else .4
+	u.global_position = p
+	while tm < dur + lead:
+		var a := tm - lead
+		match what:
+			"cruise": v = Vector3(0, 0, 20)
+			"hover": v = Vector3(0, sin(tm) * 1.5, 1.0)
+			"rise": v = Vector3(0, 7.0, 9.0)
+			"turn": u.face += dt * .55; v = Vector3(sin(u.face), 0, cos(u.face)) * 20
+			"dive": v = v.lerp(Vector3(0, -24, 24) if a < 2.2 else Vector3(0, 3, 30), dt * 1.5); u.tuck_to = 1.0 if a > .2 and a < 2.2 else 0.0
+			"takeoff": takeoff(a, dt); v = tv
+			"land": landing(a, dt); v = tv
+			"walk": v = Vector3(0, 0, 4.2)
+			"run": v = Vector3(0, 0, 12.0)
+			"spin": u.face += dt * .8 if a > 0 and a < 4.0 else 0.0
+			"fall": u.limp_to = 1.0 if a > 0 else 0.0; v.y = maxf(v.y - dt * 22.0, -40) if p.y > 0 and a > 0 else 0.0; v.z = 8.0 if p.y > 0 else 0.0; if p.y <= .1 and a > .3: u.limp_to = 0.0; u.fly_to = 0.0; u.lie_to = 1.0
+			"fire": u.throat_to = clampf(a * .8, 0.0, 1.5) if a < 2.6 else 0.0; u.fire_to = 1.0 if a > 2.6 and a < 5.0 else 0.0; u.jaw_to = .35 if a < 2.6 else 1.0 if a < 5.0 else 0.0; v = Vector3(0, 0, .5)
+			"gfire": u.throat_to = clampf(a * .8, 0.0, 1.5) if a < 2.6 else 0.0; u.fire_to = 1.0 if a > 2.6 and a < 5.0 else 0.0; u.jaw_to = .35 if a < 2.6 else 1.0 if a < 5.0 else 0.0
+			"bite": u.rear_to = .25 if a > 0 and a < .8 else 0.0; u.bow_to = 1.0 if a > .85 and a < 1.4 else 0.0; u.jaw_to = 1.0 if a > .5 and a < 1.15 else 0.0
+			"down": u.lie_to = 1.0 if a > 0 and a < 4.0 else 0.0
+			"threat": u.fold_to = 0.0 if a > 0 and a < 4.0 else 1.0; u.rear_to = .5 if a > .6 and a < 3.0 else 0.0; u.jaw_to = 1.0 if a > .9 and a < 2.6 else 0.0
+		p += v * dt; p.y = maxf(p.y, 0.0); u.global_position = p; u.pose(dt); tm += dt
+		if u.fire > .35 and u.fire_to > .5: br.blow(dt, u.muzzle(), (u.ahead() + Vector3(0, -.25, 0)).normalized(), 30.0)
+		elif br.on: br.stop()
+		br._process(dt); snap -= dt
+		if tm > lead and snap <= 0.0:
+			snap = every; var c := p + Vector3(0, 7.5, 0); var L := 54.0; var d: Vector3 = {"side": Vector3(1, .10, .02), "front": Vector3(.06, .12, 1), "quarter": Vector3(.75, .28, .85), "top": Vector3(.02, 1, .01), "back": Vector3(-.5, .35, -1)}[view]
+			if what in ["takeoff", "land", "fall"]: c = Vector3(p.x, p.y * .6 + 9.0, p.z)
+			if "fire" in what: L = 66.0; c += Vector3(0, 0, 9)
+			cam.look_at_from_position(c + d.normalized() * L, c); for i in 2: await get_tree().process_frame
+			await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % n); n += 1
+	get_tree().quit()
+var tv := Vector3.ZERO
+func takeoff(a: float, dt: float) -> void: tv = Flight.takeoff(u, a, dt, tv)
+func landing(a: float, dt: float) -> void: tv = Flight.landing(u, a, dt, tv, u.global_position.y)

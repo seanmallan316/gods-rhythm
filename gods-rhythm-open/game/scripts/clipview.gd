@@ -95,7 +95,7 @@ func dragon(yw: float) -> void:
 func _ready() -> void:
 	if Shot.has("modelview"): model(); return
 	Kit.start(); var q := str(Shot.o.clipview).split(":"); var C := q[1].split("+") if q.size() > 1 else PackedStringArray(); var n := 12; var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.35, .42, .5); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = .7; add_child(e); var s := DirectionalLight3D.new(); s.rotation = Vector3(-.8, .6, 0); add_child(s)
-	if q[0] == "umbral": umbral(); return
+	if q[0] == "umove": var uv := UmbralView.new(); add_child(uv); uv.run(q[1], q[2] if q.size() > 2 else "side", float(q[3]) if q.size() > 3 else .1); return
 	if q[0] == "cast": cast(); return
 	if q[0] == "faces": faces(C); return
 	if q[0] == "mouths": mouths(C, float(q[2]) if q.size() > 2 else .25); return
@@ -111,17 +111,3 @@ func _ready() -> void:
 			var b := Body.make(q[0], 1.7); add_child(b); b.position = Vector3(i * 1.9, (C.size() - 1 - j) * 2.3 + .1, 0); b.rotation.y = yw; b.play(C[j], 0); b.ap.seek(b.length() * i / (n - 1.0) * .999, true); b.ap.pause(); if W: b.hold(W)
 	for i in 4: await get_tree().process_frame
 	await Shot.snap(str(Shot.o.dir) + "/clip.png"); get_tree().quit()
-## test only: --clipview=umbral : the dragon in every state he knows
-func umbral() -> void:
-	for q in [["sun_c", Vector3(.75, .66, .58)], ["amb_u", Vector3(.20, .22, .30)], ["amb_d", Vector3(.10, .09, .10)], ["fill_c", Vector3(.16, .15, .17)], ["sun_d", Vector3(.5, .7, .5).normalized()], ["haze_c", Vector3(.3, .3, .4)]]: RenderingServer.global_shader_parameter_set(q[0], q[1])
-	var c := Camera3D.new(); add_child(c); c.fov = 32; c.far = 900; var u := Umbral.new(); add_child(u); var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(90, 90); fl.mesh = pm; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(.3, .3, .34); fl.material_override = fm; add_child(fl)
-	var S := [["rest", {"fold": 1.0}], ["threat", {"fold": 0.0, "jaw": .9, "throat": 1.0}], ["fly", {"fly": 1.0, "fold": 0.0, "beat": 1.57}], ["flyd", {"fly": 1.0, "fold": 0.0, "beat": -1.57}], ["down", {"fold": .6, "drop": 1.0, "bow": 1.0, "jaw": .3, "throat": .5}], ["rear", {"fold": 0.0, "rear": 1.0, "jaw": .9, "throat": 1.0}], ["walk", {"fold": 1.0, "v": 4.0, "ph": .3}], ["head", {"fold": 1.0, "jaw": .0}], ["heab", {"fold": 1.0, "jaw": .5}], ["gold", {"fold": 1.0, "healed": 1.0}]]
-	for s in S:
-		for k in ["fly", "fold", "jaw", "throat", "drop", "bow", "rear"]: u.set(k, s[1].get(k, 0.0)); u.set(k + "_to", s[1].get(k, 0.0))
-		u.v = s[1].get("v", 0.0); u.ph = s[1].get("ph", 0.0); u.healed = s[1].get("healed", 0.0); u.beat = s[1].get("beat", 0.0); u.face = 0.0; u.position.y = 14.0 if "fly" in s[0] else 0.0; u.pose(.0001); var ctr := Vector3(0, 5.0, -1.0) + Vector3(0, u.position.y, 0)
-		for v in 2:
-			var d := Vector3(.62, .16, 1.0) if v == 0 else Vector3(1.0, .25, -.25); var L := 46.0
-			if str(s[0]).begins_with("hea"): ctr = u.head_at() + Vector3(0, -.6, .6); L = 13.0
-			c.look_at_from_position(ctr + d.normalized() * L, ctr); for k in 3: await get_tree().process_frame
-			await Shot.snap(str(Shot.o.dir) + "/u_%s%d.png" % [s[0], v])
-	get_tree().quit()

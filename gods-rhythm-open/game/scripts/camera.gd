@@ -44,7 +44,7 @@ func follow(dt: float) -> void:
 	# against the Umbralith the eye keeps both of them in the picture: Asa below, the dragon above
 	var B: Brother = Game.main.brother; giant = move_toward(giant, 1.0 if B.on and B.u and not who.gone and B.st != "perch" and B.pos.distance_to(g) < 260.0 else 0.0, dt * 1.6)
 	if giant > .01 and B.u:
-		var q = (B.aim() if B.st == "down" else B.pos + Vector3(0, 6.5, 0)) - g; var l := Vector2(q.x, q.z).length(); dragon = dragon.lerp(g + q, 1 - exp(-dt * 7)) if dragon.distance_to(g + q) < 60.0 else g + q; far2 = maxf(far2, lerpf(far2, 11.5 if not who.mount else 17.0, giant))
+		var q = (B.aim() if B.st == "down" else B.pos + Vector3(0, 8.0, 0)) - g; var l := Vector2(q.x, q.z).length(); dragon = dragon.lerp(g + q, 1 - exp(-dt * 7)) if dragon.distance_to(g + q) < 60.0 else g + q; far2 = maxf(far2, lerpf(far2, 11.5 if not who.mount else 17.0, giant))
 		if still > .55 and l > 3.0: yaw = lerp_angle(yaw, atan2(-q.x, -q.z), 1 - exp(-dt * 3.4 * giant)); pitch = lerpf(pitch, clampf(.20 - atan2(q.y - 1.0, l) * .55, -.22, .34), 1 - exp(-dt * 3.0 * giant))
 	if who.st == "climb" and still > 1.0: yaw = lerp_angle(yaw, who.face + PI, dt * 1.5)
 	if lockon and is_instance_valid(lockon): var d = lockon.global_position - g; yaw = lerp_angle(yaw, atan2(-d.x, -d.z) + .25, dt * 5); pitch = lerpf(pitch, .24, dt * 3)
@@ -65,7 +65,7 @@ var giant := 0.0; var dragon := Vector3.ZERO
 func up_to() -> void:
 	if giant < .01: return
 	var a := -global_basis.z; var b := (dragon - position).normalized(); var w := a.angle_to(b); if w < .01 or w > 2.2: return
-	var k := minf(w * .5, deg_to_rad(fov) * .40) * smoothstep(0.0, 1.0, giant); var d := a.slerp(b, clampf(k / w, 0.0, 1.0)); look_at(position + d * 10.0)
+	var k := minf(w * .62, deg_to_rad(fov) * .46) * smoothstep(0.0, 1.0, giant); var d := a.slerp(b, clampf(k / w, 0.0, 1.0)); look_at(position + d * 10.0)
 ## inside a room the eye slides along the walls and never goes through them; pressed to a wall it swings round to where there is space
 func within(dt: float) -> void:
 	var R = Game.main.rooms; var c: Vector3 = R.node.global_position; var s: Vector3 = R.size * .5 - Vector3(.42, 0, .34); var far2 := 4.3 * zoom
