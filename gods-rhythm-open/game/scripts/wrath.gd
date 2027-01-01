@@ -372,6 +372,7 @@ func close(k: int) -> void:
 func dress(node: Node3D, d: Dictionary, q: Dictionary) -> void:
 	for z in q.get("medals", []): # the four notes, set into the wall by those who sang here first
 		var m := Kit.relic("medal", "medal", true); m.position = Vector3(z[0], z[1], z[2]); m.scale = Vector3.ONE * (z[3] / .95); m.rotation.z = z[4] * 1.7; m.material_override.set_shader_parameter("hue", Game.hud.NC[int(z[4])]); m.material_override.set_shader_parameter("lit", .55); node.add_child(m)
+	if q.has("pool"): var z: Array = q.pool; var pm := PlaneMesh.new(); pm.size = Vector2(z[3], z[4]) * 2.0; var o := MeshInstance3D.new(); o.mesh = pm; o.material_override = Kit.sm("pool"); o.material_override.set_shader_parameter("hue", Color(z[5], z[6], z[7])); o.position = Vector3(z[0], z[1], z[2]); node.add_child(o)
 	for z in q.get("crystals", []):
 		var m := Kit.relic("crys", "crys", true); m.transform = Transform3D(Basis(Vector3.UP, z[3]).scaled(Vector3.ONE * z[4]), Vector3(z[0], z[1], z[2])); m.material_override.set_shader_parameter("hue", Color(z[5], z[6], z[7])); m.material_override.set_shader_parameter("lit", .40); node.add_child(m)
 		var sb := StaticBody3D.new(); sb.collision_layer = 8; sb.collision_mask = 0; var sc := CollisionShape3D.new(); var sh := CylinderShape3D.new(); sh.radius = .55 * z[4]; sh.height = 1.0; sc.shape = sh; sc.position = Vector3(z[0], .5, z[2]); sb.add_child(sc); node.add_child(sb)

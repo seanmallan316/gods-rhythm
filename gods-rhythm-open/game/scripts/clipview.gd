@@ -40,6 +40,15 @@ func mouths(C: PackedStringArray, yw: float) -> void:
 		var l := Label3D.new(); l.text = SHAPES[i][0]; l.pixel_size = .0005; l.font_size = 48; l.position = Vector3(.2667 * (i % 6), 20.0 - .30 * (i / 6) - .135, 8); add_child(l)
 	for k in 5: await get_tree().process_frame
 	await Shot.snap(str(Shot.o.dir) + "/faces.png"); get_tree().quit()
+## heads  every round picture of the game, drawn from the very head that stands in the world (tools/medals.py live puts them on the sheet)
+func heads() -> void:
+	var t: Texture2D = load("res://ui/medals.png"); var ma: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ui/medals.json")); var c := Camera3D.new(); add_child(c); c.position = Vector3(0, 30, 0); c.make_current(); var v := SubViewport.new(); v.size = Vector2i(256, 256); v.transparent_bg = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(v); var p := Portrait.new(t); v.add_child(p); var L := []
+	for n in ma: if Portrait.MODEL.has(n) or Portrait.PET.has(n): L.append(n)
+	if Shot.o.has("only"): L = L.filter(func(z): return Portrait.PET.has(z))
+	for n in L:
+		for k in 7: p.show_(n, ma[n], Vector2(128, 128), 1.0, 0, false); await get_tree().process_frame
+		await RenderingServer.frame_post_draw; v.get_texture().get_image().save_png(str(Shot.o.dir) + "/f_%s.png" % n.replace(" ", "_")); p.vp.get_texture().get_image().save_png(str(Shot.o.dir) + "/r_%s.png" % n.replace(" ", "_"))
+	get_tree().quit()
 func portraits() -> void:
 	var t: Texture2D = load("res://ui/medals.png"); var ma: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ui/medals.json")); var cl := CanvasLayer.new(); add_child(cl); var c := Camera3D.new(); add_child(c); c.position = Vector3(0, 30, 0); c.make_current(); var P := []
 	for n in Portrait.MARKS: var p := Portrait.new(t); cl.add_child(p); P.append([p, n])
@@ -90,6 +99,7 @@ func _ready() -> void:
 	if q[0] == "faces": faces(C); return
 	if q[0] == "mouths": mouths(C, float(q[2]) if q.size() > 2 else .25); return
 	if q[0] == "portraits": portraits(); return
+	if q[0] == "heads": heads(); return
 	if q[0] == "talk": talk(C, q[2].split(",")); return
 	if q[0] == "dragon": dragon(yaw_(q)); return
 	if q[0] == "surf": surf(C[0], float(q[2])); return

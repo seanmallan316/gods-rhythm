@@ -7,5 +7,5 @@ void vertex() {
 }
 void fragment() {
 	float x = UV.x * 2.0 - 1.0, k = 1.0 - x * x; k *= k; float a = texture(noise_t, vec2(UV.x * .16 + id.x, yy * .08 + TIME * .010)).r, b = texture(noise_t, vec2(UV.x * .42 - TIME * .013 + id.x * 3.0, yy * .12)).g; k *= smoothstep(.30, .70, a * .6 + b * .4) * 1.7; k *= smoothstep(0.0, .12, yy) * (1.0 - smoothstep(.50, 1.0, yy)); k *= far_ > .5 ? smoothstep(140.0, 420.0, dist) * smoothstep(1500.0, 800.0, dist) : smoothstep(6.0, 14.0, distance(wp, cam_at)) * smoothstep(66.0, 40.0, dist);
-	float breathe = .55 + .45 * sin(TIME * (.16 + id.z * .2) + id.x * 40.0); vec3 c = mix(mix(vec3(1.0, .80, .50), vec3(1.0, .50, .24), mood.x), vec3(.34, .50, 1.0), night) * mix(.50, .30, night); k *= breathe * power * (1.0 - mood.y) * (1.0 - mood.z) * (1.0 - mood.w); if (k < .004) discard; ALBEDO = c * k; ALPHA = 1.0;
+	float breathe = .55 + .45 * sin(TIME * (.16 + id.z * .2) + id.x * 40.0); vec3 c = mix(mix(vec3(1.0, .80, .50), vec3(1.0, .50, .24), mood.x), vec3(.34, .50, 1.0), night) * mix(.50, .30, night) * (far_ > .5 ? .42 : .55); k *= breathe * power * (1.0 - mood.y) * (1.0 - mood.z) * (1.0 - mood.w); if (k < .004) discard; ALBEDO = c * k; ALPHA = 1.0;
 }

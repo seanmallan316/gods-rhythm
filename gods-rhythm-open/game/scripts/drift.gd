@@ -2,7 +2,7 @@ class_name Drift extends MultiMeshInstance3D
 ## Leaves and bits of bark that ride on a river near the eye: they show at once which way it runs, and how fast.
 const N := 26; var P := []; var sea: Node3D; var t := 0.0
 func _init(s: Node3D) -> void:
-	sea = s; var m := ArrayMesh.new(); var A := []; A.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array()
+	sea = s; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var m := ArrayMesh.new(); var A := []; A.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array()
 	for k in 7: var x := k / 6.0 * 2.0 - 1.0; var w := .42 * sqrt(maxf(0.0, 1.0 - x * x)) * (1.0 - .25 * x); var y := .10 * x * x; v.append_array([Vector3(x, y + .10, -w), Vector3(x, y, 0), Vector3(x, y + .10, w)]); nn.append_array([Vector3(0, .9, .4), Vector3.UP, Vector3(0, .9, -.4)])
 	for k in 6: for i in 2: var a := k * 3 + i; ix.append_array([a, a + 3, a + 1, a + 1, a + 3, a + 4])
 	A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = nn; A[Mesh.ARRAY_INDEX] = ix; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); var s3 := StandardMaterial3D.new(); s3.vertex_color_use_as_albedo = true; s3.cull_mode = BaseMaterial3D.CULL_DISABLED; s3.roughness = .7; s3.emission_enabled = false; m.surface_set_material(0, s3)

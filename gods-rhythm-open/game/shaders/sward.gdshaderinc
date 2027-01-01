@@ -26,5 +26,5 @@ void fragment() {
 	else { c = mix(vec3(.030, .100, .020), vec3(.16, .36, .055), smoothstep(.0, .7, hh2)) * mix(.8, 1.2, rnd); c *= 1.0 + .35 * smoothstep(.22, .0, mid); }
 	c *= 1.0 + (sheen > 0.0 ? sheen * vec3(1.25, 1.15, 1.30) : vec3(sheen)) * (part == 1 ? .4 : 1.0);
 	c = drained(c, wp); c *= 1.0 - wet * .2; float cl = clouds(wp); vec3 Ns = normalize(mix(N, vec3(0.0, 1.0, 0.0), flat_ + .42)); matter(.70, thin, .55, sp); l_tc = part == 1 ? vec3(1.0, .92, .80) : vec3(.86, 1.0, .26);
-	NORMAL = normalize((VIEW_MATRIX * vec4(Ns, 0.0)).xyz); ALBEDO = c * cl * .92; vec3 V = normalize(cam_at - wp), H = normalize(V + sun_d); float sh = pow(max(0.0, dot(N, H)), 22.0) * smoothstep(.2, .8, hh) * (part == 0 ? .07 : .04); EMISSION = c * around(Ns, ao, .75) + sun_c * sh * cl * (1.0 - night * .7) * (1.0 + wet * 2.0); ROUGHNESS = 1.0; FOG = air(wp);
+	NORMAL = normalize((VIEW_MATRIX * vec4(Ns, 0.0)).xyz); ALBEDO = c * cl * .92; vec3 V = normalize(cam_at - wp), H = normalize(V + sun_d); float sh = pow(max(0.0, dot(N, H)), 22.0) * smoothstep(.2, .8, hh) * (part == 0 ? .07 : .04); EMISSION = c * around(Ns, ao, .75) * (part == 0 || part == 3 ? vec3(1.08, 1.0, .54) : vec3(1.0)) + sun_c * sh * cl * (1.0 - night * .7) * (1.0 + wet * 2.0); ROUGHNESS = 1.0; FOG = air(wp);
 }

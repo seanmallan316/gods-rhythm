@@ -1,7 +1,7 @@
 class_name HelixPlay extends Node3D
 ## Asa plays: the Helix unfolds from the band on his wrist, its straps close over his shoulders and round his waist, it stands against him, and he plays it as one plays a piano.
 ## Everything is laid out in his own space (z ahead of him, x to his left). The keys read A T C G from where the player looks.
-const KEYX := [-.078, -.052, .052, .078]; const WHO := [["R", "middle"], ["R", "index"], ["L", "index"], ["L", "middle"]]; const F := ["thumb", "index", "middle", "ring", "pinky"]; const REST := Vector3(0, .90, .255); const LEAN := .16
+const KEYX := [-.078, -.052, .052, .078]; const WHO := [["R", "middle"], ["R", "index"], ["L", "index"], ["L", "middle"]]; const F := ["thumb", "index", "middle", "ring", "pinky"]; const REST := Vector3(0, .90, .275); const LEAN := .16
 var body: Body; var on := 0.0; var want := false; var u := 0.0; var pace := 1.0; var first := true; var strand: MeshInstance3D; var keys := []; var case_: MeshInstance3D; var ivory: MeshInstance3D; var strap: MeshInstance3D; var lows := []; var hold := Node3D.new(); var hand := {}; var H: Dictionary; var pose_ := {}; var gm := []; var pm := []; var lm := []; var sm: ShaderMaterial; var skin: ShaderMaterial; var v := [0.0, 0.0, 0.0, 0.0]; var vv := [0.0, 0.0, 0.0, 0.0]; var hit := [9.0, 9.0, 9.0, 9.0]; var glow := [0.0, 0.0, 0.0, 0.0]; var next := -1; var clock := 0.0; var gaze := Vector2.ZERO; var run := -9.0; var push := 0.0; var side := 0.0; var tip := 0.0; var spin := 0.0; var whirl := 0.0; var close := 0.0; var cast := []; var lampx := OmniLight3D.new(); var tilt := Vector2.ZERO; var far_ := .66; var said := 0
 func _init(b: Body) -> void:
 	body = b; b.add_child(self); add_child(hold); visible = false; H = JSON.parse_string(FileAccess.get_file_as_string("res://people/hands.json")); sm = Band.gilt(); case_ = Kit.relic("hxcase", "helix", true); hold.add_child(case_); ivory = Kit.relic("hxkeys", "helix", true); hold.add_child(ivory); strap = Kit.relic("hxstrap", "helix", true); add_child(strap); strand = Band.put("strand", sm, hold); strand.position = Vector3(0, .047, -.0655); strand.scale = Vector3.ONE * .62
@@ -41,7 +41,7 @@ static func ease_back(x: float) -> float: x = clampf(x, 0, 1) - 1.0; return 1.0 
 static func span(a: float, b: float, x: float) -> float: return smoothstep(0.0, 1.0, clampf((x - a) / (b - a), 0, 1))
 ## the eye: first the band, then round to the front, then nearer while he plays
 func shot() -> Array:
-	var B := body.global_transform; var k := span(.02, .55, u); var near_ := far_ - .10 * close; var a := B * Vector3(-.38, 1.20, .84); var b := B * (Vector3(side * .05 + sin(clock * .35) * .012, 1.165 + .02 * close + sin(clock * .5) * .006, REST.z + near_ + .05)); var la := B * Vector3(-.08, 1.03, .22); var lb := B * Vector3(side * .012, 1.020 - .020 * close, .20)
+	var B := body.global_transform; var k := span(.02, .55, u); var near_ := far_ - .10 * close; var a := B * Vector3(-.38, 1.20, .84); var b := B * (Vector3(side * .05 + sin(clock * .35) * .012, 1.165 + .02 * close + sin(clock * .5) * .006, REST.z + near_ + .08)); var la := B * Vector3(-.08, 1.03, .22); var lb := B * Vector3(side * .012, 1.026 - .020 * close, .20)
 	return [a.lerp(b, k), la.lerp(lb, k), 14.0, lerpf(26.0, 35.5 - 3.0 * close, k)]
 func _process(dt: float) -> void:
 	clock += dt

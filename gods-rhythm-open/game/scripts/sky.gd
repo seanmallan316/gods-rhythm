@@ -56,7 +56,7 @@ func paint(at: Vector3) -> void:
 		var q := .52 + .48 * exp(-maxf(0, -at.y - 2.0) * .095)
 		c.sun = c.sun * Vector3(.62, .90, .88) * q * 1.25; c.up = (c.up * Vector3(.80, 1.22, 1.12) + Vector3(.008, .050, .060)) * q * 1.12; c.dn = (c.dn * Vector3(.3, .9, 1.3) + Vector3(.002, .018, .03)) * q; c.fill = c.fill * Vector3(1.5, 1.9, 2.0)
 		if glory > .0: c.up += Vector3(.030, .150, .215) * glory; c.dn += Vector3(.030, .095, .150) * glory; c.sun += Vector3(.16, .42, .52) * glory; c.fill += Vector3(.10, .16, .20) * glory # the light of the kingdom, seen from afar
-	G("pmix", w); G("pdx", Vector4(drift, c.ex, 0, 0)); G("sun_c", c.sun); G("sun_d", ld); G("amb_u", c.up); G("amb_d", c.dn); G("haze_c", c.haze); G("fill_c", c.fill); G("mood", Vector4(dusk, st, roomy, 1.0 if under > .5 or sunk else 0.0)); var ak := Vector4(lerpf(.40, .62, maxf(st, night * .4)), lerpf(.00055, .0016, st), .5, flash * .8)
+	G("pmix", w); G("pdx", Vector4(drift, c.ex, 0, 0)); G("sun_c", c.sun); G("sun_d", ld); G("amb_u", c.up); G("amb_d", c.dn); G("haze_c", c.haze); talkl = move_toward(talkl, 1.0 if Game.story and Game.story.busy else 0.0, get_process_delta_time() * .8); G("fill_c", c.fill + Vector3(.34, .33, .36) * talkl * maxf(st, night * .8)); G("mood", Vector4(dusk, st, roomy, 1.0 if under > .5 or sunk else 0.0)); var ak := Vector4(lerpf(.40, .62, maxf(st, night * .4)), lerpf(.00055, .0016, st), .5, flash * .8)
 	if sunk: ak.x = .013; ak.y = 34.0
 	elif under > .5: ak.x = lerpf(.034, .0135, glory); ak.y = lerpf(7.0, 14.0, glory)
 	G("air_k", ak); G("night", night); wetland = maxf(smoothstep(.35, .8, storm), wetness * .8) * (1.0 - cold) * (1.0 - roomy) * float(not sunk); G("wet", wetland); G("wind", Vector3((.62 + storm * 1.5), airrun, .42 * (.62 + storm * 1.5)))
@@ -124,7 +124,7 @@ var fs := Color(.86, .94, 1); var fh := Color(1, .95, .86)
 func film(u: PackedFloat32Array) -> void:
 	var f: Array = FILM.get(Game.main.lands, ["d4eaf8", "fff2d8"]); var dusk: float = u[4]; var a := Color.html(f[0]).lerp(Color(.80, .72, 1.0), dusk * .7).lerp(Color(.72, .82, 1.0), night * .7); var b := Color.html(f[1]).lerp(Color(1, .86, .62), dusk * .7).lerp(Color(.92, .96, 1.0), night * .6); if Game.inside: a = Color(.92, .84, 1.0); b = Color(1, .92, .78)
 	fs = fs.lerp(a, .02); fh = fh.lerp(b, .02); u[136] = fs.r; u[137] = fs.g; u[138] = fs.b; u[139] = .95; u[140] = fh.r * 1.03; u[141] = fh.g * 1.03; u[142] = fh.b * 1.03; u[143] = .62
-var blurk := 1.0; var rushk := 1.0; var wetland := 0.0
+var talkl := 0.0; var blurk := 1.0; var rushk := 1.0; var wetland := 0.0
 var sat := 1.0
 # the glare of the sun on the surface, and two places where a wave gathers the light
 func suns(u: PackedFloat32Array, cam: Camera3D, vs: Vector2) -> void:

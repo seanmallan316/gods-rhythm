@@ -10,6 +10,13 @@ N = {'Edda the Miller': ('edda', 438, 165, 150, (205, 160, 90)), 'Bessa': ('bess
 F = {'Rowan': ('rowan', 450, 145, 150, (90, 170, 120)), 'Elsie': ('elsie', 454, 168, 160, (200, 170, 90)), 'Davin': ('davin', 458, 172, 160, (110, 180, 240)), 'Sir Alaric': ('alaric', 454, 150, 155, (200, 170, 140)), 'The Guardian': ('keeper', 428, 232, 210, (110, 190, 120)), 'Edran': ('edran', 462, 164, 155, (150, 190, 235))}
 import sys
 if 'freed' in sys.argv: N = F
+if 'live' in sys.argv: # medals.py live <folder of --clipview=heads>: every picture is taken from the very head that walks about in the game, so picture and person are always the same
+    L_ = sys.argv[sys.argv.index('live') + 1]; g_ = lambda k: A[J[k][1]:J[k][1] + 256, J[k][0]:J[k][0] + 256].astype('f4'); rx = g_('ringx'); R_ = np.zeros((256, 256, 4), 'f4'); q_ = cv2.resize(rx, None, fx=.875, fy=.875, interpolation=cv2.INTER_AREA); R_[34:34 + q_.shape[0], 16:16 + q_.shape[1]] = q_[:222]; yy, xx = np.mgrid[:256, :256].astype('f4'); r_ = np.hypot(xx - 128, yy - 145); disc_ = np.clip(83 - r_, 0, 1); n_ = 0
+    for k in [k for k in J if os.path.exists(f"{L_}/f_{k.replace(' ', '_')}.png")]:
+        f = cv2.imread(f"{L_}/f_{k.replace(' ', '_')}.png", -1); h = cv2.resize(cv2.imread(f"{L_}/r_{k.replace(' ', '_')}.png", -1), (256, 256), interpolation=cv2.INTER_AREA).astype('f4'); x, y, _, _ = J[k]; A[y:y + 256, x:x + 256] = f; n_ += 1
+        b = np.array([150, 110, 95], 'f4') * (1.1 - r_ / 160)[..., None]; o = np.zeros((256, 256, 4), 'f4'); o[:, :, :3] = b; o[:, :, 3] = disc_ * 255; a_ = R_[:, :, 3:] / 255; o[:, :, :3] = o[:, :, :3] * (1 - a_) + R_[:, :, :3] * a_; o[:, :, 3] = np.maximum(o[:, :, 3], R_[:, :, 3]); m = (h[:, :, 3] / 255 * np.where(yy < 112, 1, np.clip(83 - r_, 0, 1)) * np.clip((yy - 4) / 6, 0, 1))[..., None]; o[:, :, :3] = o[:, :, :3] * (1 - m) + (h[:, :, :3] * .06 + np.array([62, 38, 32], 'f4')) * m; o[:, :, 3] = np.maximum(o[:, :, 3], m[..., 0] * 255)
+        if 'dim ' + k in J: x, y, _, _ = J['dim ' + k]; A[y:y + 256, x:x + 256] = np.clip(o, 0, 255).astype('u1')
+    cv2.imwrite(U + 'medals.png', A); print(n_, 'pictures from life'); sys.exit()
 def piece(k): x, y, w, h = J[k]; return A[y:y + h, x:x + w].astype('f4')
 def ring(k): r = cv2.resize(piece(k), None, fx=.875, fy=.875, interpolation=cv2.INTER_AREA); o = np.zeros((256, 256, 4), 'f4'); y, x = 146 - r.shape[0] // 2, 128 - r.shape[1] // 2; h = min(256 - y, r.shape[0]); o[y:y + h, x:x + r.shape[1]] = r[:h]; return o
 def over(b, f, a): return np.dstack([b[:, :, :3] * (1 - a[..., None]) + f * a[..., None], np.maximum(b[:, :, 3], a * 255)])

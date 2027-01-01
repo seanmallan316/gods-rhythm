@@ -19,6 +19,8 @@ func _ready() -> void:
 			"flag": for k in q[1].split("+"): Game.put(k)
 			"keep": Keys.touch[q[1]] = true
 			"tap": Keys.press(q[1])
+			"wreck": Kit.wreck()
+			"holdon": Gale.make(Game.main.wrath).hold_on()
 			"hold":
 				for k in q[1].split("+"): Keys.touch[k] = true
 				var v := Vector2.ZERO; var d := {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}; for k in q[1].split("+"): v += d.get(k, Vector2.ZERO)
@@ -357,9 +359,9 @@ func wrath(what: String) -> void:
 		while Game.main.lumber.falls.is_empty() and blows < 12: h.face = PI; h.strike(1); blows += 1; await wait(.75)
 		print("with the axe: blows ", blows, " falling ", Game.main.lumber.falls.size()); return
 	if what == "wind":
-		var q: Dictionary = X.whole().filter(func(z): return z.pre == (str(Shot.o.get("land", "home"))))[0]; await stand_at(X.front(q.i, 60.0)); X.tornado(q.i); var tm := 0.0; var top := 0.0; var worst := 0.0
-		while X.tw and tm < 90: var u0 := Time.get_ticks_usec(); await get_tree().physics_frame; await get_tree().process_frame; worst = maxf(worst, (Time.get_ticks_usec() - u0) / 1000.0); tm += 1.0 / 60; top = maxf(top, h.global_position.y)
-		await wait(1.0); print("slowest moment ms ", snappedf(worst, .1)); print("wind over after %.0f s; ruins %s logs %d hidden %d felled, hp %.0f, highest %.0f" % [tm, X.ruins(), Game.flags.get("logs", []).size(), Game.flags.get("hid", []).size(), h.hp, top]); var ok := true
+		var q: Dictionary = X.whole().filter(func(z): return z.pre == (str(Shot.o.get("land", "home"))))[0]; await stand_at(X.front(q.i, 125.0)); X.tornado(q.i, [], 3); h.lock = true; var tm := 0.0; var top := 0.0; var worst := 0.0
+		while X.tw and tm < 90: h.lock = true; var u0 := Time.get_ticks_usec(); await get_tree().physics_frame; await get_tree().process_frame; worst = maxf(worst, (Time.get_ticks_usec() - u0) / 1000.0); tm += 1.0 / 60; top = maxf(top, h.global_position.y)
+		h.lock = false; await wait(1.0); print("slowest moment ms ", snappedf(worst, .1)); print("wind over after %.0f s; ruins %s logs %d hidden %d felled, hp %.0f, highest %.0f" % [tm, X.ruins(), Game.flags.get("logs", []).size(), Game.flags.get("hid", []).size(), h.hp, top]); var ok := true
 		while X.first() >= 0 and ok:
 			var i: int = X.first(); await stand_at(X.folks.s_hilde.global_position + Vector3(0, 0, 1.5)); await use("Talk"); await wait(.2); await hush(60.0); await wait(.8)
 			while X.first() >= 0 and Game.num("wood") < X.NEED:
@@ -435,7 +437,8 @@ func king() -> void:
 	Game.put("moralith"); Game.stage = maxi(Game.stage, 8); Game.boat.global_position = Vector3(500, 0, 2100); Game.boat.face = -2.4; h.boat = Game.boat; await wait(5.0); k.out = 30.0; await wait(1.0); await hush(60.0); say_.call("called" if Game.flag("k_call") else "NOT CALLED")
 	var tm := 0.0; var g: Vector3 = k.at(0, 0, 150)
 	while tm < 60.0 and Vector2(h.global_position.x - g.x, h.global_position.z - g.z).length() > 30.0: var a := atan2(g.x - h.global_position.x, g.z - h.global_position.z); var df := angle_difference(Game.boat.face, a); Keys.stick = Vector2(clampf(-df * 2.0, -1, 1), -1.0); await get_tree().physics_frame; tm += 1.0 / 60
-	Keys.stick = Vector2.ZERO; print("   sailed there in %.0f s, the nearest Lumari %.0f m" % [tm, Game.main.pod.pod[0].global_position.distance_to(h.global_position)]); Game.boat.v = 0.0; await wait(1.0); Keys.press("jump"); await wait(1.6); say_.call("in the water")
+	Keys.stick = Vector2.ZERO; print("   sailed there in %.0f s, the nearest Lumari %.0f m" % [tm, Game.main.pod.pod[0].global_position.distance_to(h.global_position)]); Game.boat.v = 0.0; await wait(1.0); for z9 in 14: if h.boat: print("   leaves her: lock ", h.lock, " busy ", st.busy, " film ", is_instance_valid(Film.now), " mode ", Game.mode); Keys.press("jump"); await wait(1.6)
+	say_.call("in the water"); print("   on ", h.get_last_slide_collision().get_collider() if h.get_last_slide_collision() else null, " boat ", k.loc(Game.boat.global_position), " ", h.boat != null, " depth ", h.dep_now())
 	var P: Array = [Vector3(0, 60, 140), Vector3(0, 9, 128), Vector3(0, 5, 103)]; for q in k.J.path: P.append(Vector3(q[0], q[1], q[2]))
 	Game.cam.pitch = .42; var t0 := 0.0
 	for q in P:

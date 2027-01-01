@@ -81,7 +81,7 @@ func shoot_down(dt: float, w: Vector3) -> void:
 	if chy < .1 and randf() < dt * 55.0: var s := 1.0 if randf() < .5 else -1.0; Game.fx.put(1, p + side * s * .3 + d * .5 + Vector3(0, .2, 0), d * chv * .6 + side * s * randf_range(2, 6) + Vector3(0, randf_range(2, 5), 0), randf_range(.05, .13), .03, .7, Color(.92, .98, 1, .9), 11); Game.fx.put(0, p + side * s * .5, d * chv * .5 + side * s * 3.0 + Vector3(0, 1.6, 0), .35, 1.5, .6, Color(.92, .98, 1, .35), 3)
 	if chs >= chute.long - 1.2: # the end of it
 		var f := Vector3(d.x, 0, d.z).normalized(); Snd.play("sfx_chute_end", 4); Snd.play("vo_jump_2", -4); go("air"); velocity = f * chv * .62 + Vector3(0, 3.5 if not tuck else 1.5, 0); chutet = 2.5; Game.shake(.6); Game.rumble(1.0, .5); Game.fx.splash(global_position, 3.0); Game.hud.toast("You rode the High Torrent!" if hp > 0 else "", 3); crash = .55 if not tuck else .0
-var crash := 0.0
+var crash := 0.0; var off_ := 0.0
 func bruise(n: float) -> void:
 	if inv > 0.0 or gone: return
 	hp = maxf(0.0, hp - n); inv = .8; body.flash = 1.0; Snd.play("vo_hurt_%d" % (1 + randi() % 2), -3)
@@ -142,7 +142,7 @@ func leap(v: float) -> void:
 	velocity.y = v; buf = 0; coy = 0; go("air"); body.play("jump", .06, 1.15, .42); Snd.play("sfx_jump", -8); if randf() < .4: Snd.play("vo_jump_%d" % (1 + randi() % 2), -6)
 	Game.fx.dust(global_position, 5)
 func air(dt: float, w: Vector3) -> void:
-	airt += dt; var v := Vector3(velocity.x, 0, velocity.z); var top := maxf(v.length(), RUN * .9); v = v.move_toward(w * top, dt * 15.0); velocity.x = v.x; velocity.z = v.z; velocity.y -= GRAV * dt * (1.0 if velocity.y > 0 and Keys.held("jump") else 1.45); velocity.y = maxf(velocity.y, -46.0); fallv = velocity.y; if w.length() > .1: turn(atan2(w.x, w.z), 6.0, dt)
+	airt += dt; var v := Vector3(velocity.x, 0, velocity.z); var top := maxf(v.length(), RUN * .9); off_ = maxf(0.0, off_ - dt); v = v.move_toward(w * top, dt * (15.0 if off_ <= 0.0 else 0.0)); velocity.x = v.x; velocity.z = v.z; velocity.y -= GRAV * dt * (1.0 if velocity.y > 0 and Keys.held("jump") else 1.45); velocity.y = maxf(velocity.y, -46.0); fallv = velocity.y; if w.length() > .1: turn(atan2(w.x, w.z), 6.0, dt)
 	move_and_slide(); if is_on_floor(): land(); return
 	over_water(dt, w)
 	if buf > 0.0:
@@ -409,7 +409,7 @@ func ride(dt: float, w: Vector3) -> void:
 	velocity = Vector3.ZERO; mount.drive(dt, w); global_position = mount.seat(); face = mount.face; body.play("sit", .2); if (bufroll > 0 or Keys.hit("use")) and not lock and mount.may_leave(): Keys.eat("use"); bufroll = 0; var m := mount; mount = null; m.freed(); go("air"); velocity = Vector3(cos(face), 0, -sin(face)) * 2.4 + Vector3(0, 5, 0)
 func sail(dt: float) -> void:
 	st = "ground"; drown = 1.0
-	boat.steer(dt, Keys.move() if not lock else Vector2.ZERO); global_position = boat.seat(); face = boat.face; velocity = Vector3.ZERO; body.play("combatidle" if false else "idle", .3); if (buf > 0 or Keys.hit("use")) and not lock: Keys.eat("use"); buf = 0; var b := boat; boat = null; b.left(); go("air"); velocity = Vector3(0, 6.5, 0) + Vector3(sin(cam.yaw + PI), 0, cos(cam.yaw + PI)) * 4.0
+	boat.steer(dt, Keys.move() if not lock else Vector2.ZERO); global_position = boat.seat(); face = boat.face; velocity = Vector3.ZERO; body.play("combatidle" if false else "idle", .3); if (buf > 0 or Keys.hit("use")) and not lock: Keys.eat("use"); buf = 0; var b := boat; boat = null; b.left(); go("air"); var od := Vector3(sin(cam.yaw + PI), 0, cos(cam.yaw + PI)); var bs := Vector3(cos(b.face), 0, -sin(b.face)); od = (od + bs * (1.3 if od.dot(bs) >= 0.0 else -1.3)).normalized(); velocity = Vector3(0, 6.5, 0) + od * 5.2; off_ = .8 # over the side, not back onto the planks
 func push_things(hard := false) -> void:
 	for i in get_slide_collision_count(): var c := get_slide_collision(i); var o := c.get_collider(); if o is RigidBody3D: var d := -c.get_normal(); d.y = .1 if not hard else .45; o.apply_central_impulse(d * (o.mass * (1.6 if hard else .28) * clampf(spd, 1.0, 7.0) * (1.0 if hard else .35))); if hard and o.has_method("knock"): o.knock(6.0)
 ## a kerb, a stair, a doorstep: up he goes without a thought

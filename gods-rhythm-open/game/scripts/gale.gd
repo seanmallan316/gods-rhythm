@@ -22,6 +22,7 @@ func run(s: float, f: Callable) -> void:
 func eye(a: Vector3, b: Vector3, fov: float, j := 0.0) -> void:
 	a = Film.over_land(a, .35) + Vector3(sin(t * 47.0), sin(t * 53.0), sin(t * 41.0)) * .03 * j; Game.cam.shot = [a, b, 99.0, fov]; Game.cam.position = a; Game.cam.look_at(b); Game.cam.fov = fov
 func free_(stay := false) -> void:
+	set_process(false) # or it would hold him fast once more, after letting go
 	h.poser.cling = 0.0; h.poser.slip = 0.0; h.body.model.quaternion = Quaternion.IDENTITY; h.body.model.position = Vector3.ZERO; h.warp = false; h.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT; h.velocity = Vector3.ZERO; h.lastface = h.face; h.reset_physics_interpolation(); h.cape.fresh = true; Game.hud.grip = -1.0; Game.hud.film_to = 0.0; Game.hud.unreel(); Film.freeze(.02); now = null; Game.story.busy = false; if not stay: Game.cam.shot = []; h.lock = false; h.inv = 1.5
 	if post: var q := post; post = null; get_tree().create_timer(.2, false).timeout.connect(q.queue_free)
 	queue_free()
@@ -40,7 +41,7 @@ func hold_on() -> void:
 		grip -= dt * drain * (1.0 if s > 1.2 else .0) * (1.0 + .5 * sin(s * 2.1)); if grip <= 0.0: st.gone = true; return
 		# arms out to the trunk, and then the ground is gone from under him
 		var g := smoothstep(.05, .42, s); var fl := smoothstep(.45, 1.25, s) * (1.0 - .35 * smoothstep(.86, 1.0, u)); var wob := sin(s * 7.3) * .07 + sin(s * 11.9) * .04; var hand := A + W * (r + .02) + V * hi; var Y := V.slerp((-W + V * (.16 + wob * .6) + sd * wob).normalized(), fl).normalized(); var Z := (-W).slerp(-V, fl); Z = (Z - Y * Z.dot(Y)).normalized(); var B := Basis(Y.cross(Z), Y, Z); B = B * Basis(V, sin(s * 3.1) * .30 * fl); var q := B.get_rotation_quaternion()
-		var on := hand - q * Vector3(0, 2.02, .06) * 1.0; var stand := A + W * (r + .42); stand.y = World.h(stand.x, stand.z); var at := stand.lerp(on, fl); h.global_position = p0.lerp(at, smoothstep(0.0, .42, s)); h.body.rotation = Vector3.ZERO; h.body.model.quaternion = q; h.body.model.position = Vector3.ZERO; h.poser.cling = g; h.poser.clingp = [hand + sd * .07, hand - sd * .07 + V * .13]; h.body.play("run" if s < .3 else "fall", .2, .7, 1.0)
+		var on := hand - q * Vector3(0, 1.50, .05); var stand := A + W * (r + .42); stand.y = World.h(stand.x, stand.z); var at := stand.lerp(on, fl); h.global_position = p0.lerp(at, smoothstep(0.0, .42, s)); h.body.rotation = Vector3.ZERO; h.body.model.quaternion = q; h.body.model.position = Vector3.ZERO; h.poser.cling = g; h.poser.clingp = [hand + sd * .07, hand - sd * .07 + V * .13]; h.body.play("run" if s < .3 else "fall", .2, .7, 1.0)
 		var sl := smoothstep(.0, .12, s - 2.9) * (1.0 - smoothstep(.95, 1.15, s - 2.9)); h.poser.slip = sl
 		if s > 2.9 and not m.s1: m.s1 = true; Snd.play("vo_hurt_1", -1); Game.rumble(.8, .3); Game.fx.chips(hand, 12, Color(.46, .32, .2)); grip = maxf(.12, grip - .10)
 		if s > 4.0 and not m.s2: m.s2 = true; Snd.play("vo_climb_1", -2)
