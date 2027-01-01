@@ -86,6 +86,7 @@ F = [
  ('Quill B', dict(nib=(184, 40, 33), poly=6, wide=.92, ink=2, sb=26, xh=520, asc=795, slant=11, curs=1.1, press=.24, rough=5., rl=30, worn=1.7, alt=('a1', 'e1', 'R1', 'f1', 'v1'), dry=2.6, pool=1.5, hair=1.7, splat=2.7, turns=3)),
  ('Quill C', dict(nib=(194, 52, 30), poly=5, wide=.94, ink=2, sb=24, xh=525, asc=795, slant=10, curs=1.1, press=.26, rough=6., rl=34, worn=2.4, alt=('a1', 'e1', 'R1', 'f1', 'v1'), dry=3.6, pool=1.9, hair=2.2, splat=2.4, turns=3)),
  ('Quill Text', dict(nib=(156, 54, 30), poly=6, wide=.90, ink=2, sb=29, xh=525, asc=785, slant=9, curs=1., press=.16, rough=4.6, rl=26, worn=1.2, alt=('a1', 'e1', 'R1', 'f1', 'v1'), dry=1.5, pool=1.2, hair=1.1, splat=.8, turns=3)),
+ ('Quill Plate', dict(nib=(156, 54, 30), poly=6, wide=.90, ink=2, sb=29, xh=525, asc=785, slant=9, press=.16, alt=('R1',))), # cast in metal: the same hand, no ink
  # the chosen one, Warden, bolder, with a little of a running hand and the wear of years
  ('Warden A', dict(nib=(160, 86, 14), flare=.20, poly=4, wide=.86, ink=2, sb=26, xh=525, asc=765, slant=7, curs=.7, rough=3.4, rl=34, worn=.7, alt=('a1', 'e1', 'R1', 'f1'))),
  ('Warden B', dict(nib=(172, 92, 18), flare=.16, poly=5, wide=.90, ink=3, sb=22, xh=525, asc=775, slant=11, curs=1., rough=4., rl=30, worn=1., alt=('a1', 'e1', 'R1', 'f1', 'v1'))),
