@@ -21,7 +21,8 @@ func run(who: String, how: String, most: float) -> void:
 			Game.put_hero(Vector3(2330, World.h(2330, -1846) + 1.0, -1840)); h.hpmax = 18.0
 	h.hp = h.hpmax; var tm := 0.0; var f: Node = null; var lost := 0.0; var last := h.hp; var hits := 0; var won := false; var dead := false; var hist := []; var was := ""
 	while tm < most:
-		await get_tree().physics_frame; tm += 1.0 / 60.0
+		await get_tree().physics_frame; tm += 1.0 / 60.0; window(tm)
+		if Shot.has("film") and f and "st" in f and f.st != seen_: seen_ = f.st; print("AT %.1f %s" % [tm, seen_])
 		if Shot.has("show") and f and f.on and (is_instance_valid(Film.now) or Game.story.busy): Keys.stick = Vector2.ZERO; continue # for a film nothing is hurried
 		if Game.story.skip == false and (is_instance_valid(Film.now) or Game.story.busy): Game.story.skip = true; Game.hud.type_all(); continue
 		if f == null or not is_instance_valid(f): f = find(who); if f == null: if who != "umbral" and tm > 20.0: break
@@ -44,6 +45,12 @@ func run(who: String, how: String, most: float) -> void:
 	while Shot.has("show") and (is_instance_valid(Film.now) or Game.story.busy or Game.main.brother.busy and Game.main.brother.free): await wait(.5)
 	if Shot.has("show"): await wait(4.0)
 	print("DUEL %s %s: %s after %.0f s, life left %.0f of %.0f, taken %.0f in %d hits, foe %.0f of %.0f, states %s" % [who, how, "WON" if won else "DIED" if dead else "not over", tm, h.hp, h.hpmax, lost, hits, f.hp if f else -1.0, f.mx if f else -1.0, log_])
+var burnt := {}; var seen_ := ""
+## a film may leave out what nobody needs to see: --win=12-20+31-44, in seconds; the rest is not drawn
+func window(tm: float) -> void:
+	if not Shot.has("win"): return
+	var yes := false; for w in str(Shot.o.win).split("+"): yes = yes or tm >= float(w.get_slice("-", 0)) and tm <= float(w.get_slice("-", 1))
+	get_viewport().disable_3d = not yes
 var rollt := 0.0; var ring0 := -1.0
 func dodge(side: Vector3) -> void: if rollt < Time.get_ticks_msec() and h.st == "ground": toward(h.global_position + side); Keys.press("roll"); rollt = Time.get_ticks_msec() + 0.0
 func warden(f: Warden, d: float, tm: float) -> void:
@@ -83,9 +90,10 @@ func umbral(f: Brother, d: float, tm: float) -> void:
 	var p := f.pos
 	match f.st:
 		"down": var th := f.u.throat_at(); toward(th); if flat(th, h.global_position) < 3.6: Keys.stick = Vector2.ZERO; if int(tm * 60) % 14 == 0: Keys.press("attack")
+		"draw", "gdraw" when Shot.has("film") and not f.st in burnt: Keys.stick = Vector2.ZERO # for the film he is let have his fire once from the air and once from the ground
 		"draw", "gdraw": Keys.stick = Vector2.ZERO; if f.t > .5 and int(tm * 60) % 20 == 0: Keys.press("spark")
 		"swoop": if p.distance_to(h.global_position) < 17.0: dodge(f.line.cross(Vector3.UP))
-		"fire", "gfire": toward(h.global_position + f.aimv.cross(Vector3.UP) * 5.0); Keys.touch["sprint"] = true; return
+		"fire", "gfire": burnt["draw" if f.st == "fire" else "gdraw"] = true; toward(h.global_position + f.aimv.cross(Vector3.UP) * 5.0); Keys.touch["sprint"] = true; return
 		"swipe": if f.t > .8 and f.t < 1.0: dodge(Vector3(cos(f.face), 0, -sin(f.face)))
 		"sweep": if f.t > .72 and int(tm * 60) % 24 == 0 or f.t > .72 and f.t < .76: Keys.press("jump"); Keys.touch["jump"] = true
 		"stand": toward(p, d < 14.0)

@@ -204,13 +204,13 @@ func _ready() -> void:
 			"poi": # writes down everything there is to find
 				var o := {"doors": Game.main.places.doors.map(func(d): return [d.key, d.p.x, d.p.z]), "chests": Game.main.places.chests.map(func(c): return [c[0], c[1].x, c[1].z]), "shrines": Game.main.places.shrines.map(func(c): return [c[0], c[1].x, c[1].z]), "camps": Game.main.places.camps.map(func(c): return [c[0], c[1].x, c[1].z, str(c[2])]), "folk": Game.folk.values().map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "mounts": Game.main.life.mounts.map(func(f): return [f.nm, f.global_position.x, f.global_position.z]), "docks": Game.main.places.docks.map(func(d): return ["dock", d[2].x, d[2].z])}
 				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
-			"duel": var du := Duel.new(); add_child(du); await du.run(q[1], q[2], float(q[3]))
-			"rolls": var dr := Duel.new(); add_child(dr); await dr.rolls(float(q[1]))
-			"drop": var dd := Duel.new(); add_child(dd); await dd.drop(q[1], float(q[2]), float(q[3]), int(q[4]))
-			"leapfilm": var dl := Duel.new(); add_child(dl); await dl.leapfilm()
-			"great": var dg := Duel.new(); add_child(dg); await dg.great(q[1], float(q[2]), float(q[3]), int(q[4]), float(q[5]) if q.size() > 5 else 0.0, float(q[6]) if q.size() > 6 else 0.0)
-			"greats": var dq := Duel.new(); add_child(dq); await dq.greats(q[1], q.size() > 2)
-			"dragonfilm": var dk := Duel.new(); add_child(dk); await dk.dragonfilm(q[1])
+			"duel": var du = Duel.new(); add_child(du); await du.run(q[1], q[2], float(q[3]))
+			"rolls": var dr = Duel.new(); add_child(dr); await dr.rolls(float(q[1]))
+			"drop": var dd = Duel.new(); add_child(dd); await dd.drop(q[1], float(q[2]), float(q[3]), int(q[4]))
+			"leapfilm": var dl = Duel.new(); add_child(dl); await dl.leapfilm()
+			"great": var dg = Duel.new(); add_child(dg); await dg.great(q[1], float(q[2]), float(q[3]), int(q[4]), float(q[5]) if q.size() > 5 else 0.0, float(q[6]) if q.size() > 6 else 0.0)
+			"greats": var dq = Duel.new(); add_child(dq); await dq.greats(q[1], q.size() > 2)
+			"dragonfilm": var dk = Duel.new(); add_child(dk); await dk.dragonfilm(q[1])
 			"flat": # where is there a long level place without trees
 				var best := []
 				for gx in range(-2600, 2600, 60):
@@ -219,10 +219,10 @@ func _ready() -> void:
 						var lo := 1e9; var hi := -1e9; for i in range(-5, 6): for k_ in range(-3, 3): var y := World.h(gx + i * 9.0, gz + k_ * 9.0); lo = minf(lo, y); hi = maxf(hi, y)
 						if hi - lo < 2.6: best.append([hi - lo, gx, gz])
 				best.sort_custom(func(x, y): return x[0] < y[0]); for e in best.slice(0, 40): print("FLAT %.2f at %d %d h %.1f %s under %d water %.1f" % [e[0], e[1], e[2], World.h(e[1], e[2]), World.region(Vector3(e[1], 0, e[2])), World.under(e[1], e[2]), World.water(e[1], e[2])])
-			"galefilm": var dw := Duel.new(); add_child(dw); await dw.galefilm()
-			"flyin": var dv := Duel.new(); add_child(dv); await dv.fly(float(q[1]), float(q[2]) if q.size() > 2 else 0.0)
-			"skyfight": var ds := Duel.new(); add_child(ds); await ds.sky(float(q[1]), q[2])
-			"tale": var dt_ := Duel.new(); add_child(dt_); await dt_.tale(q[1])
+			"galefilm": var dw = Duel.new(); add_child(dw); await dw.galefilm()
+			"flyin": var dv = Duel.new(); add_child(dv); await dv.fly(float(q[1]), float(q[2]) if q.size() > 2 else 0.0)
+			"skyfight": var ds = Duel.new(); add_child(ds); await ds.sky(float(q[1]), q[2])
+			"tale": var dt_ = Duel.new(); add_child(dt_); await dt_.tale(q[1])
 			"king": await king()
 			"wild": await wild(q[1], int(q[2]) if q.size() > 2 else 0, int(q[3]) if q.size() > 3 else 99)
 			"placed": # where everything stands and what it looks like, for tools/afloat.py
