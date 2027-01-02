@@ -2,13 +2,13 @@ class_name Moralith extends Node3D
 ## The Moralith, keeper of the deep: a dragon of the sea. He has no wings and never had any: a head with upright spines, a neck like a tower, four clawed legs and a body longer than three ships, with which he slithers through the water like a snake.
 ## How the body moves is in serpent.gd, how it was built in tools/serpent.py. Here is what he does: he comes, rises, speaks, listens, and goes down again.
 ## When he has risen his head is above this node, 16 m over the sea, and he faces along its +z. Places of a way are given from there: x to his left, y up, z ahead.
-const UP := 19.0
+const UP := 21.5
 ## at the first meeting: he cuts across before the bow, goes once round the boat, and comes back to his place
-const ROUND := [Vector3(-78, -11, -26), Vector3(-50, -6, 0), Vector3(-24, 0, 13), Vector3(4, 0, 15), Vector3(25, 0, 26), Vector3(28, 0, 43), Vector3(13, 0, 61), Vector3(-10, 0, 63), Vector3(-27, 0, 49), Vector3(-28, 0, 28), Vector3(-23, 0, 8), Vector3(-15, 0, -7), Vector3(-6, 0, -9), Vector3(0, 0, -5)]
+const ROUND := [Vector3(-78, -11, -26), Vector3(-50, -6, 0), Vector3(-24, 0, 13), Vector3(4, 0, 15), Vector3(25, 0, 26), Vector3(28, 0, 43), Vector3(13, 0, 61), Vector3(-10, 0, 63), Vector3(-27, 0, 49), Vector3(-28, 0, 28), Vector3(-23, 0, 8), Vector3(-16, 0, -5), Vector3(-8, 0, -6), Vector3(-1, 0, -2)]
 ## before the gate: he lies across the way behind him, from side to side
-const BAR := [Vector3(-46, 0, -44), Vector3(-26, 0, -38), Vector3(-4, 0, -43), Vector3(18, 0, -38), Vector3(24, 0, -25), Vector3(8, 0, -20), Vector3(-10, 0, -19), Vector3(-13, 0, -9), Vector3(-6, 0, -5), Vector3(0, 0, -5)]
+const BAR := [Vector3(-46, 0, -44), Vector3(-26, 0, -38), Vector3(-4, 0, -43), Vector3(18, 0, -38), Vector3(24, 0, -25), Vector3(8, 0, -20), Vector3(-10, 0, -19), Vector3(-15, 0, -9), Vector3(-9, 0, -3), Vector3(-2, 0, -2)]
 ## and when Asa has to prove himself he lies in a ring: the coil before him (COIL) carries Asa
-const RING := [Vector3(14, 0, -20), Vector3(0, 0, -19), Vector3(-13, 0, -14), Vector3(-19, 0, -2), Vector3(-17, 0, 9), Vector3(-9, 0, 15.5), Vector3(0, 0, 16.5), Vector3(8, 0, 14.5), Vector3(13, 0, 7), Vector3(12, 0, -2), Vector3(6, 0, -6), Vector3(0, 0, -5)]; const COIL := Vector3(0, 0, 16.5)
+const RING := [Vector3(14, 0, -20), Vector3(0, 0, -19), Vector3(-13, 0, -14), Vector3(-19, 0, -2), Vector3(-17, 0, 9), Vector3(-9, 0, 15.5), Vector3(0, 0, 16.5), Vector3(8, 0, 14.5), Vector3(15, 0, 7), Vector3(16, 0, -1), Vector3(12, 0, -5), Vector3(6, 0, -4)]; const COIL := Vector3(0, 0, 16.5)
 var u: Serpent; var froth: Froth; var t := randf() * 9.0; var talk := 0.0; var eyes := 0.0; var wetness := 1.0; var F := Vector3.BACK; var L := Vector3.RIGHT; var phase := ""; var risen := 0.0; var broke := false; var lastup := 0.0; var coil_s := 0.0; var calm := 0.0; var roar := 0.0
 ## the great head speaks: jaws in time with the voice, the head turned to Asa, a mood in every sentence
 const MOODS := {"": [.0, .0, .0, .6], "joy": [-.10, .10, .6, 1.2], "laugh": [-.16, .10, .6, 1.5], "sad": [.24, -.05, -.2, .5], "cry": [.28, -.05, -.2, .7], "fear": [-.06, -.35, .5, 1.0], "anger": [.10, .85, -1.0, 1.7], "shout": [-.12, .70, -.6, 2.0], "wonder": [-.10, .25, 1.0, .9], "tender": [.16, .45, .4, .6], "solemn": [.05, .15, -.3, .7], "whisper": [.18, .60, .1, .5], "tease": [.0, .3, .5, 1.0], "firm": [.02, .5, -.6, 1.2], "weak": [.30, -.1, .0, .35]} # head down, reach, sail (raised in wrath and in joy), liveliness
@@ -29,7 +29,10 @@ func there() -> bool: return u.left_to_go() < .6
 func rise() -> void: phase = "rise"; u.rise_to = UP; u.sunk_to = 0.0; broke = false
 func up() -> float: return clampf(u.rise / UP, 0.0, 1.0)
 ## head first, aside and down, and all of him after it through the same place in the water
-func go_down(side := 1.0) -> void: phase = "down"; u.still_from = -1.0; u.still_to = -1.0; u.way_on(ways([Vector3(9 * side, -2, 1), Vector3(22 * side, -9, -6), Vector3(44 * side, -15, -20), Vector3(90 * side, -17, -44), Vector3(132 * side, -18, -60)])); u.rise_to = 0.0; u.rise_k = 1.25; u.speed_to = 15.0
+func go_down(_side := 1.0) -> float: # on in the way he looks along his own back, in a wide bend away from Asa. Tells to which side he goes
+	phase = "down"; u.still_from = -1.0; u.still_to = -1.0; var h := Vector3(u.heading.x, 0, u.heading.z).normalized(); var sd := 1.0 if h.dot(L) > 0.0 else -1.0; var p := u.path[u.path.size() - 1]; var away := atan2(-F.x + L.x * sd * .5, -F.z + L.z * sd * .5); var a := atan2(h.x, h.z); var o := PackedVector3Array(); var deep := [-1.0, -5.0, -10.0, -14.0, -17.0, -18.0, -18.0, -18.0, -18.0, -18.0]
+	for k in 10: o.append(Vector3(p.x, deep[k], p.z) + Vector3(sin(a), 0, cos(a)) * 13.0); p = o[k]; a += sd * minf(absf(angle_difference(a, away)), .80)
+	u.way_on(o); u.rise_to = 0.0; u.rise_k = 1.25; u.speed_to = 15.0; return sd
 func gone() -> bool: return phase == "down" and u.end > u.goal - 46.0
 ## the top of the coil that carries Asa
 func back_at(s: float) -> Vector3: var f = s / u.step; var i := clampi(int(f), 0, u.M - 2); var p = u.pts[i].lerp(u.pts[i + 1], f - i); return p + Vector3(0, float(u.girth(i)[0]) * u.size * .96, 0)

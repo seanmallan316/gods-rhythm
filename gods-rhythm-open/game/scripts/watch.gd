@@ -55,14 +55,14 @@ func trial() -> void:
 	Game.hud.fade(1); await get_tree().create_timer(.8, false).timeout; platform(w); var c := coil.global_position; var b = h.boat; var m = h.mount; h.boat = null; h.mount = null
 	if b: b.left(); b.v = 0.0; b.global_position = Vector3(c.x, 0, c.z) + s * 15.0 + w * 4.0; b.face = atan2(-w.x, -w.z)
 	if m: m.freed(); m.rider = false; m.fly_to = 0.0; m.global_position = c + s * 3.2 + Vector3(0, .05, 0); m.face = atan2(-w.x, -w.z); m.home = m.global_position; m.goal = m.home; m.wait = 999.0; m.set_physics_process(false); m.pitch = 0.0; m.bank = 0.0; m.v = 0.0
-	h.velocity = Vector3.ZERO; h.global_position = c + Vector3(0, .1, 0) - s * .6; h.face = atan2(-w.x, -w.z); h.lastface = h.face; h.go("ground"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI; Game.cam.pitch = -.20; await get_tree().create_timer(.4, false).timeout; Game.hud.fade(0); shot(c + w * 13.5 + s * 5.5 + Vector3(0, 4.6, 0), at + Vector3(0, 5.0, 0), 1.5, 57.0, true); shot(c + w * 11.5 + s * 3.5 + Vector3(0, 3.6, 0), at + Vector3(0, 5.4, 0), .45, 57.0); Snd.play("sfx_moralith", -8, 1.1); await get_tree().create_timer(3.6, false).timeout; heard = 0; ask()
+	h.velocity = Vector3.ZERO; h.global_position = c + Vector3(0, .1, 0) - s * .6; h.face = atan2(-w.x, -w.z); h.lastface = h.face; h.go("ground"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI; Game.cam.pitch = -.30; await get_tree().create_timer(.4, false).timeout; Game.hud.fade(0); shot(c + w * 13.5 + s * 5.5 + Vector3(0, 4.6, 0), at + Vector3(0, 8.4, 0), 1.5, 58.0, true); shot(c + w * 11.5 + s * 3.5 + Vector3(0, 3.6, 0), at + Vector3(0, 9.0, 0), .45, 60.0); Snd.play("sfx_moralith", -8, 1.1); await get_tree().create_timer(3.6, false).timeout; heard = 0; ask()
 func platform(w: Vector3) -> void: # a coil of his own body, turned on its side so that the broad flank is a floor
 	coil = Node3D.new(); add_child(coil); coil.global_position = moral.back_at(moral.coil_s); coil.rotation.y = atan2(w.x, w.z)
 	var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; coil.add_child(b); var cs := CollisionShape3D.new(); var y := BoxShape3D.new(); y.size = Vector3(11.0, 2.0, 3.6); cs.shape = y; cs.position.y = -1.0; b.add_child(cs)
 	var e := StaticBody3D.new(); e.collision_layer = 16; e.collision_mask = 0; coil.add_child(e) # and he may not fall off
 	for q in [[Vector3(0, 2.5, 1.75), Vector3(9.0, 5.0, .4)], [Vector3(0, 2.5, -1.75), Vector3(9.0, 5.0, .4)], [Vector3(3.9, 2.5, 0), Vector3(.4, 5.0, 4.0)], [Vector3(-3.9, 2.5, 0), Vector3(.4, 5.0, 4.0)]]: var wl := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = q[1]; wl.shape = bx; wl.position = q[0]; e.add_child(wl)
 func ask() -> void:
-	var h: Player = Game.hero; var c := coil.global_position; var w := way(); var s := w.cross(Vector3.UP); shot(at + w * 20.0 + s * 6.0 * (1.0 if heard % 2 else -1.0) + Vector3(0, 12.0, 0), at + Vector3(0, 14.2, 0), 1.2, 38.0, true); await Game.story.say([SONGS[heard][1]]); Game.story.keep_shot = []; Game.cam.shot = []; Game.hud.film_to = 0.0; Game.hud.unreel(); h.lock = false; Game.cam.yaw = h.face + PI; Game.cam.pitch = -.20
+	var h: Player = Game.hero; var c := coil.global_position; var w := way(); var s := w.cross(Vector3.UP); shot(at + w * 20.0 + s * 6.0 * (1.0 if heard % 2 else -1.0) + Vector3(0, 12.0, 0), at + Vector3(0, 14.2, 0), 1.2, 38.0, true); await Game.story.say([SONGS[heard][1]]); Game.story.keep_shot = []; Game.cam.shot = []; Game.hud.film_to = 0.0; Game.hud.unreel(); h.lock = false; Game.cam.yaw = h.face + PI; Game.cam.pitch = -.30
 	want = SONGS[heard][0]; tries = 0; nag = 16.0; Game.hud.follow = ""; Game.hud.all_songs = false; tell()
 func tell() -> void: Game.hud.toast(Keys.say("Hold {helix} and play %s." % SONGS[heard][2]), 9)
 func listen(dt: float, h: Player) -> void:
@@ -72,7 +72,7 @@ func listen(dt: float, h: Player) -> void:
 func sang(k: String) -> void:
 	var h: Player = Game.hero; if k != want: want = ""; await Game.story.say(["the_moralith_g8"]); want = SONGS[heard][0]; nag = 12.0; tries += 1; Game.hud.follow = ""; return
 	want = ""; h.lock = true; Snd.play("sfx_restore_1", 0); Grace.beam(h.global_position); var w := way(); var s := w.cross(Vector3.UP); Game.hud.film_to = 1.0; var c := coil.global_position
-	shot(c + w * 11.0 - s * 4.5 + Vector3(0, 4.0, 0), at + Vector3(0, 5.2, 0), 1.0, 57.0, true)
+	shot(c + w * 11.0 - s * 4.5 + Vector3(0, 4.0, 0), at + Vector3(0, 8.8, 0), 1.0, 59.0, true)
 	match k:
 		"breath": Snd.play("amb_wind_1", 2); for i in 70: var a := randf() * TAU; var r := randf_range(2, 9); Game.fx.put(4, c + Vector3(cos(a) * r, randf_range(0, 3), sin(a) * r), Vector3(-sin(a) * 9, randf_range(3, 8), cos(a) * 9), .12, .1, 2.4, [Color(1, .9, .6), Color(.8, .95, 1), Color(.7, .9, .5)][i % 3], -.4, randf_range(-5, 5), .1)
 		"still": moral.calm = 1.0; Game.sky.storm_to = 0.0; Game.sky.storm = minf(Game.sky.storm, .25); Game.fx.ring(Vector3(c.x, .1, c.z), 9.0)
