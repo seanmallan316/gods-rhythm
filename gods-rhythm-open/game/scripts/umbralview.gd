@@ -8,6 +8,7 @@ func run(what: String, view: String, every: float) -> void:
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(900, 900); fl.mesh = pm; fl.material_override = fm; add_child(fl); var tm := 0.0; var p := Vector3.ZERO; var v := Vector3.ZERO; var dur := 6.0; var dt := 1.0 / 60.0; var snap := 0.0
 	if what in ["cruise", "hover", "turn", "dive", "land", "fall", "fire", "rise"]: p.y = 34.0; u.fly = 1.0; u.fly_to = 1.0; u.fold = 0.0; u.fold_to = 0.0
 	if what in ["still", "aloft"]: await still(what, fl); return
+	if what == "maw": await maws(fl); return
 	if what == "show": dur = 17.0
 	var lead := 2.0 if what in ["cruise", "turn", "walk", "run", "hover"] else .4
 	u.global_position = p
@@ -41,6 +42,7 @@ func run(what: String, view: String, every: float) -> void:
 			snap = every; var c := p + Vector3(0, 7.5, 0); var L := 54.0; var d: Vector3 = {"side": Vector3(-1, .07, .02), "ref": Vector3(-1, .05, .45), "front": Vector3(.06, .12, 1), "quarter": Vector3(.75, .28, .85), "top": Vector3(.02, 1, .01), "back": Vector3(-.5, .35, -1)}[view]
 			if what in ["takeoff", "land", "fall"]: c = Vector3(p.x, p.y * .8 + 9.0, p.z)
 			if "fire" in what: L = 66.0; c += Vector3(0, 0, 9)
+			if Shot.has("z"): L *= float(Shot.o.z); c += Vector3(0, 1.5, -6)
 			cam.look_at_from_position(c + d.normalized() * L, c); for i in 2: await get_tree().process_frame
 			await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % n); n += 1
 	if view == "lab": print("COST %.2f ms a step" % (cost / 1000.0 / (LAB.size() / (u.sk.get_bone_count() * 3 + 9.0))))
@@ -69,4 +71,16 @@ func still(what: String, fl: MeshInstance3D) -> void:
 	for q in [["1_front", Vector3(0, .06, 1), 64.0], ["2_quarter", Vector3(.8, .20, .9), 70.0], ["3_side", Vector3(1, .05, 0), 70.0], ["4_back", Vector3(-.55, .30, -1), 72.0], ["5_top", Vector3(.01, 1, -.22), 72.0]]:
 		cam.look_at_from_position(c + (q[1] as Vector3).normalized() * q[2], c); for i in 4: await get_tree().process_frame
 		await Shot.snap(str(Shot.o.dir) + "/f_%s.png" % q[0])
+	get_tree().quit()
+
+## his head from near by, the mouth shut, half open, wide open
+func maws(fl: MeshInstance3D) -> void:
+	fl.visible = false; var dt := 1.0 / 60.0; u.ember_to = .9
+	for q in [["sun_c", Vector3(1.0, .90, .78) * .55], ["amb_u", Vector3(.15, .17, .24) * .6], ["amb_d", Vector3(.07, .06, .08) * .6], ["fill_c", Vector3(.16, .16, .20) * .6], ["sun_d", Vector3(-.6, .55, .55).normalized()], ["mood", Vector4(0, 0, 1, 0)]]: RenderingServer.global_shader_parameter_set(q[0], q[1])
+	for j in [0.0, .5, 1.0]:
+		for i in 120: u.jaw_to = j; u.gz = Vector2.ZERO; u.gzt = 9.0; u.pose(dt)
+		var h := u.at("head", Vector3(0, -.01, .09)); var b := Basis(Vector3.UP, u.sk.get_bone_global_pose(u.B.head).basis.get_euler().y + u.face)
+		for q in [["side", Vector3(-1, .0, .05)], ["quarter", Vector3(-.75, -.05, .75)], ["front", Vector3(-.15, -.12, 1)], ["under", Vector3(-.5, -.75, .6)]]:
+			cam.fov = 26; cam.look_at_from_position(h + b * (q[1] as Vector3).normalized() * 15.0, h); for i in 3: await get_tree().process_frame
+			await Shot.snap(str(Shot.o.dir) + "/f_%d_%s.png" % [int(j * 10), q[0]])
 	get_tree().quit()

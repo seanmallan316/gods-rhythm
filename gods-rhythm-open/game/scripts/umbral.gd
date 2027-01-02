@@ -58,6 +58,7 @@ func beating(dt: float) -> void:
 ## every bone of the wing is given by three angles: how high it stands, how far it lies swept back in the plane of the wing, how it is turned about its own length
 const FOLDED := {"a": [-60.0, -98.0], "b": [-76.0, 86.0], "1": [-80.0, -80.0], "2": [-82.0, -73.0], "3": [-84.0, -65.0], "4": [-86.0, -57.0]}
 const UP := {"a": 40.0, "b": -6.0, "1": 60.0, "2": 52.0, "3": 43.0, "4": 32.0}; const SHUT := {"a": 74.0, "b": -22.0, "1": 84.0, "2": 74.0, "3": 62.0, "4": 48.0}; const TENT := {"a": [60.0, -50.0, 0.0], "b": [60.0, 24.0, 0.0], "1": [-58.0, -90.0, -36.0], "2": [-64.0, -77.0, -34.0], "3": [-70.0, -63.0, -30.0], "4": [-74.0, -49.0, -24.0]}; const LAG := {"a": 0.0, "b": .045, "1": .105, "2": .115, "3": .125, "4": .135}
+var gale := Vector4.ZERO
 func wings() -> void:
 	var cg := sk.get_bone_global_pose(B.chest).basis.get_rotation_quaternion(); var hover := clampf(pitch / .75, 0.0, 1.0); var A := deg_to_rad(lerpf(43.0, 68.0, clampf(effort, 0.0, 1.1))) * amp; var load_ := [0.0, 0.0]; var i := 0
 	for s in [1.0, -1.0]:
@@ -80,6 +81,9 @@ func wings() -> void:
 			G[k] = cg * Quaternion(Vector3.RIGHT, dip) * Quaternion(Vector3.BACK, s * hi) * Quaternion(Vector3.UP, s * back) * Quaternion(Vector3.RIGHT, PI * .5 + tw)
 			WQ[w + k] = G[k]; var pq: Quaternion = cg if k == "a" else G.a if k == "b" else G.b; sk.set_bone_pose_rotation(B[w + k], pq.inverse() * G[k])
 		sk.set_bone_pose_scale(B[w + "a"], Vector3.ONE * lerpf(SPAN, 1.10, fold * (1.0 - fly))); load_[i] = drive(cyc - .09) * amp * fly * (.5 + .6 * effort) + .30 * fly * (1.0 - amp) * (1.0 - tuck) + flare * .5 - limp * .9; LD[i] = load_[i]; skin.set_shader_parameter("wnL" if i == 0 else "wnR", (G["3"] as Quaternion) * Vector3(0, 0, -1)); i += 1
+	# the airstream: it tears at the wings with the speed of his flight and of the stroke, at the body with the flight alone
+	var air_ := clampf(vel.length() / 22.0, 0.0, 1.4); var beat_ := absf(stroke(cyc + .02) - stroke(cyc - .02)) * 7.0 * amp; var open_ := 1.0 - fold * (1.0 - fly)
+	var gw := clampf(.10 + (.62 * air_ + .50 * beat_) * maxf(fly, .55 * run_) + jolt * .10, 0.0, 1.35) * lerpf(.35, 1.0, open_); var gb := clampf((.25 + .85 * air_ + .15 * beat_) * fly, 0.0, 1.2); gale.x = lerpf(gale.x, gw, E(dt_, 5.0)); gale.y = lerpf(gale.y, gb, E(dt_, 3.0)); gale.z = fposmod(gale.z + dt_ * (7.0 + 17.0 * minf(gale.x, 1.2)), TAU * 1000.0); gale.w += dt_ * (3.0 + 3.0 * gale.x); skin.set_shader_parameter("gale_", gale)
 	skin.set_shader_parameter("load_", Vector4(load_[0], load_[1], clampf(vel.length() / 24.0, 0.0, 1.4) * (1.0 - fold * (1.0 - fly)), t))
 # ---------------------------------------------------------------- the legs
 ## two bones reach for a place
@@ -182,10 +186,11 @@ func flesh(dt: float) -> void:
 	var hd: Vector3 = O.call("head"); var n3: Vector3 = O.call("neck3"); var T2 := inv * tail[mini(5, tail.size() - 1)]; var PP := {"tr": [T2, O.call("t1"), O.call("hip"), O.call("spine"), O.call("chest"), O.call("neck1"), O.call("neck2")], "nk": [O.call("chest"), O.call("neck1"), O.call("neck2"), n3, hd, hd + (hd - n3) * .6]}
 	var RR := {"tr": [qh, qh, qh.slerp(qs, .5), qs.slerp(qc, .5), qc.slerp(q1, .5)], "nk": [qc.slerp(q1, .5), q1.slerp(q2, .5), q2.slerp(q3, .5), q3.slerp(q4, .6)]}
 	for e in NB: var P: Array = PP[e[1]]; var R: Array = RR[e[1]]; var k: int = e[2]; var f: float = e[3]; var q: Quaternion = (R[k] as Quaternion).slerp(R[k + 1], f); var d := catd(P[k], P[k + 1], P[k + 2], P[k + 3], f); q = arc(q * (e[4] as Vector3), d) * q; lay(e[0], q, cat(P[k], P[k + 1], P[k + 2], P[k + 3], f))
-	# the tail
-	var q0 := qh
+	# the tail; in the airstream it flutters besides, quicker and quicker towards its tip
+	var q0 := qh; var TT := PackedVector3Array(); TT.resize(tail.size()); var tside := (inv.basis * sk.global_basis.x).normalized()
+	for i in tail.size(): var u := i / float(tail.size() - 1); TT[i] = inv * tail[i] + (tside * sin(gale.w * 2.3 - u * 15.0) + Vector3(0, 1, 0) * .6 * sin(gale.w * 1.9 - u * 13.0 + 1.1)) * .016 * u * u * gale.y
 	for i in TB.size():
-		var a := inv * tail[i]; var b := inv * tail[i + 1]; q0 = arc(q0 * TD[i + 1], b - a) * q0; var nx := q0; if i + 2 < tail.size(): nx = Quaternion.IDENTITY.slerp(arc(q0 * TD[i + 2], inv.basis * (tail[i + 2] - tail[i + 1])), .5) * q0
+		var a := TT[i]; var b := TT[i + 1]; q0 = arc(q0 * TD[i + 1], b - a) * q0; var nx := q0; if i + 2 < tail.size(): nx = Quaternion.IDENTITY.slerp(arc(q0 * TD[i + 2], TT[i + 2] - TT[i + 1]), .5) * q0
 		lay(TB[i], nx, b)
 	# the wings: the arm is bent round, not broken, at the elbow; every finger is a rod that gives under the air and springs back
 	var z := 0
