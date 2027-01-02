@@ -208,7 +208,7 @@ func talk(id: String) -> void:
 					else: await say(v(T, "842ef2b3 94ba3756")); Game.put("netdone"); morning()
 				else: await say([T + "04a72ba2"])
 			elif s == 2:
-				if not F("train0"): await say(v(T, "46f3e393 0af00049 332391d4 e26ecdea 197b3d93")); Game.put("staff"); Game.put("train0"); Snd.play("sfx_learned_2", 0); Game.hud.found("Teodor's Staff", "{attack} strikes. Keep the beat for four blows. Hold it, then let go, for a whirl.", "staff"); hits = 0; Game.hud.toast("Show Teodor: strike four times in a row.")
+				if not F("train0"): await say(v(T, "46f3e393 0af00049 332391d4 e26ecdea 197b3d93")); Game.put("staff"); Game.put("train0"); Snd.play("sfx_learned_2", 0); Game.hud.found("Teodor's Staff", "{attack} strikes. Keep the beat for four blows. Hold it, wait for the glint and let go: the Whirlwind.", "staff"); hits = 0; Game.hud.toast("Show Teodor: strike four times in a row.")
 				else: await say([T + "8a336431"])
 			elif s == 3: await say([T + "277fa5ae"])
 			elif s < 6: await say([T + "99caa9ff"])

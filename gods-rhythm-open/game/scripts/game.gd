@@ -130,7 +130,7 @@ func call_horse() -> void:
 func arms() -> Array:
 	var o := ["staff"] if flag("staff") else []; for k in ["axe", "blade", "spear", "hammer"]: if flag("arm_" + k): o.append(k)
 	return o
-func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast({"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[hero.arm], 1.4)
+func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast({"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[hero.arm], 1.4); hint("gr_" + hero.arm, Keys.say("Hold {attack}, wait for the glint, and let go: %s." % Special.NAME[hero.arm]), 5)
 var bolts := []; var shore := Vector3.ZERO
 func spark() -> void: # the shepherd's sling: twice round above his head, and away
 	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.boat or hero.mount and not main.brother.mark() or hero.st in ["climb", "swim"]: return

@@ -202,3 +202,55 @@ func drop(how: String, side: float, every: float, n: int) -> void:
 		if tm >= next: next += every; for i in 2: await get_tree().process_frame
 		if k < n and tm >= next - every and int(tm / every) >= k: await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % k); k += 1
 	Game.cam.shot = []; Keys.stick = Vector2.ZERO
+
+## test only, for a film: flies, lets the cape go, falls as he likes, and opens it again
+func leapfilm() -> void:
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "h_squirrel", "h_letgo"]: Game.put(k)
+	Game.put_hero(Vector3(-420, 345.0, 1180)); h.face = PI * .8; await wait(.1); Keys.touch["jump"] = true; await wait(.4); Keys.touch.clear(); var tm := 0.0; var did := {}; Game.cam.yaw = h.face + PI + .5
+	while tm < 11.5:
+		await get_tree().physics_frame; tm += 1.0 / 60.0; Keys.touch["jump"] = false; Keys.stick = Vector2.ZERO
+		if tm < 2.0: Keys.stick = Vector2(.1, .1)
+		elif tm > 4.2 and tm < 5.8: Keys.stick = Vector2(0, -1)
+		elif tm > 6.0 and tm < 7.3: Keys.stick = Vector2(.9, -.2)
+		elif tm > 7.3 and tm < 8.2: Keys.stick = Vector2(0, 1)
+		for q in [2.0, 9.0]: if tm > q and not did.has(q): did[q] = 1; Keys.press("jump")
+		Game.cam.yaw = lerp_angle(Game.cam.yaw, h.face + PI + (.95 if tm < 6.0 else -.7), .018); Game.cam.pitch = lerpf(Game.cam.pitch, .30 if tm > 2.0 else .15, .02)
+	Keys.stick = Vector2.ZERO
+
+## test only: the great blow of a weapon, picture by picture. foes: how many stand before him; high: metres above the ground (0: on it)
+func great(arm: String, side: float, every: float, n: int, from_ := 0.0, high := 0.0) -> void:
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "h_squirrel", "h_letgo"]: Game.put(k)
+	h.arm = arm; Game.main.sky.blurk = 0.0; var p0 := h.global_position; if high > 0.0: Game.put_hero(p0 + Vector3(0, high, 0)); h.go("air"); h.flew = true
+	h.fightt = 5.0; await wait(.5); var tm := 0.0; var k := 0; get_viewport().disable_3d = true; var held := 0.0; var t0 := -1.0
+	while k < n:
+		Keys.touch["attack"] = held < .95; await get_tree().physics_frame; held += 1.0 / 60.0; if h.great.t >= 0.0 and t0 < 0.0: t0 = tm; p0 = h.global_position; print("GREAT ", arm, " from ", h.st)
+		tm += 1.0 / 60.0; var c := p0.lerp(h.global_position, .5 if arm not in ["blade", "spear"] else .75) + Vector3(0, 1.1, 0) + Vector3(sin(h.face), 0, cos(h.face)) * 1.6; var d := Vector3(sin(h.face + side), .20, cos(h.face + side)) * ((6.4 if arm not in ["blade", "spear"] else 8.5) if t0 >= 0.0 else 4.6); if t0 < 0.0: c = h.global_position + Vector3(0, 1.0, 0)
+		Game.cam.shot = [c + d, c, 99.0, 46.0]; Game.cam.global_position = c + d
+		var at := held - .95 if t0 < 0.0 else tm - t0
+		if at >= from_ + k * every:
+			get_viewport().disable_3d = false; for i in 3: await get_tree().process_frame
+			await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % k); k += 1; get_viewport().disable_3d = true
+		if tm > 9.0: break
+	Game.cam.shot = []
+
+## test only: all five great blows, one after the other, among foes that can take it. air: against Hushwings, high up
+func greats(which: String, air := false) -> void:
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "h_squirrel", "h_letgo", "met_husk", "met_sentry", "met_hushwing"]: Game.put(k)
+	h.hpmax = 40.0; h.hp = 40.0; seed(5); var home := h.global_position
+	for arm in (which.split("+") if which != "all" else ["staff", "axe", "blade", "spear", "hammer"]):
+		h.arm = arm; var F := []; var hp0 := {}; h.hp = 40.0
+		if not air:
+			Game.put_hero(World.on(home.x, home.z, .2)); h.face = .6; Game.cam.yaw = h.face + PI - .55; Game.cam.pitch = .24; await wait(.4)
+			for i in 4: var a = h.face + [-.35, .30, -.05, .85][i]; var d: float = [3.6, 4.2, 7.0, 3.0][i]; var f := Foe.make(["husk", "sentry"][i % 2], World.on(home.x + sin(a) * d, home.z + cos(a) * d)); Game.main.add_child(f); f.hp = 60.0; f.mx = 60.0; f.on = true; f.st = "chase"; f.cd = 9.0; F.append(f); hp0[f] = 60.0
+		else:
+			Game.put_hero(Vector3(-420, 190.0, 1180)); h.face = PI * .8; await wait(.1); Keys.touch["jump"] = true; await wait(.5); Keys.touch.clear(); await wait(.6); Hushwing.flock(3); var tm := 0.0
+			while tm < 12.0: await get_tree().physics_frame; tm += 1.0 / 60; Keys.stick = Vector2(.1, .2); var q: Node3D = h.sky_foe(30.0); if q and h.heart_of(q).distance_to(h.global_position) < 22.0: break
+			Keys.press("jump"); await wait(.25); for f in Game.foes: if f is Hushwing: F.append(f); hp0[f] = f.hp
+		Keys.touch["attack"] = true; var tm2 := 0.0; var y0 := h.global_position.y
+		while tm2 < 1.5: await get_tree().physics_frame; tm2 += 1.0 / 60; if h.great.k > Special.READY + .18: break
+		var kk := h.great.k; Keys.touch.erase("attack"); var p0 := h.global_position; await get_tree().physics_frame; await get_tree().physics_frame; var ran := h.great.t >= 0.0; var t1 := 0.0
+		while h.great.busy() and t1 < 6.0: await get_tree().physics_frame; t1 += 1.0 / 60
+		await wait(1.3); var L := []; for f in F: L.append("%.1f" % (float(hp0[f]) - f.hp) if is_instance_valid(f) else "gone")
+		print("GREAT %s%s: gathered %.2f, let go %s, lasted %.2f s, moved %.1f m, fell %.0f m, harm %s, then %s, life %.0f" % [arm, " in the air" if air else "", kk, ran, t1, p0.distance_to(h.global_position), y0 - h.global_position.y, L, h.st, h.hp])
+		for f in F: if is_instance_valid(f): Game.foes.erase(f); f.queue_free()
+		await wait(.3)

@@ -76,7 +76,7 @@ func flap(air: Vector3, u: float, v: float, side: Vector3, back: Vector3, cape: 
 	var s := air.length(); var d := air / maxf(s, .01); var k := clampf(s / 26.0, 0.0, 1.0); var c := u * 2.0 - 1.0; var n := side.cross(d).normalized()
 	if not cape: return d * s * .10 + back * sin(clock * 19.0 + u * 9.0) * 22.0 * k * v
 	var w := sin(v * 8.5 - clock * 15.0 + c * 1.6) + .55 * sin(v * 15.0 - clock * 24.0 - c * 2.7); var z := sin(v * 5.0 - clock * 8.3 + 1.0)
-	return d * (7.0 + 15.0 * k) + n * w * 95.0 * k * (.25 + v) + side * (c * (34.0 + 16.0 * z) * (1.0 - .35 * v) + z * 30.0 * v) * k
+	return d * (7.0 + 15.0 * k) + n * w * 95.0 * k * (.25 + v) + side * (c * (78.0 + 26.0 * z) * (1.0 - .55 * v) + z * 30.0 * v) * k
 func bp(n: String) -> Vector3: return sk.global_transform * bone(b[n]).origin
 func _physics_process(dt0: float) -> void:
 	if not visible or not body.is_visible_in_tree(): fresh = true; return

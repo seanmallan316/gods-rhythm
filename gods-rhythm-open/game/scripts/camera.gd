@@ -19,6 +19,7 @@ func follow(dt: float) -> void:
 	elif who.boat: hgt = 2.0; far2 = (16.0 + clampf(who.boat.v - 14.0, 0.0, 36.0) * .10) * zoom
 	elif Game.inside: hgt = 1.25; far2 = 4.3 * zoom
 	elif who.st == "glide": far2 = lerpf(5.2 + who.air_v * .11, 4.7 + who.air_v * .02, who.fold) * zoom; hgt = .95
+	elif who.skyf > .01: far2 = lerpf(8.0, 6.0, who.skyf) * zoom; hgt = 1.0; g += who.velocity * .066 * who.skyf # falling: he must not run away from the eye
 	elif who.st == "climb": far2 = 9.0 * zoom
 	elif who.fightt > 0 and foe: far2 = (9.6 + clampf(foe.high - 1.8, 0, 2) * 3.2) * zoom
 	elif who.spd > 8 and who.st == "ground": far2 = 9.4 * zoom
@@ -49,6 +50,7 @@ func follow(dt: float) -> void:
 	if who.st == "climb" and still > 1.0: yaw = lerp_angle(yaw, who.face + PI, dt * 1.5)
 	if lockon and is_instance_valid(lockon): var d = lockon.global_position - g; yaw = lerp_angle(yaw, atan2(-d.x, -d.z) + .25, dt * 5); pitch = lerpf(pitch, .24, dt * 3)
 	if Game.inside and Game.main.rooms.node: within(dt); return
+	var gk := smoothstep(.12, Special.READY, who.great.k) if who.great.k > 0.0 else 0.0; pushk = lerpf(pushk, gk, 1.0 - exp(-dt * 5.0)); far2 *= 1.0 - .20 * pushk
 	var pt := lerpf(pitch, maxf(pitch, .40), smoothstep(0.0, 1.0, leapk)); var v := Vector3(sin(yaw) * cos(pt), sin(pt), cos(yaw) * cos(pt)); var q := PhysicsRayQueryParameters3D.create(at, at + v * (far2 + .4), 1 | 8); q.exclude = [who.get_rid()]; var hit = who.get_world_3d().direct_space_state.intersect_ray(q); var L := far2
 	if hit:
 		var sd := v.cross(Vector3.UP).normalized() * .55; var wide := 0
@@ -58,9 +60,9 @@ func follow(dt: float) -> void:
 	d2 = (lerpf(d2, L, 1 - exp(-dt * 22)) if L > 1.6 else minf(d2, L)) if hit and L < d2 else lerpf(d2, L, 1 - exp(-dt * 3.4)); var p := at + v * d2; var gy := World.h(p.x, p.z) + .75; if p.y < gy and not Game.inside: p.y = gy
 	if not Game.inside: for f in [.3, .55, .8]: var m := at.lerp(p, f); var need: float = World.h(m.x, m.z) + .85 - m.y; if need > 0: p.y += need / f
 	var s: float = Game.sea_at(p) if Game.sea else 0.0; if absf(p.y - s) < .22: p.y = s + .22 if who.dep_now() < 1.75 else s - .3
-	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); up_to(); fov = lerpf(fov, (54.0 if Game.inside else lerpf(LENS, 56.0, giant)) + clampf(who.spd - 7, 0, 4) * 1.2 + (clampf(who.air_v - 8.0, 0.0, 34.0) * (.80 - .40 * who.fold) if who.st == "glide" else 0.0) + (clampf(who.boat.v - 12.0, 0.0, 38.0) * .50 if who.boat else 0.0), 1 - exp(-dt * 4)); roll_ = lerpf(roll_, who.bank * .16 if who.st == "glide" else 0.0, 1 - exp(-dt * 4)); if absf(roll_) > .001: rotate_object_local(Vector3.BACK, -roll_)
+	position = p + Vector3(sin(shk * 91), sin(shk * 77), sin(shk * 63)) * shk * .16; look_at(at + Vector3(0, .1, 0)); up_to(); fov = lerpf(fov, (54.0 if Game.inside else lerpf(LENS, 56.0, giant)) + clampf(who.spd - 7, 0, 4) * 1.2 + (clampf(who.air_v - 8.0, 0.0, 34.0) * (.80 - .40 * who.fold) if who.st == "glide" else 0.0) + (clampf(who.boat.v - 12.0, 0.0, 38.0) * .50 if who.boat else 0.0) - 4.0 * pushk + 9.0 * who.great.push_, 1 - exp(-dt * (4.0 + 10.0 * who.great.push_))); roll_ = lerpf(roll_, who.bank * .16 if who.st == "glide" else 0.0, 1 - exp(-dt * 4)); if absf(roll_) > .001: rotate_object_local(Vector3.BACK, -roll_)
 
-var giant := 0.0; var dragon := Vector3.ZERO
+var pushk := 0.0; var giant := 0.0; var dragon := Vector3.ZERO
 ## turns the eye from Asa part of the way to the dragon, never so far that Asa is lost
 func up_to() -> void:
 	if giant < .01: return

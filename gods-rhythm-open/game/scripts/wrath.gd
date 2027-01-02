@@ -274,7 +274,7 @@ func raise(i: int, s: int) -> void:
 ## wood is only to be had with an axe, so she lends him hers if he has found none
 func give_axe() -> void:
 	if F("arm_axe"): return
-	Game.put("arm_axe"); Game.put("staff"); Game.hero.arm = "axe"; Snd.play("sfx_treasure", 0); Game.hud.found("The Woodsong Axe", "Hilde's own. {weapon} changes what you hold, {attack} swings it.", "axe"); await get_tree().create_timer(2.6, false).timeout
+	Game.put("arm_axe"); Game.put("staff"); Game.hero.arm = "axe"; Snd.play("sfx_treasure", 0); Game.hud.found("The Woodsong Axe", "Hilde's own. {weapon} changes what you hold, {attack} swings it. Hold {attack} and let go: the Earthsplitter.", "axe"); await get_tree().create_timer(2.6, false).timeout
 func pick_log(k) -> void:
 	var L: Array = Game.flags.get("logs", []); logn[k].queue_free(); logn.erase(k); if int(k) < L.size(): L[int(k)] = null; Game.flags["logs"] = L
 	add_wood(1)

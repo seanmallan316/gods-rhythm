@@ -4,6 +4,7 @@ var body: Body; var band: Band; var play: HelixPlay; var ix := {}; var look := 0
 ## falling free, as one who has jumped out of an aeroplane: belly to the wind, hips pushed forward, knees bent, arms wide and bent, head up. fall: how much; track: stick forward, arms swept back and legs straight, he shoots ahead;
 ## ready: the ground is near, the feet come down; flop: he has been hit and has no hold yet; trail: only the legs, while his arms fight
 var fall := 0.0; var fall_to := 0.0; var track := 0.0; var ready_ := 0.0; var flop := 0.0; var trail := 0.0; var trail_to := 0.0; var gale_ := 0.0; var bankf := 0.0
+var great: Special
 func _init(b: Body) -> void: body = b
 func _ready() -> void:
 	var sk := get_skeleton()
@@ -24,7 +25,7 @@ func reach(side: String, p: Vector3, bend: Vector3, w: float, back := Vector3.ZE
 ## after all the bones have found their place the cape is told where they are: it is sewn to what is seen, not to the clip
 func _process_modification_with_delta(dt: float) -> void:
 	work(dt); if ix.is_empty() or not body: return
-	moved = wing > .001 or fall > .001 or trail > .001 or kneel > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03 or fist > 0.0; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
+	moved = great and great.w > .001 or wing > .001 or fall > .001 or trail > .001 or kneel > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03 or fist > 0.0; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
 	var sk := get_skeleton(); for i in sk.get_bone_count(): kept[i] = sk.get_bone_global_pose(i)
 func work(dt: float) -> void:
 	var sk := get_skeleton(); if ix.is_empty() or not body: return
@@ -41,6 +42,7 @@ func work(dt: float) -> void:
 		fist += dt
 		if fist > 1.15: fist = 0.0
 		else: three_point(sk, k, smoothstep(0.0, .07, fist) * (1.0 - smoothstep(.56, 1.12, fist))); return
+	if great and great.w > .001: wing = move_toward(wing, 0.0, dt * 5.0); fall = 0.0; trail = 0.0; stance(sk, great.pose, smoothstep(0.0, 1.0, great.w), 1.0 - smoothstep(.5, 1.8, Vector2(Game.hero.velocity.x, Game.hero.velocity.z).length()) if great.k > 0.0 and Game.hero.st == "ground" else 1.0); return
 	wing = move_toward(wing, wing_to, dt * (4.2 if wing_to > wing else 3.0)); fall = move_toward(fall, fall_to, dt * (3.6 if fall_to > fall else 5.0)); trail = move_toward(trail, trail_to, dt * 6.0)
 	if wing > .001: soar(sk, smoothstep(0.0, 1.0, wing) if fall < .001 else smoothstep(0.0, 1.0, wing) * (1.0 - smoothstep(0.0, 1.0, fall) * .0), dt)
 	if fall > .001 or trail > .001: freefall(sk, smoothstep(0.0, 1.0, fall), smoothstep(0.0, 1.0, maxf(fall, trail)))
@@ -105,6 +107,24 @@ func hang(sk: Skeleton3D, w: float) -> void:
 			var o: float = s[1]; var p: Vector3 = inv * (clingp[s[2]] as Vector3); if s[0] == "Right": p = p.lerp(k * Vector3(-.42 + sin(clock * 11.0) * .10, 1.50 + sin(clock * 8.0) * .12, .38), slip)
 			reach(s[0], p, (k.basis * Vector3(.6 * o, .0, -.5)).normalized(), w, (k.basis * Vector3(.9 * o, .1, .25)).normalized()); lay(sk, s[0] + "Hand", (k.basis * Vector3(-.30 * o, .95, .0)).normalized(), w * (1.0 if s[0] == "Left" else 1.0 - slip))
 	lean(sk, "neck", -.20 * w); lean(sk, "Head", (-.30 + .25 * slip) * w)
+## two-handed, with his whole body: hips, back, feet and fists go exactly where the blow wants them (see special.gd for the poses). lw: his legs too, or are they walking?
+func limb(sk: Skeleton3D, a: int, b: int, c: int, p: Vector3, pole: Vector3) -> void:
+	var A := sk.get_bone_global_pose(a).origin; var l1 := A.distance_to(sk.get_bone_global_pose(b).origin); var l2 := sk.get_bone_global_pose(b).origin.distance_to(sk.get_bone_global_pose(c).origin); var d := p - A; var L := clampf(d.length(), absf(l1 - l2) * 1.05, (l1 + l2) * .992); d = d.normalized(); var x := (pole - d * pole.dot(d)).normalized(); var co := (l1 * l1 + L * L - l2 * l2) / (2.0 * l1 * L); aim(sk, a, d * co + x * sqrt(maxf(0.0, 1.0 - co * co))); aim(sk, b, A + d * L - sk.get_bone_global_pose(b).origin)
+func grasp(sk: Skeleton3D, side: String, p: Vector3, z: Vector3, pole: Vector3, u: float) -> void: # the fist closes round the shaft: z runs along it, u is a hand's breadth
+	var a: int = ix[side + "Arm"]; var h: int = ix[side + "Hand"]; var S := sk.get_bone_global_pose(a).origin; var y := (p - S); y = (y - z * y.dot(z)); y = y.normalized() if y.length() > .001 else pole; limb(sk, a, ix[side + "ForeArm"], h, p - y * u, pole); var g := sk.get_bone_global_pose(h); var sc := g.basis.get_scale(); g.basis = Basis(y.cross(z).normalized(), y, z).scaled_local(sc); sk.set_bone_global_pose(h, g)
+func stance(sk: Skeleton3D, P: Dictionary, w: float, lw: float) -> void:
+	var was := {}; for n in ix: was[n] = [sk.get_bone_pose_rotation(ix[n]), sk.get_bone_pose_position(ix[n])]
+	var k := sk.global_transform.affine_inverse() * body.model.global_transform; var B := k.basis.orthonormalized(); var m := k.basis.y.length(); square(sk, 1.0); var hp := sk.get_bone_global_pose(ix.Hips); var rest := sk.get_bone_global_rest(ix.Hips).origin; var at := k.affine_inverse() * rest; var hip: Vector3 = P.hip; hp.origin = k * (Vector3(at.x, at.y, at.z) + hip); hp.basis = Basis(B.y, P.y) * Basis(B.x, P.n * .30) * hp.basis; sk.set_bone_global_pose(ix.Hips, hp)
+	for n in ["Spine02", "Spine01", "Spine"]: var g := sk.get_bone_global_pose(ix[n]); g.basis = Basis(B.y, float(P.s) / 3.0) * Basis(B.x, float(P.n) * .26) * g.basis; sk.set_bone_global_pose(ix[n], g)
+	for s in [["Left", "a", 1.0], ["Right", "b", -1.0]]:
+		var f: Vector3 = P[s[1]]; limb(sk, ix[s[0] + "UpLeg"], ix[s[0] + "Leg"], ix[s[0] + "Foot"], k * (f + Vector3(0, .10, 0)), (B * Vector3(.30 * s[2], .05, 1.0)).normalized()); var toe := (B * Vector3(.28 * s[2], -.62 - 1.5 * f.y, 1.0)).normalized(); aim(sk, ix[s[0] + "Foot"], toe)
+	var z := (B * (P.d as Vector3)).normalized(); var gp := k * (P.g as Vector3); grasp(sk, "Right", gp, z, (B * Vector3(-.8, -.55, -.35)).normalized(), .085 * m)
+	if P.l < 8.0: grasp(sk, "Left", gp + z * float(P.l) * m, z, (B * Vector3(.8, -.55, -.25)).normalized(), .085 * m)
+	else: var q := k * (P.h as Vector3); limb(sk, ix.LeftArm, ix.LeftForeArm, ix.LeftHand, q, (B * Vector3(.7, -.5, -.6)).normalized())
+	face(sk, (B * Vector3(0, -.10, 1)).normalized(), .85)
+	for n in ix:
+		var ww := w * (lw if n in ["LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"] else 1.0); if n == "Hips": ww = w * lw
+		if ww < .999: sk.set_bone_pose_rotation(ix[n], (was[n][0] as Quaternion).slerp(sk.get_bone_pose_rotation(ix[n]), ww)); sk.set_bone_pose_position(ix[n], (was[n][1] as Vector3).lerp(sk.get_bone_pose_position(ix[n]), ww))
 func freefall(sk: Skeleton3D, w: float, lw: float) -> void:
 	var k := sk.global_transform.affine_inverse() * body.model.global_transform; square(sk, lw); var g := clampf(gale_, 0.0, 1.0); var arch := (1.0 - track) * (1.0 - ready_)
 	lay(sk, "Hips", Vector3(0, .99, .10 * arch - .02).normalized(), w) # the hips are the lowest point of the bow

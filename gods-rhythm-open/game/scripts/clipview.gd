@@ -96,6 +96,7 @@ func _ready() -> void:
 	if Shot.has("modelview"): model(); return
 	Kit.start(); var q := str(Shot.o.clipview).split(":"); var C := q[1].split("+") if q.size() > 1 else PackedStringArray(); var n := 12; var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.35, .42, .5); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = .7; add_child(e); var s := DirectionalLight3D.new(); s.rotation = Vector3(-.8, .6, 0); add_child(s)
 	if q[0] == "umove": var uv := UmbralView.new(); add_child(uv); uv.run(q[1], q[2] if q.size() > 2 else "side", float(q[3]) if q.size() > 3 else .1); return
+	if q[0] == "stances": stances(C); return
 	if q[0] == "cast": cast(); return
 	if q[0] == "faces": faces(C); return
 	if q[0] == "mouths": mouths(C, float(q[2]) if q.size() > 2 else .25); return
@@ -110,4 +111,13 @@ func _ready() -> void:
 		for i in n:
 			var b := Body.make(q[0], 1.7); add_child(b); b.position = Vector3(i * 1.9, (C.size() - 1 - j) * 2.3 + .1, 0); b.rotation.y = yw; b.play(C[j], 0); b.ap.seek(b.length() * i / (n - 1.0) * .999, true); b.ap.pause(); if W: b.hold(W)
 	for i in 4: await get_tree().process_frame
+	await Shot.snap(str(Shot.o.dir) + "/clip.png"); get_tree().quit()
+
+## test only: the poses of the great blows, each from ahead and from the side
+func stances(C: PackedStringArray) -> void:
+	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 5.2; add_child(c); c.position = Vector3(C.size() * 1.3 - 1.3, 2.3, 20); Game.hero = null
+	for i in C.size():
+		for j in 2:
+			var e := C[i].split("/"); var b := Body.make("asa", 1.7); add_child(b); b.position = Vector3(i * 2.6, (1 - j) * 2.6, 0); b.rotation.y = .45 if j == 0 else 1.57; b.play("combatidle", 0); var s := Special.new(null); s.pose = s.copy(e[0]); s.w = 1.0; var p := Poser.new(b); b.poser = p; b.sk.add_child(p); p.great = s; b.hold(e[1] if e.size() > 1 else e[0] if e[0] in Special.NAME else "staff")
+	for i in 6: await get_tree().process_frame
 	await Shot.snap(str(Shot.o.dir) + "/clip.png"); get_tree().quit()
