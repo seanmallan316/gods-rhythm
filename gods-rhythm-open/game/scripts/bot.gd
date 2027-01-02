@@ -210,7 +210,7 @@ func _ready() -> void:
 			"leapfilm": var dl = Duel.new(); add_child(dl); await dl.leapfilm()
 			"great": var dg = Duel.new(); add_child(dg); await dg.great(q[1], float(q[2]), float(q[3]), int(q[4]), float(q[5]) if q.size() > 5 else 0.0, float(q[6]) if q.size() > 6 else 0.0)
 			"greats": var dq = Duel.new(); add_child(dq); await dq.greats(q[1], q.size() > 2)
-			"dragonfilm": var dk = Duel.new(); add_child(dk); await dk.dragonfilm(q[1])
+			"dragonfilm": var dk = Duel.new(); add_child(dk); await dk.dragonfilm(q[1], Vector2(float(q[2]), float(q[3])) if q.size() > 3 else Vector2(838, -75))
 			"flat": # where is there a long level place without trees
 				var best := []
 				for gx in range(-2600, 2600, 60):

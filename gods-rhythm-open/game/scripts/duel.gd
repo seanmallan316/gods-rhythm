@@ -268,19 +268,24 @@ func greats(which: String, air := false) -> void:
 		await wait(.3)
 
 ## test only, for a film: the dragon goes through everything he can do, seen from the side, as in the user's own film of him
-func dragonfilm(part: String) -> void:
+func dragonfilm(part: String, where := Vector2(838, -75)) -> void:
 	h = Game.hero; var b: Brother = Game.main.brother; Game.stage = 13; for k in ["passed", "k_done"]: Game.put(k)
 	var side_ := 1.0; var at_ := Vector3.ZERO
-	var g := Vector3(838, 0, -75); Game.put_hero(World.on(g.x, g.z + 30, .3)); h.body.visible = part == "a"; h.lock = part != "a"; await wait(.4); b.set_physics_process(false); b.here(true); var u := b.u; u.hang = 0.0; u.hangs = 0.0; var dir := Vector3(1, 0, 0) if part != "b" else Vector3(1, 0, .2).normalized(); b.st = "stand"; b.spots.clear(); b.face = atan2(dir.x, dir.z); u.face = b.face; b.pos = g - dir * 30.0 if part == "a" else g + Vector3(-36, 34, 0); b.pos.y = b.floor_(b.pos) + (0.0 if part == "a" else 34.0); u.fold_to = 1.0; u.fold = 1.0; u.fly = 0.0 if part == "a" else 1.0; u.fly_to = u.fly; if part == "b": u.fold_to = 0.0; u.fold = 0.0
-	if part == "b": # somewhere near by where no tree stands between the eye and him
+	var g := Vector3(where.x, 0, where.y); Game.put_hero(World.on(g.x, g.z + 30, .3)); h.body.visible = part == "a"; h.lock = part != "a"; await wait(.4); b.set_physics_process(false); b.here(true); var u := b.u; u.hang = 0.0; u.hangs = 0.0; var dir := Vector3(1, 0, 0) if part != "b" else Vector3(1, 0, 0); b.st = "stand"; b.spots.clear(); b.face = atan2(dir.x, dir.z); u.face = b.face; b.pos = g - dir * 30.0 if part == "a" else g + Vector3(-36, 34, 0); b.pos.y = b.floor_(b.pos) + (0.0 if part == "a" else 34.0); u.fold_to = 1.0; u.fold = 1.0; u.fly = 0.0 if part == "a" else 1.0; u.fly_to = u.fly; if part == "b": u.fold_to = 0.0; u.fold = 0.0
+	if part == "b" and not Shot.has("seek"): b.pos = g - dir * 30.0; b.pos.y = b.floor_(b.pos) + 34.0; at_ = b.pos
+	elif part == "b": # somewhere near by where no tree stands between the eye and him
 		var best := 1e9; var g0 := g
-		for gx in range(-300, 301, 20):
-			for gz in range(-300, 301, 20):
+		var wide := 1000 if Shot.has("wide") else 60; var stp := 40 if Shot.has("wide") else 20
+		for gx in range(-wide, wide + 1, stp):
+			for gz in range(-wide, wide + 1, stp):
 				for sg in [1.0, -1.0]:
 					var q := g0 + Vector3(gx, 0, gz); var sd = Vector3(-dir.z, 0, dir.x) * sg; var n := absf(World.h(q.x - 20, q.z) - World.h(q.x + 20, q.z)) * 1.5
 					for f in [0.0, .25, .5, .75, 1.0]:
 						if n > best: break
-						var to = q + dir * (-30.0 + 40.0 * f); var e = to + sd * 27.0 + dir * 17.0; for m in [.0, .2, .4, .6, .8, 1.0]: n += Game.main.flora.trees(e.lerp(to, m), 7.5 if m < .9 else 9.0).size() * (4.0 if m < .5 else 1.5)
+						var to = q + dir * (-30.0 + 40.0 * f); var e = to + sd * 27.0 + dir * 17.0; e.y = World.h(to.x, to.z) + 4.0
+						for m in [.0, .15, .3, .5, .7, .85]: var lp = e.lerp(to + Vector3(0, .5, 0), m); n += maxf(0.0, World.h(lp.x, lp.z) + .9 - lp.y) * 6.0
+						for m in [.0, .2, .4, .6, .8, 1.0]: n += Game.main.flora.trees(e.lerp(to, m), 7.5 if m < .9 else 9.0).size() * (4.0 if m < .5 else 1.5)
+					if n < 12.0 and Shot.has("wide"): print("PLACE %.0f %.0f %.0f %.1f" % [q.x, q.z, sg, n])
 					if n < best and World.h(q.x, q.z) > 2.5 and World.h(q.x - 30, q.z) > 2.5: best = n; g = q; side_ = sg
 		b.pos = g - dir * 36.0; b.pos.y = b.floor_(b.pos) + 34.0; at_ = b.pos; print("CLEAR ", best, " at ", g, " side ", side_); Game.put_hero(World.on(g.x, g.z + 30, .3)); await wait(.5)
 	u.global_position = b.pos; u.settle(); Game.sky.storm_to = 0.0; var tm := 0.0; var v := Vector3.ZERO; var dt := 1.0 / 60.0; var at := b.pos; var tv := Vector3(14, 0, 2.8); var down := -1.0
@@ -312,8 +317,8 @@ func dragonfilm(part: String) -> void:
 		if part != "a": h.global_position = b.pos + side * 24.0; h.global_position.y = b.floor_(h.global_position) + .2; h.velocity = Vector3.ZERO
 		elif tm < .1: var a0 := g + dir * 21.0 + side * 20.0; Game.put_hero(World.on(a0.x, a0.z, .1)); h.face = atan2(-side.x - dir.x * .5, -side.z - dir.z * .5)
 		at = at.lerp(b.pos + dir * 2.5, 1 - exp(-dt * 5.0)); var c := Vector3(at.x, at.y * .92 + b.floor_(b.pos) * .08 + 7.6, at.z); var tu := smoothstep(2.2, 6.8, tm) if part == "a" else 1.0; var e := at + side * lerpf(22.0, lerpf(31.0, 38.0, smoothstep(7.0, 8.6, tm)), tu) + dir * lerpf(-21.0, 5.0, tu) + Vector3(0, 5.5 * (1.0 - tu), 0); e.y = b.floor_(b.pos) + 4.2 + 5.5 * (1.0 - tu) + maxf(0.0, b.pos.y - b.floor_(b.pos)) * .35
-		if part == "b": e = at + side * 27.0 + dir * 17.0; e.y = b.floor_(b.pos) + 4.0 + (b.pos.y - b.floor_(b.pos)) * .3
-		if part == "b" and down > 0.0 and tm - down > 1.5: e = at + side * 26.0 + dir * 17.0; e.y = b.floor_(b.pos) + 4.0; c = at + dir * 7.0 + Vector3(0, 7.0, 0)
+		if part == "b": e = at + side * 30.0 + dir * 10.0; e.y = b.floor_(b.pos) + 4.0 + (b.pos.y - b.floor_(b.pos)) * .3
+		if part == "b" and down > 0.0 and tm - down > 1.5: var fw := smoothstep(2.6, 3.8, tm - down) * smoothstep(8.2, 7.4, tm - down); e = at + side * lerpf(28.0, 38.0, fw) + dir * lerpf(10.0, 14.0, fw); e.y = b.floor_(b.pos) + lerpf(4.0, 5.5, fw); e.y = maxf(e.y, World.h(e.x, e.z) + 1.8); c = at + dir * lerpf(7.0, 15.0, fw) + Vector3(0, 7.0, 0)
 		Game.cam.shot = [e, c, 5.0 if tm > .3 else 99.0, 46.0]
 	h.body.visible = true
 
