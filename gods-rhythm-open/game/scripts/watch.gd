@@ -101,15 +101,15 @@ func shown() -> void:
 func gift(w: Vector3, s: Vector3) -> void:
 	var h: Player = Game.hero; var c := h.global_position; var n := Node3D.new(); add_child(n); var m := MeshInstance3D.new(); var gs: Node = (load("res://things/tidelance.glb") as PackedScene).instantiate(); m.mesh = (gs.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; gs.free(); var q := Kit.sm("tidelance"); q.set_shader_parameter("tex", load("res://tex/tidelance_c.webp")); q.set_shader_parameter("nrm", load("res://tex/tidelance_n.webp")); q.set_shader_parameter("hue", Game.HUE.tide); q.set_shader_parameter("outed", 1.0); q.set_shader_parameter("full", 1.0); q.set_shader_parameter("pulse", .35); m.material_override = q; m.scale = Vector3.ONE * 1.35; n.add_child(m)
 	var l := OmniLight3D.new(); l.light_color = Color(.45, .95, 1.0); l.light_energy = 3.4; l.omni_range = 11.0; l.position.y = .6; n.add_child(l); var a := c - w * 5.4; a.y = -2.6; var b := c - w * 1.25 + Vector3(0, 2.05, 0); var tm := 0.0; var out := false; n.global_position = a; hold(); h.body.play("idle", .3)
-	shot(c + w * 2.6 + s * 2.5 + Vector3(0, 1.9, 0), a + Vector3(0, 3.6, 0), 1.0, 46.0, true); Snd.play("sfx_heaven", -3, 1.1)
+	shot(c - w * .6 + s * 3.0 + Vector3(0, 1.7, 0), Vector3(a.x, .6, a.z), 1.0, 44.0, true); Snd.play("sfx_heaven", -3, 1.1)
 	while tm < 6.6:
 		await get_tree().process_frame; var dt := get_process_delta_time(); tm += dt; hold(); var up := smoothstep(.5, 2.9, tm); var on_ := smoothstep(3.2, 6.0, tm); var p := Vector3(a.x, lerpf(a.y, b.y + .9, up), a.z).lerp(b, on_); n.global_position = p; n.rotation = Vector3(0, tm * 2.3 * (1.0 - on_ * .6), 0); var tip := p + Vector3(0, .9, 0)
 		if not out and tip.y > .0: out = true; Game.fx.splash(Vector3(p.x, .05, p.z), 2.0); Game.fx.ring(Vector3(p.x, .1, p.z), 4.5); Snd.play("sfx_splash", 2, .8); Snd.play("arm_tide_out", 2, .8); Game.rumble(.5, .3)
 		if out: for i in 3: if randf() < dt * 50.0 * (1.1 - .8 * on_): Game.fx.put(1, p + Vector3(randf_range(-.25, .25), randf_range(-.8, 1.0), randf_range(-.25, .25)), Vector3(0, -.6, 0) + Game.fx.rv(.5), randf_range(.04, .09), .02, randf_range(.4, .8), Color(.82, .97, 1, .95), 9)
-		if tm < 3.3: shot(c + w * (2.6 + .2 * tm) + s * 2.5 + Vector3(0, 1.9, 0), Vector3(p.x, maxf(p.y, .8) + .3, p.z), 2.0, 46.0)
-		else: shot(c - w * (3.9 - .25 * (tm - 3.3)) + s * 2.2 + Vector3(0, .9, 0), c.lerp(p, .5) + Vector3(0, .7, 0), 2.0, 44.0, tm - dt < 3.3)
-	n.queue_free(); Game.put("arm_tide"); Game.put("h_tide_band"); h.arm = "tide"; h.fightt = 6.0; h.body.play("cheer" if h.body.has("cheer") else "cast", .2, .7); Snd.play("sfx_treasure", 0); Game.fx.bloom(c + Vector3(0, 1.6, 0), 4.0); Game.fx.splash(c + Vector3(0, 1.9, 0), 1.2); Game.fx.ring(c + Vector3(0, .1, 0), 3.0); Game.rumble(.8, .4)
-	shot(c - w * 3.1 - s * 1.3 + Vector3(0, .55, 0), c + Vector3(0, 1.75, 0), .5, 50.0, true); tm = 0.0
+		if tm < 3.3: shot(c - w * (.6 - .25 * tm) + s * 3.0 + Vector3(0, 1.7, 0), Vector3(p.x, maxf(p.y, .6) + .25, p.z), 3.0, 44.0)
+		else: shot(c - w * (2.9 - .2 * (tm - 3.3)) - s * (4.6 - .2 * (tm - 3.3)) + Vector3(0, 1.25, 0), Vector3(c.x, lerpf(c.y + 1.0, p.y, .45), c.z).lerp(Vector3(p.x, lerpf(c.y + 1.0, p.y, .45), p.z), .5), 3.0, 46.0, true)
+	n.queue_free(); Game.put("arm_tide"); Game.put("h_tide_band"); h.arm = "tide"; h.fightt = 6.0; h.body.play("cheer" if h.body.has("cheer") else "cast", .2, .7); Snd.play("sfx_treasure", 0); Game.fx.sparks(c - w * .4 + Vector3(0, 1.5, 0), 26, Color(.6, .95, 1.0)); Game.fx.ring(c + Vector3(0, .1, 0), 3.0); Game.rumble(.8, .4)
+	shot(c - w * 2.5 - s * .9 + Vector3(0, .8, 0), c + Vector3(0, 1.12, 0), .5, 42.0, true); tm = 0.0
 	while tm < 2.8: await get_tree().process_frame; tm += get_process_delta_time(); h.fightt = 3.0; hold()
 	Game.hud.found(Game.ARMNAME.tide, "Living water, the gift of the Moralith. {attack} hurls it. Hold {attack}, let go, and the whole sea rises with you.", "tide")
 ## while he speaks of his brother the eye goes out over the sea to the tower
