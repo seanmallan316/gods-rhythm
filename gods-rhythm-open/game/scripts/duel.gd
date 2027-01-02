@@ -272,7 +272,7 @@ func dragonfilm(part: String, where := Vector2(838, -75)) -> void:
 	h = Game.hero; var b: Brother = Game.main.brother; Game.stage = 13; for k in ["passed", "k_done"]: Game.put(k)
 	var side_ := 1.0; var at_ := Vector3.ZERO
 	var g := Vector3(where.x, 0, where.y); Game.put_hero(World.on(g.x, g.z + 30, .3)); h.body.visible = part == "a"; h.lock = part != "a"; await wait(.4); b.set_physics_process(false); b.here(true); var u := b.u; u.hang = 0.0; u.hangs = 0.0; var dir := Vector3(1, 0, 0) if part != "b" else Vector3(1, 0, 0); b.st = "stand"; b.spots.clear(); b.face = atan2(dir.x, dir.z); u.face = b.face; b.pos = g - dir * 30.0 if part == "a" else g + Vector3(-36, 34, 0); b.pos.y = b.floor_(b.pos) + (0.0 if part == "a" else 34.0); u.fold_to = 1.0; u.fold = 1.0; u.fly = 0.0 if part == "a" else 1.0; u.fly_to = u.fly; if part == "b": u.fold_to = 0.0; u.fold = 0.0
-	if part == "b" and not Shot.has("seek"): b.pos = g - dir * 30.0; b.pos.y = b.floor_(b.pos) + 34.0; at_ = b.pos
+	if part == "b" and not Shot.has("seek"): b.pos = g - dir * 62.0; b.pos.y = b.floor_(b.pos) + 34.0; at_ = b.pos
 	elif part == "b": # somewhere near by where no tree stands between the eye and him
 		var best := 1e9; var g0 := g
 		var wide := 1000 if Shot.has("wide") else 60; var stp := 40 if Shot.has("wide") else 20
@@ -289,7 +289,7 @@ func dragonfilm(part: String, where := Vector2(838, -75)) -> void:
 					if n < best and World.h(q.x, q.z) > 2.5 and World.h(q.x - 30, q.z) > 2.5: best = n; g = q; side_ = sg
 		b.pos = g - dir * 36.0; b.pos.y = b.floor_(b.pos) + 34.0; at_ = b.pos; print("CLEAR ", best, " at ", g, " side ", side_); Game.put_hero(World.on(g.x, g.z + 30, .3)); await wait(.5)
 	u.global_position = b.pos; u.settle(); Game.sky.storm_to = 0.0; var tm := 0.0; var v := Vector3.ZERO; var dt := 1.0 / 60.0; var at := b.pos; var tv := Vector3(14, 0, 2.8); var down := -1.0
-	var side := Vector3(-dir.z, 0, dir.x) * side_; var T := 13.0 if part == "a" else 17.0; var went := false
+	var side := Vector3(-dir.z, 0, dir.x) * side_; var T := 13.0 if part == "a" else float(Shot.o.get("secs", 17.0)); var went := false
 	while tm < T:
 		await get_tree().physics_frame; tm += dt; u.ember_to = .9; u.jaw_to = 0.0; u.throat_to = 0.0; u.fire_to = 0.0; u.bow_to = 0.0; u.rear_to = 0.0; u.crouch_to = 0.0; u.throw_to = 0.0; u.push = 0.0; u.look_to = Vector2.ZERO
 		if part == "a":
