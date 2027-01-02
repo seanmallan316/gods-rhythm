@@ -220,7 +220,7 @@ func _ready() -> void:
 						if hi - lo < 2.6: best.append([hi - lo, gx, gz])
 				best.sort_custom(func(x, y): return x[0] < y[0]); for e in best.slice(0, 40): print("FLAT %.2f at %d %d h %.1f %s under %d water %.1f" % [e[0], e[1], e[2], World.h(e[1], e[2]), World.region(Vector3(e[1], 0, e[2])), World.under(e[1], e[2]), World.water(e[1], e[2])])
 			"galefilm": var dw := Duel.new(); add_child(dw); await dw.galefilm()
-			"flyin": var dv := Duel.new(); add_child(dv); await dv.fly(float(q[1]))
+			"flyin": var dv := Duel.new(); add_child(dv); await dv.fly(float(q[1]), float(q[2]) if q.size() > 2 else 0.0)
 			"skyfight": var ds := Duel.new(); add_child(ds); await ds.sky(float(q[1]), q[2])
 			"tale": var dt_ := Duel.new(); add_child(dt_); await dt_.tale(q[1])
 			"king": await king()

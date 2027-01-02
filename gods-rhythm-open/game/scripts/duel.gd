@@ -137,12 +137,13 @@ func pictures(s: float) -> void:
 		await Shot.snap(str(Shot.o.dir) + "/e_%03d.png" % n); n += 1; get_viewport().disable_3d = true
 
 ## test only: comes flying towards the highest tower, and sees what happens
-func fly(secs: float) -> void:
+func fly(secs: float, from := 0.0) -> void: # from: before that nothing is drawn (so a film of the fight does not take for ever)
 	h = Game.hero; Game.stage = 13; h.hpmax = 18.0; h.hp = 18.0; seed(3); for k in ["passed", "k_done", "dash", "echo", "spark", "glide", "staff", "h_squirrel", "h_letgo"]: Game.put(k)
 	Game.put_hero(Vector3(2330 + 60, World.h(2330, -1938) + 120.0, -1420)); h.face = atan2(-60.0, -517.0); await wait(.1); Keys.touch["jump"] = true; await wait(.5); Keys.touch.clear(); var tm := 0.0
 	var b: Brother = Game.main.brother; var rolls := 0; var was := ""; var log2 := []; var air_ := 0
 	while tm < secs:
-		await get_tree().physics_frame; tm += 1.0 / 60.0; if b.st != was: was = b.st; log2.append("%.0f %s/%s %.0f" % [tm, b.st, h.st, b.hp])
+		await get_tree().physics_frame; tm += 1.0 / 60.0; if from > 0.0: get_viewport().disable_3d = tm < from
+		if b.st != was: was = b.st; log2.append("%.0f %s/%s %.0f" % [tm, b.st, h.st, b.hp])
 		if is_instance_valid(Film.now) or Game.story.busy or h.lock: Keys.stick = Vector2.ZERO; continue
 		if b.free or "ended" in b and b.ended or b.on and b.hp <= 0.0: break
 		if h.gone: log2.append("DIED"); break

@@ -128,6 +128,19 @@ def nodes(o, n): # n of them, the same way apart
     X_ = np.array([q[0] for q in o]); s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X_, axis=0), axis=1))]; r_ = []
     for v in np.linspace(0, s_[-1], n): i = min(np.searchsorted(s_, v), len(o) - 1); r_.append((o[i][0], o[i][1], o[i][2], v))
     return r_, X_, s_
+# belly and breast belong to the ribs: only what lies close about the bones of a leg goes with the leg. What is given back is shared out along the trunk, and the seam smoothed over the skin
+free_ = np.zeros(len(P2))
+for l in ('FL', 'FR', 'HL', 'HR'):
+    dl = np.full(len(P2), 9.)
+    for k_ in 'abc': s_, e = [np.array(q_, float) for q_ in B[l + k_]]; L_ = e - s_; t_ = np.clip((P2 - s_) @ L_ / (L_ @ L_), 0, 1); dl = np.minimum(dl, np.linalg.norm(P2 - s_ - t_[:, None] * L_, axis=1))
+    r0, r1 = (.050, .088) if l[0] == 'F' else (.066, .108); keep_ = 1 - ss(r0, r1, dl) * ss(B[l + 'b'][0][1] - .07, B[l + 'b'][0][1] + .01, P2[:, 1])
+    for k_ in 'abc': i_ = ib[l + k_]; free_ += W[:, i_] * (1 - keep_); W[:, i_] *= keep_
+ds_ = np.stack([np.exp(-((P2[:, 2] - z_) / .075) ** 2) + 1e-5 for z_ in (-.07, .05, .19)], 1); ds_ /= ds_.sum(1, keepdims=True); W[:, [ib[b_] for b_ in ('hip', 'spine', 'chest')]] += free_[:, None] * ds_; print('given back to the ribs', round(float(free_.sum())))
+_, wp_ = np.unique(P2.round(5), axis=0, return_inverse=True); wp_ = wp_.ravel(); n_ = wp_.max() + 1; e_ = np.concatenate([np.c_[wp_[I2[:, a_]], wp_[I2[:, b_]]] for a_, b_ in ((0, 1), (1, 2), (2, 0))]); A_ = coo_matrix((np.ones(len(e_) * 2), (np.r_[e_[:, 0], e_[:, 1]], np.r_[e_[:, 1], e_[:, 0]])), (n_, n_)).tocsr(); A_.data[:] = 1; dg_ = np.maximum(np.asarray(A_.sum(1)).ravel(), 1)[:, None]; cn_ = np.maximum(np.bincount(wp_, minlength=n_), 1)[:, None]; G0 = np.stack([np.bincount(wp_, W[:, q_], n_) for q_ in range(W.shape[1])], 1) / cn_; near_ = np.bincount(wp_, free_, n_)[:, None] / cn_[:]; near_ = np.minimum(1, near_ * 4)
+for _ in range(10): near_ = np.maximum(near_, .9 * (A_ @ near_) / dg_)
+G1 = G0.copy()
+for _ in range(14): G1 = G1 * (1 - .6 * near_) + .6 * near_ * (A_ @ G1) / dg_
+W = G1[wp_]; W /= W.sum(1, keepdims=True)
 W0_ = W.copy(); Wf = []
 def chain(key, members, parts, span=.10):
     """members: the old bones whose share is dealt out; parts: [(name, nodes, X, s)] one behind the other"""
