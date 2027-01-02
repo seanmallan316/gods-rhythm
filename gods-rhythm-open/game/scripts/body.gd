@@ -27,8 +27,8 @@ func hold(n: String, onback := false) -> void:
 	if armsm.is_empty():
 		var s: Node = (load("res://things/arms.glb") as PackedScene).instantiate()
 		for q0 in s.find_children("*", "MeshInstance3D", true, false): armsm[str(q0.name)] = q0.mesh
-		s.free()
-	held = MeshInstance3D.new(); held.mesh = armsm[n]; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); q.set_shader_parameter("tex", (held.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); q.set_shader_parameter("dye", Vector3(1.55, 1.48, 1.40)); q.set_shader_parameter("metal", 1.0); held.material_override = q; var g := 1.0 / sk.global_basis.get_scale().y; var L: float = {"staff": 1.25, "axe": 1.25, "blade": 1.2, "spear": 1.35, "hammer": 1.3}.get(n, 1.2)
+		s.free(); s = (load("res://things/tidelance.glb") as PackedScene).instantiate(); armsm["tide"] = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; s.free()
+	held = MeshInstance3D.new(); held.mesh = armsm[n]; var q := ShaderMaterial.new(); q.shader = load("res://shaders/person.gdshader"); q.set_shader_parameter("tex", (held.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture if n != "tide" else load("res://tex/tidelance_c.webp")); q.set_shader_parameter("dye", Vector3(1.55, 1.48, 1.40)); q.set_shader_parameter("metal", 1.0); held.material_override = q; var g := 1.0 / sk.global_basis.get_scale().y; var L: float = {"staff": 1.25, "axe": 1.25, "blade": 1.2, "spear": 1.35, "hammer": 1.3}.get(n, 1.2)
 	if onback: back.add_child(held); held.transform = Transform3D(Basis.from_euler(Vector3(0, PI, .62)).scaled(Vector3.ONE * g * L), Vector3(.05, .05, -.17) * g)
 	else: hand.add_child(held); held.transform = Transform3D(Basis.from_euler(Vector3(PI * .5, 0, 0)).scaled(Vector3.ONE * g * L), Vector3(0, .09, .03) * g)
 	held.set_meta("n", n); held.set_meta("b", onback)

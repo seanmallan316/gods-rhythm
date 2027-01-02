@@ -60,6 +60,7 @@ func grow(k: int) -> void:
 				var y := data[s + 1]
 				var a := data[s + 3]
 				var g := data[s + 4]
+				if kind in ["kelp", "coral"]: g = minf(g, (-y - .5) / (1.6 if kind == "kelp" else 1.3)); if g < .35: g = .001 # never out of the water
 				var cs := cos(a) * g
 				var sn := sin(a) * g
 				if gone.has(q): g = .001; cs = .001; sn = 0.0

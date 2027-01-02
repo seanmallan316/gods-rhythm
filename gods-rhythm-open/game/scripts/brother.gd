@@ -17,7 +17,7 @@ func aim() -> Vector3: return u.throat_at() if u else pos
 func heart(p: Vector3) -> Vector3:
 	var b := u.throat_at(); for q in [u.head_at(), u.at("neck2"), u.at("neck3")]: if q.distance_to(p) < b.distance_to(p): b = q
 	return b
-func mark() -> bool: return alive() and u != null and st in ["circle", "swoop0", "swoop", "draw0", "draw", "fire", "stand", "gdraw", "gfire", "swipe", "sweep", "leave"] and aim().distance_to(Game.hero.global_position) < 75.0
+func mark() -> bool: return alive() and u != null and st in ["circle", "swoop0", "swoop", "draw0", "draw", "fire", "stand", "gdraw", "gfire", "swipe", "sweep", "leave", "gag"] and aim().distance_to(Game.hero.global_position) < 75.0
 func speak(k: String, x := 0.0) -> void:
 	if said.has(k): return
 	said[k] = 1; await get_tree().create_timer(x, false).timeout; if Game.story.busy or not is_inside_tree(): return
@@ -26,16 +26,66 @@ func speak(k: String, x := 0.0) -> void:
 func stone(p: Vector3) -> bool:
 	if not alive(): return false
 	if st in ["draw", "gdraw"] and p.distance_to(u.throat_at()) < 4.0:
-		hitn += 1; u.flash = 1.0; Snd.at("sfx_hit_1", p, 6, .7); Game.fx.hit(p, Color(1, .7, .3), 2.2); Game.fx.sparks(p, 30, Color(1, .7, .25), 2.0); Game.shake(.3); Game.stop(.06)
-		if hitn >= need: choke()
+		hitn += 1; gulp += 1.0 / need; u.flash = 1.0; Snd.at("sfx_hit_1", p, 6, .7); Game.fx.hit(p, Color(1, .7, .3), 2.2); Game.fx.sparks(p, 30, Color(1, .7, .25), 2.0); Game.shake(.3); Game.stop(.06)
+		if gulp > .98: choke()
 		else: Game.hud.toast("Again! Once more into the glow!", 1.5); Game.hero.sparkcd = minf(Game.hero.sparkcd, .2); t = maxf(0.0, t - .8)
 		return true
-	glance += 1; Snd.at("sfx_shield_1", p, 0, .7); Game.fx.sparks(p, 8, Color(.8, .8, .9)); if glance in [2, 8]: Game.hud.toast("The stone rattles off his scales. Wait until he draws his breath and his throat begins to glow!", 5)
+	glance += 1; Snd.at("sfx_shield_1", p, 0, .7); Game.fx.sparks(p, 8, Color(.8, .8, .9)); if glance in [2, 8]: Game.hud.toast("A stone does nothing to these scales. But he is fire, and fire fears the sea: the Tidelance! ({weapon})" if wet() else "The stone rattles off his scales. Wait until he draws his breath and his throat begins to glow!", 5)
 	return true
+## his brother's water (tide.gd). On his hide it hisses, hurts a little and soaks him; soaked through, his fire goes out and he has to draw breath to light it again. In the glow of his throat it chokes him.
+## In the middle of his fire it puts the fire out and he coughs steam. The great serpent tears him out of the sky whenever his throat is open
+const GULP := [1.0, .5, .34, .34]; const GROUND := ["stand", "swipe", "sweep", "gdraw", "gfire"]
+var soak := 0.0; var gulp := 0.0; var gut := 0.0; var chip := 0.0; var dry := false; var cough := 0.0; var deep := 0.0; var gagt := 0.0; var low := false; var steamt := 0.0; var zap := 0.0
+func wet() -> bool: return Game.flag("arm_tide")
+func dried() -> void: soak = 0.0; gulp = 0.0; gut = 0.0; cough = 0.0; dry = false
+func water(p: Vector3, great: bool) -> void:
+	if not alive() or u == null or st == "fall": return
+	u.flash = maxf(u.flash, 1.0 if great else .4); u.shock = maxf(u.shock, 1.0 if great else .3); Tide.steam(p, 3.0 if great else 1.1); steamt = maxf(steamt, 2.6 if great else 1.0); var now := Time.get_ticks_msec() * .001
+	if now > zap or great: zap = now + .2; Snd.at("sfx_tide_steam", p, 5 if great else -1, .85 if great else randf_range(1.0, 1.15))
+	if st == "rise": return
+	if st == "down":
+		var k := minf(18.0 if great else 2.6 * Game.power(), left); left -= k; hp -= k; u.flash = 1.0; Snd.at("husk_hurt", u.head_at(), 4, .42); Game.shake(.5 if great else .2)
+		if hp <= .5: beaten()
+		elif left <= .01: up_again()
+		return
+	var open_ := minf(p.distance_to(u.throat_at()), p.distance_to(u.muzzle())) < 6.5
+	if great:
+		if st in ["draw", "gdraw", "fire", "gfire", "gag"]: drowned(); return
+		chipped(3.0); soaks(.45)
+		if st == "swoop" and not struck: struck = true; t = maxf(t, .6); line = Vector3(line.x, .95, line.z).normalized(); Snd.at("sfx_dragon_roar", pos, 4, 1.35); Game.hud.toast("The sea throws him off!", 1.6)
+		elif st == "swipe" and t < 1.3: gagging(1.4)
+		elif st == "stand": spd = 0.0; t = minf(t, .3)
+		return
+	if st in ["draw", "gdraw"] and open_:
+		gulp += GULP[mini(round_, 3)]; t = maxf(0.0, t - .35); Game.stop(.05); Game.shake(.25)
+		if gulp > .98: choke(true)
+		elif round_ < 3: Game.hud.toast("It hisses! More water into the glow!", 1.3)
+	elif st in ["fire", "gfire"] and open_:
+		gut += .5; cough = .55; breath.drown(u.muzzle(), 7.0)
+		if gut > .98: gagging(1.9)
+	else:
+		chipped(.9); soaks(.16 if st == "swoop" else .08); glance = 0; if not dry: Game.hint("tide1", "On his scales it only hisses. Hurl it into the glow of his throat, or into his fire!", 6)
+## so much his hide can lose between two falls, and never the last of it: he has to be fetched down
+func chipped(n: float) -> void: var k := maxf(0.0, minf(minf(n, 6.0 - chip), hp - 8.0)); chip += k; hp -= k
+func soaks(n: float) -> void:
+	if dry: return
+	soak += n; if soak < 1.0: return
+	soak = 0.0; dry = true; Snd.at("sfx_tide_steam", pos, 6, .6); Tide.steam(u.at("chest"), 3.0); steamt = 3.0; Game.hud.toast("His fire is out! He must draw breath to light it again. Be ready!", 3.5)
+func drowned() -> void: breath.stop(); breath.drown(u.muzzle(), 16.0); fires.clear(); Game.stop(.08); Game.shake(.5); choke(true); deep = 2.0; left += 8.0; steamt = 4.0
+func gagging(s: float) -> void:
+	low = st in GROUND; gagt = s; gut = 0.0; cough = 0.0; breath.stop(); breath.drown(u.muzzle(), 16.0); become("gag"); Snd.at("sfx_dragon_fall", pos, 3, 1.5); if round_ < 2: Game.hud.toast("You have put out his fire!", 2)
+func gag(dt: float, h: Player) -> void: # he coughs steam, and his throat stands open
+	if low: var d := h.global_position - pos; walk(dt, atan2(d.x, d.z), 0.0); u.fold_to = .55; u.crouch_to = .4
+	else: hover(dt, 33.0); u.flare_to = .4
+	u.jaw_to = .55 + .35 * sin(t * 10.0); u.ember_to = .05; u.look_to = Vector2(sin(t * 6.0) * .35, .30 + .18 * sin(t * 11.0)); if randf() < dt * 30.0: Game.fx.put(0, u.muzzle(), u.ahead() * randf_range(1, 5) + Vector3(0, 2, 0), .5, 2.6, 1.2, Color(.92, .96, 1, .45), -1.0, 0, 1.2)
+	if t > gagt: wait = .8; turn_ = 0.0; spd = 0.0 if low else maxf(spd, 6.0); become("stand" if low else "circle")
+func begins() -> void:
+	if not wet(): Game.hint("umbral1", "He circles, he dives, and then he draws breath. When his throat glows, use the sling: {spark}!", 8); return
+	Game.hero.arm = "tide"; Game.hint("umbral_tide", "He is fire, and you carry the sea. {attack} throws the Tidelance. Hold {attack} for the great serpent. Drown the glow when he draws his breath!" if Game.hero.mount == null else "He is fire, and you carry the sea. {spark} throws the Tidelance from her back. Drown the glow when he draws his breath!", 8)
 func hurt(n: float, _from: Vector3, heavy: bool) -> bool:
 	if not alive(): return false
 	if st in ["draw", "gdraw"] and aim().distance_to(Game.hero.global_position + Vector3(0, 1, 0)) < 5.0: u.flash = 1.0; Game.fx.hit(aim(), Color(1, .7, .3), 2.6); Snd.at("husk_hurt", u.head_at(), 5, .42); Game.stop(.1); choke(); return true # he who dares to fly up to him and strikes into the glow
-	if st != "down": Snd.at("sfx_shield_1", Game.hero.global_position + Vector3(0, 2, 0), 1, .6); Game.fx.sparks(Game.hero.global_position + Vector3(0, 1.8, 0), 10, Color(.8, .8, .9)); glance += 1; if glance in [3, 9]: Game.hud.toast("No blade bites this hide. His throat! Use the sling when it glows.", 5)
+	if st != "down": Snd.at("sfx_shield_1", Game.hero.global_position + Vector3(0, 2, 0), 1, .6); Game.fx.sparks(Game.hero.global_position + Vector3(0, 1.8, 0), 10, Color(.8, .8, .9)); glance += 1; if glance in [3, 9]: Game.hud.toast("No blade bites this hide. But he is fire, and fire fears the sea: the Tidelance! ({weapon})" if wet() else "No blade bites this hide. His throat! Use the sling when it glows.", 5)
 	if st != "down": return false
 	var k := minf(minf(n * 1.8, 11.0), left); left -= k; hp -= k; u.flash = 1.0; Snd.at("husk_hurt", u.head_at(), 4, .42); Game.shake(.25 if not heavy else .4); Game.fx.sparks(heart(Game.hero.global_position + Vector3(0, 1.2, 0)), 16, Color(1, .6, .2), 1.4)
 	if hp <= .5: beaten()
@@ -59,6 +109,8 @@ func _physics_process(dt: float) -> void:
 	u.curl = lerpf(u.curl, 0.0, dt * 3); u.whip = lerpf(u.whip, 0.0, dt * 2.2); u.hang = move_toward(u.hang, 1.0 if st == "perch" and rising < 0.0 else 0.0, dt * .8); blowing = false
 	if st == "perch": perched(dt, h)
 	elif not busy: call(st, dt, h)
+	if dry and st not in ["draw", "gdraw"]: u.ember_to = .05
+	soak = maxf(0.0, soak - dt * .03); steamt -= dt; if steamt > 0.0 and randf() < dt * 16.0: Game.fx.put(0, u.at(["neck1", "neck2", "neck3", "chest", "head"][randi() % 5]) + Game.fx.rv(.5), Vector3(0, 2.6, 0), .5, 2.2, 1.1, Color(.92, .96, 1, .36), -1.0, 0, 1.2)
 	flames(dt, h)
 	if u == null: return
 	if not blowing and breath.on: breath.stop()
@@ -135,9 +187,9 @@ func wake(h: Player) -> void:
 		[[.4, func(): Snd.say("the_umbralith_1" if air else "the_umbralith_2"); Game.hud.speak("The Umbralith", Game.story.lines["the_umbralith_1" if air else "the_umbralith_2"][1]); said["1"] = 1; said["2"] = 1], [2.7, func(): Film.title("The Umbralith", "Brother of the Moralith. Once he sang")], [5.3, func(): Game.hud.speak("", ""); Snd.hush(); roared = true; Snd.play("sfx_dragon_roar", 4); Film.kick(1.4); Game.rumble(1.0, 1.0)], [6.7, func(): roared = false; rising = 0.0]],
 		func(): Game.hud.speak("", ""); start())
 func start() -> void:
-	busy = false; rising = -1.0; on = true; hp = HP * Game.worn(kind); round_ = 0; step = 0; jolts = 0; u.rear_to = 0.0; u.fly_to = 1.0; u.fly = 1.0; u.fold_to = 0.0; spd = 17.0; climb_ = 3.0; turn_ = 0.0; if not Game.foes.has(self): Game.foes.append(self)
+	busy = false; rising = -1.0; on = true; hp = HP * Game.worn(kind); round_ = 0; step = 0; jolts = 0; dried(); chip = 0.0; u.rear_to = 0.0; u.fly_to = 1.0; u.fly = 1.0; u.fold_to = 0.0; spd = 17.0; climb_ = 3.0; turn_ = 0.0; if not Game.foes.has(self): Game.foes.append(self)
 	var h: Player = Game.hero; var far := pos - h.global_position; if airborne() and far.length() > 105.0: far.y = 0; pos = h.global_position + far.normalized() * 92.0 + Vector3(0, 17, 0); face = atan2(-far.x, -far.z) # while the film ran he has come near
-	vel = Vector3(sin(face), .2, cos(face)) * 14.0; wait = 3.0; become("circle"); Game.hint("umbral1", "He circles, he dives, and then he draws breath. When his throat glows, use the sling: {spark}!", 8)
+	vel = Vector3(sin(face), .2, cos(face)) * 14.0; wait = 3.0; become("circle"); begins()
 ## flying: he can only go where his nose points. He leans, and the turn grows out of the leaning; the faster, the wider
 func cruise(w: Vector3, sp: float, dt: float, agile := 1.0) -> float:
 	var d := w - pos; var dy := angle_difference(face, atan2(d.x, d.z)); var lim := clampf(14.0 / maxf(spd, 9.0), .35, 1.15) * agile; turn_ = lerpf(turn_, clampf(dy * 1.25, -lim, lim), 1.0 - exp(-dt * 2.3)); face = wrapf(face + turn_ * dt, -PI, PI); spd = move_toward(spd, sp * (1.0 - .22 * clampf(absf(dy) - .5, 0.0, 1.0)), dt * 8.0); climb_ = lerpf(climb_, clampf(d.y * .8, -sp * .55, 8.5), 1.0 - exp(-dt * 1.5))
@@ -153,6 +205,7 @@ func circle(dt: float, h: Player) -> void:
 	if Vector2(c.x - O.x, c.z - O.z).length() > 720.0:
 		out += dt; if out > 6.0: reset(); Game.hud.toast("The Umbralith goes back to his tower. He can wait.", 5); return
 	else: out = 0.0
+	if t > wait and dry and not Game.story.busy: become("draw0"); return
 	if t > wait and not Game.story.busy: step += 1; side = -side if randf() < .5 else side; become("draw0" if step % (3 if round_ > 0 else 2) == 0 else "swoop0")
 ## he takes his run: away first if he is too near, then round, until Asa lies straight before him
 func swoop0(dt: float, _h: Player) -> void:
@@ -181,20 +234,22 @@ func draw0(dt: float, _h: Player) -> void:
 	if not struck and (l > 44.0 or absf(dy) > .9) and t < 7.0: cruise(c + Vector3(0, 6.0, 0) if l > 34.0 else pos + Vector3(sin(face), 0, cos(face)) * 40.0, 20.0, dt, 1.5); return
 	if not struck: struck = true; set_meta("seen", t)
 	hang_at(w, dt, 15.0, c); u.flare_to = clampf(spd / 11.0, 0.0, 1.0) * .8 # breast against the wind, he brakes
-	if t - float(get_meta("seen", t)) > .9 and spd < 6.0 and pos.distance_to(w) < 12.0 or t > 12.0: become("draw"); hitn = 0; need = [1, 1, 2, 2][mini(round_, 3)]; Snd.at("sfx_dragon_breath", pos, 6); if round_ == 0: Game.hud.toast("He draws his breath. His throat! Now: {spark}" if not airborne() else "He hangs still and draws his breath! {spark}, or fly at him and strike into the glow: {attack}", 3)
+	if t - float(get_meta("seen", t)) > .9 and spd < 6.0 and pos.distance_to(w) < 12.0 or t > 12.0: become("draw"); hitn = 0; gulp = 0.0; gut = 0.0; need = [1, 1, 2, 2][mini(round_, 3)]; Snd.at("sfx_dragon_breath", pos, 6); if round_ == 0: Game.hud.toast(("He draws his breath. Drown the glow in his throat: {attack}!" if Game.hero.mount == null else "He draws his breath. Drown the glow in his throat: {spark}!") if wet() else "He draws his breath. His throat! Now: {spark}" if not airborne() else "He hangs still and draws his breath! {spark}, or fly at him and strike into the glow: {attack}", 3)
 func hover(dt: float, k := 29.0) -> void: var c := target(); var d := pos - c; d.y = 0; hang_at(c + d.normalized() * k + Vector3(0, 4.0 if not airborne() else -4.0, 0), dt, 6.0 if not airborne() else 2.0, c)
 ## the head points where the fire goes
 func point() -> void: u.look_to = Vector2(clampf(angle_difference(face, atan2(aimv.x, aimv.z)), -1.1, 1.1), clampf((asin(clampf(-aimv.y, -1, 1)) - .24) * 1.02, -.6, .95))
 func draw(dt: float, _h: Player) -> void:
-	hover(dt); u.throat_to = .5 + minf(t, 1.0); u.jaw_to = .42; u.look_to = Vector2(0, .05); u.ember_to = 1.0 + t * .4; suck(dt); if t > [3.0, 2.6, 2.4, 2.1][mini(round_, 3)]: become("fire"); aimv = (target() - u.muzzle()).normalized(); Snd.at("sfx_dragon_fire", pos, 8)
+	hover(dt); u.throat_to = .5 + minf(t, 1.0); u.jaw_to = .42; u.look_to = Vector2(0, .05); u.ember_to = 1.0 + t * .4; suck(dt); if t > [3.0, 2.6, 2.4, 2.1][mini(round_, 3)] + (.8 if dry else 0.0): dry = false; become("fire"); aimv = (target() - u.muzzle()).normalized(); Snd.at("sfx_dragon_fire", pos, 8)
 func suck(dt: float) -> void: var m := u.muzzle(); if randf() < dt * 60: var o = m + u.ahead() * randf_range(3, 7) + Game.fx.rv(2.5); Game.fx.put(7, o, (m - o) * 2.2, .16, .04, .42, Color(1, .6, .25), 0, 0, 0)
 func breathe(dt: float, h: Player, turn: float) -> void:
 	u.jaw_to = 1.0; u.fire_to = 1.0; u.ember_to = 1.8; point(); var m := u.muzzle(); var c := target() + Vector3(0, .7, 0); var w := (c - m).normalized(); var a := aimv.angle_to(w); if a > .001: aimv = aimv.slerp(w, minf(1.0, turn * dt / a)).normalized()
+	if cough > 0.0: cough -= dt; u.fire_to = .3; u.jaw_to = .75; if randf() < dt * 40.0: Game.fx.put(0, m, u.ahead() * 6.0 + Vector3(0, 2, 0), .5, 2.4, .9, Color(.92, .96, 1, .5), -1.0, 0, 1.2)
+	if cough > 0.0: return
 	if u.fire < .55: return # first the neck comes forward; then it bursts out of him
 	var ts := t - .22; var L := minf(44.0, 8.0 + ts * 46.0); var q := PhysicsRayQueryParameters3D.create(m, m + aimv * L, 1 | 2 | 8); var r := get_world_3d().direct_space_state.intersect_ray(q); var far := m.distance_to(r.position) if r else L; blowing = true; breath.blow(dt, m, (aimv * 2.0 + u.ahead()).normalized() if aimv.angle_to(u.ahead()) < .8 else aimv, far)
 	if randf() < dt * 26.0: Game.fx.put(7, m + aimv * randf() * far * .8, aimv * 9.0 + Game.fx.rv(4.0), .12, .02, randf_range(.6, 1.6), Color(1, .62, .22) * 1.5, -2.0, 0, .6)
-	if r: burn -= dt; if burn < 0.0: burn = .13; fires.append([r.position + Vector3(0, .1, 0) + Game.fx.rv(1.2) * Vector3(1, 0, 1), 2.8 + round_ * .4])
-	var to := c - m; var along := to.dot(aimv); if along > 0.0 and along < far + 1.5 and (to - aimv * along).length() < 1.0 + along * .050: if h.hit(1.2, m, true): Game.shake(.25)
+	if r: burn -= dt; if burn < 0.0: burn = .13; fires.append([r.position + Vector3(0, .1, 0) + Game.fx.rv(1.2) * Vector3(1, 0, 1), (4.5 if wet() else 2.8) + round_ * .4])
+	var to := c - m; var along := to.dot(aimv); if along > 0.0 and along < far + 1.5 and (to - aimv * along).length() < 1.0 + along * .050 and h.tide.wyrms.is_empty(): if h.hit(1.2, m, true): Game.shake(.25)
 	if randf() < dt * 8: Game.shake(.12)
 func fire(dt: float, h: Player) -> void:
 	hover(dt, 31.0); breathe(dt, h, .29 + .035 * round_); vel -= aimv * dt * 3.0; if t > 2.7 + .3 * round_: wait = 1.2; turn_ = 0.0; spd = maxf(spd, 6.0); become("circle") # it pushes him back a little
@@ -204,11 +259,13 @@ func flames(dt: float, h: Player) -> void:
 		f[1] -= dt; if f[1] < 0.0: fires.erase(f); continue
 		if randf() < dt * 9.0: Game.fx.put(0, f[0] + Game.fx.rv(.5), Vector3(0, 2.4, 0), .5, 1.3, .7, Color(1, .45, .12, .7) * 1.3, -1.5, 0, .5)
 		if f[0].distance_to(h.global_position) < 1.1 and h.inv <= 0.0 and not h.lock: h.hit(1.0, f[0], true)
-func choke() -> void:
-	become("fall"); Snd.at("sfx_dragon_fall", pos, 8); Game.slow(.3, .25); round_ += 1; left = PART[mini(round_ - 1, 3)]; var c := target(); var flat := Vector2(c.x - O.x, c.z - O.z - 30.0); if flat.length() > 46.0: c = Vector3(O.x, 0, O.z + 30.0) + Vector3(flat.x, 0, flat.y).normalized() * 40.0
+func choke(sea := false) -> void:
+	become("fall"); dried(); Snd.at("sfx_dragon_fall", pos, 8); Game.slow(.3, .25); round_ += 1; left = PART[mini(round_ - 1, 3)]; var c := target(); var flat := Vector2(c.x - O.x, c.z - O.z - 30.0); if flat.length() > 46.0: c = Vector3(O.x, 0, O.z + 30.0) + Vector3(flat.x, 0, flat.y).normalized() * 40.0
 	var d := pos - c; d.y = 0; line = c + d.normalized() * minf(d.length(), 21.0); line.y = floor_(line); var hh := maxf(pos.y - line.y, .2); var tf := (sqrt(9.0 + 2.0 * 24.0 * hh) + 3.0) / 24.0; var fl := (line - pos) / tf; vel = Vector3(fl.x, 3.0, fl.z); spots.clear() # thrown up once more, then he drops like a stone
 	for i in 30: Game.fx.put(0, u.throat_at(), Game.fx.rv(6.0), .5, 2.5, 1.0, Color(1, .5, .2, .6), 2, 0, 1)
-	if round_ == 1: Game.hud.toast("He falls! Run to him, and strike at his throat!", 4); speak("3", 1.6)
+	if sea: speak("8", 1.0)
+	elif round_ == 1: speak("3", 1.6)
+	if round_ == 1: Game.hud.toast("The water breaks his fire! Run to him, and strike at his throat!" if sea else "He falls! Run to him, and strike at his throat!", 4)
 func fall(dt: float, h: Player) -> void:
 	u.jaw_to = .7
 	if not struck:
@@ -220,9 +277,9 @@ func fall(dt: float, h: Player) -> void:
 func down(dt: float, h: Player) -> void:
 	u.fly_to = 0.0; u.fold_to = .55; u.lie_to = 1.0; u.throat_to = .9; u.jaw_to = .22 + .1 * sin(t * 6); u.look_to = Vector2(sin(t * 1.1) * .16, .03 * sin(t * 2.3)); pos.y = lerpf(pos.y, floor_(pos), dt * 6); if h.global_position.distance_to(pos) > 34.0 and fmod(t, .5) < dt: Game.fx.put(8, u.throat_at() + Vector3(0, 2, 0), Vector3.ZERO, 7.0, 15.0, .6, Color(1.0, .66, .25, .8)) # from the air he is seen lying there
 	if h.global_position.distance_to(u.throat_at()) < 15.0: dropt += dt
-	if dropt > [7.0, 6.2, 5.6, 5.2][mini(round_ - 1, 3)] or t > 16.0: up_again()
+	if dropt > [7.0, 6.2, 5.6, 5.2][mini(round_ - 1, 3)] + deep or t > 16.0 + deep: up_again()
 func up_again() -> void:
-	become("rise"); for i in 2: Game.main.drop(Game.hero.global_position + Vector3(1.0 - i * 2.0, 2, 0), "heart")
+	become("rise"); dried(); chip = 0.0; deep = 0.0; for i in 2: Game.main.drop(Game.hero.global_position + Vector3(1.0 - i * 2.0, 2, 0), "heart")
 	if round_ == 2: speak("4", 1.4)
 func rise(dt: float, h: Player) -> void:
 	u.fold_to = 0.0 if t > .55 else .55; u.rear_to = .9 if t > .75 and t < 2.0 else 0.0; u.jaw_to = 1.0 if t > .8 and t < 2.0 else 0.0; u.look_to = Vector2.ZERO; u.crouch_to = .6 if t < .55 else 0.0
@@ -241,7 +298,7 @@ func stand(dt: float, h: Player) -> void:
 	if (airborne() or l > 46.0 or step > 8) and t > .4: spd = 0.0; tv = Vector3.ZERO; become("leave"); return
 	if t > 1.1 and (l < 22.0 or t > 3.6) and spd < 5.0:
 		step += 1
-		if step % 3 == 0: become("gdraw"); hitn = 0; need = 1 if round_ < 3 else 2; Snd.at("sfx_dragon_breath", pos, 6)
+		if step % 3 == 0 or dry: become("gdraw"); hitn = 0; gulp = 0.0; gut = 0.0; need = 1 if round_ < 3 else 2; Snd.at("sfx_dragon_breath", pos, 6)
 		elif l < 12.0 and absf(angle_difference(face, yaw)) > .7 or step % 3 == 2: become("sweep")
 		else: become("swipe")
 ## the head darts down at him
@@ -263,10 +320,10 @@ func sweep(dt: float, h: Player) -> void:
 		var te := u.at("t5"); for i in 2: Game.fx.put(0, Vector3(te.x, floor_(te) + .3, te.z), Vector3(0, 1.5, 0), .6, 2.4, .7, Color(.5, .47, .48, .5), 0, 0, 1)
 	else: var d := h.global_position - pos; walk(dt, atan2(d.x, d.z), 0.0); if t > 2.9: become("stand")
 func gdraw(dt: float, h: Player) -> void:
-	var d := h.global_position - pos; walk(dt, atan2(d.x, d.z), 0.0); u.fold_to = .5; u.throat_to = .5 + minf(t, 1.0); u.jaw_to = .42; u.look_to = Vector2(clampf(angle_difference(face, atan2(d.x, d.z)), -.8, .8), 0); suck(dt); if t > [2.6, 2.5, 2.4, 2.4][mini(round_, 3)]: become("gfire"); aimv = (target() - u.muzzle()).normalized(); Snd.at("sfx_dragon_fire", pos, 8)
+	var d := h.global_position - pos; walk(dt, atan2(d.x, d.z), 0.0); u.fold_to = .5; u.throat_to = .5 + minf(t, 1.0); u.jaw_to = .42; u.look_to = Vector2(clampf(angle_difference(face, atan2(d.x, d.z)), -.8, .8), 0); suck(dt); if t > [2.6, 2.5, 2.4, 2.4][mini(round_, 3)] + (.8 if dry else 0.0): dry = false; become("gfire"); aimv = (target() - u.muzzle()).normalized(); Snd.at("sfx_dragon_fire", pos, 8)
 func gfire(dt: float, h: Player) -> void: var d := h.global_position - pos; walk(dt, atan2(d.x, d.z), 0.0); u.fold_to = .5; u.crouch_to = .35; breathe(dt, h, .46); if t > 2.6: become("stand")
 func reset() -> void:
-	become("perch"); rising = -1.0; on = false; Game.foes.erase(self); pos = perch; face = 0.0; vel = Vector3.ZERO; hp = HP; spd = 0.0; turn_ = 0.0; u.rear_to = 0.0; u.fly_to = 0.0; u.fly = 0.0; u.fold_to = 1.0; u.settle(); fires.clear(); Game.sky.forced = false; Game.sky.storm_to = .55; out = 0.0; t = -6.0; spots.clear()
+	become("perch"); rising = -1.0; on = false; Game.foes.erase(self); pos = perch; face = 0.0; vel = Vector3.ZERO; hp = HP; spd = 0.0; turn_ = 0.0; u.rear_to = 0.0; u.fly_to = 0.0; u.fly = 0.0; u.fold_to = 1.0; u.settle(); fires.clear(); dried(); chip = 0.0; deep = 0.0; Game.sky.forced = false; Game.sky.storm_to = .55; out = 0.0; t = -6.0; spots.clear()
 # ---------------------------------------------------------------- the end of his quarrel
 func beaten() -> void:
 	if free: return

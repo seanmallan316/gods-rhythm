@@ -65,6 +65,14 @@ func swim(dt: float, h: Vector3) -> void:
 		if s.p.distance_to(h) > 52.0: var a: float = -Game.cam.yaw - PI * .5 + rn.randf_range(-1.1, 1.1) if s.p.y < -900 else rn.randf() * TAU; var r: float = rn.randf_range(9, 26) if s.p.y < -900 else rn.randf_range(30, 40); s.p = room(h + Vector3(cos(a) * r, rn.randf_range(-4, 3), sin(a) * r), rw); s.to = s.p; s.k = 0.0; s.v = Vector3(rn.randf_range(-1, 1), 0, rn.randf_range(-1, 1)).normalized()
 		s.t -= dt; if s.t < 0.0 or s.p.distance_to(s.to) < 3.0: s.t = rn.randf_range(5, 11); var a := rn.randf() * TAU; var r := rn.randf_range(5, 24); s.to = room(h + Vector3(cos(a) * r, rn.randf_range(-5, 3), sin(a) * r), rw)
 		var off: Vector3 = s.p - (h + Vector3(0, .9, 0)); var shy := clampf(1.0 - off.length() / (rw + 3.5), 0.0, 1.0); var go: Vector3 = ((s.to - s.p).normalized() + off.normalized() * shy * 2.5).normalized(); s.v = s.v.slerp(go, 1.0 - exp(-dt * (.55 + shy * 3.0))) if s.v.normalized().dot(go) > -.98 else (s.v + Vector3(.05, 0, .03)).normalized(); s.v.y = clampf(s.v.y, -.45, .45); s.v = s.v.normalized(); s.k = minf(1.0, s.k + dt * .7)
-		s.p += s.v * dt * ([1.7, 1.0, 1.5, .9, 1.2][SHOALS[i][2]] + shy * 5.0); var y := room(s.p, rw).y; s.p.y = lerpf(s.p.y, y, 1.0 - exp(-dt * 2.5)); P.append(Vector4(s.p.x, s.p.y, s.p.z, rw)); W.append(Vector4(s.v.x, s.v.y, s.v.z, SHOALS[i][2]))
+		s.p += s.v * dt * ([1.7, 1.0, 1.5, .9, 1.2][SHOALS[i][2]] + shy * 5.0); var gd := World.h(s.p.x, s.p.z) + rw * 1.1 + 1.0
+		if gd > 0.0: var dd := Swimmer.deeper(s.p); s.p += dd * dt * (2.0 + gd * 3.0); s.v = (s.v + dd * dt * 4.0).normalized() # away from the sand
+		var y := level(s.p, rw); s.p.y = lerpf(s.p.y, y, 1.0 - exp(-dt * 2.5)); P.append(Vector4(s.p.x, s.p.y, s.p.z, rw)); W.append(Vector4(s.v.x, s.v.y, s.v.z, SHOALS[i][2]))
 	fmat.set_shader_parameter("sch", P); fmat.set_shader_parameter("way", W)
-func room(p: Vector3, r: float) -> Vector3: var b := World.h(p.x, p.z) + r * .55 + .4; var t := -r * .55 - .5; return Vector3(p.x, clampf(p.y, minf(b, t), t), p.z)
+func level(p: Vector3, r: float) -> float: var b := World.h(p.x, p.z) + r * .55 + .4; var t := -r * .55 - .5; return clampf(p.y, minf(b, t), t)
+func room(p: Vector3, r: float) -> Vector3: # a place near that one with water enough for all of them
+	for k in 12:
+		if World.h(p.x, p.z) < -(r * 1.1 + 1.4): break
+		var d := Swimmer.deeper(p); if d == Vector3.ZERO: break
+		p += d * 3.0
+	return Vector3(p.x, level(p, r), p.z)

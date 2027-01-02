@@ -44,7 +44,13 @@ func anger(_from: Vector3) -> void:
 func scare(from: Vector3) -> void:
 	if st == "flee" and tm < 1.0 or kind == "lanternback" and st == "hide": return
 	if kind == "lanternback": become("hide"); return
-	become("flee"); graze_to = 0; var a := global_position - from; a.y = 0; a = (a.normalized() + Vector3(randf_range(-.5, .5), 0, randf_range(-.5, .5))).normalized(); dirv = a; goal = global_position + a * 30.0
+	become("flee"); graze_to = 0; var a := global_position - from; a.y = 0; a = (a.normalized() + Vector3(randf_range(-.5, .5), 0, randf_range(-.5, .5))).normalized(); dirv = away(a); goal = global_position + dirv * 30.0
+func dry(p: Vector3) -> bool: return World.h(p.x, p.z) > 1.2 and not World.lake(p.x, p.z)
+func away(d: Vector3) -> Vector3: # no land animal flees into the water, if there is any other way
+	for k in 9:
+		var e := d.rotated(Vector3.UP, ceilf(k * .5) * .4 * (1.0 if k % 2 else -1.0)); var o := global_position
+		if dry(o + e * 8.0) and dry(o + e * 16.0) and dry(o + e * 28.0): return e
+	return d
 func give_in() -> void: # it has had enough. nobody is killed here
 	rage(false); become("yield"); hp = mx; peace = 120.0; rear = 0.0; voice(false, 1); Game.fx.bloom(global_position, 2.2); for i in 4 if kind != "thornback" else 3: Game.main.drop(global_position + Vector3(0, 1.2, 0), "gem")
 	if randf() < .6: Game.main.drop(global_position + Vector3(0, 1.2, 0), "heart")
@@ -81,7 +87,7 @@ func _physics_process(dt: float) -> void:
 			if friend > 0.0 and d > 3.2 + rad: goal = p - to.normalized() * (2.4 + rad); graze_to = 0.0
 			elif wait < 0:
 				if randf() < .5:
-					goal = home + Vector3(randf_range(-13, 13), 0, randf_range(-13, 13)); wait = randf_range(5, 15); graze_to = 0.0; if World.h(goal.x, goal.z) < 1.2 or World.lake(goal.x, goal.z): goal = global_position
+					goal = home + Vector3(randf_range(-13, 13), 0, randf_range(-13, 13)); wait = randf_range(5, 15); graze_to = 0.0; if World.h(goal.x, goal.z) < 1.2 or World.lake(goal.x, goal.z): goal = global_position if dry(global_position) else root
 				else: graze_to = 1.0; wait = randf_range(5, 14); goal = global_position
 			var q := goal - global_position; var l := Vector2(q.x, q.z).length()
 			for w in herd: if is_instance_valid(w) and w != self: var a: Vector3 = global_position - w.global_position; var al := Vector2(a.x, a.z).length(); if al < rad + w.rad + .3 and al > .01: q += a / al * 3.0; if l < 1.2: l = 1.3
@@ -91,8 +97,8 @@ func _physics_process(dt: float) -> void:
 			if d < 11.0 and held_ <= 0: lookh = Vector2(clampf(angle_difference(face, yaw), -1.1, 1.1), .10 if d < 4 else 0.0)
 			if d < 11.0 and graze_to > .5 and kind == "fernhorn" and friend <= 0: graze_to = 0.0; wait = 2.0
 		"flee":
-			var q := goal - global_position; if Vector2(q.x, q.z).length() < 3.0 or v < .5 and tm > .8: dirv = dirv.rotated(Vector3.UP, randf_range(-1.2, 1.2)); goal = global_position + dirv * 24.0
-			way = atan2(q.x, q.z); sp = run; if tm > 3.0 and d > 18.0 or tm > 9.0: home = global_position if global_position.distance_to(root) < 55.0 else root; goal = home; become("calm"); wait = 2.0
+			var q := goal - global_position; if Vector2(q.x, q.z).length() < 3.0 or v < .5 and tm > .8: dirv = away(dirv.rotated(Vector3.UP, randf_range(-1.2, 1.2))); goal = global_position + dirv * 24.0
+			way = atan2(q.x, q.z); sp = run; if tm > 3.0 and d > 18.0 or tm > 9.0: home = global_position if global_position.distance_to(root) < 55.0 and dry(global_position) else root; goal = home; become("calm"); wait = 2.0
 		"hide": sp = 0; lookh = Vector2(0, -.4); bow = lerpf(bow, 1.0, 1 - exp(-dt * 6)); if tm > 5.0 and d > 4.0 or tm > 9.0: become("calm")
 		"warn":
 			way = yaw; sp = 0.0; lookh = Vector2(0, .0); graze_to = .5 + .5 * sin(tm * 9.0) if kind != "rimebear" else 0.0; rear = lerpf(rear, .30 if kind == "rimebear" and tm < 1.4 else 0.0, 1 - exp(-dt * 6)); if fmod(tm, .55) < dt and kind != "rimebear": Game.fx.dust(global_position + Vector3(sin(face), 0, cos(face)) * size * .5, 3)

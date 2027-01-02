@@ -46,7 +46,7 @@ func strike(who, p: Vector3, r: float, dmg: float, seen: Array, heavy: bool) -> 
 	if who == hero and main.wilds and not inside: main.wilds.struck(p, r)
 	if who == hero and main.wrath and is_instance_valid(main.wrath.fire): main.wrath.fire.struck(p, r)
 	if not seen.has("g") and World.under(p.x, p.z) in [0, 2] and p.y - World.h(p.x, p.z) < 1.5: seen.append("g"); fx.leaves(Vector3(p.x, World.h(p.x, p.z) + .3, p.z), 6, Color(.45, .72, .3), .5); Snd.play("sfx_grass_cut_%d" % (1 + randi() % 2), -12); if randf() < .07: main.drop(p, "gem")
-const HUE := {"staff": Color(.40, .88, 1.0), "axe": Color(1, .80, .40), "blade": Color(1, .55, .22), "spear": Color(.36, 1, .84), "hammer": Color(.62, .80, 1)}
+const HUE := {"staff": Color(.40, .88, 1.0), "axe": Color(1, .80, .40), "blade": Color(1, .55, .22), "spear": Color(.36, 1, .84), "hammer": Color(.62, .80, 1), "tide": Color(.30, .86, 1.0)}
 func power() -> float: return 1.0 + num("hone") * .35
 var slowk := .08
 ## how high the water stands at this place: the sea, or the pool of the grotto in the kingdom below it
@@ -98,7 +98,8 @@ var newtale := false
 func has_save() -> bool: return FileAccess.file_exists("user://save.json")
 func restore() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")); if not d is Dictionary: return false
-	flags = d.f; stage = int(d.stage); again_(); gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; main.pits.agree(); played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); story.resume(); return true
+	flags = d.f; stage = int(d.stage); again_(); if flag("passed") and not flag("arm_tide"): put("arm_tide") # older games: the giver had not yet given it
+	gems = int(d.gems); hero.hpmax = d.max; hero.hp = maxf(4, d.hp); hero.windmax = d.wind; hero.arm = d.arm; sky.hour = d.hour; main.pits.agree(); played = d.played; boat.global_position = Vector3(d.boat[0], 0, d.boat[1]); boat.face = d.boat[2]; put_hero(Vector3(d.p[0], d.p[1] + .2, d.p[2]) if not d.in else World.on(-150, 1352, .3)); story.place(); story.resume(); return true
 ## lets go of whatever carries him or he carries
 func dismount() -> void:
 	if hero.mount and is_instance_valid(hero.mount):
@@ -130,9 +131,10 @@ func call_horse() -> void:
 	Snd.play("sfx_echo", -2, 1.3); var a := cam.yaw + randf_range(-.6, .6); if horse.global_position.distance_to(hero.global_position) > 60: var p = hero.global_position + Vector3(sin(a), 0, cos(a)) * 38; horse.global_position = World.on(p.x, p.z)
 	horse.called = true; Snd.at("sfx_horse", horse.global_position, 2)
 func arms() -> Array:
-	var o := ["staff"] if flag("staff") else []; for k in ["axe", "blade", "spear", "hammer"]: if flag("arm_" + k): o.append(k)
+	var o := ["staff"] if flag("staff") else []; for k in ["axe", "blade", "spear", "hammer", "tide"]: if flag("arm_" + k): o.append(k)
 	return o
-func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast({"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[hero.arm], 1.4); hint("gr_" + hero.arm, Keys.say("Hold {attack}, wait for the glint, and let go: %s." % Special.NAME[hero.arm]), 5)
+const ARMNAME := {"staff": "Teodor's Staff", "axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Heron Spear", "hammer": "The Thunder Maul", "tide": "The Tidelance"}
+func next_arm() -> void: var A := arms(); if A.size() > 1: hero.arm = A[(A.find(hero.arm) + 1) % A.size()]; hero.fightt = 3; Snd.play("sfx_arm", -4); hud.toast(ARMNAME[hero.arm], 1.4); hint("gr_" + hero.arm, Keys.say("Hold {attack}, wait for the glint, and let go: %s." % Special.NAME[hero.arm]), 5)
 var bolts := []; var shore := Vector3.ZERO
 func spark() -> void: # the shepherd's sling: twice round above his head, and away
 	if not flag("spark") or hero.sparkcd > 0 or hero.carry or hero.boat or hero.mount and not main.brother.mark() or hero.st in ["climb", "swim"]: return

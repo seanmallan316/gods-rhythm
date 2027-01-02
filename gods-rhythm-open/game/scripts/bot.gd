@@ -163,7 +163,7 @@ func _ready() -> void:
 				while Game.stage < lim and same < 3:
 					if Game.stage == 5 and h.global_position.distance_to(World.places.warden) < 40.0: # the fight itself is tried out by duel.gd
 						for f9 in Game.foes: if is_instance_valid(f9) and f9.kind == "warden" and f9.alive(): f9.hp = .5; f9.on = true; f9.open = 5.0; f9.hurt(3.0, f9.global_position - Vector3(sin(f9.face), 0, cos(f9.face)) * 2.0, true); await wait(8.0)
-					if Game.stage == 13: for k9 in ["k_done", "k_call", "passed", "brother"]: Game.put(k9) # the kingdom, the guard and his brother are played by king, tale and duel
+					if Game.stage == 13: for k9 in ["k_done", "k_call", "passed", "arm_tide", "brother"]: Game.put(k9) # the kingdom, the guard and his brother are played by king, tale and duel
 					await wait(.3); var T0: Array = st.task(); var g: Vector3 = T0[1]; var s0: int = Game.stage; var note_ := ""; h.hp = h.hpmax; h.wind = 1.0
 					if s0 == 2 and Game.flag("train0"):
 						await walk(g + Vector3(2.0, 0, 2.0), 6.0, 1.0)
@@ -433,7 +433,7 @@ func fauna(q: PackedStringArray) -> void:
 	var h: Player = Game.hero; var F = Game.main.fauna; Game.put("staff"); h.hp = h.hpmax
 	F.one(q[1]); var w: Wild = Game.wild[0]; w.home = w.global_position; w.wait = 99; await wait(.6); var said := [q[1], "stands %.2f over ground" % (w.global_position.y - World.h(w.global_position.x, w.global_position.z))]
 	# he storms up to it
-	var d0 := w.global_position.distance_to(h.global_position); h.spd = 6.0; for i in 50: Game.cam.yaw = atan2(h.global_position.x - w.global_position.x, h.global_position.z - w.global_position.z); Keys.stick = Vector2(0, -1); await get_tree().physics_frame
+	var d0 = w.global_position.distance_to(h.global_position); h.spd = 6.0; for i in 50: Game.cam.yaw = atan2(h.global_position.x - w.global_position.x, h.global_position.z - w.global_position.z); Keys.stick = Vector2(0, -1); await get_tree().physics_frame
 	Keys.stick = Vector2.ZERO; await wait(.8); said.append("rushed at: %s, now %.0f m away" % [w.st, w.global_position.distance_to(h.global_position)])
 	# he comes quietly
 	F.one(q[1], Vector3(0, 0, 3.2)); w = Game.wild[0]; w.home = w.global_position; await wait(1.2); said.append("quiet: %s, may stroke %s, prompt %s" % [w.st, w.may_stroke(), Game.near.label if Game.near else "-"])

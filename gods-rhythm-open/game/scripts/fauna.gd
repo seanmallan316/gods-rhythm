@@ -42,7 +42,7 @@ func sung(p: Vector3) -> void: for w in Game.wild: if is_instance_valid(w) and w
 ## for tests: one alone, before him
 func one(kn: String, off := Vector3(0, 0, 8)) -> void:
 	for w in Game.wild.duplicate(): w.free()
-	live.clear(); most = 0; var p: Vector3 = Game.hero.global_position + off; var w := Wild.born(kn, World.on(p.x, p.z)); add_child(w); w.herd = [w]; w.face = .6; w.wait = 99.0; w.graze_to = 0.0; w.friend = 0.0
+	live.clear(); most = 0; var p: Vector3 = Game.hero.global_position + off; var w = Wild.born(kn, World.on(p.x, p.z)); add_child(w); w.herd = [w]; w.face = .6; w.wait = 99.0; w.graze_to = 0.0; w.friend = 0.0
 func census() -> Dictionary:
 	var o := {}; var n := {}; for i in range(-24, 24): for j in range(-24, 24): var q := spot(Vector2i(i, j)); if q: o[q[0]] = o.get(q[0], 0) + 1; n[q[0]] = n.get(q[0], 0) + q[2]
 	return {"herds": o, "animals": n}

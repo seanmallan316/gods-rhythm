@@ -100,7 +100,7 @@ func task() -> Array:
 		13:
 			if not F("k_done"): x = "The sea is calling. Board the Refrain and sail out" if not Game.hero.boat else "Sail on. The Lumari want to show you something"; w = [Game.boat.global_position, 6.5] if not Game.hero.boat else [Vector3.INF, 2.0]
 			elif not F("passed"): x = "Show the Moralith what you have learned. He guards the sea before the Silent Kingdom, in the north-east"; w = [gate_at(), 14.0]
-			elif not F("brother"): x = "The Umbralith sits on the highest tower of the Silent Kingdom. Face him" if not Game.main.brother.on else Keys.say("When he draws his breath his throat glows: {spark}!" if Game.main.brother.st != "down" else "He is down! Strike at his throat!"); w = [World.places.organ + Vector3(0, 0, 30), 40.0] if not Game.main.brother.on else [Vector3.INF, 2.0]
+			elif not F("brother"): x = "The Umbralith sits on the highest tower of the Silent Kingdom. Face him" if not Game.main.brother.on else Keys.say(("When he draws his breath his throat glows: " + ("drown it! {attack}" if F("arm_tide") else "{spark}!")) if Game.main.brother.st != "down" else "He is down! Strike at his throat!"); w = [World.places.organ + Vector3(0, 0, 30), 40.0] if not Game.main.brother.on else [Vector3.INF, 2.0]
 			else: x = "Face the Maestro at the Silent Organ"; w = [World.places.organ, 9.0]
 		14: x = "The isles sing again. Free the silent camps (%d of 21)" % Game.num("freed")
 	var kq: Array = Game.main.king.goal(); if kq: return kq
@@ -287,8 +287,14 @@ func boss_near() -> void:
 func ending(_f) -> void: Game.main.finale.resume()
 ## from one picture to the next without a way between them
 func cut_to(q: Array) -> void: Game.cam.position = q[0]; Game.cam.look_at(q[1]); Game.cam.fov = q[3]; Game.cam.reset_physics_interpolation()
+var met_m := false
+## he needs deep water all the way round the boat
+func sea_room() -> bool:
+	var b: Node3D = Game.boat; var f := Vector3(sin(b.face), 0, cos(b.face)); var p := b.global_position + f * 36.0 + Vector3(f.z, 0, -f.x) * 7.0; var F_ := (b.global_position - p) * Vector3(1, 0, 1); F_ = F_.normalized(); var L := Vector3(F_.z, 0, -F_.x)
+	for v: Vector3 in Moralith.ROUND + [Vector3(40, 0, -25), Vector3(60, 0, -55), Vector3(0, 0, 36)]: var q := p + L * v.x + F_ * v.z; if World.h(q.x, q.z) > -7.5: return false
+	return true
 func serpent() -> void:
-	Game.put("moralith"); busy = true; Game.hud.film_to = 1.0; var b: Node3D = Game.boat; var h: Player = Game.hero; h.lock = true; b.v = minf(b.v, 2.0); Game.sky.forced = true; Game.sky.storm_to = .75
+	met_m = true; busy = true; Game.hud.film_to = 1.0; var b: Node3D = Game.boat; var h: Player = Game.hero; h.lock = true; b.v = minf(b.v, 2.0); Game.sky.forced = true; Game.sky.storm_to = .75
 	var f := Vector3(sin(b.face), 0, cos(b.face)); var r := Vector3(f.z, 0, -f.x); var p := b.global_position + f * 36.0 + r * 7.0; p.y = 0
 	moral = Moralith.new(); moral.position = p; moral.rotation.y = atan2(b.global_position.x - p.x, b.global_position.z - p.z); add_child(moral); Snd.play("sfx_moralith", 0, .7)
 	# first only the sea: it darkens. Then something long cuts through it, from side to side, and goes once round the boat
@@ -306,7 +312,7 @@ func serpent() -> void:
 	var says := v(D, "0e2314d2 98890e24 7eb8d202 a90d8cba 66a8fd5b")
 	for i in says.size():
 		keep_shot = [near, high, wide, near2, near][i]; Game.cam.shot = keep_shot; cut_to(keep_shot); await say([says[i]]); h.lock = true
-	keep_shot = []; song("roots"); tm = 0.0; Snd.play("sfx_moralith", 0, .85); M.go_down(1.0); cut_to([b.global_position + to_ * 9.0 - l_ * 8.0 + Vector3(0, 4.6, 0), p + l_ * 4.0 + Vector3(0, 9.0, 0), 1.6, 48.0])
+	keep_shot = []; Game.put("moralith"); song("roots"); tm = 0.0; Snd.play("sfx_moralith", 0, .85); M.go_down(1.0); cut_to([b.global_position + to_ * 9.0 - l_ * 8.0 + Vector3(0, 4.6, 0), p + l_ * 4.0 + Vector3(0, 9.0, 0), 1.6, 48.0])
 	while tm < 9.5 and not M.gone(): await get_tree().process_frame; tm += get_process_delta_time(); moral.eyes = clampf(1.0 - tm / 3.0, 0.0, 1.0); Game.cam.shot = [b.global_position + to_ * 9.0 - l_ * 8.0 + Vector3(0, 4.6, 0), p + l_ * (4.0 + tm * 1.5) + Vector3(0, maxf(2.0, 10.0 - tm * 1.6), 0), 1.6, 48.0]; b.bv += sin(tm * 3.4) * .10
 	moral.queue_free(); moral = null; Game.hud.film_to = 0.0; Game.hud.unreel(); Game.cam.shot = []; h.lock = false; Game.sky.storm_to = 0.0; Game.sky.forced = false; if Game.stage == 7: go(8)
 ## where the Moralith waits: on the way from Asa to the last island, out in the sea
@@ -346,7 +352,7 @@ func _process(dt: float) -> void:
 		now = q
 	sign_post()
 	t -= dt; if t > 0 or busy: return
-	t = .4; var h: Player = Game.hero; var p = h.global_position; if h.boat and Game.stage == 7 and not F("moralith") and Game.boat.global_position.x > 700 and World.h(p.x, p.z) < -12: serpent()
+	t = .4; var h: Player = Game.hero; var p = h.global_position; if h.boat and Game.stage == 7 and not F("moralith") and not met_m and Game.boat.global_position.x > 700 and World.h(p.x, p.z) < -12 and sea_room(): serpent()
 	if Game.stage == 7 and p.distance_to(spots.elder) < 260: go(8)
 	if Game.stage >= 5 and not F("sanct") and not F("sanct_hint") and World.region(p) == "The Whispering Woods" and Film.can(): Game.put("sanct_hint"); Game.hud.toast("Deep in these woods an old sanctuary is waiting. Whoever prays there is made whole. It is on your map.", 8)
 	if Game.stage == 11 and World.region(p) == "The Hush Fortress": go(12)

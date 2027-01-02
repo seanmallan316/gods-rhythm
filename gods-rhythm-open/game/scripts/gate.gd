@@ -16,6 +16,7 @@ static func warm(n: Node3D) -> void:
 	var g := Gate.new(); n.add_child(g); g.set_process(false); g.visible = false; g.c1 = Color.WHITE; g.c2 = Color.WHITE; g.make(Vector3(0, -500, 0), 0.0); g.throat(); var b := MeshInstance3D.new(); b.mesh = QuadMesh.new(); b.material_override = Kit.sm("bird"); g.add_child(b); var p := MeshInstance3D.new(); p.mesh = QuadMesh.new(); p.material_override = Kit.sm("crater"); g.add_child(p)
 static func go(s: Array) -> void:
 	var p: Player = Game.hero; if is_instance_valid(now) or is_instance_valid(Film.now) or Game.story.busy: return
+	if Game.main.watch.busy: Game.hud.toast("The Moralith is waiting for your answer.", 4); return
 	if p.mount: Game.dismount(); p.go("ground") if p.is_on_floor() else null
 	if p.boat == null and p.st not in ["ground", "swim"]: Game.hud.toast("Come down to firm ground first, or into the water. Then the shrine will hear you.", 4); return
 	var g := Gate.new(); g.to = s; g.h = p; now = g; Game.story.skip = false; Game.main.add_child(g); g.journey()

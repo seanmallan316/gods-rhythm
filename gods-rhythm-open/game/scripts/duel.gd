@@ -17,7 +17,8 @@ func run(who: String, how: String, most: float) -> void:
 			Game.stage = 13; for k in ["passed", "brother", "bossmet", "k_done", "dash", "echo"]: Game.put(k)
 			c = Vector3(2330, 0, -1866); Game.put_hero(Vector3(2330, World.h(2330, -1846) + 1.0, -1846)); h.hpmax = 18.0
 		"umbral":
-			Game.stage = 13; for k in ["passed", "bossmet", "k_done", "dash", "echo", "spark"]: Game.put(k)
+			Game.stage = 13; for k in ["passed", "bossmet", "k_done", "dash", "echo", "spark", "staff"]: Game.put(k)
+			if how == "tide": Game.put("arm_tide"); h.arm = "tide"
 			Game.put_hero(Vector3(2330, World.h(2330, -1846) + 1.0, -1840)); h.hpmax = 18.0
 	h.hp = h.hpmax; var tm := 0.0; var f: Node = null; var lost := 0.0; var last := h.hp; var hits := 0; var won := false; var dead := false; var hist := []; var was := ""
 	while tm < most:
@@ -86,11 +87,16 @@ func maestro(f: Maestro, d: float, tm: float) -> void:
 	if ring0 > 0.0: if absf(1.0 + (tm - ring0) * 9.0 - d) < 1.3: Keys.press("jump"); Keys.touch["jump"] = true
 	if tm - ring0 > 2.0: ring0 = -1.0
 	for q in f.pipes: if q.t > .2 and q.t < 1.35 and flat(q.p, h.global_position) < 2.2: toward(q.p, true); return
+func great_or_tap(f: Brother, tm: float) -> void:
+	if h.tide.great >= 1.0 and not Shot.has("nogreat") or h.great.k > 0.0: if h.great.k < Special.READY + .05: Keys.touch["attack"] = true
+	if h.great.k >= Special.READY + .05: Keys.touch.erase("attack")
+	elif h.tide.great < 1.0 and h.great.k <= 0.0: Keys.touch.erase("attack"); if f.t > .3 and int(tm * 60) % 20 == 0: Keys.press("attack")
 func umbral(f: Brother, d: float, tm: float) -> void:
 	var p := f.pos
 	match f.st:
 		"down": var th := f.u.throat_at(); toward(th); if flat(th, h.global_position) < 3.6: Keys.stick = Vector2.ZERO; if int(tm * 60) % 14 == 0: Keys.press("attack")
 		"draw", "gdraw" when Shot.has("film") and not f.st in burnt: Keys.stick = Vector2.ZERO # for the film he is let have his fire once from the air and once from the ground
+		"draw", "gdraw", "gag" when h.arm == "tide": Keys.stick = Vector2.ZERO; great_or_tap(f, tm)
 		"draw", "gdraw": Keys.stick = Vector2.ZERO; if f.t > .5 and int(tm * 60) % 20 == 0: Keys.press("spark")
 		"swoop": if p.distance_to(h.global_position) < 17.0: dodge(f.line.cross(Vector3.UP))
 		"fire", "gfire": burnt["draw" if f.st == "fire" else "gdraw"] = true; toward(h.global_position + f.aimv.cross(Vector3.UP) * 5.0); Keys.touch["sprint"] = true; return
@@ -172,7 +178,7 @@ func fly(secs: float, from := 0.0) -> void: # from: before that nothing is drawn
 	await wait(4.0); print("FLY %.0f s, rolls %d, struck from the air %d, life %.0f, %s" % [tm, rolls, air_, h.hp, log2])
 ## test only: high in the air against a flock of Hushwings: rolls out of their way, lets go of the cape, strikes, opens it again
 func sky(secs: float, how: String) -> void:
-	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "h_squirrel", "h_letgo"]: Game.put(k)
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "arm_tide", "h_squirrel", "h_letgo"]: Game.put(k)
 	if Shot.has("every"): pictures(float(Shot.o.every))
 	var p0 := Vector3(-420, 0, 1180); Game.put_hero(Vector3(p0.x, 190.0, p0.z)); h.face = PI * .8; await wait(.1); Keys.touch["jump"] = true; await wait(.5); Keys.touch.clear(); await wait(1.0); Hushwing.flock(3); var tm := 0.0; var was := ""; var hp0: float = h.hp; var opened := 0; var arms_ := ["staff", "blade", "axe", "spear", "hammer"]; var n := 0; var freed0: int = Game.num("good_hushwing"); var low := 999.0; var rolls := 0
 	while tm < secs:
@@ -201,7 +207,7 @@ func rolls(secs: float) -> void:
 
 ## test only: a strip of pictures of Asa while he falls or strikes. how: fall, track, back, turn, hit, down, fly; side: the angle the camera stands at
 func drop(how: String, side: float, every: float, n: int) -> void:
-	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "h_squirrel", "h_letgo"]: Game.put(k)
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "arm_tide", "h_squirrel", "h_letgo"]: Game.put(k)
 	var p0 := Vector3(-420, 0, 1180); var ground_ := World.h(p0.x, p0.z); Game.put_hero(Vector3(p0.x, ground_ + (190.0 if how != "down" else 75.0), p0.z)); h.face = PI * .8; await wait(.1); Keys.touch["jump"] = true; await wait(.5); Keys.touch.clear(); await wait(.9); get_viewport().disable_3d = false
 	Keys.press("jump"); var tm := 0.0; var k := 0; var next := 0.0; Game.main.sky.blurk = 0.0
 	while k < n:
@@ -231,7 +237,7 @@ func leapfilm() -> void:
 
 ## test only: the great blow of a weapon, picture by picture. foes: how many stand before him; high: metres above the ground (0: on it)
 func great(arm: String, side: float, every: float, n: int, from_ := 0.0, high := 0.0) -> void:
-	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "h_squirrel", "h_letgo"]: Game.put(k)
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "arm_tide", "h_squirrel", "h_letgo"]: Game.put(k)
 	h.arm = arm; Game.main.sky.blurk = 0.0; var p0 := h.global_position; if high > 0.0: Game.put_hero(p0 + Vector3(0, high, 0)); h.go("air"); h.flew = true
 	h.fightt = 5.0; await wait(.5); var tm := 0.0; var k := 0; get_viewport().disable_3d = true; var held := 0.0; var t0 := -1.0
 	while k < n:
@@ -247,9 +253,9 @@ func great(arm: String, side: float, every: float, n: int, from_ := 0.0, high :=
 
 ## test only: all five great blows, one after the other, among foes that can take it. air: against Hushwings, high up
 func greats(which: String, air := false) -> void:
-	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "h_squirrel", "h_letgo", "met_husk", "met_sentry", "met_hushwing"]: Game.put(k)
+	h = Game.hero; Game.stage = maxi(Game.stage, 6); for k in ["dash", "echo", "spark", "glide", "staff", "arm_axe", "arm_blade", "arm_spear", "arm_hammer", "arm_tide", "h_squirrel", "h_letgo", "met_husk", "met_sentry", "met_hushwing"]: Game.put(k)
 	h.hpmax = 40.0; h.hp = 40.0; seed(5); var home := h.global_position
-	for arm in (which.split("+") if which != "all" else ["staff", "axe", "blade", "spear", "hammer"]):
+	for arm in (which.split("+") if which != "all" else ["staff", "axe", "blade", "spear", "hammer", "tide"]):
 		h.arm = arm; var F := []; var hp0 := {}; h.hp = 40.0
 		if not air:
 			Game.put_hero(World.on(home.x, home.z, .2)); h.face = .6; Game.cam.yaw = h.face + PI - .55; Game.cam.pitch = .24; await wait(.4)

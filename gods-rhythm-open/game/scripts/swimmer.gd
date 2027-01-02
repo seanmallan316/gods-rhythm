@@ -6,10 +6,10 @@ static func dress(n: Node3D, k: String, long: float) -> void:
 	n.mat = Kit.sm("swimmer"); n.mat.set_shader_parameter("tex", (mi.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); n.mat.set_shader_parameter("half_len", bb.size.z * .5); mi.material_override = n.mat; mi.extra_cull_margin = 2.0; n.len = long
 func top(p: Vector3) -> float: return Game.sea.height(p.x, p.z)
 ## leaps so that the arc peaks this high over the water
-func leap(h: float) -> void:
-	if airy: return
-	var far := (2.0 * (sqrt(2.0 * 11.0 * h) + 1.0) / 11.0 + .2); for k in [.5, 1.0, 1.3]: if World.h(global_position.x + vel.x * far * k, global_position.z + vel.z * far * k) > -draught() - .6: return # it would come down on the beach
-	airy = true; vel.y = sqrt(2.0 * 11.0 * h) + 1.0; leapt = 0.0; spin = 0.0
+func leap(h: float) -> bool:
+	if airy: return false
+	var far := (2.0 * (sqrt(2.0 * 11.0 * h) + 1.0) / 11.0 + .2); for k in [.5, 1.0, 1.3]: if World.h(global_position.x + vel.x * far * k, global_position.z + vel.z * far * k) > -draught() - .6: return false # it would come down on the beach
+	airy = true; vel.y = sqrt(2.0 * 11.0 * h) + 1.0; leapt = 0.0; spin = 0.0; return true
 ## so much water it needs under it; where there is less it does not go
 func draught() -> float: return 1.0 + len * .36
 ## which way the sea grows deeper from here

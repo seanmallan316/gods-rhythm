@@ -80,13 +80,15 @@ static func tower() -> Shape3D:
 	var s := ConcavePolygonShape3D.new(); s.set_faces(F); s.backface_collision = true; return s
 ## what was sculpted whole (tools/sculpt.py) takes the place of what was once put together out of boxes
 static var SC := {}; static var SCM := {}
+const PANE := {"amber": [Vector4(.69, .87, 1.58, 1.71), -1.5], "seah": [Vector4(.684, 1.21, 1.484, 2.126), -1.74]}
 static func carve() -> void:
 	if not ResourceLoader.exists("res://things/sculpt.glb") or Shot.has("plain"): return
 	SC = JSON.parse_string(FileAccess.get_file_as_string("res://things/sculpt.json")); var s: Node = (load("res://things/sculpt.glb") as PackedScene).instantiate()
 	for q in s.find_children("*", "MeshInstance3D", true, false):
 		var n := str(q.name); var d: Dictionary = SC[n]; var m := sm("sculpted"); m.set_shader_parameter("tex", load("res://tex/sc_%s_c.webp" % d.tex)); m.set_shader_parameter("nrm", load("res://tex/sc_%s_n.webp" % d.tex)); m.set_shader_parameter("grain", load("res://tex/noise.png")); m.set_shader_parameter("slim", 1.0 if d.has("slim") else 0.0); m.set_shader_parameter("lamp", 1.0 if d.has("glow") else 0.0); m.set_shader_parameter("tint", 1.0 if d.has("tint") else 0.0); m.set_shader_parameter("hue", 1.0 if d.has("hue") else 0.0)
+		if PANE.has(d.tex) and d.has("door"): m.set_shader_parameter("pane", PANE[d.tex][0] * (float(d.door[0]) / float(PANE[d.tex][1])))
 		if not SCM.has(d.tex): SCM[d.tex] = m
-		for i in q.mesh.get_surface_count(): q.mesh.surface_set_material(i, SCM[d.tex] if i == 0 else slim)
+		for i in q.mesh.get_surface_count(): q.mesh.surface_set_material(i, (m if PANE.has(d.tex) else SCM[d.tex]) if i == 0 else slim)
 		for k in [n] + d.get("kin", []): M[k] = q.mesh; M.erase(k + "_g"); R.erase(k); SC[k] = d
 	if SC.has("watchtower"): H["t:watchtower"] = tower()
 	s.free()

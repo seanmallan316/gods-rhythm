@@ -359,11 +359,13 @@ func road_life(dt: float, p: Vector3) -> void:
 	road_t = randf_range(200, 340); var a: float = Game.cam.yaw + PI + randf_range(-.5, .5); for i in 2: var v := World.on(p.x + sin(a + i * .25) * 26, p.z + cos(a + i * .25) * 26); if v.y > 1.5: var f := Foe.make("husk", v, "w_road"); add_child(f); f.home = World.on(p.x, p.z); Game.fx.puff(v + Vector3(0, 1, 0))
 	Snd.play("husk_alert", -4); Game.hud.toast("Husks on the road!", 2.5)
 # ---------------------------------------------------------------- the lighthouse, once it burns again
+var lampg: StandardMaterial3D; var lampo := OmniLight3D.new()
 func beacon(_dt: float) -> void:
 	var on := F("w_q_light1"); if not on: return
 	if light == null:
 		light = Node3D.new(); add_child(light); light.position = World.on(1392, 1010, 0) + Vector3(0, 26.2, 0); for i in 2: var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); m.mesh = q; m.material_override = Kit.sm("lightbeam"); m.rotation.y = i * PI; m.custom_aabb = AABB(Vector3(-300, -60, -300), Vector3(600, 120, 600)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; light.add_child(m)
-	light.rotation.y = t * .55
+		lampg = StandardMaterial3D.new(); lampg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; var cy := CylinderMesh.new(); cy.top_radius = 1.25; cy.bottom_radius = 1.25; cy.height = 1.5; cy.radial_segments = 16; cy.rings = 0; var g_ := MeshInstance3D.new(); g_.mesh = cy; g_.material_override = lampg; g_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; light.add_child(g_); lampo.light_color = Color(1, .80, .45); lampo.omni_range = 22.0; lampo.shadow_enabled = false; light.add_child(lampo) # the burning lamp itself
+	light.rotation.y = t * .55; var gc = Color(1, .82, .45) * (.9 + 1.5 * Game.sky.night); gc.a = 1.0; lampg.albedo_color = gc; lampo.light_energy = 5.0 * Game.sky.night
 # ---------------------------------------------------------------- what his hand may do here (life.gd asks)
 func offers(p: Vector3, N: Callable) -> void:
 	for k in live:

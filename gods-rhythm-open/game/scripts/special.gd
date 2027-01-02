@@ -1,8 +1,8 @@
 class_name Special extends Node3D
 ## Strike held and let go: each weapon has one great blow of its own. Staff: a whirlwind, then planted in the earth. Axe: the ground splits before him. Blade: gone, silence, and then all the cuts at once. Spear: a thrust that tears the air.
 ## Hammer: round and up and down like thunder. No magic in it: strength, weight, wind and stone. In the air he does the same, falling on his foe or through him.
-const READY := .62; const HUE := {"staff": Color(.62, .90, 1.0), "axe": Color(1, .80, .46), "blade": Color(.90, .94, 1.0), "spear": Color(.66, 1, .92), "hammer": Color(1, .88, .62)}
-const NAME := {"staff": "Whirlwind", "axe": "Earthsplitter", "blade": "Silent Cut", "spear": "Skypiercer", "hammer": "Thunderfall"}
+const READY := .62; const HUE := {"staff": Color(.62, .90, 1.0), "axe": Color(1, .80, .46), "blade": Color(.90, .94, 1.0), "spear": Color(.66, 1, .92), "hammer": Color(1, .88, .62), "tide": Color(.45, .90, 1.0)}
+const NAME := {"staff": "Whirlwind", "axe": "Earthsplitter", "blade": "Silent Cut", "spear": "Skypiercer", "hammer": "Thunderfall", "tide": "The Sea Rises"}
 ## poses. g: where the fist is, d: where the weapon points, l: where along the shaft the left hand holds (9: it holds nothing and is at h), hip: the hips moved, y: hips turned, s: chest turned, n: bent forward, a, b: the left and the right foot
 const P := {
 	"staff": {"g": Vector3(-.26, 0.72, .10), "d": Vector3(-.62, .18, -.76), "l": -.42, "h": Vector3(.3, 0.70, .3), "hip": Vector3(0, -.20, -.02), "y": -.55, "s": -.45, "n": .16, "a": Vector3(.20, 0, .30), "b": Vector3(-.26, 0, -.30)},
@@ -10,6 +10,7 @@ const P := {
 	"blade": {"g": Vector3(.06, 0.62, .24), "d": Vector3(.42, -.22, -.88), "l": 9.0, "h": Vector3(.20, 0.60, .10), "hip": Vector3(0, -.32, .0), "y": .35, "s": .55, "n": .46, "a": Vector3(.24, 0, -.36), "b": Vector3(-.16, 0, .36)},
 	"spear": {"g": Vector3(-.34, 0.80, -.26), "d": Vector3(.14, .02, .99), "l": .62, "h": Vector3(.3, 0.70, .3), "hip": Vector3(0, -.24, -.12), "y": -.70, "s": -.45, "n": .10, "a": Vector3(.14, 0, .42), "b": Vector3(-.22, 0, -.36)},
 	"hammer": {"g": Vector3(-.36, 0.58, -.10), "d": Vector3(-.52, -.10, -.85), "l": .24, "h": Vector3(.3, 0.70, .3), "hip": Vector3(0, -.26, -.03), "y": -.75, "s": -.60, "n": .28, "a": Vector3(.18, 0, .30), "b": Vector3(-.27, 0, -.28)},
+	"tide": {"g": Vector3(-.20, 1.20, .16), "d": Vector3(.06, .96, .20), "l": -.34, "h": Vector3(.3, 0.9, .3), "hip": Vector3(0, -.16, -.03), "y": -.35, "s": -.25, "n": -.04, "a": Vector3(.19, 0, .30), "b": Vector3(-.23, 0, -.28)},
 	"out": {"g": Vector3(-.16, 0.84, .42), "d": Vector3(-.96, .05, .26), "l": -.30, "h": Vector3(.3, 0.80, .3), "hip": Vector3(0, -.08, .0), "y": .0, "s": .10, "n": .05, "a": Vector3(.11, .10, .07), "b": Vector3(-.10, .12, -.10)},
 	"high": {"g": Vector3(-.05, 1.50, .12), "d": Vector3(.02, .98, .10), "l": .28, "h": Vector3(.3, 1.30, .3), "hip": Vector3(0, .02, .0), "y": .0, "s": .0, "n": -.16, "a": Vector3(.13, .06, .10), "b": Vector3(-.13, .10, -.14)},
 	"plant": {"g": Vector3(-.03, 0.66, .42), "d": Vector3(.0, .99, .08), "l": .30, "h": Vector3(.3, 0.80, .3), "hip": Vector3(0, -.36, .04), "y": .10, "s": .0, "n": .36, "a": Vector3(.20, 0, .34), "b": Vector3(-.20, 0, -.34)},
@@ -20,7 +21,7 @@ const P := {
 	"thrust": {"g": Vector3(-.10, 0.86, .62), "d": Vector3(.02, .0, 1.0), "l": 9.0, "h": Vector3(.44, 0.84, -.42), "hip": Vector3(0, -.28, .18), "y": .62, "s": .42, "n": .30, "a": Vector3(.14, .0, -.52), "b": Vector3(-.16, .0, .54)},
 	"end": {"g": Vector3(-.34, 0.74, .22), "d": Vector3(-.30, .55, .78), "l": 9.0, "h": Vector3(.32, 0.72, .26), "hip": Vector3(0, -.10, .0), "y": -.20, "s": -.10, "n": .06, "a": Vector3(.17, 0, .18), "b": Vector3(-.19, 0, -.16)}}
 # when: which pose is reached, and how suddenly (1: even, 3: slow and then all at once, .4: at once and then slowly)
-const TIMES := {"staff": [[.10, "out", .6], [.72, "out", 1.0], [.90, "high", .7], [1.00, "plant", 2.2], [1.30, "plant", 1.0], [1.55, "end", 1.0]], "axe": [[.10, "axe", 1.0], [.40, "back", .6], [.52, "down", 2.4], [.95, "down", 1.0], [1.30, "end", 1.0]], "blade": [[.06, "dash", .5], [.20, "dash", 1.0], [.26, "still", .5], [.66, "still", 1.0], [.98, "end", .8]], "spear": [[.07, "thrust", .4], [.56, "thrust", 1.0], [.90, "end", 1.0]], "hammer": [[.08, "out", .7], [.44, "out", 1.0], [.64, "back", .6], [.74, "down", 2.6], [1.25, "down", 1.0], [1.62, "end", 1.0]]}
+const TIMES := {"staff": [[.10, "out", .6], [.72, "out", 1.0], [.90, "high", .7], [1.00, "plant", 2.2], [1.30, "plant", 1.0], [1.55, "end", 1.0]], "axe": [[.10, "axe", 1.0], [.40, "back", .6], [.52, "down", 2.4], [.95, "down", 1.0], [1.30, "end", 1.0]], "blade": [[.06, "dash", .5], [.20, "dash", 1.0], [.26, "still", .5], [.66, "still", 1.0], [.98, "end", .8]], "spear": [[.07, "thrust", .4], [.56, "thrust", 1.0], [.90, "end", 1.0]], "tide": [[.12, "high", .6], [.44, "high", 1.0], [.56, "thrust", 2.4], [1.15, "thrust", 1.0], [1.45, "end", 1.0]], "hammer": [[.08, "out", .7], [.44, "out", 1.0], [.64, "back", .6], [.74, "down", 2.6], [1.25, "down", 1.0], [1.62, "end", 1.0]]}
 var h: Player; var pose := {}; var from := {}; var w := 0.0; var w_to := 0.0; var k := 0.0; var t := -1.0; var arm := ""; var air := false; var hits := []; var hits2 := []; var seg := 0; var did := {}; var fx := []; var draw: MultiMeshInstance3D; var run_ := 0.0; var clock := 0.0; var rang := false; var fell := 0.0; var whirl := 0.0; var heading := Vector3(0, 0, 1); var target: Node3D; var froze := 0.0; var crack := {}; var stones := []; var bits := []; var told := 0
 static var G := {}
 func _init(p: Player) -> void: h = p; top_level = true; pose = copy("end"); from = pose
@@ -68,8 +69,8 @@ static func mixed(a: Dictionary, b: Dictionary, f: float) -> Dictionary:
 	return o
 ## ---- and lets it go
 func begin(in_air: bool) -> void:
-	k = 0.0; t = 0.0; seg = 0; chase_ = 0.0; did.clear(); hits = []; hits2 = []; air = in_air; arm = h.arm; from = pose.duplicate(); w_to = 1.0; fell = 0.0; whirl = 0.0; h.body.glow = Color.BLACK; h.wind = maxf(0.0, h.wind - .12); h.swings += 1; h.fightt = 5.0; h.inv = maxf(h.inv, {"staff": 1.15, "axe": .55, "blade": .70, "spear": .40, "hammer": .80}[arm]); heading = Vector3(sin(h.face), 0, cos(h.face)); rang = false
-	target = h.sky_foe(24.0) if air else Game.nearest_foe(h.global_position, 11.0 if arm in ["blade", "spear"] else 6.0, h.face)
+	k = 0.0; t = 0.0; seg = 0; chase_ = 0.0; did.clear(); hits = []; hits2 = []; air = in_air; arm = h.arm; from = pose.duplicate(); w_to = 1.0; fell = 0.0; whirl = 0.0; h.body.glow = Color.BLACK; h.wind = maxf(0.0, h.wind - .12); h.swings += 1; h.fightt = 5.0; h.inv = maxf(h.inv, {"staff": 1.15, "axe": .55, "blade": .70, "spear": .40, "hammer": .80, "tide": .90}[arm]); heading = Vector3(sin(h.face), 0, cos(h.face)); rang = false
+	target = h.tide.pick(46.0) if arm == "tide" else h.sky_foe(24.0) if air else Game.nearest_foe(h.global_position, 11.0 if arm in ["blade", "spear"] else 6.0, h.face)
 	if target and is_instance_valid(target): var d := (h.heart_of(target) - h.global_position - Vector3(0, .9, 0)) if air else target.global_position - h.global_position; if not air: d.y = 0.0; if d.length() > .3: heading = d.normalized(); h.face = atan2(d.x, d.z)
 	Snd.play("vo_attack_%d" % (1 + randi() % 4), -3, .94); Snd.play("spc_%s_go" % arm, 1); Game.rumble(.5, .12); did.p0 = h.global_position
 	if told < 1: told += 1
@@ -105,6 +106,10 @@ func staff(dt: float) -> void:
 	else:
 		settle(dt); whirl = 0.0
 		if once("hit"): var g := ground(p) + heading * .42; blow(g, 1.0); put(0, Transform3D(Basis(), g), Vector4(7.5, 1.5, 0, .85), .95, HUE.staff); put(0, Transform3D(Basis(), g), Vector4(4.6, .8, 0, .7), .8, HUE.staff, .10); Game.strike(h, g + Vector3(0, .6, 0), 5.6, 2.6 * power(), hits, true); throw_(g, 5.6, 9.0)
+func tide(dt: float) -> void: # he holds it up, the water rises about him; then he points, and it goes
+	if air: move(Vector3(0, 1.2 * (1.0 - t), 0))
+	else: settle(dt)
+	if t > .12 and once("go"): h.tide.surge(heading)
 func axe(dt: float) -> void:
 	if t > .10 and t < .40: move(heading * (9.5 if not air else 20.0) * (1.0 if not near(1.9) else .1) + Vector3(0, 9.4 * (1.0 - (t - .10) / .17) if not air else 2.0, 0))
 	elif t <= .10: settle(dt)

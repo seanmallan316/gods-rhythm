@@ -15,6 +15,7 @@ func blow(dt: float, m: Vector3, d: Vector3, far: float) -> void:
 		var r := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)); var v := (d + r * .040).normalized() * randf_range(40.0, 50.0) * (.55 + .45 * force) * puls; P.append([m + d * randf_range(-.1, .3) + r * .12 - v * dt * randf(), v, 0.0, randf_range(.95, 1.55), randf(), randf_range(.34, .52), randf_range(2.6, 4.4), 0.0])
 	struck = m + d * far
 func stop() -> void: on = false; t = 0.0; force = 0.0
+func drown(p: Vector3, r: float) -> void: for q in P: if (q[0] as Vector3).distance_to(p) < r: q[2] = maxf(q[2], .80); q[1] *= .25 # water has met it
 func _process(dt: float) -> void:
 	clock += dt; if P.is_empty() and lit_ < .01: mm.visible_instance_count = 0; visible = false; return
 	visible = true; var i := 0; var sum := Vector3.ZERO; var hot := 0.0

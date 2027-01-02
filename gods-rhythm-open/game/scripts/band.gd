@@ -1,7 +1,7 @@
 class_name Band extends Node3D
 ## The band on his right wrist. What he owns lives in it: each thing grows out of it and goes back into it in its own way, with its own voice.
-const WAY := {"staff": 0, "axe": 1, "blade": 2, "spear": 3, "hammer": 4}; const NECK := {"staff": .5, "axe": .47, "blade": .24, "spear": .56, "hammer": .54}; const OUT := {"staff": .46, "axe": .48, "blade": .40, "spear": .34, "hammer": .62}; const IN := {"staff": .46, "axe": .34, "blade": .40, "spear": .34, "hammer": .42}
-static var M := {}; const ITEMS := ["staff", "axe", "blade", "spear", "hammer"]
+const WAY := {"staff": 0, "axe": 1, "blade": 2, "spear": 3, "hammer": 4, "tide": 5}; const NECK := {"staff": .5, "axe": .47, "blade": .24, "spear": .56, "hammer": .54, "tide": .3}; const OUT := {"staff": .46, "axe": .48, "blade": .40, "spear": .34, "hammer": .62, "tide": .44}; const IN := {"staff": .46, "axe": .34, "blade": .40, "spear": .34, "hammer": .42, "tide": .36}
+static var M := {}; const ITEMS := ["staff", "axe", "blade", "spear", "hammer", "tide"]
 var body: Body; var cur := ""; var d := 0.0; var going := 1; var mat: ShaderMaterial; var parts := {}; var petals := []; var gems: ShaderMaterial; var stone: ShaderMaterial; var spin := 0.0; var turn := 0.0; var open := 0.0; var open_to := 0.0; var pulse := 0.0; var lit := 0.0; var hue := Color(.6, .9, 1); var snap := false; var fast := false; var wait := 0.0; var clock := 0.0; var lamp := OmniLight3D.new(); var back := false
 static func part(n: String) -> Mesh:
 	if M.is_empty():
@@ -27,8 +27,8 @@ func hold(w: String, now := false) -> void:
 	if going > 0: going = -1; if d > .35: Snd.play("arm_%s_in" % cur, -5, randf_range(.97, 1.03))
 	if now and w: put_away(); draw(w)
 func draw(w: String) -> void:
-	cur = w; d = 0.0; going = 1; snap = false; hue = Game.HUE.get(w, Color.WHITE); body.hold(w); var m := body.held; mat = Kit.sm("arm"); var b := m.mesh.get_aabb()
-	for q in [["tex", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture], ["dye", Vector3(1.55, 1.48, 1.40)], ["outed", 0.0], ["lo", b.position.y], ["hi", b.end.y], ["way", WAY[w]], ["neck", NECK[w]], ["hue", hue]]: mat.set_shader_parameter(q[0], q[1])
+	cur = w; d = 0.0; going = 1; snap = false; hue = Game.HUE.get(w, Color.WHITE); body.hold(w); var m := body.held; mat = Kit.sm("arm" if w != "tide" else "tidelance"); var b := m.mesh.get_aabb(); if w == "tide": mat.set_shader_parameter("nrm", load("res://tex/tidelance_n.webp"))
+	for q in [["tex", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture if w != "tide" else load("res://tex/tidelance_c.webp")], ["dye", Vector3(1.55, 1.48, 1.40)], ["outed", 0.0], ["lo", b.position.y], ["hi", b.end.y], ["way", WAY[w]], ["neck", NECK[w]], ["hue", hue]]: mat.set_shader_parameter(q[0], q[1])
 	m.material_override = mat; m.extra_cull_margin = 1.5; m.set_meta("rest", m.transform); Snd.play("arm_%s_out" % w, -4, 1.12 if fast else randf_range(.97, 1.03)); spin = 1.0
 func put_away() -> void: body.hold(""); cur = ""; d = 0.0; mat = null; pulse = 1.0
 func place(m: MeshInstance3D) -> void: # along the arm at first, then it swings into his palm
@@ -56,6 +56,7 @@ func sparkle(dt: float) -> void: # what flies about while it grows
 		"axe": fx.put(5, p, fx.rv(1.1) + Vector3(0, .8, 0), .035, .02, .45, Color(.62, .40, .20) * randf_range(.7, 1.2), 7, randf_range(-9, 9), .5); fx.put(3, tip, fx.rv(2.2), .030, .01, .22, hue, 6, 0, 2)
 		"blade": fx.put(7, tip, fx.rv(.35) + Vector3(0, .5, 0), .07, .01, .5, Color(1, .62, .25), -.5); fx.put(3, tip, fx.rv(1.6), .028, .01, .3, Color(1, .85, .5), 3, 0, 2)
 		"spear": for k in 2: var q := along(randf_range(-1, 1)); fx.put(1, q, (fx.rv(1.2) + Vector3(0, .9, 0)) if going > 0 else (o - q) * 4.0, .045, .015, .4, Color(.70, 1, .95, .9), 7 if going > 0 else 0)
+		"tide": for k in 2: var q = along(randf_range(-1, 1)) + fx.rv(.05); fx.put(1, q, (fx.rv(1.6) + Vector3(0, 1.4, 0)) if going > 0 else (o - q) * 4.0, .06, .02, .5, Color(.72, .97, 1, .95), 8 if going > 0 else 0)
 		"hammer": fx.put(3, tip + fx.rv(.16), fx.rv(3.0), .034, .01, .2, Color(.75, .85, 1), 3, 0, 1); fx.put(10, tip + fx.rv(.14), fx.rv(.6), .15, .03, .14, Color(.60, .75, 1), 0)
 func landed() -> void: # it is whole: a last sign
 	var tip := along(1.0); var fx = Game.fx; fx.put(8, tip, Vector3.ZERO, .10, .55, .16, hue)
@@ -64,4 +65,5 @@ func landed() -> void: # it is whole: a last sign
 		"axe": for k in 9: fx.put(3, tip, fx.rv(2.6), .035, .01, .3, hue, 7, 0, 2)
 		"blade": fx.put(11, tip, Vector3.ZERO, .35, .02, .28, Color(1, .8, .45)); for k in 6: fx.put(7, along(randf()), Vector3(0, .5, 0), .06, .01, .7, Color(1, .7, .3), -.4)
 		"spear": fx.put(9, tip, Vector3.ZERO, .05, .5, .35, Color(.8, 1, 1, .7)); for k in 9: fx.put(1, tip, fx.rv(1.4) + Vector3(0, 1.0, 0), .045, .015, .5, Color(.75, 1, .97, .9), 8)
+		"tide": fx.ring(tip, .9); for k in 14: fx.put(1, tip, fx.rv(2.4) + Vector3(0, 1.2, 0), .06, .02, .6, Color(.75, .97, 1, .95), 9)
 		"hammer": Game.shake(.10); Game.rumble(.35, .1); fx.dust(body.global_position, 3); for k in 12: fx.put(3, tip + fx.rv(.12), fx.rv(4.0), .04, .01, .24, Color(.75, .85, 1), 3, 0, 1)

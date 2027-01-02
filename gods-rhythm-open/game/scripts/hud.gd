@@ -53,7 +53,7 @@ func book(r: Rect2, a := 1.0) -> void: # the open journal: a leather cover with 
 	skin(1, r.grow(26), a); corners(r.grow(26), .74, a); skin(2, r.grow(-4), a)
 func plank(r: Rect2, lit := 0.0) -> void: skin(4 if lit > .3 else 3, r)
 func pulse(k: String) -> void: pl[k] = 1.0
-func arm_icon(k: String, c: Vector2, s: float) -> void: var i := ["staff", "axe", "blade", "spear", "hammer"].find(k); if i >= 0: draw_texture_rect_region(arms_i, Rect2(c - Vector2(s, s) * .5, Vector2(s, s)), Rect2(i * 192, 0, 192, 192))
+func arm_icon(k: String, c: Vector2, s: float) -> void: var i := ["staff", "axe", "blade", "spear", "hammer", "tide"].find(k); if i >= 0: draw_texture_rect_region(arms_i, Rect2(c - Vector2(s, s) * .5, Vector2(s, s)), Rect2(i * 192, 0, 192, 192))
 func strand(p: Vector2, w: float, n: int, on: float, amp := 11.0) -> void: # life as a stretch of Helix: two strings of beads that turn round each other, clasped in gold
 	var K := .052; var T := t * 1.5; draw_texture_rect_region(DT, Rect2(p.x - 26, p.y - amp * 2.3, w + 52, amp * 4.6), Rect2(0, 0, 128, 128), Color(.02, .02, .06, .42))
 	for i in n:
@@ -289,6 +289,7 @@ func hud(W: float, H: float, h: Player) -> void:
 		var k := minf(1, toastt * 3); var op := smoothstep(0.0, .45, toast_in); var tx_ = W * .5 if not big else w * .5 + 56.0; scroll(Vector2(tx_, ty), Vector2(w + (92 if not big else 76), L.size() * tz * 1.21 + tz * 1.21), op, k); for i in L.size(): txt(L[i], Vector2(tx_, ty + tz * 1.54 + i * tz * 1.21), tz, Color(INK, k * smoothstep(.5, 1.0, op)), fb, 1, 0)
 	if hx or ask: helix(W, H)
 	if Keys.mode == "touch" and (not h.lock or hx): touch_ui(W, H, h)
+	if h.arm == "tide" and h.tide and not h.lock and not hx and (h.fightt > 0.0 or h.tide.water < Tide.MOST or h.tide.great < 1.0): drops(Vector2(W - 196, H - 66) if Keys.mode == "touch" else Vector2(W - 84, H - 84), h)
 ## what to do now: always in sight under the jewels, and for a moment large when it changes
 func task(W: float, H: float) -> void:
 	var x: String = Keys.say(Game.story.now[0]); if x == "" or Game.stage < 1: return
@@ -383,7 +384,7 @@ func draw_card(W: float, H: float) -> void:
 	var c: Array = card[0]; var a = smoothstep(0, .3, cardt) * (1 - smoothstep(card_time() - .4, card_time(), cardt)); var w = minf(W - 60, 760); var L = fold(c[1], 28, w - 200); var tn: String = c[3] if c.size() > 3 else ""; var h = maxf(128, 78 + L.size() * 34) + (78 if tn else 0); var r = Rect2((W - w) * .5, H * .15 - (1 - a) * 30, w, h); if a < .02: return
 	scroll(Vector2(W * .5, r.position.y), r.size, smoothstep(0.0, .55, cardt), a); var ia = a * smoothstep(.30, .75, cardt); var o = r.position + Vector2(82, h * .5); skin(5, Rect2(o - Vector2(46, 46), Vector2(92, 92)), ia, .3)
 	if ma.has(c[2]): img(c[2], o, .42, Color(1, 1, 1, ia))
-	elif c[2] in ["staff", "axe", "blade", "spear", "hammer"]: arm_icon(c[2], o, 74)
+	elif c[2] in ["staff", "axe", "blade", "spear", "hammer", "tide"]: arm_icon(c[2], o, 74)
 	elif c[2] == "life": draw_heart(o, 23, Color(1, .3, .35, ia))
 	else: img({"song": "clef", "wind": "i_up", "move": "i_jump", "shrine": "relics"}.get(c[2], "i_spark"), o, 1.7 if c[2] != "shrine" else 1.45, Color(1, 1, 1, ia))
 	txt(c[0], r.position + Vector2(150, 54), 36, Color(.50, .12, .04, ia), fc, 0, 0); for i in L.size(): txt(L[i], r.position + Vector2(150, 92 + i * 34), 28, Color(INK, ia), fb, 0, 0)
@@ -461,6 +462,16 @@ func press_song(k: String) -> void:
 var songr := {}; var auto := {}; var ask_rest := 0.0
 func note_at(i: int, W: float, H: float) -> Vector2: return Vector2(W * .5 + (i - 1.5) * 128, H - (92 if Keys.mode == "touch" else 108))
 # ---------------------------------------------------------------- fingers
+## the water in the Tidelance: five drops, and the wave of the great serpent
+func drops(c: Vector2, h: Player) -> void:
+	var td: Tide = h.tide; var R := 68.0
+	if Keys.mode != "touch": disc(c, 47, Color(.05, .05, .09, .46)); arm_icon("tide", c, 76); R = 60.0
+	arc(c, R - 8.0, PI * .62, PI * 1.12, 24, Color(.02, .05, .09, .6), 7, true); arc(c, R - 8.0, PI * .62, PI * (.62 + .50 * td.great), 24, Color(.30, .86, 1.0, .9) if td.great < 1.0 else Color(.80, 1, 1, .78 + .22 * sin(h.t * 5.0)), 5, true)
+	for i in 5:
+		var a := PI * (1.20 + .135 * i); var p := c + Vector2(cos(a), sin(a)) * (R + 4.0); var k := clampf(td.water - i, 0.0, 1.0); var r := 8.5 * (1.0 + .18 * td.empty * sin(h.t * 30.0)); var P := PackedVector2Array([p + Vector2(0, -r * 1.6)]); for j in 9: var b := -PI * .18 + PI * 1.36 * j / 8.0; P.append(p + Vector2(cos(b), sin(b)) * r)
+		draw_colored_polygon(P, Color(.02, .05, .09, .72)); if k < .05: continue
+		var Q := PackedVector2Array(); for v in P: Q.append(p + (v - p) * .76 * (.45 + .55 * k))
+		draw_colored_polygon(Q, Color(.42, .90, 1.0, .95) if k >= 1.0 else Color(.30, .62, .78, .7)); disc(p + Vector2(-2, -1), 2.6, Color(1, 1, 1, .8))
 func touch_ui(W: float, H: float, h: Player) -> void:
 	tb.clear(); var put := func(k: String, p: Vector2, r: float, ic: String, s := 1.0) -> void:
 		tb[k] = [p, r]; var dn2: bool = Keys.touch.get(k, false) or Keys.hits.get(k, 0.0) > 0; var q := r * (.92 if dn2 else 1.0); skin(6 if dn2 else 5, Rect2(p - Vector2(q, q) * .98, Vector2(q, q) * 1.96), .94, fposmod(r * .071 + p.y * .0013, .97))
@@ -584,10 +595,10 @@ func sheet(W: float, H: float) -> void:
 	var y := 142.0
 	if tab == "tasks": tasks(r, H)
 	elif tab == "moves":
-		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Second Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down; high up, every blow carries you to your foe.", "staff"], ["Shepherd's Sling", "{spark} slings a smooth stone at the nearest foe.", "spark"], ["Squirrel Flight", "Hold {jump} while falling. Stick back climbs, forward dives. {roll}: barrel roll. {jump} lets go of the cape, so you can fight, and opens it again.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
+		var M := [["Go anywhere", "Push the stick in any direction. Push it far to sprint." if Keys.mode == "touch" else "Move in any direction. Hold {sprint} to run faster.", ""], ["Climb", "Walk into any cliff, wall or tree and keep pushing.", ""], ["Roll", "{roll}. Nothing can hurt you in the middle of it.", ""], ["Swim and dive", "{roll} dives, {jump} rises.", ""], ["Rolling Leap", "{jump} during a roll.", "leap"], ["Second Leap", "{jump} again in the air.", "echo"], ["Staff", "Press {attack} up to four times. Hold it for a whirl. In the air it slams down; high up, every blow carries you to your foe.", "staff"], ["The Tidelance", "{attack} hurls water, three times. Hold it, and the great serpent rises. It puts out fire.", "arm_tide"], ["Shepherd's Sling", "{spark} slings a smooth stone at the nearest foe.", "spark"], ["Squirrel Flight", "Hold {jump} while falling. Stick back climbs, forward dives. {roll}: barrel roll. {jump} lets go of the cape, so you can fight, and opens it again.", "glide"], ["Darach", "{call} calls him from anywhere.", "darach"]]
 		for m in M:
 			var ok: bool = m[2] == "" or Game.flag(m[2]); txt(m[0] if ok else "???", Vector2(r.position.x + 34, y), 23, Color(.45, .2, .06, 1 if ok else .5), fc, 0, 0); var ms := Keys.say(m[1]) if ok else "Not learned yet"; var mz := 27; while mz > 15 and wid(ms, mz, fb) > r.size.x - 280: mz -= 1
-			txt(ms, Vector2(r.position.x + 250, y), mz, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250) / 10
+			txt(ms, Vector2(r.position.x + 250, y), mz, Color(INK, 1 if ok else .5), fb, 0, 0); y += (H - 250.0) / M.size()
 	elif tab == "scrolls": scrolls(r, H)
 	elif tab == "songs":
 		for k in Game.story.SONGS:

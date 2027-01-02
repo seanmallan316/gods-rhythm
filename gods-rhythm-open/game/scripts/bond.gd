@@ -12,7 +12,7 @@ func _process(dt: float) -> void:
 	var p: Vector3 = Game.cam.global_position; var g: Gate = Gate.now if is_instance_valid(Gate.now) else null; var best = null; var bd := 60.0
 	for q in all:
 		var d: float = q.i.global_position.distance_to(p); var want := 1.0 if Game.flag("shr_" + q.n) else 0.0
-		if d > 320.0: q.on = want; continue
+		if d > 320.0: q.on = want; q.erase("set"); continue
 		var hot := 1.0 if g and not g.to.is_empty() and (g.to[0] == q.n or d < 40.0) else 0.0
 		if want > q.on and q.on < .02: q.blaze = 1.4
 		var was: float = q.on + q.blaze * 10.0; q.on = move_toward(q.on, want, dt / 2.8); q.blaze = move_toward(q.blaze, hot, dt * (1.6 if hot > q.blaze else .45)); if was != q.on + q.blaze * 10.0 or not q.has("set"): q["set"] = true; q.m.set_shader_parameter("awake", q.on); q.m.set_shader_parameter("blaze", q.blaze); q.g.set_shader_parameter("awake", q.on); q.g.set_shader_parameter("blaze", q.blaze)

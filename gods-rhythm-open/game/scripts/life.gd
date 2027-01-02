@@ -14,12 +14,15 @@ func make_birds() -> void:
 	var v := PackedVector3Array([Vector3(0, 0, .3), Vector3(0, 0, -.25), Vector3(-.9, 0, -.05), Vector3(0, 0, .3), Vector3(.9, 0, -.05), Vector3(0, 0, -.25)]); var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
 	var s := Shader.new(); s.code = "shader_type spatial; render_mode cull_disabled, unshaded; void vertex(){ float f = sin(TIME*9.0+INSTANCE_CUSTOM.x*40.0)*step(.35,fract(TIME*.13+INSTANCE_CUSTOM.x)); VERTEX.y += abs(VERTEX.x)*f*.6; } void fragment(){ ALBEDO = mix(vec3(.95,.96,1.0),vec3(.25,.27,.36),step(.6,COLOR.r)); }"
 	var mt := ShaderMaterial.new(); mt.shader = s; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = 26; birds = MultiMeshInstance3D.new(); birds.multimesh = mm; birds.material_override = mt; birds.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 1999, 19999)); birds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(birds)
-	for i in 26: flock.append([randf() * TAU, randf_range(14, 60), randf_range(14, 42), randf_range(.08, .22) * (1 if randf() < .7 else -1), Vector3.ZERO]); mm.set_instance_color(i, Color(randf(), 1, 1)); mm.set_instance_custom_data(i, Color(randf(), 0, 0))
+	for i in 26: flock.append([randf() * TAU, randf_range(14, 60), randf_range(14, 42), randf_range(.08, .22) * (1 if randf() < .7 else -1), Vector3.ZERO, 0.0]); mm.set_instance_color(i, Color(randf(), 1, 1)); mm.set_instance_custom_data(i, Color(randf(), 0, 0))
 func fly_birds(dt: float, p: Vector3) -> void:
 	for i in flock.size():
 		var f: Array = flock[i]
-		if f[4] == Vector3.ZERO or Vector2(f[4].x - p.x, f[4].z - p.z).length() > 170: var a := randf() * TAU; f[4] = p + Vector3(cos(a), 0, sin(a)) * randf_range(20, 120)
-		f[0] += dt * f[3] * 2.2; var y = maxf(World.h(f[4].x, f[4].z), 0) + f[2]; var o: Vector3 = Vector3(f[4].x + cos(f[0]) * f[1], y + sin(f[0] * 2.3) * 3, f[4].z + sin(f[0]) * f[1]); var d := Vector3(-sin(f[0]), 0, cos(f[0])) * signf(f[3]); birds.multimesh.set_instance_transform(i, Transform3D(Basis.looking_at(-d).rotated(d, -.35 * signf(f[3])), o))
+		var fresh := false
+		if f[4] == Vector3.ZERO or Vector2(f[4].x - p.x, f[4].z - p.z).length() > 170: var a := randf() * TAU; f[4] = p + Vector3(cos(a), 0, sin(a)) * randf_range(20, 120); fresh = true
+		f[0] += dt * f[3] * 2.2; var d := Vector3(-sin(f[0]), 0, cos(f[0])) * signf(f[3]); var x: float = f[4].x + cos(f[0]) * f[1]; var z: float = f[4].z + sin(f[0]) * f[1]; var g := World.h(x, z)
+		var over: float = maxf(maxf(g, World.h(x + d.x * 14.0, z + d.z * 14.0)), 0.0) + f[2] * .8; f[5] = over if fresh else lerpf(f[5], over, 1.0 - exp(-dt * .8)) # the land rises, and they rise with it
+		var o := Vector3(x, maxf(f[5] + sin(f[0] * 2.3) * 3.0, g + 5.0), z); birds.multimesh.set_instance_transform(i, Transform3D(Basis.looking_at(-d).rotated(d, -.35 * signf(f[3])), o))
 ## a camp that was freed is a place where people live again
 func again(c: Array, k: String, d: float) -> void:
 	if d < 95.0 and not made.has(k) and c[0] != "maestro" and not Game.inside:
@@ -103,8 +106,12 @@ func do_picks(dt: float, p: Vector3) -> void:
 		var m: MeshInstance3D = q[0]; q[3] += dt; m.rotation.y += dt * 3; var c := p + Vector3(0, .8, 0); var d := m.global_position.distance_to(c)
 		if q[3] > .55 and d < 3.4: m.global_position = m.global_position.move_toward(c, dt * (6 + 10 * (3.4 - d)))
 		else:
-			q[2].y -= 14 * dt; m.global_position += q[2] * dt; var g := maxf(under(m.global_position), Game.sea.height(m.global_position.x, m.global_position.z)) + .3
-			if m.global_position.y < g: m.global_position.y = g; q[2] = q[2] * .4; q[2].y = absf(q[2].y) if absf(q[2].y) > 1 else 0.0
+			var mp := m.global_position; var w: float = Game.sea_at(mp); var gr := under(mp)
+			if mp.y < w - .4: # in the water they spread, slow down and hang there
+				q[2] = q[2].lerp(Vector3.ZERO, 1.0 - exp(-dt * 2.5)); mp += q[2] * dt; mp.y = maxf(mp.y, gr + .3); m.global_position = mp
+			else:
+				q[2].y -= 14 * dt; m.global_position += q[2] * dt; var g := maxf(gr, w) + .3
+				if m.global_position.y < g: m.global_position.y = g; q[2] = q[2] * .4; q[2].y = absf(q[2].y) if absf(q[2].y) > 1 else 0.0
 		if q[3] > .5 and d < .6:
 			picks.erase(q); m.queue_free()
 			if q[1] == "gem": Game.gems += 1; Snd.play("sfx_jewel_%d" % (1 + randi() % 3), -8, randf_range(.95, 1.1)); Game.fx.sparks(c, 3, Color(.4, 1, .6), .5); Game.hud.pulse("gem")
@@ -173,7 +180,7 @@ func reward(k: String) -> void:
 		"shard": Game.hero.windmax += .12; Snd.play("sfx_treasure", 0); Game.hud.found("Mountain Honey", "Sweet strength. You can climb, sprint and glide longer.", "wind")
 		_:
 			if Game.flag("arm_" + k): Game.put("hone", Game.num("hone") + 1); Snd.play("sfx_treasure", 0); Game.hud.found("A whetstone", "Every blow of yours hits harder now.", k); return
-			Game.put("arm_" + k); Game.put("staff"); Game.hero.arm = k; Snd.play("sfx_treasure", 0); Game.hud.found({"axe": "The Woodsong Axe", "blade": "The Dawn Blade", "spear": "The Tide Spear", "hammer": "The Thunder Maul"}[k], "A new weapon. {weapon} changes what you hold.", k)
+			Game.put("arm_" + k); Game.put("staff"); Game.hero.arm = k; Snd.play("sfx_treasure", 0); Game.hud.found(Game.ARMNAME[k], "A new weapon. {weapon} changes what you hold.", k)
 func rest(s: Array) -> void:
 	var k: String = "shr_" + s[0]; var h: Player = Game.hero
 	if not Game.flag(k): Game.put(k); h.hp = h.hpmax; Snd.play("sfx_restore_1", 0); Game.fx.bloom(s[1], 9); Grace.beam(s[1], 3.4, 7.0); Game.shake(.2); Game.hud.found("A place of prayer: " + s[0], "You can travel here from the map, and wake here if you fall.", "shrine"); near_wilds(s[1]); Game.keep(); return

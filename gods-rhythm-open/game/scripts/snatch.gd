@@ -17,10 +17,13 @@ func play() -> void:
 	S.skip = false; Snd.play("sfx_thunder_near_1", -6); Game.sky.flash = .8; Snd.at("sfx_dragon_roar", u.global_position, -4, .9); var did := {}; var once := func(k: String, when: float) -> bool:
 		if tau < when or did.has(k): return false
 		did[k] = 1; return true
-	tau = FROM; var shot_ := -1; var eye := Vector3.ZERO; var stuck := 0.0
+	tau = FROM; var shot_ := -1; var eye := Vector3.ZERO; var stuck := 0.0; var asked := -9.0
 	while tau < TO:
 		await get_tree().process_frame; var dt := minf(get_process_delta_time(), .05); tau += dt; stuck += dt; step(dt); hold(dt)
-		if S.skip and stuck > .6: break
+		if stuck > .5 and (S.skip or Keys.hit("use") or Keys.hit("jump") or Keys.hit("attack")): # one touch too many from the talk before must not cost him the scene: only the second one ends it
+			S.skip = false; for k in ["use", "jump", "attack"]: Keys.eat(k)
+			if stuck - asked < 1.6: break
+			asked = stuck; H.toast("Once more to skip", 1.6)
 		var q: Array; var n := 0 if tau < -4.5 else 1 if tau < -2.3 else 5 if tau > -.50 and tau < .34 else 2 if tau < 1.05 else 3 if tau < 4.7 else 4; var b := u.at("hip")
 		match n:
 			0: q = [hp + D * 2.7 + N * .7 + Vector3(0, 1.55, 0), b.lerp(P0 - D * 90.0 + Vector3(0, -2, 0), .74), 6.0, 60.0] # over their shoulders: something comes in off the sea
@@ -40,7 +43,7 @@ func play() -> void:
 		if once.call("hush", 5.0): H.speak("", "")
 		if once.call("last", 6.0): Snd.at("sfx_dragon_roar", u.head_at(), 7, .86); Game.sky.flash = .9; Snd.play("sfx_thunder_near_1", -5)
 	Game.slow(1.0, 0.0); H.speak("", ""); Snd.hush(); Game.cam.shot = []; H.film_to = 0.0; H.unreel(); h.locks.extra = Vector3.ZERO
-	pip.hid = true; pip.home = h0; pip.global_position = h0; pip.body.rotation = Vector3(0, pip.face, 0); pip.speaking = false; pip.set_physics_process(true); queue_free()
+	pip.global_basis = Basis(); pip.hid = true; pip.home = h0; pip.global_position = h0; pip.body.rotation = Vector3(0, pip.face, 0); pip.speaking = false; pip.set_physics_process(true); queue_free()
 func floor_(p: Vector3) -> float: return maxf(World.h(p.x, p.z), 0.0)
 ## the dragon for one moment
 func step(dt: float, still := false) -> void:
