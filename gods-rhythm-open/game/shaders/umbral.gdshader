@@ -18,8 +18,8 @@ varying vec3 wp; varying vec3 op;
 void vertex() {
 	vec3 v = VERTEX; float a = COLOR.a, lf = step(0.0, v.x), T = load_.w; vec3 wn = mix(wnR, wnL, lf); float ld = mix(load_.y, load_.x, lf);
 	float fl = sin(dot(v, vec3(23.0, 9.0, 31.0)) - gale_.w * 2.6) * .6 + sin(dot(v, vec3(-41.0, 17.0, 55.0)) - gale_.w * 4.3) * .4; // the skin of the wing fills like a sail; where it is slack it flutters
-	v += wn * a * (ld * .052 + fl * (.0045 + .006 * load_.z * (1.0 - .6 * abs(ld)))) + wn * rip_w(UV2, a, lf) * (1.0 - .35 * abs(ld)) + NORMAL * (1.0 - COLOR.g) * rip_b(UV2); free_ = a; lf_ = lf; sg_ = dot(NORMAL, wn) < 0.0 ? -1.0 : 1.0; float rb = COLOR.b; v += NORMAL * rb * ((body_.x - .5) * .016 + body_.y * .012 * smoothstep(.05, -.05, NORMAL.y)); // ribs rise and sink, the breast muscle swells with each stroke
-	float ring = sin(length(v - vec3(0.0, .30, .10)) * 34.0 - T * 21.0) * body_.z; v += NORMAL * (1.0 - COLOR.g) * (ring * .0035 + body_.w * .0022 * sin(v.z * 60.0 + v.y * 40.0 - T * 46.0)); // a heavy step runs through the flesh; fire makes the throat tremble
+	v += wn * a * (ld * .052 + fl * (.0045 + .006 * load_.z * (1.0 - .6 * abs(ld)))) + wn * rip_w(UV2, a, lf) * (1.0 - .35 * abs(ld)) + NORMAL * (1.0 - COLOR.g) * rip_b(UV2); free_ = a; lf_ = lf; sg_ = dot(NORMAL, wn) < 0.0 ? -1.0 : 1.0; float rb = COLOR.b; v += NORMAL * rb * ((body_.x - .5) * .009 + body_.y * .004 * smoothstep(.05, -.05, NORMAL.y)); // ribs rise and sink, the breast muscle swells with each stroke
+	float ring = sin(length(v - vec3(0.0, .30, .10)) * 34.0 - T * 21.0) * body_.z; v += NORMAL * (1.0 - COLOR.g) * (ring * .0014 + body_.w * .0022 * sin(v.z * 60.0 + v.y * 40.0 - T * 46.0)); // a heavy step runs through the flesh; fire makes the throat tremble
 	VERTEX = v; op = v; mk = COLOR.rg; cr = vec2(a * ld, rb); wp = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 }
 void fragment() {

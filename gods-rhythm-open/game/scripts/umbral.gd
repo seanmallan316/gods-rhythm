@@ -33,6 +33,7 @@ static func E(dt: float, k: float) -> float: return 1.0 - exp(-dt * k)
 func spring(k: String, x: float, f: float, z := .6, r := 0.0) -> float:
 	var s: Array = S2.get(k, [x, 0.0, x]); var dt := dt_; var k1 := z / (PI * f); var k2 := 1.0 / ((TAU * f) * (TAU * f)); var k3 := r * z / (TAU * f); var xd: float = (x - s[2]) / maxf(dt, .0001); s[2] = x; k2 = maxf(k2, maxf(dt * dt * .5 + dt * k1 * .5, dt * k1)); s[0] += s[1] * dt; s[1] += dt * (x + k3 * xd - s[0] - k1 * s[1]) / k2; S2[k] = s; return s[0]
 func hangs_(slow: float) -> float: return slow * smoothstep(1.5, 5.5, vel.y) * fly # climbing with next to no way on
+func toe_over(l: String) -> float: var p := at(l + "t"); return p.y - ground(p) - .10 * size * .18
 func settle() -> void: S2.clear(); tail.clear(); lastp = Vector3.INF; for l in LEGS: feet[l].new = true
 # ---------------------------------------------------------------- the beat
 const DOWN := .42 # so much of a beat is the stroke down
@@ -73,8 +74,8 @@ func wings() -> void:
 			# on the ground: spread to threaten, or folded along his sides; it closes from the arm outward and opens from the wrist
 			var gh := deg_to_rad(40.0 if not hand else 34.0) + .05 * sin(t * 1.1 - LAG[k] * 9.0 + i); var gb := deg_to_rad(UP[k]) * .34 + .05 * sin(t * .8 + i); var gt := -deg_to_rad(58.0)
 			var dip := 0.0
-			if run_ > .01: # the wings help him run: up while the hind legs swing through, down as the fore legs leave the ground
-				var rs := cos(TAU * (gait - .78 - LAG[k] * .9)); gh = lerpf(gh, deg_to_rad(34.0 if not hand else 6.0) + deg_to_rad(30.0 if not hand else 48.0) * rs, run_); gb = lerpf(gb, deg_to_rad(UP[k]) * (.62 - .30 * rs), run_); gt = lerpf(gt, -deg_to_rad(40.0), run_)
+			if run_ > .01: # running he carries them high and half open; they ride on the air and rock with his weight, they do not beat
+				var rs := cos(TAU * (gait - .78 - LAG[k] * .9)); gh = lerpf(gh, deg_to_rad(50.0 if not hand else 20.0) + deg_to_rad(7.0 if not hand else 15.0) * rs, run_); gb = lerpf(gb, deg_to_rad(UP[k]) * (.74 - .09 * rs), run_); gt = lerpf(gt, -deg_to_rad(40.0), run_)
 			hi = lerpf(gh, hi, fly); back = lerpf(gb, back, fly); tw = lerpf(gt, tw, fly)
 			var cl := smoothstep(.0, .80, fold) if not hand else smoothstep(.22, 1.0, fold); cl *= (1.0 - fly) * (1.0 - run_ * .94); var F: Array = FOLDED[k]; var TN: Array = TENT[k]; var shake := (breath * .02 + jolt * .12) * (1.0 if not hand else 1.6)
 			hi = lerpf(hi, deg_to_rad(lerpf(F[0], TN[0], tent)) + shake + sin(gait * TAU * 2.0 - LAG[k] * 14.0) * .035 * tent, cl); back = lerpf(back, float(azx[k]) - deg_to_rad(lerpf(F[1], TN[1], tent)), cl); tw = lerpf(tw, 0.0, cl); dip = deg_to_rad(TN[2]) * tent * cl + .62 * hangs * fly # standing on his tail he still strokes up and down, not to and fro
@@ -101,9 +102,9 @@ func heel(l: String, foot: Vector3, roll: float, yaw: float) -> float:
 	var lim := acos(clampf(((q.x - h.x) * (q.x - h.x) + H.length_squared() + T.length_squared() - full * full) / (2.0 * H.length() * T.length()), -1.0, 1.0)); var ph := wrapf(T.angle() - H.angle() - roll, -PI, PI); return roll + signf(ph) * maxf(0.0, absf(ph) - lim)
 func ground(p: Vector3) -> float: return float(floor_at.call(p)) if floor_at.is_valid() else global_position.y
 func stand_at(l: String, ahead_: Vector3, yaw: float) -> Vector3: var q := j(l + "d"); q.x *= 1.22; q.z -= (.172 if l[0] == "F" else .004) * clampf(vel.length() / 3.0, 0.0, 1.0) * (1.0 - fly); var p := global_position + Basis(Vector3.UP, yaw) * (Vector3(q.x, 0, q.z) * size) + ahead_; p.y = ground(p); return p
-const WALK := {"HL": .0, "FL": .24, "HR": .5, "FR": .74}; const RUN := {"HL": .0, "FL": .46, "HR": .11, "FR": .60} # a gallop: hind, hind, fore, fore
+const WALK := {"HL": .0, "FL": .24, "HR": .5, "FR": .74}; const RUN := {"HL": .0, "FL": .47, "HR": .17, "FR": .66} # no bounding gallop, he is far too heavy: a rolling lope, hind, hind, fore, fore, one after the other, and never all feet off the ground
 func walk(dt: float) -> void:
-	var hv := Vector3(vel.x, 0, vel.z); var sp := hv.length(); var run := smoothstep(7.5, 12.0, sp); var eff := maxf(sp, absf(turnv) * 7.5) * (1.0 - fly); var L := lerpf(8.6, 15.5, run); var du := lerpf(.74, .44, run); run_ = lerpf(run_, run * (1.0 - fly), E(dt, 3.0)); gait = fposmod(gait + dt * eff / L, 1.0); var busy := 0; for l in LEGS: if feet[l].k >= 0.0: busy += 1
+	var hv := Vector3(vel.x, 0, vel.z); var sp := hv.length(); var run := smoothstep(7.5, 12.0, sp); var eff := maxf(sp, absf(turnv) * 7.5) * (1.0 - fly); var L := lerpf(8.6, 12.6, run); var du := lerpf(.74, .60, run); run_ = lerpf(run_, run * (1.0 - fly), E(dt, 3.0)); gait = fposmod(gait + dt * eff / L, 1.0); var busy := 0; for l in LEGS: if feet[l].k >= 0.0: busy += 1
 	for l in LEGS:
 		var f: Dictionary = feet[l]; var home := stand_at(l, Vector3.ZERO, face)
 		if f.new or fly > .6 or (f.w if f.k < 0.0 else f.to as Vector3).distance_to(home) > (11.0 if f.k < 0.0 else 24.0): f.w = home; f.k = -1.0; f.yaw = face; f.new = false; f.was = fposmod(gait + lerpf(WALK[l], RUN[l], run), 1.0); continue
@@ -121,7 +122,7 @@ func walk(dt: float) -> void:
 		var fk: float = feet[l].k; var stp := fposmod(gait + lerpf(WALK[l], RUN[l], run), 1.0); var slide_ := spring("ss" + l, (fk - .5 if fk >= 0.0 else .5 - clampf(stp / du, 0.0, 1.0)) * clampf(sp / 2.5, 0.0, 1.0) * (1.0 - fly), 2.4, .75); var mvb := clampf(sp / 2.5, 0.0, 1.0) * (1.0 - fly); var up_ := spring("sc" + l, (sin(PI * fk) if fk >= 0.0 else -.45) * mvb, 1.6, .6); sk.set_bone_pose_position(B[l + "a"], j(l + "a") - j("chest" if l[0] == "F" else "hip") + Vector3(0, (.030 if l[0] == "F" else .014) * up_, (.030 if l[0] == "F" else .014) * slide_))
 	for l in LEGS:
 		var f: Dictionary = feet[l]; var w: Vector3 = f.w; var roll := 0.0; var yw: float = f.yaw
-		if f.k >= 0.0: var k: float = f.k; var e := k * k * (3.0 - 2.0 * k); w = f.from.lerp(f.to, e); w.y += pow(sin(PI * pow(k, .85)), 1.35) * size * lerpf(.070, .125, run); roll = lerpf(lerpf(float(f.get("rl", 0.0)), .95, smoothstep(0.0, .30, k)), lerpf(.75, -.22, smoothstep(.3, .9, k)), smoothstep(.15, .45, k)) * (1.0 - smoothstep(.80, 1.0, k)); yw = lerp_angle(f.yf, f.yt, e) # the heel comes off first, the claws hang, then the foot is set down flat
+		if f.k >= 0.0: var k: float = f.k; var e := k * k * (3.0 - 2.0 * k); w = f.from.lerp(f.to, e); w.y += pow(sin(PI * pow(k, .85)), 1.35) * size * lerpf(.070, .088, run); roll = lerpf(lerpf(float(f.get("rl", 0.0)), .95, smoothstep(0.0, .30, k)), lerpf(.75, -.22, smoothstep(.3, .9, k)), smoothstep(.15, .45, k)) * (1.0 - smoothstep(.80, 1.0, k)); yw = lerp_angle(f.yf, f.yt, e) # the heel comes off first, the claws hang, then the foot is set down flat
 		var loc := sk.global_transform.affine_inverse() * w; var fr: bool = l[0] == "F"; var toe := j(l + "d"); loc.y += toe.y; var sd := 1.0 if l[1] == "L" else -1.0; var yl := angle_difference(face, yw)
 		if fr and rear > .02: loc = loc.lerp(sk.get_bone_global_pose(B.chest) * (j(l + "a") - j("chest") + Vector3(.03 * sd, -.21 + .03 * sin(t * 2.0 + sd), .15)), rear); roll = lerpf(roll, .8, rear)
 		if fly > .01: # flying: fore legs drawn up under the chest, hind legs stretched out behind; before landing they swing forward and the claws open
@@ -150,7 +151,7 @@ func tails(dt: float) -> void:
 	var W_ := PackedVector3Array(); W_.resize(M); var F := hb # where every joint would like to point
 	for i in range(1, M):
 		var u := i / float(M - 1); var yaw_ := amp_ * (.30 + .95 * u) * sin(tphase - TAU * 1.28 * u) + amp_ * .35 * u * sin(tphase * 1.9 - TAU * 2.1 * u + 1.0) - clampf(turnv, -1.4, 1.4) * lerpf(.020, .036, fly) * (1.0 - .4 * u) + whip * .058 * (1.0 - .35 * u) + curl * .040 + flick * .085 * smoothstep(.55, 1.0, u)
-		var pit := amp_ * .78 * (.25 + .95 * u) * sin(tphase - TAU * 1.28 * u + 1.45) + (.018 * sin(tphase * .41 - u * 4.0) + lerpf(-.020, .052, smoothstep(.15, .95, u))) * still + HANGS.sample(u) * hang + fly * (-.022 * amp * effort * sin(TAU * (cyc - .08 - u * .55)) * (.35 + u) + .004 * sin(t * 1.1 - u * 4.0)) + flare * (.085 if u < .25 else -.012) + run_ * .026 * sin(TAU * (gait - .1 - u * .6)) * (.4 + u) + crouch * .006
+		var pit := amp_ * .78 * (.25 + .95 * u) * sin(tphase - TAU * 1.28 * u + 1.45) + (.018 * sin(tphase * .41 - u * 4.0) + lerpf(-.020, .052, smoothstep(.15, .95, u))) * still + HANGS.sample(u) * hang + fly * (-.022 * amp * effort * sin(TAU * (cyc - .08 - u * .55)) * (.35 + u) + .004 * sin(t * 1.1 - u * 4.0)) + flare * (.085 if u < .25 else -.012) + run_ * (.020 * sin(TAU * (gait - .1 - u * .6)) * (.4 + u) + lerpf(.075, -.022, smoothstep(.0, .55, u))) + crouch * .006
 		F = F * Basis(Vector3.UP, yaw_) * Basis(Vector3.RIGHT, pit); W_[i] = (F * TD[i] + Vector3(0, -.10 * u * still, 0) - bv.limit_length(26.0) * .030 * u * fly).normalized()
 	var low := base.y - ground(base) < size * 1.25; var G := PackedFloat32Array(); G.resize(M) # near the ground it feels the ground, also while he still flies
 	if low: for i in M: G[i] = ground(tail[i]) + size * lerpf(.050, .012, i / float(M - 1))
@@ -197,7 +198,7 @@ func flesh(dt: float) -> void:
 	var z := 0
 	for w in ["L", "R"]:
 		var W_: String = "w" + w; var sc := sk.get_bone_global_pose(B[W_ + "a"]).basis.get_scale().x; var S: Vector3 = O.call(W_ + "a"); var E_: Vector3 = O.call(W_ + "b"); var H_: Vector3 = O.call(W_ + "1"); var qa: Quaternion = WQ[W_ + "a"]; var qb: Quaternion = WQ[W_ + "b"]; var qf: Quaternion = WQ[W_ + "2"]; var f2 := qf * wing_dir(W_, "2").normalized(); var P := [S - (E_ - S) * .5, S, E_, H_, H_ + f2 * .12 * sc]; var R := [qa, qa.slerp(qb, .5), qb.slerp(qf, .35)]
-		for e in AB[w]: var k: int = e[1]; var f: float = e[2]; var ln: Vector3 = P[k + 2] - P[k + 1]; var q: Quaternion = (R[k] as Quaternion).slerp(R[k + 1], f); var d: Vector3 = ln * .4 + catd(P[k], P[k + 1], P[k + 2], P[k + 3], f) * .6; q = arc(q * (e[3] as Vector3), d) * q; lay(e[0], q, (P[k + 1] as Vector3).lerp(P[k + 2], f) * .4 + cat(P[k], P[k + 1], P[k + 2], P[k + 3], f) * .6, sc)
+		for e in AB[w]: var k: int = e[1]; var f: float = e[2]; var ln: Vector3 = P[k + 2] - P[k + 1]; var q: Quaternion = (R[k] as Quaternion).slerp(R[k + 1], f); var d: Vector3 = ln * .4 + catd(P[k], P[k + 1], P[k + 2], P[k + 3], f) * .6; q = arc(q * (e[3] as Vector3), d) * q; lay(e[0], q, (P[k + 1] as Vector3).lerp(P[k + 2], f) * .4 + cat(P[k], P[k + 1], P[k + 2], P[k + 3], f) * .6, lerpf(1.0, sc, smoothstep(.25, 1.2, k + f)))
 		var wn: Vector3 = (WQ[W_ + "3"] as Quaternion) * Vector3(0, 0, -1); var wv := 0.0 # how fast the hand moves through the air: what is thin is left behind
 		var wp := sk.global_transform * H_; if HV.has(w): wv = 30.0 * tanh(((wp - (HV[w] as Vector3)) / maxf(dt, .001) - vel * .8).dot(sk.global_basis.orthonormalized() * wn) / 30.0)
 		HV[w] = wp
@@ -214,19 +215,19 @@ func flesh(dt: float) -> void:
 var HV := {}
 # ---------------------------------------------------------------- neck and head
 ## how far each part leans forward (0 straight up, half a turn of the clock lying flat), then the head (0 level)
-const NECK := {"rest": [.06, -.16, .04, .02], "walk": [.50, .46, .40, .10], "fly": [1.10, 1.36, 1.34, .04], "hover": [.52, .74, .92, .14], "draw": [-.42, -.46, .30, -.20], "fire": [.92, 1.20, 1.18, .20], "run": [1.08, .98, .84, .06], "bite": [1.56, 1.96, 1.84, .62], "lie": [1.86, 1.66, 1.56, .10], "rear": [-.30, -.20, .36, .22], "flare": [.20, .46, .90, .26], "limp": [1.2, 1.9, 1.9, .9], "climb": [.02, .06, .34, -.22], "stalk": [.52, .60, .58, .10]}
+const NECK := {"rest": [.06, -.16, .04, .02], "walk": [.50, .46, .40, .10], "fly": [1.10, 1.36, 1.34, .04], "hover": [.52, .74, .92, .14], "draw": [-.42, -.46, .30, -.20], "fire": [.92, 1.20, 1.18, .20], "run": [1.20, 1.16, 1.02, .05], "bite": [1.56, 1.96, 1.84, .62], "lie": [1.86, 1.66, 1.56, .10], "rear": [-.30, -.20, .36, .22], "flare": [.20, .46, .90, .26], "limp": [1.2, 1.9, 1.9, .9], "climb": [.02, .06, .34, -.22], "stalk": [.52, .60, .58, .10]}
 var gz := Vector2.ZERO; var gzt := 1.0; var nbase := Vector3.INF; var nbv := Vector3.ZERO; var nacc := Vector3.ZERO
 func neck(up: float) -> void:
 	gzt -= dt_; if gzt < 0.0: gzt = randf_range(1.1, 3.6); gz = Vector2(randf_range(-.34, .34), randf_range(-.10, .13)) if randf() < .8 else Vector2.ZERO
 	var idle_ := (1.0 - fire) * (1.0 - bow) * (1.0 - limp) * (1.0 - clampf(throat, 0.0, 1.0)) * lerpf(1.0, .55, fly); var gx := spring("gx", gz.x * idle_, 1.1, .70); var gy := spring("gy", gz.y * idle_, 1.0, .72)
 	var P := [0.0, 0.0, 0.0, 0.0]; var hover := clampf(pitch / .75, 0.0, 1.0); var mv := clampf(vel.length() / 5.0, 0.0, 1.0); var mix := func(n: String, k: float) -> void: for i in 4: P[i] = lerpf(P[i], NECK[n][i], clampf(k, 0.0, 1.0))
 	mix.call("rest", 1.0); mix.call("walk", mv * (1.0 - fly)); mix.call("run", smoothstep(5.0, 10.5, vel.length()) * (1.0 - fly)); mix.call("fly", fly); mix.call("hover", fly * hover); mix.call("climb", maxf(hangs * fly, throw_)); mix.call("flare", flare); mix.call("rear", rear); mix.call("draw", clampf(throat, 0.0, 1.2) * (1.0 - fire) * .95); mix.call("fire", fire); mix.call("bite", bow * (1.0 - lie)); mix.call("lie", lie); mix.call("limp", limp)
-	var nod := sin(gait * TAU * 2.0 + .8) * .105 * mv * (1.0 - fly); var beatn := -drive(cyc - .03) * .055 * amp * fly * effort; var P_ := gait * TAU; var X := []; var Y := []; var wy := [.34, .66, .90, 1.0]
+	var nod := sin(gait * TAU * 2.0 + .8) * .105 * mv * (1.0 - .75 * run_) * (1.0 - fly); var beatn := -drive(cyc - .03) * .055 * amp * fly * effort; var P_ := gait * TAU; var X := []; var Y := []; var wy := [.34, .66, .90, 1.0]
 	# the neck has weight of its own: what the breast does, every joint above it does a little later and a little more; the skull alone is held still, as a bird holds it
 	var bp := at("chest"); var loose := (1.0 - clampf(bow, 0.0, 1.0)) * (1.0 - .7 * fire) * (1.0 - clampf(lie, 0.0, 1.0)); if nbase == Vector3.INF or bp.distance_to(nbase) > 20.0: nbase = bp; nbv = vel
 	var nv := (bp - nbase) / dt_; var na := ((nv - nbv) / dt_).limit_length(70.0); nbase = bp; nbv = nbv.lerp(nv, E(dt_, 24.0)); nacc = nacc.lerp(na, E(dt_, 14.0)); var la := Basis(Vector3.UP, face).inverse() * nacc; var carry := 0.0; var carry2 := 0.0
 	for i in 4:
-		var x: float = P[i] + (look_to.y + gy) * [.22, .40, .52, .95][i] + nod * (1.0 - .5 * i / 3.0) + run_ * [.30, .26, .12, -.16][i] * cos(TAU * (gait - .45)) + beatn * (1.0 - i * .3) + sin(t * .62 - i * .8) * .028 + jolt * .03 * (i - 1) - jaw * (.16 if i == 3 else .0) + (sin(t * 31.0 + i) * .012 * fire)
+		var x: float = P[i] + (look_to.y + gy) * [.22, .40, .52, .95][i] + nod * (1.0 - .5 * i / 3.0) + run_ * [.070, .060, .030, -.050][i] * cos(TAU * (gait - .45)) + beatn * (1.0 - i * .3) + sin(t * .62 - i * .8) * .028 + jolt * .03 * (i - 1) - jaw * (.16 if i == 3 else .0) + (sin(t * 31.0 + i) * .012 * fire)
 		for n in 2: # the wave runs on up the neck
 			var key: String = ["nx", "ny"][n] + str(i)
 			if S2.has(key):
@@ -246,18 +247,18 @@ func pose(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 4.0); ember = lerpf(ember, ember_to, E(dt, 2.0)); shock = lerpf(shock, 0.0, E(dt, 5.0)); jolt = spring("jolt", shock, 1.9, .34); breath = sin(t * TAU * lerpf(.17, .30, clampf(effort * fly, 0.0, 1.0))); beating(dt)
 	var on := spoke and Snd.talking("The Umbralith"); var mo := Snd.mouth().x if on else 0.0; chew = lerpf(chew, mo, E(dt, 12.0)); jaw = lerpf(jaw, maxf(jaw_to, chew * .62), E(dt, 11.0))
 	# how he lies in the air
-	var f := Vector3(sin(face), 0, cos(face)); var vf := maxf(0.0, vel.dot(f)); var climb := atan2(vel.y, maxf(vf, 5.0)); var slow_ := 1.0 - smoothstep(5.0, 17.0, vf); var want := lerpf(clampf(climb * .98, -1.30, 1.00) + .05, .72 + clampf(climb * .2, -.2, .2) + .38 * hangs, slow_) - clampf(acc.dot(f) * .018, -.25, .25); want = lerpf(want, clampf(climb, -1.35, .9), tuck); want = lerpf(want, 1.12, flare); want = lerpf(want, -.35 + sin(t * 2.3) * .2, limp)
-	pitch = spring("pitch", want * fly, lerpf(.55, .9, tuck), .78) + .105 * sin(TAU * (cyc + .06)) * amp * fly * effort; bank = spring("bank", clampf(-atan(turnv * maxf(vf, 7.0) / 7.6), -1.36, 1.36) * fly + limp * sin(t * 2.9) * .7, .60, .74)
-	var bob := spring("bob", drive(cyc - .05) * amp * fly * effort * 2.1 - .30 * amp * fly, .85, .50); heave = S2["bob"][1] # the stroke lifts him, and he sinks between
+	var f := Vector3(sin(face), 0, cos(face)); var vf := maxf(0.0, vel.dot(f)); var climb := atan2(vel.y, maxf(vf, 5.0)); var slow_ := 1.0 - smoothstep(5.0, 17.0, vf); var want := lerpf(clampf(climb * .98, -1.30, 1.00) + .05, .72 + clampf(climb * .2, -.2, .2) + .38 * hangs, slow_) - clampf(acc.dot(f) * .018, -.25, .25); want = lerpf(want, clampf(climb, -1.35, .9), tuck); want = lerpf(want, .30, flare); want = lerpf(want, -.35 + sin(t * 2.3) * .2, limp)
+	pitch = spring("pitch", want * fly, lerpf(.55, .9, tuck) if fly_to > .5 else 1.15, .78) + .105 * sin(TAU * (cyc + .06)) * amp * fly * effort; bank = spring("bank", clampf(-atan(turnv * maxf(vf, 7.0) / 7.6), -1.36, 1.36) * fly + limp * sin(t * 2.9) * .7, .60, .74)
+	var bob := spring("bob", drive(cyc - .05) * amp * fly * effort * 2.1 * (1.0 - .72 * flare) - .30 * amp * fly, .85, .50); heave = S2["bob"][1] # the stroke lifts him, and he sinks between
 	basis = Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, bank); var com := Vector3(0, .40 * size, .08 * size); model.position = basis.inverse() * (Basis(Vector3.UP, face) * com + Vector3(0, bob, 0)) - com
-	hangs = lerpf(hangs, hangs_(slow_), E(dt, 3.2)); tent = clampf(spring("tent", 1.0 if fly < .3 and fold_to > .5 and lie_to < .1 and Vector2(vel.x, vel.z).length() > 1.0 else 0.0, .55, .8), 0.0, 1.05); throw_ = lerpf(throw_, throw_to, E(dt, 6.5)); var gal := cos(TAU * gait) * run_; var ris := sin(TAU * (gait - .16)) * run_
+	hangs = lerpf(hangs, hangs_(slow_), E(dt, 3.2)); tent = clampf(spring("tent", 1.0 if fly < .3 and fold_to > .5 and lie_to < .1 and Vector2(vel.x, vel.z).length() > 1.0 else 0.0, .55, .8), 0.0, 1.05); throw_ = lerpf(throw_, throw_to, E(dt, 6.5)); var gal := cos(TAU * gait) * run_; var ris := sin(TAU * (gait - .16)) * run_ * .30; gal *= .22
 	# the trunk
 	var bend := spring("bend", clampf(turnv * .32, -.40, .40) * fly, 1.1, .62, .2); var arch_ := spring("arch", clampf(float(S2["pitch"][1]) * .16, -.22, .22) * fly, 1.2, .65)
 	var mv := clampf(vel.length() / 3.0 + absf(turnv), 0.0, 1.0) * (1.0 - fly); var P := gait * TAU; var lift := 0.0; var roll := 0.0
 	for l in LEGS: if feet[l].k >= 0.0: roll += (1.0 if l[1] == "L" else -1.0) * .074 * sin(PI * feet[l].k) * (1.0 if l[0] == "H" else .6)
 	roll = spring("roll", roll * (1.0 - fly), 1.1, .6); lift = -drop * .235 - crouch * .135 - lie * .245 - mv * .012 + breath * .0035
 	var wk := mv * (1.0 - run_); var sway_ := .020 * sin(P + .6) * wk; var sink_ := (-.0105 * cos(P * 2.0 + .5) - .004) * wk; var surge := .016 * sin(P * 2.0 + 1.3) * wk
-	sk.set_bone_pose_position(B.hip, j("hip") + Vector3(-roll * .25 + sway_, lift + sink_ + .022 * cos(TAU * (gait - .93)) * run_, surge)); sk.set_bone_pose_rotation(B.hip, Quaternion.from_euler(Vector3(-rear * .62 + crouch * .06 - ris * .10 + gal * .10, sin(P) * .175 * mv - turnv * .10 * (1.0 - fly) - bend * .55, roll + lie * .30))); sk.set_bone_pose_rotation(B.spine, Quaternion.from_euler(Vector3(-rear * .20 - breath * .012 - .05 * drive(cyc - .04) * amp * fly * effort - arch_ + bow * .10 + gal * .15 + .060 * sin(P * 2.0 - .4) * wk, -sin(P - .6) * .215 * mv + turnv * .09 + bend, -roll * .7 + lie * .12)))
+	sk.set_bone_pose_position(B.hip, j("hip") + Vector3(-roll * .25 + sway_, lift + sink_ + .009 * cos(TAU * (gait - .93)) * run_, surge)); sk.set_bone_pose_rotation(B.hip, Quaternion.from_euler(Vector3(-rear * .62 + crouch * .06 - ris * .10 + gal * .10, sin(P) * .175 * mv - turnv * .10 * (1.0 - fly) - bend * .55, roll + lie * .30))); sk.set_bone_pose_rotation(B.spine, Quaternion.from_euler(Vector3(-rear * .20 - breath * .012 - .05 * drive(cyc - .04) * amp * fly * effort - arch_ + bow * .10 + gal * .15 + .060 * sin(P * 2.0 - .4) * wk, -sin(P - .6) * .215 * mv + turnv * .09 + bend, -roll * .7 + lie * .12)))
 	sk.set_bone_pose_rotation(B.chest, Quaternion.from_euler(Vector3(rear * .10 + breath * .014 + .07 * drive(cyc - .02) * amp * fly * effort - throat * (1.0 - fire) * .10 + fire * .07 - arch_ * .8 + bow * .16 + gal * .12 - .084 * sin(P * 2.0 + .5) * wk, -sin(P - 1.3) * .190 * mv + turnv * .09 + bend, -roll * .5 + lie * .10)))
 	var up := pitch + rear * .72 + breath * .0; neck(up); wings(); walk(dt); tails(dt); flesh(dt)
 	var body := Vector4(breath * .5 + .5 + throat * (1.0 - fire) * 1.5, maxf(0.0, drive(cyc)) * amp * fly * effort, shock, fire)
