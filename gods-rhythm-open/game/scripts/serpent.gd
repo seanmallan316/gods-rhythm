@@ -107,7 +107,7 @@ func pose(dt: float) -> void:
 		lastl = n; var u := bi / float(M - 1); var room := 1.0 / (1.0 + pow(tight(l) * 15.0, 2.0)); var env := (.10 * swim + .78 * u + .12 * u * u) * smoothstep(0.0, lerpf(16.0, 3.0, swim), d + 2.0 * swim); var ph := beat - TAU * d / (lam * (.84 + .30 * u)); var free := 1.0
 		if rest_k > .001: var s := d + rise; free = 1.0 - smoothstep(0.0, 1.0, rest_k) * smoothstep(sf0 - 14.0, sf0 - 2.0, s) * (1.0 - smoothstep(sf1 + 2.0, sf1 + 14.0, s))
 		var sw := amp * env * free * room * (sin(ph) + .12 * u * sin(1.9 * ph + 1.0)); p += n * sw; SW[i] = sw
-		p.y -= 11.0 * smoothstep(.0, .62, sunk * 1.38 - .38 * (1.0 - u)) if sunk > .001 else 0.0; var sf := smoothstep(-7.0, -1.2, p.y); var g: Array = girth(bi); p.y += sf * (swell(p) * .8 * free + .12 * float(g[1]) * size + .55 * sin(.5 * beat - TAU * 1.1 * u + 1.2) * (1.0 - .5 * swim) * free * smoothstep(4.0, 16.0, d)); L[i] = p
+		p.y -= 11.0 * smoothstep(.0, .62, sunk * 1.38 - .38 * (1.0 - u)) if sunk > .001 else 0.0; var sf := smoothstep(-7.0, -1.2, p.y); var g: Array = girth(bi); p.y += sf * (swell(p) * .8 * free * (1.0 - .72 * smoothstep(4.0, 15.0, rise) * smoothstep(26.0, 6.0, d)) + .12 * float(g[1]) * size + .55 * sin(.5 * beat - TAU * 1.1 * u + 1.2) * (1.0 - .5 * swim) * free * smoothstep(4.0, 16.0, d)); L[i] = p
 	# and what stands: one curve with that, from the front end of the path upward
 	tip.y = L[0].y; L[0] = tip; var C := PackedVector3Array(); column(C, tip, (L[0] - L[1]).normalized())
 	# he is laid along this one curve as along a rail, joint by joint the same length: so he can never fold, whatever the curve does

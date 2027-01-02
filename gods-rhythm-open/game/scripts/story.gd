@@ -254,9 +254,8 @@ func morning() -> void:
 	if Game.stage == 1 and F("saltdone") and F("netdone") and F("pipdone"): go(2)
 	else: Game.hud.goal(); Game.keep()
 func taken() -> void:
-	Game.sky.storm_to = .6; await say(v(P, "4cc1fa4f faa69783")); Game.sky.storm_to = 1.0; Game.sky.forced = true; Snd.play("sfx_thunder_near_1", 0); Game.sky.flash = 1.0; Game.shake(.5); var f: Folk = Game.folk.pip; Snd.say(P + "22c8e870"); Game.hud.speak("Pip", lines[P + "22c8e870"][1]); Game.hero.lock = true; var tm := 0.0; f.float_ = .001; var h0 := f.home
-	while tm < 3.4: await get_tree().process_frame; var dt := get_process_delta_time(); tm += dt; f.home += Vector3(-9, 5, -8) * dt * tm * .8; f.global_position = f.home; Game.fx.motes(f.global_position + Vector3(0, .6, 0), 1, Color(.6, .4, 1), 1.0); Game.cam.shot = [Game.hero.global_position + Vector3(2, 2.4, 5), f.global_position, 5.0, 50.0]
-	f.hid = true; f.float_ = 0; f.home = h0; Game.hud.speak("", ""); Game.cam.shot = []; await say([M + "629bd27e", T + "f2619f18", T + "90cdcedb"]); Game.put("helix"); Game.sky.forced = false; Game.sky.storm_to = .2; go(4); Game.hud.toast("The Helix hums. Hold {helix} and play its four notes. The Singing Stone stands north, in the meadow.", 8)
+	busy = true; Snatch.warm(); Game.sky.storm_to = .6; await say(v(P, "4cc1fa4f faa69783")); busy = true; Game.hero.lock = true; Game.sky.storm_to = 1.0; Game.sky.forced = true; var sn := Snatch.new(); add_child(sn); await sn.play(); Game.hero.lock = true
+	await say([M + "629bd27e", T + "f2619f18", T + "90cdcedb"]); Game.put("helix"); Game.sky.forced = false; Game.sky.storm_to = .2; go(4); Game.hud.toast("The Helix hums. Hold {helix} and play its four notes. The Singing Stone stands north, in the meadow.", 8)
 func aboard() -> void: pass
 func blow(n: int) -> void: # strokes in the ring
 	if Game.stage != 2 or not F("train0") or busy or Game.hero.global_position.distance_to(spots.ring) > 15.0: return

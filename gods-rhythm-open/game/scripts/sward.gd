@@ -28,13 +28,14 @@ static func blade(s: Sh, r: RandomNumberGenerator, o: Vector3, a: float, h: floa
 	for i in seg + 1: var f := i / float(seg); P.append(o + d * lean * h * f * f + Vector3(0, h * (f - .30 * lean * f * f * f), 0)); W.append(w * (1.0 - .55 * f * f) * (.72 + .5 * sin(f * PI)) * .5)
 	s.strip(P, W, side, part, r.randf(), Vector3.UP + d * .3)
 static func tuft(n: int, lod: int) -> ArrayMesh:
-	var s := Sh.new(); var r := RandomNumberGenerator.new(); r.seed = 11 + lod; var heads := lod == 3; lod = mini(lod, 2)
+	var s := Sh.new(); var r := RandomNumberGenerator.new(); r.seed = 11 + lod; var heads := lod == 3; var tips := PackedVector3Array(); lod = mini(lod, 2)
 	for i in n:
-		var a := (i + r.randf_range(-.35, .35)) * TAU * .618; var ro := sqrt((i + .5) / n); var o = Vector3(cos(a), 0, sin(a)) * ro * [.24, .26, .36][lod]; var h := lerpf(.98, .46, ro * r.randf_range(.6, 1.15)); blade(s, r, o, a + r.randf_range(-.6, .6), h, lerpf(.28, 1.30, ro) * r.randf_range(.75, 1.25), [.031, .060, .118][lod], [3, 2, 1][lod])
+		var a := (i + r.randf_range(-.35, .35)) * TAU * .618; var ro := sqrt((i + .5) / n); var o = Vector3(cos(a), 0, sin(a)) * ro * [.24, .26, .36][lod]; var h := lerpf(.98, .46, ro * r.randf_range(.6, 1.15)); var ba := a + r.randf_range(-.6, .6); var ln := lerpf(.28, 1.30, ro) * r.randf_range(.75, 1.25); blade(s, r, o, ba, h, ln, [.031, .060, .118][lod], [3, 2, 1][lod]); tips.append(o + Vector3(cos(ba), 0, sin(ba)) * ln * h + Vector3(0, h * (1.0 - .30 * ln), 0))
 	if heads: # a few heads of colour for those that flower, folded into the foot of the others
-		for i in 5:
-			var a := i * TAU / 5.0 + .4; var o := Vector3(cos(a) * .24, .72 + .2 * r.randf(), sin(a) * .24); var c := s.p(o + Vector3(0, .03, 0), Vector3.UP, Vector2(.4, 0), Vector2(4, r.randf())); for k in 4: var b := k * TAU / 4.0; s.p(o + Vector3(cos(b) * .10, 0, sin(b) * .10), (Vector3.UP + Vector3(cos(b), 0, sin(b)) * .6).normalized(), Vector2(.9, 0), Vector2(4, .5))
-			for k in 4: s.ix.append_array([c, c + 1 + k, c + 1 + (k + 1) % 4])
+		for o in tips: # each sits on the tip of its own blade, small and cupped: never a disc that hangs in the air
+			var ph := r.randf() * TAU; var tl := Vector3(r.randf_range(-.02, .02), 0, r.randf_range(-.02, .02)); var c := s.p(o - Vector3(0, .035, 0), Vector3.UP, Vector2(.25, 0), Vector2(4, r.randf()))
+			for k in 5: var b := ph + k * TAU / 5.0; var e := Vector3(cos(b), 0, sin(b)); s.p(o + e * .032 + tl + Vector3(0, .030 + e.dot(tl) * .8, 0), (Vector3.UP + e * .9).normalized(), Vector2(.95, 0), Vector2(4, .5))
+			for k in 5: s.ix.append_array([c, c + 1 + k, c + 1 + (k + 1) % 5])
 	return s.mesh()
 ## a flower plant: leaves at the foot, stems that part from each other, on each a head that looks its own way
 static func flower(kind: int, lod: int) -> ArrayMesh:
@@ -43,7 +44,7 @@ static func flower(kind: int, lod: int) -> ArrayMesh:
 	for i in stems:
 		var a := i * TAU / stems + r.randf_range(-.5, .5); var d := Vector3(cos(a), 0, sin(a)); var h = r.randf_range(.70, 1.0) * [.86, .80, .94, .90, 1.06][kind]; var lean := r.randf_range(.14, .40); var P := []; var n := 3 if lod == 0 else 2
 		for k in n + 1: var f := k / float(n); P.append(d * (.05 + lean * h * f * f) + Vector3(0, h * f, 0))
-		var side := Vector3(-d.z, 0, d.x); var wd := []; for k in n + 1: wd.append([.0085, .014, .02][lod]); 
+		var side := Vector3(-d.z, 0, d.x); var wd := []; for k in n + 1: wd.append([.0085, .021, .032][lod]); 
 		s.strip(P, wd, side, 3, r.randf(), Vector3.UP, false); var top: Vector3 = P[n]; var up := (Vector3.UP + d * r.randf_range(.25, .85) + Vector3(r.randf_range(-.3, .3), 0, r.randf_range(-.3, .3))).normalized(); head(s, r, kind, lod, top, up, h)
 	return s.mesh()
 static func head(s: Sh, r: RandomNumberGenerator, kind: int, lod: int, o: Vector3, up: Vector3, h: float) -> void:
