@@ -54,7 +54,7 @@ func trial() -> void:
 	Game.hud.fade(1); await get_tree().create_timer(.8, false).timeout; platform(w); var c := coil.global_position; var b = h.boat; var m = h.mount; h.boat = null; h.mount = null
 	if b: b.left(); b.v = 0.0; b.global_position = Vector3(c.x, 0, c.z) + s * 15.0 + w * 4.0; b.face = atan2(-w.x, -w.z)
 	if m: m.freed(); m.rider = false; m.fly_to = 0.0; m.global_position = c + w * 3.6 + s * 1.3 + Vector3(0, .1, 0); m.face = atan2(-w.x, -w.z); m.home = m.global_position; m.goal = m.home; m.wait = 999.0; m.set_physics_process(false); m.pitch = 0.0; m.bank = 0.0; m.v = 0.0
-	h.velocity = Vector3.ZERO; h.global_position = c + Vector3(0, .1, 0) + w * .6; h.face = atan2(-w.x, -w.z); h.lastface = h.face; h.go("ground"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI; Game.cam.pitch = -.20; await get_tree().create_timer(.4, false).timeout; Game.hud.fade(0); shot(c + w * 8.5 + s * 2.4 + Vector3(0, 2.6, 0), at + Vector3(0, 11.0, 0), 1.5, 52.0, true); await get_tree().create_timer(1.2, false).timeout; heard = 0; ask()
+	h.velocity = Vector3.ZERO; h.global_position = c + Vector3(0, .1, 0) + w * .6; h.face = atan2(-w.x, -w.z); h.lastface = h.face; h.go("ground"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI; Game.cam.pitch = -.20; await get_tree().create_timer(.4, false).timeout; Game.hud.fade(0); shot(c + w * 13.5 + s * 5.5 + Vector3(0, 4.6, 0), at + Vector3(0, 5.0, 0), 1.5, 57.0, true); shot(c + w * 11.5 + s * 3.5 + Vector3(0, 3.6, 0), at + Vector3(0, 5.4, 0), .45, 57.0); Snd.play("sfx_moralith", -8, 1.1); await get_tree().create_timer(3.6, false).timeout; heard = 0; ask()
 func platform(w: Vector3) -> void: # he lifts his open hand out of the sea
 	coil = Node3D.new(); add_child(coil); coil.global_position = at + w * 25.0 + Vector3(0, 2.3, 0); coil.rotation.y = atan2(w.x, w.z); var a: Node3D = (load("res://things/keeper_hand.glb") as PackedScene).instantiate(); var m := Kit.sm("umbral"); m.set_shader_parameter("sea", 1.0); m.set_shader_parameter("ember", .8); m.set_shader_parameter("tex", load("res://tex/keeper_hand_c.webp")); m.set_shader_parameter("nrm", load("res://tex/keeper_hand_n.webp")); m.set_shader_parameter("grain", load("res://tex/noise.png"))
 	for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false): mi.material_override = m
@@ -72,7 +72,7 @@ func listen(dt: float, h: Player) -> void:
 func sang(k: String) -> void:
 	var h: Player = Game.hero; if k != want: want = ""; await Game.story.say(["the_moralith_g8"]); want = SONGS[heard][0]; nag = 12.0; tries += 1; Game.hud.follow = ""; return
 	want = ""; h.lock = true; Snd.play("sfx_restore_1", 0); Grace.beam(h.global_position); var w := way(); var s := w.cross(Vector3.UP); Game.hud.film_to = 1.0; var c := coil.global_position
-	shot(c + w * 7.5 - s * 3.0 + Vector3(0, 2.4, 0), at + Vector3(0, 9.0, 0), 1.0, 56.0, true)
+	shot(c + w * 11.0 - s * 4.5 + Vector3(0, 4.0, 0), at + Vector3(0, 5.2, 0), 1.0, 57.0, true)
 	match k:
 		"breath": Snd.play("amb_wind_1", 2); for i in 70: var a := randf() * TAU; var r := randf_range(2, 9); Game.fx.put(4, c + Vector3(cos(a) * r, randf_range(0, 3), sin(a) * r), Vector3(-sin(a) * 9, randf_range(3, 8), cos(a) * 9), .12, .1, 2.4, [Color(1, .9, .6), Color(.8, .95, 1), Color(.7, .9, .5)][i % 3], -.4, randf_range(-5, 5), .1)
 		"still": Game.sky.storm_to = 0.0; Game.sky.storm = minf(Game.sky.storm, .25); Game.fx.ring(Vector3(c.x, .1, c.z), 9.0)
