@@ -22,6 +22,7 @@ func _physics_process(dt: float) -> void:
 	if tick < 0: tick = .5; agree(); near(p); note(p)
 	if tw: whirl(dt, h, p)
 	if tremble > 0: tremble -= dt; shaking(dt, p)
+	if not Game.inside: thin(dt, p)
 	for k in logn: var n: Node3D = logn[k]; if n.visible and n.global_position.distance_to(p) < 1.9: pick_log(k); break
 	if Game.inside or Game.stage < 5 or busy: return
 	if tw.is_empty(): wind_t -= dt
@@ -296,6 +297,26 @@ func quake(k := -1) -> void:
 		await get_tree().create_timer(.42, false).timeout
 	Game.put("rift_%d" % k); opening = -1; settle_(k); World.redraw(); busy = false; if not Game.flags.has("track"): Game.put("track", "s_rift%d" % k)
 	Game.hud.toast("The ground has opened%s. Something glitters down there." % (" near by" if r.p.distance_to(p) < 160 else " in " + World.region(r.p)), 7); Game.hud.goal(); Game.keep()
+## where a hall lies close under the turf the ground is cracked, breathes dust and sounds hollow; a great blow breaks it open (special.gd)
+var hollow := {}; var puff := 0.0
+func thin(dt: float, p: Vector3) -> void:
+	puff -= dt; if puff > 0.0 or Game.stage < 5: return
+	puff = .16
+	for r in rifts:
+		var k: int = r.i; var d: float = r.p.distance_to(p)
+		if open_.has(k) or opening == k or d > 70.0:
+			if hollow.has(k): hollow[k].queue_free(); hollow.erase(k)
+			continue
+		if not hollow.has(k): var n := box(); hollow[k] = n; n.position = r.p; for i in 9: var a = i * TAU / 9.0 + r.a; var s := Kit.node("rock%d" % (i % 3) if Kit.M.has("rock%d" % (i % 3)) else "rock0", World.on(r.x + cos(a) * (2.2 + i % 3 * .7), r.z + sin(a) * (2.2 + i % 3 * .7), -.10) - r.p, i * 1.7, .34 + .14 * (i % 3)); n.add_child(s)
+		if d < 45.0: var a := randf() * TAU; var q := World.on(r.x + cos(a) * randf() * 2.4, r.z + sin(a) * randf() * 2.4, .1); Game.fx.put(0, q, Vector3(0, randf_range(.7, 1.6), 0), .15, 1.5, 1.8, Color(.86, .80, .66, .30), -.4, 0, .6)
+		if d < 5.0 and Game.hero.st == "ground" and Game.hero.spd > 1.0 and randf() < .5: Snd.at("sfx_slam", p, -17, .5)
+		if d < 6.5: Game.hint("hollow", "The ground sounds hollow here. One mighty blow might open it: hold {attack}, then let go.", 6)
+func breach(g: Vector3) -> bool:
+	if busy or Game.stage < 5: return false
+	for r in rifts:
+		if open_.has(r.i) or Vector2(r.x - g.x, r.z - g.z).length() > 6.5: continue
+		tremble = 2.0; Snd.play("sfx_ground_split", 3); Game.shake(1.0); Game.fx.slam(r.p, 6.0); quake(r.i); return true
+	return false
 ## the ground opens before his eyes: at his feet, from high above, and down in the cleft
 func quake_film(k: int, p: Vector3) -> void:
 	busy = true; tremble = 9.0; Snd.play("scene_quake", 4); var r: Dictionary = rifts[k]; Kit.wreck(); var h: Player = Game.hero; var u: Vector3 = r.p - p; u.y = 0; u = u.normalized(); h.face = atan2(u.x, u.z); h.lastface = h.face; var s := u.cross(Vector3.UP); var y0: float = r.p.y

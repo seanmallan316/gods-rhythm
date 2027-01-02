@@ -14,6 +14,7 @@ func my_turn() -> bool:
 	for f in Game.foes: if is_instance_valid(f) and f != self and f.alive() and f.st == "strike": n += 1
 	return n < (2 if Game.stage > 5 else 1)
 func alive() -> bool: return not free and hp > 0
+var track: Track
 func say(c: String, fade := .2, sp := 1.0, from := -1.0) -> void: if body: body.play(c, fade, sp, from)
 func hurt(n: float, from: Vector3, heavy: bool) -> bool:
 	if not alive(): return false
@@ -46,6 +47,9 @@ func _physics_process(dt: float) -> void:
 	if hold > 0.0: hold -= dt; face = lerp_angle(face, atan2(to.x, to.z), dt * 6); body.rotation.y = face; if hold <= 0.0: st = "chase"; t = 0.0
 	if hold > 0.0: return
 	var sp := 0.0; var pace: float = K[kind][2]; var yaw := atan2(to.x, to.z); var R: float = K[kind][5] + rad
+	if st == "chase" and d < Track.FARTH and not h.aloft(): # a wall between them? Then round it
+		if track == null: track = Track.new(self)
+		var wp := track.to(h.global_position, dt); if track.at < track.way.size(): yaw = atan2(wp.x - global_position.x, wp.z - global_position.z); d = maxf(d, R * 1.3)
 	sway = 0.0; stun = maxf(0, stun - dt * .5); bold = maxf(0, bold - dt); turn_t -= dt
 	match st:
 		"idle":

@@ -64,6 +64,7 @@ func flight(v: Vector3, s: float) -> Basis:
 	return Basis(a * s, d * (s * 1.5 + v.length() * .055), a.cross(d) * s)
 ## a blow lands: a burst with ink behind it, streaks that fly on, a ring of air
 func hit(p: Vector3, c: Color, s := 1.0, dir := Vector3.ZERO) -> void:
+	if s > .85: put(2, p, dir * 1.5, .25 * s, 1.9 * s, .26, c.lerp(Color(1, .92, .7), .45)); if s > 1.35: put(2, p, dir * .6, .2, 3.4 * s, .42, Color(c.r, c.g, c.b, .6)); put(2, p + Vector3(0, .22, 0), Vector3(0, .8, 0), .3, 2.5 * s, .34, Color(1, .9, .62, .5))
 	put(8, p, Vector3.ZERO, 1.5 * s, 2.3 * s, .24, c, 0, 0, 1); put(10, p, Vector3.ZERO, 1.7 * s, .5, .14, c)
 	for j in int(7 * s) + 2: put(3, p, (rv(1.0).normalized() + dir * .9 + Vector3(0, .35, 0)) * randf_range(4.5, 10.0) * s, .10, .03, randf_range(.16, .34), c, 9, 0, 3)
 ## something heavy meets the ground

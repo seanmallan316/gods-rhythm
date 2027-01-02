@@ -36,9 +36,15 @@ func _physics_process(dt: float) -> void:
 	var h: Player = Game.hero; var p = h.global_position; tick -= dt; fly_birds(dt, p); do_picks(dt, p); Game.main.places.firm(p); stoned -= dt; if stoned < 0.0: stoned = .12; Game.main.places.stones(p)
 	if tick < 0: tick = .25; wake(p)
 	find(h, p); lights(dt, p)
-var stoned := 0.0
+var stoned := 0.0; var heaps = null
 func wake(p: Vector3) -> void:
 	var P = Game.main.places
+	if heaps == null and P.camps.size() > 0: heaps = Stack.places(P)
+	if heaps:
+		for i in heaps.size():
+			var d: float = (heaps[i][0] as Vector3).distance_to(p); var k := "heap%d" % i
+			if d < 80.0 and not made.has(k): var s := Stack.make(Stack.beside(heaps[i][0], heaps[i][1]), heaps[i][1]); add_child(s); made[k] = s
+			elif d > 130.0 and made.has(k): made[k].queue_free(); made.erase(k)
 	for i in P.drops.size():
 		var q: Array = P.drops[i]; var v: Vector2 = q[1]; var d := v.distance_to(Vector2(p.x, p.z)); var k := "o%d" % i
 		if d < 62 and not made.has(k):

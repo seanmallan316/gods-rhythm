@@ -183,6 +183,7 @@ func landed(dt: float) -> bool:
 func sky_blow(c: Vector3) -> void: # in the air there is no ground to split: the air itself takes the blow
 	once("hit"); once("second"); arc_(heading, 2.6, .34); Snd.play("spc_%s_hit" % arm, 1, 1.12); Game.shake(.5); Game.stop(.12); Game.rumble(1.0, .2); put(0, Transform3D(Basis(), c), Vector4(6.0, .8, 0, .8), .7, HUE[arm]); put(0, Transform3D(Basis(Vector3(1, 0, .3).normalized(), 1.2), c), Vector4(5.0, .6, 0, .7), .6, HUE[arm]); Game.fx.put(8, c, Vector3.ZERO, 2.0, 4.5, .28, HUE[arm]); Game.strike(h, c, 3.2, 4.4 * power(), hits, true); h.velocity = Vector3(0, 7.0, 0) - flat(heading) * 3.0; h.move_and_slide()
 func blow(g: Vector3, s: float) -> void:
+	if Game.main.wrath: Game.main.wrath.breach(g)
 	Snd.play("spc_%s_hit" % arm, 2); Game.shake(.34 + .24 * s); Game.rumble(1.0, .16 + .1 * s); Game.stop(.07 + .03 * s); Touchdown.strike(g, minf(1.0, .5 + .3 * s), 1.6 + 1.5 * s); debris(g, s); push_ = 1.0
 var push_ := 0.0
 func debris(g: Vector3, s: float) -> void: # earth, stones and sparks of steel on rock, thrown up and out
