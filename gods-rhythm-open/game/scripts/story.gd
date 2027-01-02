@@ -147,9 +147,9 @@ func frame_on(f: Folk) -> void:
 	Game.hero.face = atan2(d.x, d.z); d = d.normalized(); var T := maxf(f.tall, .7); var face := face_of(f)
 	var bow := 0.0; if f.body and f.body.fd: bow = clampf((f.body.sk.global_transform * f.body.sk.get_bone_global_pose(f.body.head) * f.body.F0).basis.z.normalized().y * .8, -.34, .15) # who bows his head is seen from lower down
 	var close := takes % 2 == 1; takes += 1; var r := minf(T, 2.2) * (.80 if close else 1.22) if f.body else T * (1.7 if close else 2.4); var best := []
-	for z in [side_, -side_]:
-		for a in [.40, .70, .24]:
-			var v := (-d).rotated(Vector3.UP, a * z); var c := face + v * r + Vector3(0, T * (.02 if close else .06), 0); c.y += bow * r; c.y = maxf(c.y, World.h(c.x, c.z) + .45) if not Game.inside else c.y
+	for u in [[side_, 1.0], [-side_, 1.0], [side_, .74], [-side_, .74], [side_, .55], [-side_, .55]]: # from either side; and if there is no room, from nearer
+		for a in [.40, .70, .24, 1.05]:
+			var z: float = u[0]; var v := (-d).rotated(Vector3.UP, a * z); var c := face + v * r * float(u[1]) + Vector3(0, T * (.02 if close else .06), 0); c.y += bow * r; c.y = maxf(c.y, World.h(c.x, c.z) + .45) if not Game.inside else c.y
 			if best.is_empty() and _clear(face, c) and Vector2(c.x - h.x, c.z - h.z).length() > .5: best = [c, z]
 	if best.is_empty(): var s := d.cross(Vector3.UP); var m := h.lerp(f.global_position, .55); best = [m + s * (1.9 + f.tall * .9) - d * (1.1 + f.tall * .4) + Vector3(0, f.tall * .55 + .75, 0), 1.0]; best[0].y = maxf(best[0].y, World.h(best[0].x, best[0].z) + .5)
 	var T2 := minf(T, 2.2); side_ = best[1]; var to := face - Vector3(0, T2 * (.022 if close else .090), 0) + d.cross(Vector3.UP) * T2 * .05 * side_; var fv := 37.0 if close else 40.0; var c0: Vector3 = best[0]; mine = [c0.lerp(to, .07), to, .55, fv - 1.5]; Game.cam.shot = mine; framed = f; aim = to - face

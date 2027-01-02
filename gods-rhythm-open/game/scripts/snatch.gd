@@ -69,7 +69,7 @@ func play() -> void:
 		if once.call("flash", T0 + 2.9): Game.sky.flash = 1.0; Snd.play("sfx_thunder_near_1", 0)
 		if once.call("hush", T0 + 4.5): H.speak("", "")
 		if once.call("last", T0 + 5.4): Snd.at("sfx_dragon_roar", hd, 7, .86); Game.sky.flash = .8
-	kneel()
+	await kneel()
 ## the dragon comes in from the sea, high, and throws himself against the wind over the roof
 func come(a: float) -> Vector3: var k := clampf((a - 8.3) / 3.3, 0.0, 1.0); var e := 1.0 - pow(1.0 - k, 1.7); return top - F * 92.0 * (1.0 - e) + N * 16.0 * sin(k * PI) + Vector3(0, 46.0 * pow(1.0 - k, 1.6) + 3.0 * sin(k * PI), 0)
 func dragon(dt: float) -> void:
@@ -149,5 +149,7 @@ func kneel() -> void:
 ## they get up again
 func rise() -> void:
 	for f in [mari, teo]: A[f].kn_to = 0.0
-	h.poser.kneel_to = 0.0; Game.main.finale.music = ""; await get_tree().create_timer(1.5, false).timeout; h.poser.slump = 0.0; for f in [mari, teo]: A[f].slump = 0.0; f.home = was[f][0]; f.goal = was[f][0]; f.hid = was[f][1]
-	pip.set_physics_process(true); queue_free()
+	h.poser.kneel_to = 0.0; Game.main.finale.music = ""; teo.idle = "talk"; mari.said = maxi(mari.said, 1); await get_tree().create_timer(1.5, false).timeout
+	Game.hud.fade(1); await get_tree().create_timer(.7, false).timeout; h.poser.slump = 0.0; teo.idle = "idle" # the old people go home, he goes on
+	for f in [mari, teo]: A[f].slump = 0.0; A[f].kn = 0.0; f.home = was[f][0]; f.goal = f.home; f.global_position = f.home; f.hid = was[f][1]; f.face = was[f][3]; f.reset_physics_interpolation()
+	h.poser.kneel = 0.0; Game.hud.fade(0); pip.set_physics_process(true); queue_free()
