@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5i1d3q1s48da"
-path.s3tc="res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.s3tc.ctex"
-path.etc2="res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.etc2.ctex"
+uid="uid://dmgatkpgnaa0w"
+path.s3tc="res://.godot/imported/keeper_hand_n.webp-c695f3c0038c51bb4516ba3666230d9f.s3tc.ctex"
+path.etc2="res://.godot/imported/keeper_hand_n.webp-c695f3c0038c51bb4516ba3666230d9f.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "23b7a21ba949dd8842e7a05ded524e2a"
-}
 
 [deps]
 
-source_file="res://people/moralith_0.jpg"
-dest_files=["res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.s3tc.ctex", "res://.godot/imported/moralith_0.jpg-d2f00af7203173490a6014cefcff7565.etc2.ctex"]
+source_file="res://tex/keeper_hand_n.webp"
+dest_files=["res://.godot/imported/keeper_hand_n.webp-c695f3c0038c51bb4516ba3666230d9f.s3tc.ctex", "res://.godot/imported/keeper_hand_n.webp-c695f3c0038c51bb4516ba3666230d9f.etc2.ctex"]
 
 [params]
 
@@ -45,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

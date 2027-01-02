@@ -85,13 +85,6 @@ func surf(who: String, hi: float) -> void:
 		if m.skin == null: continue
 		var k := m.bake_mesh_from_current_skeleton_pose(); var v: PackedVector3Array = k.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var T := b.global_transform.affine_inverse() * m.global_transform; for p in v: var w := T * p; f.store_line("%.4f %.4f %.4f" % [w.x, w.y, w.z])
 	f.close(); get_tree().quit()
-func dragon(yw: float) -> void:
-	var P := [[0.0, Vector4.ZERO, 0.0, 0.0], [.35, Vector4.ZERO, 0.0, 0.0], [.7, Vector4(.2, .2, .05, .4), 1.0, 1.0], [1.0, Vector4(-.1, -.4, .1, .8), -1.0, 0.0], [1.25, Vector4(.5, .5, -.1, 1.0), 0.0, 0.0]]; var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; add_child(c); c.size = 1.12; c.position = Vector3(2.2, 20.5, 9)
-	for i in P.size():
-		var b: Node3D = (load("res://people/moralith.glb") as PackedScene).instantiate(); add_child(b); b.position = Vector3(i * 1.1, 20, 0); b.rotation.y = yw
-		for m in Moralith.skin(b, 1.0): m.set_shader_parameter("jaw", P[i][0]); m.set_shader_parameter("nod", P[i][1]); m.set_shader_parameter("brow", P[i][2]); m.set_shader_parameter("lidd", P[i][3]); m.set_shader_parameter("eyes", .8)
-	for k in 5: await get_tree().process_frame
-	await Shot.snap(str(Shot.o.dir) + "/faces.png"); get_tree().quit()
 func _ready() -> void:
 	if Shot.has("modelview"): model(); return
 	Kit.start(); var q := str(Shot.o.clipview).split(":"); var C := q[1].split("+") if q.size() > 1 else PackedStringArray(); var n := 12; var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.35, .42, .5); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = .7; add_child(e); var s := DirectionalLight3D.new(); s.rotation = Vector3(-.8, .6, 0); add_child(s)
@@ -103,7 +96,6 @@ func _ready() -> void:
 	if q[0] == "portraits": portraits(); return
 	if q[0] == "heads": heads(); return
 	if q[0] == "talk": talk(C, q[2].split(",")); return
-	if q[0] == "dragon": dragon(yaw_(q)); return
 	if q[0] == "surf": surf(C[0], float(q[2])); return
 	if q[0] == "beast": beast(C[0], float(q[2]) if q.size() > 2 else .5); return
 	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 2.3 * C.size(); add_child(c); c.position = Vector3(n * .95 - .95, C.size() * 1.15, 20); var W := q[2] if q.size() > 2 else ""; var yw := float(q[3]) if q.size() > 3 else 1.1

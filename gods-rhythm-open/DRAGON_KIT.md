@@ -24,3 +24,17 @@ What was learned on the way:
 - The neck goes deep into the breast, and both share their bones where they meet.
 - Belly and breast belong to the ribs, not to the legs.
 - Dark scales take the light of the sky, not its colour.
+
+## The Moralith, built from the same kit
+
+| Part | File |
+|---|---|
+| His body and head, bent on to the same joints (`python tools/umbral.py <sculptures> game moralith`) | `tools/umbral.py` (everything under `SEA`), `tools/moralith_marks.txt` |
+| The same movements: `u.who = "moralith"` before he is added | `game/scripts/umbral.gd` |
+| Wet scales, light through the fins, spots that glow, eyes and eyelids (`sea = 1`) | `game/shaders/umbral.gdshader` |
+| How he rises, speaks, looks and sinks; spray, streams of water, tail on the waves | `game/scripts/moralith.gd` |
+| His open hand, in which Asa stands and plays | `tools/keeper_hand.py`, `platform()` in `game/scripts/watch.gd` |
+
+To look at him: every `umove` view with `--who=moralith`; `--aim=<bone> --far= --dx= --dy= --dz=` shows one place from near by.
+- After cutting a sculpture, throw away the points nobody uses: others take their bones from them.
+- Fins along the back belong to the back, never to the neck.

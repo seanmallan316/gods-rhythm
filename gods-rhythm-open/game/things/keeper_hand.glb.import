@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dk2cpyanydn1y"
-path="res://.godot/imported/moralith.glb-d70e952adb2a5fa925c61d8e20ce6ded.scn"
+uid="uid://dt45ettu3qmxp"
+path="res://.godot/imported/keeper_hand.glb-f0c551e3a0f227659d2d62e96408156c.scn"
 
 [deps]
 
-source_file="res://people/moralith.glb"
-dest_files=["res://.godot/imported/moralith.glb-d70e952adb2a5fa925c61d8e20ce6ded.scn"]
+source_file="res://things/keeper_hand.glb"
+dest_files=["res://.godot/imported/keeper_hand.glb-f0c551e3a0f227659d2d62e96408156c.scn"]
 
 [params]
 

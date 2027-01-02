@@ -9,17 +9,16 @@ const MODEL := {"Asa": ["asa", "24538c"], "Marigold": ["marigold", "a8693c"], "O
 	"Queen Morwenna": ["morwenna", "2b6694"], "Brannoc": ["brannoc", "24806f"], "Wenna": ["wenna", "2a7d80"], "Rowan": ["rowan", "4f7f3a"], "Elsie": ["elsie", "33819e"], "Davin": ["davin", "c08a48"], "Sir Alaric": ["alaric", "5d82a8"], "The Guardian": ["keeper", "4f8a48"], "Edran": ["edran", "b98a5e"]}
 # those who are no people: kind, model, colour behind, how far turned, the middle of the picture (x ahead of the middle, in the model's own measure: y, z), how much of it is seen
 const PET := {"Neve": ["beast", "neve", "2f7fae", .50, .46, .30, 1.06], "The Rimewing": ["beast", "rimewing", "4d6f9c", .55, .735, .12, .62], "Starlight Purr": ["beast", "purr", "5b3f8c", .42, 1.03, .16, 1.02], "Darach": ["beast", "darach", "4f7a3a", .95, .93, .68, .88],
-	"The Moralith": ["dragon", "moralith", "1f5f66", .55, .50, .12, 1.00], "The Grey Warden": ["body", "warden", "7d4a2c", .35, .80, .10, .52], "The Lumari": ["fish", "lumari", "3a5fae", .75, .48, .30, 1.35]}
-var pet: Node3D; var petm: Array = []; var pjaw := 0.0
+	"The Grey Warden": ["body", "warden", "7d4a2c", .35, .80, .10, .52], "The Lumari": ["fish", "lumari", "3a5fae", .75, .48, .30, 1.35]}
+var pet: Node3D 
 func call_pet(n: String) -> void:
 	if not vp: stage()
 	if mine: mine.visible = false; mine.process_mode = Node.PROCESS_MODE_DISABLED; mine = null
 	if pet: pet.queue_free(); pet = null
-	var q: Array = PET[n]; petm = []; ml.set_shader_parameter("back", Color(q[2])); ml.set_shader_parameter("over", 1.0); var to := Vector3(0, q[4], q[5]); var ext: float = q[6]
+	var q: Array = PET[n]; ml.set_shader_parameter("back", Color(q[2])); ml.set_shader_parameter("over", 1.0); var to := Vector3(0, q[4], q[5]); var ext: float = q[6]
 	match q[0]:
 		"beast": var b := Beast.make(q[1], 1.0); var k := b.size; to *= k; ext *= k; b.look = Vector2.ZERO; b.face = q[3]; pet = b
 		"body": var b := Body.make(q[1], 2.0); b.solo = true; root.add_child(b); b.play("walk", 0.0); b.ap.advance(.2); to *= 2.0; ext *= 2.0; pet = b
-		"dragon": pet = Node3D.new(); pet.add_child((load("res://people/moralith.glb") as PackedScene).instantiate()); petm = Moralith.skin(pet, 1.0)
 		_:
 			pet = (load("res://people/%s.glb" % q[1]) as PackedScene).instantiate(); var mi: MeshInstance3D = pet.find_children("*", "MeshInstance3D", true, false)[0]; var sm := Kit.sm("person"); sm.set_shader_parameter("tex", (mi.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); mi.material_override = sm; var bb := mi.mesh.get_aabb(); to = bb.position + bb.size * Vector3(.5, q[4], .5 + q[5]); ext = bb.size.y * q[6]
 	if not pet.get_parent(): root.add_child(pet)
@@ -31,7 +30,6 @@ func call_pet(n: String) -> void:
 	eyeoff = mid + Vector3(0, ext * .05, ext * .5 / tan(deg_to_rad(10.0))); cam.position = eyeoff; cam.rotation = Vector3.ZERO
 func animal(dt: float) -> void:
 	if pet is Beast: pet.says = speaks; pet.pose(dt)
-	elif petm: pjaw = lerpf(pjaw, .06 + (Snd.mouth().x * .85 if speaks else 0.0), 1.0 - exp(-dt * 13.0)); clock += dt; for m in petm: m.set_shader_parameter("jaw", pjaw); m.set_shader_parameter("nod", Vector4(sin(clock * .53) * .02, sin(clock * .29) * .05, 0, 0)); m.set_shader_parameter("lidd", 0.0); m.set_shader_parameter("eyes", pjaw)
 var vp: SubViewport; var root: Node3D; var cam: Camera3D; var cast := {}; var mine: Body = null; var ml: ShaderMaterial; var eyeoff := Vector3.ZERO
 func stage() -> void:
 	vp = SubViewport.new(); vp.size = Vector2i(320, 320); vp.own_world_3d = true; vp.transparent_bg = true; vp.msaa_3d = Viewport.MSAA_4X; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.gui_disable_input = true; add_child(vp); root = Node3D.new(); vp.add_child(root)
