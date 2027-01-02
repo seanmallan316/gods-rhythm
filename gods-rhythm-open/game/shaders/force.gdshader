@@ -22,7 +22,7 @@ void fragment() {
 	float t = age, k = 0.0; vec3 c = vec3(0.0), lt = amb_u * 1.5 + min(sun_c, vec3(2.4)) * .42, H = lin(hue), G = lin(earth);
 	if (kind == 0) {
 		float n = texture(noise_t, vec2(q.x * 5.0 + seed, q.y * .55 - t * .55)).r * .62 + texture(noise_t, vec2(q.x * 14.0 - seed, q.y * 1.3 - t * .9)).g * .38, f = pow(1.0 - t, 1.3);
-		k = smoothstep(.22 + .34 * q.y + .22 * t, .62 + .30 * q.y, n + .16) * smoothstep(1.0, .55, q.y) * smoothstep(0.0, .20, q.y) * f * size.w; float li = smoothstep(.30, .75, n + (1.0 - q.y) * .1); c = G * lt * (.62 + .75 * li) * k; k *= .80; }
+		k = smoothstep(.22 + .34 * q.y + .22 * t, .62 + .30 * q.y, n + .16) * smoothstep(1.0, .55, q.y) * smoothstep(0.0, .20, q.y) * f * size.w; { vec3 rd = (VIEW_MATRIX * vec4(cos(q.x * 6.28318), 0.0, sin(q.x * 6.28318), 0.0)).xyz; k *= smoothstep(.02, .42, abs(dot(rd, normalize(VERTEX)))); } /* where one looks along the wall it must not stand there like a post */ float li = smoothstep(.30, .75, n + (1.0 - q.y) * .1); c = G * lt * (.62 + .75 * li) * k; k *= .80; }
 	else if (kind == 1) {
 		float hd = smoothstep(0.0, .22, t) * 1.12, tl = smoothstep(.16, .95, t) * 1.1, n = texture(noise_t, vec2(q.x * 1.3 + seed, q.y * 2.6)).r, s = smoothstep(hd, hd - .05, q.x) * smoothstep(tl - .12, tl + .22, q.x + (n - .5) * .35), e = pow(q.y, 2.6), ed = smoothstep(1.0, .955, q.y);
 		n = texture(noise_t, vec2(q.x * .9 + seed, q.y * 4.5)).r; float a = s * ed * (pow(q.y, 7.0) * .9 + .42 * smoothstep(.48, .72, n) * q.y * q.y) * (1.0 - t * t); c = mix(H * 1.5, vec3(2.5, 2.4, 2.2), pow(q.y, 9.0)) * a * size.w; k = a * .40; }
