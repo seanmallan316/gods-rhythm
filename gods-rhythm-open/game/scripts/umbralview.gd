@@ -15,13 +15,13 @@ func run(what: String, view: String, every: float) -> void:
 		match what:
 			"cruise": v = Vector3(0, 0, 20)
 			"hover": v = Vector3(0, sin(tm) * 1.5, 1.0)
-			"rise": v = Vector3(0, 7.0, 9.0)
+			"rise": v = Vector3(0, 7.0, 2.0)
 			"turn": u.face += dt * .55; v = Vector3(sin(u.face), 0, cos(u.face)) * 20
 			"dive": v = v.lerp(Vector3(0, -24, 24) if a < 2.2 else Vector3(0, 3, 30), dt * 1.5); u.tuck_to = 1.0 if a > .2 and a < 2.2 else 0.0
 			"takeoff": takeoff(a, dt); v = tv
 			"land": landing(a, dt); v = tv
-			"walk": v = Vector3(0, 0, 4.2)
-			"run": v = Vector3(0, 0, 12.0)
+			"walk": v = Vector3(0, 0, 3.4); u.jaw_to = .5; u.ember_to = 1.4
+			"run": v = Vector3(0, 0, 13.0)
 			"spin": u.face += dt * .8 if a > 0 and a < 4.0 else 0.0
 			"fall": u.limp_to = 1.0 if a > 0 else 0.0; v.y = maxf(v.y - dt * 22.0, -40) if p.y > 0 and a > 0 else 0.0; v.z = 8.0 if p.y > 0 else 0.0; if p.y <= .1 and a > .3: u.limp_to = 0.0; u.fly_to = 0.0; u.lie_to = 1.0
 			"fire": u.throat_to = clampf(a * .8, 0.0, 1.5) if a < 2.6 else 0.0; u.fire_to = 1.0 if a > 2.6 and a < 5.0 else 0.0; u.jaw_to = .35 if a < 2.6 else 1.0 if a < 5.0 else 0.0; v = Vector3(0, 0, .5)
@@ -34,8 +34,8 @@ func run(what: String, view: String, every: float) -> void:
 		elif br.on: br.stop()
 		br._process(dt); snap -= dt
 		if tm > lead and snap <= 0.0:
-			snap = every; var c := p + Vector3(0, 7.5, 0); var L := 54.0; var d: Vector3 = {"side": Vector3(1, .10, .02), "front": Vector3(.06, .12, 1), "quarter": Vector3(.75, .28, .85), "top": Vector3(.02, 1, .01), "back": Vector3(-.5, .35, -1)}[view]
-			if what in ["takeoff", "land", "fall"]: c = Vector3(p.x, p.y * .6 + 9.0, p.z)
+			snap = every; var c := p + Vector3(0, 7.5, 0); var L := 54.0; var d: Vector3 = {"side": Vector3(-1, .07, .02), "ref": Vector3(-1, .05, .45), "front": Vector3(.06, .12, 1), "quarter": Vector3(.75, .28, .85), "top": Vector3(.02, 1, .01), "back": Vector3(-.5, .35, -1)}[view]
+			if what in ["takeoff", "land", "fall"]: c = Vector3(p.x, p.y * .8 + 9.0, p.z)
 			if "fire" in what: L = 66.0; c += Vector3(0, 0, 9)
 			cam.look_at_from_position(c + d.normalized() * L, c); for i in 2: await get_tree().process_frame
 			await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % n); n += 1

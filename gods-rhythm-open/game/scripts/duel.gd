@@ -198,7 +198,7 @@ func drop(how: String, side: float, every: float, n: int) -> void:
 	while k < n:
 		await get_tree().physics_frame; tm += 1.0 / 60.0; Keys.touch["jump"] = false; Keys.stick = {"track": Vector2(0, -1), "back": Vector2(0, 1), "turn": Vector2(.9, 0)}.get(how, Vector2.ZERO) if tm > .4 else Vector2.ZERO
 		if how == "hit" and tm > 1.0 and tm < 1.02: h.hit(1.0, h.global_position + Vector3(3, 0, 0))
-		var c := h.global_position + Vector3(0, .8, 0); var d := Vector3(sin(h.face + side), .12, cos(h.face + side)) * 4.2; Game.cam.shot = [c + d + h.velocity / 60.0, c, 99.0, 38.0]; Game.cam.global_position = c + d
+		var c := h.global_position + Vector3(0, .8, 0); var d := Vector3(sin(h.face + side), .12, cos(h.face + side)) * (4.2 if not Shot.has("near") else 2.3); Game.cam.shot = [c + d + h.velocity / 60.0, c, 99.0, 38.0]; Game.cam.global_position = c + d
 		if tm >= next: next += every; for i in 2: await get_tree().process_frame
 		if k < n and tm >= next - every and int(tm / every) >= k: await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % k); k += 1
 	Game.cam.shot = []; Keys.stick = Vector2.ZERO

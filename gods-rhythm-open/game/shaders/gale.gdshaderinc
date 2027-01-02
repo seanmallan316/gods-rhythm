@@ -1,0 +1,6 @@
+// what the wind does to cloth and hair on someone who flies or falls through it. gale_: where the air streams to (in the world), how hard (0..1). gale_o: where he is, and the clock of the wind
+uniform vec4 gale_ = vec4(0.0); uniform vec4 gale_o = vec4(0.0);
+vec2 gale_ph(vec3 q, vec3 S) { float T = gale_o.w, x = dot(q, gale_.xyz), y = dot(q, S); return vec2(x * 46.0 + sin(y * 31.0 + T * 5.0) * 1.5 - T * 38.0, x * 88.0 + y * 47.0 - T * 61.0); }
+// cloth: waves run along it, and on the side away from the wind it fills. P and N in the world
+vec3 gale_cloth(vec3 P, vec3 N, float k) { vec3 q = P - gale_o.xyz; vec3 S = normalize(cross(N, gale_.xyz) + vec3(.001)); vec2 f = gale_ph(q, S); float lee = max(0.0, dot(N, gale_.xyz)), w = gale_.w * k; return N * ((sin(f.x) * .0085 + sin(f.y) * .0045) + .004) * w * (.45 + .55 * lee) + (gale_.xyz * .5 + N * .5) * lee * .020 * w * (.75 + .25 * sin(gale_o.w * 17.0 + q.y * 9.0)); }
+vec3 gale_normal(vec3 P, vec3 N, float k) { vec3 q = P - gale_o.xyz; vec3 W = gale_.xyz, S = normalize(cross(N, W) + vec3(.001)), T = normalize(cross(S, N)); vec2 f = gale_ph(q, S); float g = (cos(f.x) * .60 + cos(f.y) * .42 + sin(f.x * .37 + f.y * .21) * .3) * gale_.w * k; return normalize(N - T * g - S * cos(f.y * .6 + 1.0) * .28 * gale_.w * k); }
