@@ -255,12 +255,7 @@ func morning() -> void:
 	else: Game.hud.goal(); Game.keep()
 func taken() -> void:
 	busy = true; Snatch.warm(); Game.sky.storm_to = .6; await say(v(P, "4cc1fa4f faa69783")); busy = true; Game.hero.lock = true; Game.sky.storm_to = 1.0; Game.sky.forced = true; var sn := Snatch.new(); add_child(sn); await sn.play(); Game.hero.lock = true
-	# the grown-ups have come running; he climbs down to them
-	Game.hud.fade(1); await get_tree().create_timer(.7, false).timeout; var was := {}; var ho: Player = Game.hero
-	for q in [["marigold", -1.5], ["teodor", 1.3]]: var f: Folk = Game.folk[q[0]]; was[f] = [f.home, f.hid]; f.hid = false; move(q[0], World.on(300.0 + q[1], 1133.4))
-	ho.velocity = Vector3.ZERO; ho.global_position = World.on(300.0, 1131.0, .1); ho.go("ground"); ho.face = 0.0; ho.lastface = 0.0; ho.reset_physics_interpolation(); Game.cam.reset_physics_interpolation(); await get_tree().create_timer(.25, false).timeout; Game.hud.fade(0)
-	await say([M + "629bd27e", T + "f2619f18", T + "90cdcedb"]);
-	for f in was: f.home = was[f][0]; f.goal = was[f][0]; f.hid = was[f][1]
+	await say([M + "629bd27e", T + "f2619f18", T + "90cdcedb"]); Game.hero.lock = true; await sn.rise(); Game.hero.lock = false
 	Game.put("helix"); Game.sky.forced = false; Game.sky.storm_to = .2; go(4); Game.hud.toast("The Helix hums. Hold {helix} and play its four notes. The Singing Stone stands north, in the meadow.", 8)
 func aboard() -> void: pass
 func blow(n: int) -> void: # strokes in the ring

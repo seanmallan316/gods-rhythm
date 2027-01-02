@@ -25,7 +25,7 @@ func reach(side: String, p: Vector3, bend: Vector3, w: float, back := Vector3.ZE
 ## after all the bones have found their place the cape is told where they are: it is sewn to what is seen, not to the clip
 func _process_modification_with_delta(dt: float) -> void:
 	work(dt); if ix.is_empty() or not body: return
-	moved = great and great.w > .001 or wing > .001 or fall > .001 or trail > .001 or kneel > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03 or fist > 0.0; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
+	moved = great and great.w > .001 or wing > .001 or fall > .001 or trail > .001 or kneel > .001 or scare > .001 or cling > .001 or tuck + arrow + swan > .004 or play and play.on > 0.0 or pet > .001 or sky > .001 or up > .001 or flail > .03 or fist > 0.0; if not moved: return # whoever asks where a bone is (the cape, the face) must hear of every one of these
 	var sk := get_skeleton(); for i in sk.get_bone_count(): kept[i] = sk.get_bone_global_pose(i)
 func work(dt: float) -> void:
 	var sk := get_skeleton(); if ix.is_empty() or not body: return
@@ -36,6 +36,7 @@ func work(dt: float) -> void:
 	clock += dt; pet = move_toward(pet, pet_to, dt * 3.4)
 	if pet > .001: # his hand goes over its coat
 		var w := smoothstep(0.0, 1.0, pet); var q := body.global_transform.affine_inverse() * pet_at; q += Vector3(sin(clock * 4.2) * .07, cos(clock * 4.2) * .025, 0); reach("Right", k * q, k.basis * Vector3(-.7, -.7, 0), w, k.basis * Vector3(-.2, 1.0, .1)); face(sk, (q - Vector3(0, 1.25, 0)).normalized(), w * .7); return
+	scare = move_toward(scare, scare_to, dt * (4.5 if scare_to > scare else 1.6)); if scare > .001: cower(sk, k, smoothstep(0.0, 1.0, scare)); return
 	kneel = move_toward(kneel, kneel_to, dt * .85); if kneel > .001: bow(sk, k, smoothstep(0.0, 1.0, kneel)); return
 	if cling > .001: hang(sk, smoothstep(0.0, 1.0, cling)); return
 	if fist > 0.0:
@@ -62,6 +63,16 @@ func face(sk: Skeleton3D, to: Vector3, w: float) -> void:
 func square(sk: Skeleton3D, w: float) -> void: var i: int = ix.Hips; var g := sk.get_bone_global_pose(i); var z := g.basis.z; g.basis = Basis(Vector3.UP, -atan2(z.x, z.z) * w) * g.basis; sk.set_bone_global_pose(i, g)
 func lean(sk: Skeleton3D, n: String, a: float) -> void: var i: int = ix[n]; var g := sk.get_bone_global_pose(i); g.basis = Basis(Vector3.RIGHT, a) * g.basis; sk.set_bone_global_pose(i, g)
 func lay(sk: Skeleton3D, n: String, d: Vector3, w: float) -> void: var i: int = ix[n]; var g := sk.get_bone_global_pose(i); g.basis = Basis(Quaternion.IDENTITY.slerp(arc(g.basis.y, d), w)) * g.basis; sk.set_bone_global_pose(i, g)
+var scare := 0.0; var scare_to := 0.0; var own := randf() * 9.0
+## he starts, ducks, and stares up; one arm goes up against the sky, the other to his chest
+func cower(sk: Skeleton3D, k: Transform3D, w: float) -> void:
+	var u := (k.basis * Vector3.UP).normalized(); var f := (k.basis * Vector3(0, 0, 1)).normalized(); var r := (k.basis * Vector3.RIGHT).normalized(); var tr := (sin(clock * 23.0 + own) + sin(clock * 31.0)) * .006
+	var hp := sk.get_bone_global_pose(ix.Hips); hp.origin -= (k.basis * Vector3(0, .09, .05)) * w; sk.set_bone_global_pose(ix.Hips, hp)
+	for s in [["Right", -1.0], ["Left", 1.0]]: lay(sk, s[0] + "UpLeg", (-u + f * .34 + r * .10 * s[1]).normalized(), w * .8); lay(sk, s[0] + "Leg", (-u - f * .30).normalized(), w * .8); lay(sk, s[0] + "Foot", (f - u * .42).normalized(), w * .6)
+	for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (-.06 + tr) * w)
+	lean(sk, "neck", -.26 * w); lean(sk, "Head", (-.36 + tr * 2.0) * w); var c := sk.get_bone_global_pose(ix.Head).origin
+	reach("Right", c + k.basis * Vector3(-.17, .15 + tr, .30), (-r - u * .2).normalized(), w, (f * .5 + u).normalized()); lay(sk, "RightHand", (u * .7 + r * .7 + f * .1).normalized(), w)
+	reach("Left", c + k.basis * Vector3(.07, -.30 + tr, .21), (r - u * .6).normalized(), w, (f + r * .3).normalized()); lay(sk, "LeftHand", (u * .8 - r * .5).normalized(), w)
 ## in the air on his way to the water: rolled up small, or wide as a bird, or straight as an arrow
 func leap(sk: Skeleton3D) -> void:
 	var k := sk.global_transform.affine_inverse() * body.model.global_transform; var str := clampf(arrow + swan, 0.0, 1.0); square(sk, clampf(tuck + str, 0.0, 1.0))
@@ -76,16 +87,20 @@ func leap(sk: Skeleton3D) -> void:
 			lay(sk, s[0] + "UpLeg", Vector3(-.055 * s[1], -1.0, -.02 - .10 * swan), str); lay(sk, s[0] + "Leg", Vector3(-.03 * s[1], -1.0, -.05), str); lay(sk, s[0] + "Foot", Vector3(0, -.97, .22), str)
 			var a := Vector3(.40 * s[1], 1.30, -.03); var b := Vector3(.045 * s[1], 1.475, .085); reach(s[0], k * a.lerp(b, arrow / maxf(str, .001)), k.basis * Vector3(.9 * s[1], .3, -.25), str, k.basis * Vector3(.5 * s[1], .3, -.8)); lay(sk, s[0] + "Hand", (k.basis * Vector3(.75 * s[1], .5, 0).lerp(Vector3(-.10 * s[1], 1.0, .05), arrow / maxf(str, .001))).normalized(), str)
 ## down on both knees, hands folded before his chest, his head bowed; he breathes
+var slump := 0.0
 func bow(sk: Skeleton3D, k: Transform3D, w: float) -> void:
 	square(sk, w); var a: Vector3 = sk.get_bone_global_pose(ix.LeftLeg).origin; var b: Vector3 = sk.get_bone_global_pose(ix.LeftFoot).origin; var th: float = sk.get_bone_global_pose(ix.LeftUpLeg).origin.distance_to(a); var shin := a.distance_to(b); var u := (k.basis * Vector3.UP).normalized(); var f := (k.basis * Vector3(0, 0, 1)).normalized(); var r := (k.basis * Vector3.RIGHT).normalized()
 	var hp := sk.get_bone_global_pose(ix.Hips); var down := smoothstep(.12, 1.0, w); hp.origin -= u * (shin * 1.02 + th * .13) * down; hp.origin -= f * th * .16 * down; sk.set_bone_global_pose(ix.Hips, hp); var br := sin(clock * 1.5) * .012 * w
 	for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (.055 + br) * w)
-	lean(sk, "neck", .20 * w); lean(sk, "Head", (.34 + br) * w)
+	lean(sk, "neck", .20 * w * (1.0 - absf(slump))); lean(sk, "Head", (.34 * (1.0 - absf(slump) * .9) + br) * w)
 	for s in [["Right", -1.0], ["Left", 1.0]]:
 		lay(sk, s[0] + "UpLeg", (-u + f * .52 + r * .10 * s[1]).normalized(), down); lay(sk, s[0] + "Leg", (-f - u * .10 + r * .03 * s[1]).normalized(), down); lay(sk, s[0] + "Foot", (-f - u * .32).normalized(), down)
 	var c := sk.get_bone_global_pose(ix.Spine02).origin; var l := sk.get_bone_global_pose(ix.LeftArm).origin.distance_to(sk.get_bone_global_pose(ix.LeftForeArm).origin); var hw := smoothstep(.35, 1.0, w)
 	for s in [["Right", -1.0], ["Left", 1.0]]:
-		reach(s[0], c + f * l * 1.02 + u * l * (-.10 + br * 2.0) + r * l * .10 * s[1], (r * s[1] * .8 - u * .75).normalized(), hw, (r * s[1]).normalized()); lay(sk, s[0] + "Hand", (u * .93 + f * .30 - r * .10 * s[1]).normalized(), hw)
+		var at_ = f * 1.02 + u * (-.10 + br * 2.0) + r * .10 * s[1]; var hd = u * .93 + f * .30 - r * .10 * s[1] # palm to palm
+		if slump > 0.0: at_ = at_.lerp(f * .62 - u * 1.30 + r * .50 * s[1], slump); hd = hd.lerp(f * .8 - u * .6, slump) # or the hands have fallen into his lap
+		if slump < 0.0: at_ = at_.lerp(f * .78 + u * (.66 + br * 3.0) + r * .16 * s[1], -slump); hd = hd.lerp(u * .9 - r * .45 * s[1], -slump) # or they are before her mouth
+		reach(s[0], c + at_ * l, (r * s[1] * .8 - u * .75).normalized(), hw, (r * s[1]).normalized()); lay(sk, s[0] + "Hand", hd.normalized(), hw)
 ## down on one knee, his fist in the earth, the other arm flung back; then he lifts his head
 func three_point(sk: Skeleton3D, k: Transform3D, w: float) -> void:
 	square(sk, w); var a: Vector3 = sk.get_bone_global_pose(ix.LeftLeg).origin; var b: Vector3 = sk.get_bone_global_pose(ix.LeftFoot).origin; var th: float = sk.get_bone_global_pose(ix.LeftUpLeg).origin.distance_to(a); var shin := a.distance_to(b); var u := (k.basis * Vector3.UP).normalized(); var f := (k.basis * Vector3(0, 0, 1)).normalized(); var r := (k.basis * Vector3.RIGHT).normalized()

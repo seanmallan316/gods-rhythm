@@ -66,7 +66,7 @@ func live(dt: float) -> void:
 	if fixed: A4 = fixed[0]; B4 = fixed[1]; feel = MOODS[fixed[2]].duplicate(); lidk = fixed[3]; e = 1.0; nod = 0.0; turnh = Vector3.ZERO; leanc = Vector3.ZERO
 	var G: Transform3D = (poser.kept[head] if poser and poser.moved and poser.kept.has(head) else sk.get_bone_global_pose(head)) * F0; var k: float = fd.k; var A := Projection(G); var I := Projection(G.affine_inverse()); var smk := float(feel[0]) * (.62 if float(feel[0]) > 0.0 else .8) * (1.0 - .8 * A4.z) * (1.0 - .6 * A4.w) * (1.0 - .35 * A4.x); var v1 := A4; v1.x *= minf(1.0, k + .1) * (.84 + .16 * minf(e, 1.3)); var clear := smoothstep(17.0, 9.0, far_)
 	for m in mats: m.set_shader_parameter("face_m", A); m.set_shader_parameter("face_i", I); m.set_shader_parameter("alive", 1.0); m.set_shader_parameter("va", v1); m.set_shader_parameter("vb", B4); m.set_shader_parameter("smile", smk); m.set_shader_parameter("look_", Vector4(float(feel[1]) + nod * .35, feel[2], feel[3], lidk)); m.set_shader_parameter("fmap", Vector4(fd.map[0], fd.map[1], fd.map[2], clear))
-func bone(n: String) -> Vector3: var i := sk.find_bone(n); return sk.global_transform * sk.get_bone_global_pose(i).origin if i >= 0 else global_position
+func bone(n: String) -> Vector3: var i := sk.find_bone(n); return sk.global_transform * (poser.kept[i] if poser is Actor and poser.moved and poser.kept.has(i) else sk.get_bone_global_pose(i)).origin if i >= 0 else global_position
 
 ## the shaft of what he holds, from hand to tip, in the world
 func blade() -> Array:

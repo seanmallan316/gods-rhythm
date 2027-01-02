@@ -22,6 +22,8 @@ func _ready() -> void:
 	for k in ["a", "b", "1", "2", "3", "4"]: var d := wing_dir("wL", k); azx[k] = atan2(d.y, d.x)
 	grow(); for l in LEGS: feet[l] = {"w": Vector3.ZERO, "k": -1.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "dur": .6, "was": 0.0, "yaw": 0.0, "yf": 0.0, "yt": 0.0, "new": true}
 func j(n: String) -> Vector3: return Beast.v3(J[n])
+var talons: Talons
+var grip := {} ## a foot that has closed round something: {"HL": 1.0}
 func at(n: String, o := Vector3.ZERO) -> Vector3: return sk.global_transform * (sk.get_bone_global_pose(B[n]) * o)
 func throat_at() -> Vector3: return at("neck1", j("throat") - j("neck1"))
 func muzzle() -> Vector3: return at("head", (j("nose") - j("head")).lerp(j("maw") - j("head"), smoothstep(.15, .5, jaw))) # shut: his nostrils; open: between the jaws
@@ -212,7 +214,10 @@ func flesh(dt: float) -> void:
 	for l in LEGS:
 		var ft: Dictionary = feet[l]; var cu := 0.0; var k: float = ft.k
 		if k >= 0.0: cu = .95 * sin(PI * clampf(k * 1.9, 0.0, 1.0)) - .55 * smoothstep(.55, .9, k) * (1.0 - smoothstep(.94, 1.0, k))
-		cu = lerpf(cu, .55 + .12 * sin(t * 2.0 + l.hash() % 7), fly * (1.0 - clampf(gear, 0.0, 1.0))); cu = lerpf(cu, -.35, clampf(gear, 0.0, 1.0) * fly); cu = spring("to" + l, cu, 2.6, .55); var G := sk.get_bone_global_pose(B[l + "c"]); var pv := j(l + "d") - j(l + "c"); sk.set_bone_pose(B[l + "t"], Transform3D(G.basis * Basis(Vector3.RIGHT, cu), G * pv))
+		cu = lerpf(cu, .55 + .12 * sin(t * 2.0 + l.hash() % 7), fly * (1.0 - clampf(gear, 0.0, 1.0))); cu = lerpf(cu, -.35, clampf(gear, 0.0, 1.0) * fly); cu = lerpf(cu, 1.25, float(grip.get(l, 0.0))); cu = spring("to" + l, cu, 2.6, .55); var G := sk.get_bone_global_pose(B[l + "c"]); var pv := j(l + "d") - j(l + "c"); sk.set_bone_pose(B[l + "t"], Transform3D(G.basis * Basis(Vector3.RIGHT, cu), G * pv))
+		if l[0] == "H" and who == "umbral":
+			if talons == null: talons = Talons.new(); sk.add_child(talons)
+			talons.put(l, G, cu, dt)
 var HV := {}
 # ---------------------------------------------------------------- neck and head
 ## how far each part leans forward (0 straight up, half a turn of the clock lying flat), then the head (0 level)
