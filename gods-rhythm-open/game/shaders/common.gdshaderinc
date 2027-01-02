@@ -1,4 +1,4 @@
-global uniform vec3 hero; global uniform vec3 cam_at; global uniform float night; global uniform float wet; global uniform vec3 wind; global uniform vec4 stir0; global uniform vec4 stir1; global uniform vec4 grey0; global uniform vec4 rift; global uniform vec4 pit0;
+global uniform vec3 hero; global uniform vec3 cam_at; global uniform float night; global uniform float wet; global uniform vec3 wind; global uniform vec4 stir0; global uniform vec4 stir1; global uniform vec4 blast_c; global uniform sampler2D blast_t : filter_linear, repeat_disable; global uniform vec4 grey0; global uniform vec4 rift; global uniform vec4 pit0;
 global uniform sampler2D height_map : filter_nearest, repeat_disable;
 global uniform sampler2D slope_map : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D ground_map : filter_linear_mipmap, repeat_disable;
@@ -18,7 +18,9 @@ float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
 vec3 drained(vec3 c, vec3 w) { float gd = distance(w.xz, grey0.xz), k = grey0.w > 0.0 ? 1.0 - smoothstep(grey0.w * .82, grey0.w, gd) : grey0.w < 0.0 ? smoothstep(-grey0.w * .70, -grey0.w, gd) : 0.0; return mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(.86, .92, 1.06), k * .88); }
 // wind.y: how far the air has travelled so far, so that a rising storm never makes the gusts jump
 vec3 gust(vec2 p, float t) { vec2 run = vec2(1.0, .42) * wind.y; float a = noise2(p * .021 - run * .34), b = noise2(p * .09 - run * .95); return vec3(wind.x, 0.0, wind.z) * (a * a * 1.5 + b * .35 + .12); }
-vec3 shoved(vec3 p) { vec3 o = vec3(0.0); for (int i = 0; i < 2; i++) { vec4 s = i == 0 ? stir0 : stir1; float d = distance(p, s.xyz); float r = max(s.w * 2.4, .01); if (s.w > .01 && d < r) o += normalize(p - s.xyz + vec3(0.0, .01, 0.0)) * (1.0 - d / r) * s.w * .55; } return o; }
+// a wall of wind from a stroke of great wings or a heavy foot runs outward over the land, bends everything over as it passes and leaves it shaking (scripts/blast.gd draws it on a small picture of the land; blast_c: its middle, half its width, is there any wind)
+vec3 blasted(vec3 p) { if (blast_c.w < .5) return vec3(0.0); vec2 u = (p.xz - blast_c.xy) / (2.0 * blast_c.z) + .5, e = abs(u - .5); if (max(e.x, e.y) > .495) return vec3(0.0); vec2 v = (textureLod(blast_t, u, 0.0).rg - .50196) * 6.0; float l = length(v); return vec3(v.x, -l * .16, v.y) + vec3(sin(TIME * 21.0 + p.y * 3.1 + p.x * 2.3), sin(TIME * 26.0 + p.z * 2.7), cos(TIME * 23.0 + p.x * 3.3 + p.y * 2.0)) * l * .11; }
+vec3 shoved(vec3 p) { vec3 o = blasted(p); for (int i = 0; i < 2; i++) { vec4 s = i == 0 ? stir0 : stir1; float d = distance(p, s.xyz); float r = max(s.w * 2.4, .01); if (s.w > .01 && d < r) o += normalize(p - s.xyz + vec3(0.0, .01, 0.0)) * (1.0 - d / r) * s.w * .55; } return o; }
 // what has walked here a moment ago (scripts/press.gd): which way the stalks were pushed, and how far down
 global uniform sampler2D press_t : filter_linear, repeat_enable;
 vec3 pressed(vec3 o) { vec2 d = abs(o.xz - hero.xz); float e = max(d.x, d.y); if (e > 21.0 || abs(o.y - hero.y) > 7.0) return vec3(0.0); vec4 q = textureLod(press_t, o.xz / 48.0, 0.0); float b = max(0.0, q.b - .05) / .95; vec2 v = (q.rg - .502) * 2.0; b = 1.0 - (1.0 - b) * (1.0 - b) * (1.0 - b * .5); return vec3(v / (length(v) + .12), b * smoothstep(21.0, 18.0, e)); }

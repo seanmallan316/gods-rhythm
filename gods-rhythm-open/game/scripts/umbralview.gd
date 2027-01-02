@@ -8,6 +8,7 @@ func run(what: String, view: String, every: float) -> void:
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(900, 900); fl.mesh = pm; fl.material_override = fm; add_child(fl); var tm := 0.0; var p := Vector3.ZERO; var v := Vector3.ZERO; var dur := 6.0; var dt := 1.0 / 60.0; var snap := 0.0
 	if what in ["cruise", "hover", "turn", "dive", "land", "fall", "fire", "rise"]: p.y = 34.0; u.fly = 1.0; u.fly_to = 1.0; u.fold = 0.0; u.fold_to = 0.0
 	if what in ["still", "aloft"]: await still(what, fl); return
+	if what == "show": dur = 17.0
 	var lead := 2.0 if what in ["cruise", "turn", "walk", "run", "hover"] else .4
 	u.global_position = p
 	while tm < dur + lead:
@@ -28,10 +29,13 @@ func run(what: String, view: String, every: float) -> void:
 			"gfire": u.throat_to = clampf(a * .8, 0.0, 1.5) if a < 2.6 else 0.0; u.fire_to = 1.0 if a > 2.6 and a < 5.0 else 0.0; u.jaw_to = .35 if a < 2.6 else 1.0 if a < 5.0 else 0.0
 			"bite": u.rear_to = .25 if a > 0 and a < .8 else 0.0; u.bow_to = 1.0 if a > .85 and a < 1.4 else 0.0; u.jaw_to = 1.0 if a > .5 and a < 1.15 else 0.0
 			"down": u.lie_to = 1.0 if a > 0 and a < 4.0 else 0.0
+			"show": # everything after everything: the joins are where one sees a machine
+				u.face += dt * (.5 if a > 4.0 and a < 7.0 else -.6 if a > 11.0 and a < 13.0 else 0.0); var go := 0.0 if a < 1.0 else 3.4 if a < 8.0 else 13.0 if a < 13.0 else 0.0; sp_ = move_toward(sp_, go, dt * 5.0); v = Vector3(sin(u.face), 0, cos(u.face)) * sp_
 			"threat": u.fold_to = 0.0 if a > 0 and a < 4.0 else 1.0; u.rear_to = .5 if a > .6 and a < 3.0 else 0.0; u.jaw_to = 1.0 if a > .9 and a < 2.6 else 0.0
 		p += v * dt; p.y = maxf(p.y, 0.0); u.global_position = p; u.pose(dt); tm += dt
 		if u.fire > .35 and u.fire_to > .5: br.blow(dt, u.muzzle(), (u.ahead() + Vector3(0, -.25, 0)).normalized(), 30.0)
 		elif br.on: br.stop()
+		if view == "lab": note(); continue
 		br._process(dt); snap -= dt
 		if tm > lead and snap <= 0.0:
 			snap = every; var c := p + Vector3(0, 7.5, 0); var L := 54.0; var d: Vector3 = {"side": Vector3(-1, .07, .02), "ref": Vector3(-1, .05, .45), "front": Vector3(.06, .12, 1), "quarter": Vector3(.75, .28, .85), "top": Vector3(.02, 1, .01), "back": Vector3(-.5, .35, -1)}[view]
@@ -39,8 +43,16 @@ func run(what: String, view: String, every: float) -> void:
 			if "fire" in what: L = 66.0; c += Vector3(0, 0, 9)
 			cam.look_at_from_position(c + d.normalized() * L, c); for i in 2: await get_tree().process_frame
 			await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % n); n += 1
+	if view == "lab": var fo := FileAccess.open(str(Shot.o.dir) + "/%s.bin" % what, FileAccess.WRITE); fo.store_buffer(LAB.to_byte_array()); fo.close(); var fn := FileAccess.open(str(Shot.o.dir) + "/%s.txt" % what, FileAccess.WRITE); for i in u.sk.get_bone_count(): fn.store_line(u.sk.get_bone_name(i) + " " + str(u.sk.get_bone_parent(i)))
 	get_tree().quit()
-var tv := Vector3.ZERO
+## the dragon lab: where every bone is, sixty times a second, for tools/dragon_lab.py to measure
+var LAB := PackedFloat32Array()
+func note() -> void:
+	var X := u.sk.global_transform
+	for i in u.sk.get_bone_count(): var q := (X * u.sk.get_bone_global_pose(i)).origin; LAB.append_array([q.x, q.y, q.z])
+	for l in ["HL", "FL", "HR", "FR"]: LAB.append(1.0 if u.feet[l].k < 0.0 and u.fly < .01 else 0.0)
+	LAB.append_array([u.face, u.pitch, u.bank, u.cyc, u.gait])
+var tv := Vector3.ZERO; var sp_ := 0.0
 func takeoff(a: float, dt: float) -> void: tv = Flight.takeoff(u, a, dt, tv)
 func landing(a: float, dt: float) -> void: tv = Flight.landing(u, a, dt, tv, u.global_position.y)
 

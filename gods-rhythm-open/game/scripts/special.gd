@@ -184,6 +184,8 @@ func debris(g: Vector3, s: float) -> void: # earth, stones and sparks of steel o
 	var e := earth(g); Game.fx.put(10, g + Vector3(0, .25, 0), Vector3.ZERO, 2.2 * s, .4, .10, Color(1, .95, .82))
 	for j in int(16 * s): Game.fx.put(3, g + Vector3(0, .1, 0), (Game.fx.rv(1.0) + Vector3(0, .9, 0) + flat(heading) * .5).normalized() * randf_range(6, 15) * (.7 + .3 * s), .09, .02, randf_range(.18, .42), Color(1, .84, .5), 16, 0, 2.2)
 	for j in int(20 * s): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(5, g + o * .3, o * randf_range(1.5, 6.5) * (.7 + .3 * s) + Vector3(0, randf_range(4, 10) * (.7 + .3 * s), 0), randf_range(.07, .26) * (.7 + .3 * s), .05, randf_range(.7, 1.4), Color(.55, .49, .44) * randf_range(.7, 1.1), 16, randf_range(-9, 9), .3)
+	if s > 1.05:
+		for j in int(6 * s): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); fling(g + o * .5 + Vector3(0, .2, 0), o * randf_range(1.5, 5.0) + Vector3(0, randf_range(5.0, 10.0), 0), randf_range(.18, .52))
 	for j in int(12 * s): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, g + o * .4 + Vector3(0, .2, 0), o * randf_range(.6, 2.4) * s + Vector3(0, randf_range(2.5, 7.0) * s, 0), .5 * s, 2.1 * s, randf_range(.7, 1.3), Color(e, .40), 1.0, randf_range(-1, 1), 2.6)
 func arc_(f: Vector3, r: float, life: float) -> void: var g := flat(f); var s := g.cross(Vector3.UP).normalized(); var b := Basis(g, Vector3.UP, s); put(1, Transform3D(b * Basis(Vector3(0, 0, 1), -.55), h.global_position + Vector3(0, 1.0, 0) + g * .25), Vector4(r, r * .30, 1.45, .9), life, HUE[arm])
 func ghost() -> void: for j in 2: Game.fx.put(3, h.global_position + Vector3(0, randf_range(.3, 1.5), 0) + Game.fx.rv(.3), -heading * randf_range(4, 9), .10, .02, randf_range(.18, .32), HUE.blade, 0, 0, 2)
@@ -235,9 +237,24 @@ func stone(p: Vector3, lean: Vector3, s: float, late: float) -> void:
 	if shards.is_empty(): for i in 6: shards.append(shard(11 + i * 7))
 	s *= 3.0; var m := MeshInstance3D.new(); m.mesh = shards[randi() % 6]; m.material_override = Kit.solid; var up := (Vector3.UP + lean * randf_range(.45, .95)).normalized(); var b := Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, randf() * TAU); m.transform = Transform3D(b.scaled_local(Vector3(s * randf_range(.75, 1.2), s * randf_range(.8, 1.25), s * randf_range(.75, 1.1))), p); m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; m.visible = false; Game.main.add_child(m); stones.append([m, p, up, s * 1.15, -late, randf_range(2.6, 3.6)])
 	while stones.size() > 60: var q = stones.pop_front(); if is_instance_valid(q[0]): q[0].queue_free()
+## pieces of rock thrown up, turning over as they fly; they bounce, roll out and sink away
+var chunks := []
+func fling(p: Vector3, v: Vector3, s: float) -> void:
+	if shards.is_empty():
+		for i in 6: shards.append(shard(11 + i * 7))
+	var m := MeshInstance3D.new(); m.mesh = shards[randi() % 6]; m.material_override = Kit.solid; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; Game.main.add_child(m); m.global_position = p; chunks.append([m, p, v, Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(), randf() * TAU, randf_range(4.0, 11.0), Vector3(s * randf_range(.8, 1.3), s * randf_range(.55, .9), s * randf_range(.8, 1.3)), 0.0, randf_range(2.6, 4.2)])
+	while chunks.size() > 48: var q = chunks.pop_front(); if is_instance_valid(q[0]): q[0].queue_free()
+func flying(dt: float) -> void:
+	for q in chunks.duplicate():
+		if not is_instance_valid(q[0]): chunks.erase(q); continue
+		q[7] += dt; if q[7] > q[8]: q[0].queue_free(); chunks.erase(q); continue
+		q[2].y -= 19.0 * dt; q[1] += q[2] * dt; q[4] += q[5] * dt; var g: float = World.h(q[1].x, q[1].z) if not Game.inside and absf(World.h(q[1].x, q[1].z) - h.global_position.y) < 40.0 else h.global_position.y; var r: float = q[6].y * .30
+		if q[1].y < g + r and q[2].y < 0.0: q[1].y = g + r; if q[2].y < -3.0: Game.fx.put(0, q[1], Vector3(0, .8, 0), .3, 1.1 + r * 2.0, .6, Color(earth(q[1]), .30), -.1, 0, 1.5)
+		if q[1].y <= g + r + .01: q[2] = Vector3(q[2].x * .55, absf(q[2].y) * .32 if absf(q[2].y) > 1.2 else 0.0, q[2].z * .55); q[5] *= .5
+		var sink := smoothstep(q[8] - .7, q[8], q[7]); q[0].global_transform = Transform3D(Basis(q[3], q[4]).scaled_local(q[6]), q[1] - Vector3(0, sink * (r * 2.5 + .2), 0))
 func _physics_process(dt: float) -> void: w = move_toward(w, w_to, dt * (10.0 if w_to > w else 4.5))
 func _process(dt: float) -> void:
-	clock += dt; run_ += dt * (1.0 + .8 * smoothstep(0.0, READY, k)); push_ = move_toward(push_, 0.0, dt * 2.2); tearing(dt)
+	clock += dt; run_ += dt * (1.0 + .8 * smoothstep(0.0, READY, k)); push_ = move_toward(push_, 0.0, dt * 2.2); tearing(dt); flying(dt)
 	for q in fx.duplicate():
 		q[2] += dt; var a: float = q[2] / q[3]; if a >= 1.0: q[0].queue_free(); fx.erase(q); continue
 		q[0].visible = a >= 0.0; q[1].set_shader_parameter("age", maxf(a, 0.0)); q[1].set_shader_parameter("run", run_)

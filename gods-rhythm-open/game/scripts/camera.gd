@@ -19,7 +19,7 @@ func follow(dt: float) -> void:
 	elif who.boat: hgt = 2.0; far2 = (16.0 + clampf(who.boat.v - 14.0, 0.0, 36.0) * .10) * zoom
 	elif Game.inside: hgt = 1.25; far2 = 4.3 * zoom
 	elif who.st == "glide": far2 = lerpf(5.2 + who.air_v * .11, 4.7 + who.air_v * .02, who.fold) * zoom; hgt = .95
-	elif who.skyf > .01: far2 = lerpf(8.0, 6.0, who.skyf) * zoom; hgt = 1.0; g += who.velocity * .066 * who.skyf # falling: he must not run away from the eye
+	elif who.skyf > .01: far2 = lerpf(7.0, 4.7, who.skyf) * zoom; hgt = 1.0; g += who.velocity * .066 * who.skyf # falling: he must not run away from the eye
 	elif who.st == "climb": far2 = 9.0 * zoom
 	elif who.fightt > 0 and foe: far2 = (9.6 + clampf(foe.high - 1.8, 0, 2) * 3.2) * zoom
 	elif who.spd > 8 and who.st == "ground": far2 = 9.4 * zoom

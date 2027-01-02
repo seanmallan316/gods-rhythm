@@ -114,14 +114,14 @@ func eye(u: PackedFloat32Array, cam: Camera3D, c: Dictionary) -> void:
 	u[76] = sund.x; u[77] = sund.y; u[78] = sund.z; u[79] = lerpf(.72, .4, storm); u[80] = c.sun.x; u[81] = c.sun.y; u[82] = c.sun.z; u[84] = c.haze.x; u[85] = c.haze.y; u[86] = c.haze.z
 	var L := [[h, hp + Vector3(0, .95, 0), 1.35]]; if h.mount: L[0][1] = hp + Vector3(0, .3, 0); L[0][2] = 3.4
 	if h.boat: L[0][1] = hp; L[0][2] = 6.0
-	if h.skyf > .1: L[0][1] = hp + Vector3(0, 1.3, 0); L[0][2] = 2.3 # his cape stands high above him
+	if h.st == "glide" or h.skyf > .01: L[0][1] = hp + Vector3(0, 1.1, 0); L[0][2] = 2.6 # his cape stands high above him
 	for f in Game.foes: if is_instance_valid(f) and f.global_position.distance_to(hp) < 32: L.append([f, f.global_position + Vector3(0, f.high * .5, 0), maxf(f.high, f.rad * 2) * .62])
 	for t in Game.things: if is_instance_valid(t) and not t.sleeping and t.linear_velocity.length() > 3.0: L.append([t, t.global_position, .7])
 	var bu: Brother = Game.main.brother; if bu and bu.u: L.insert(1, [bu, bu.pos + Vector3(0, 7.0, 0), 19.0]); L = L.filter(func(e): return e[0] != bu or e[2] > 18.0) # the dragon stays sharp, the land behind him runs
 	var k := {}; var m := 0
 	for e in L:
 		var id: int = e[0].get_instance_id(); k[id] = e[1]; if m >= 6 or not went.has(id): continue
-		var v: Vector3 = e[1] - went[id]; if v.length() > 3.0 or m > 0 and v.length() < .03: continue
+		var v: Vector3 = e[1] - went[id]; if v.length() > 7.0 or m > 0 and v.length() < .03: continue
 		u[88 + m * 4] = e[1].x; u[89 + m * 4] = e[1].y; u[90 + m * 4] = e[1].z; u[91 + m * 4] = e[2]; u[112 + m * 4] = v.x; u[113 + m * 4] = v.y; u[114 + m * 4] = v.z; m += 1
 	went = k
 # the film each land is shot on: colour of its shadows, colour of its lights

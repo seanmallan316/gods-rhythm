@@ -8,6 +8,8 @@ func put(k: String, v = 1) -> void: flags[k] = v
 func wet() -> bool: return sky and sky.storm > .5
 func shake(v: float) -> void: if cam: cam.shk = maxf(cam.shk, v)
 func rumble(v: float, s: float) -> void: Input.start_joy_vibration(0, v * .6, v, s); if OS.has_feature("mobile"): Input.vibrate_handheld(int(s * 120))
+## a wall of wind runs out over the land from here (scripts/blast.gd)
+func blast(p: Vector3, hard: float, far: float) -> void: if main and main.wall: main.wall.add(p, hard, far)
 func stir(p: Vector3, r: float) -> void:
 	stirs.push_front([p, r, 1.0]); if stirs.size() > 2: stirs.pop_back()
 	if main and main.press: main.press.blow(p, r * 1.5, .85)

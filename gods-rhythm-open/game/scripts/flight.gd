@@ -19,6 +19,6 @@ static func landing(u: Umbral, a: float, dt: float, v: Vector3, h: float) -> Vec
 	if h > .25 and u.fly_to > .5:
 		u.gear_to = 1.0 if h < 17.0 else 0.0; u.flare_to = 1.0 if h < 13.0 else 0.0; u.push = .7 if h < 9.0 else 0.0; var go := f * lerpf(1.2, 15.0, smoothstep(2.0, 26.0, h)) + Vector3(0, -lerpf(2.6, 11.5, smoothstep(1.0, 22.0, h)), 0) * (1.0 - .35 * maxf(0.0, Umbral.drive(u.cyc - .08)) * u.flare); v = v.lerp(go, 1.0 - exp(-dt * 2.4))
 	else:
-		if u.fly_to > .5: u.fly_to = 0.0; u.set_meta("down", a); u.shock = 1.4; u.S2["bob"] = [0.0, -5.0, 0.0]; u.crouch_to = 1.0
+		if u.fly_to > .5: u.fly_to = 0.0; u.set_meta("down", a); u.shock = 1.4; u.S2["bob"][1] -= 5.0; u.crouch_to = 1.0
 		var b: float = a - float(u.get_meta("down", a)); v = v.lerp(Vector3.ZERO, 1.0 - exp(-dt * 7.0)); v.y = -h * 6.0; u.flare_to = 0.0; u.gear_to = 0.0; u.push = 0.0; u.crouch_to = 1.0 if b < .30 else 0.0; u.fold_to = 0.0 if b < .75 else 1.0
 	return v

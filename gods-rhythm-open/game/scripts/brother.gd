@@ -64,7 +64,7 @@ func _physics_process(dt: float) -> void:
 	if not blowing and breath.on: breath.stop()
 	u.face = face; u.global_position = pos; u.pose(dt); var gp := pos; if st == "down": gp = u.throat_at(); gp.y = floor_(gp)
 	if air_ <= .06 and u.fly > .06 and u.fly_to > .5: lift(Vector3(pos.x, step_floor(pos), pos.z))
-	air_ = u.fly; wake_.step(dt); steam(dt)
+	air_ = u.fly; wake_.step(dt); steam(dt); press_on(dt, h)
 	global_position = gp; solid(st in ["down", "stand", "swipe", "sweep", "gdraw", "gfire"])
 ## the ground under his feet and his tail; asked once for every two paces, for it does not change
 var breath: Breath; var blowing := false; var spots := {}; var spd := 0.0; var turn_ := 0.0; var climb_ := 0.0; var tv := Vector3.ZERO
@@ -76,21 +76,45 @@ func step_floor(p: Vector3) -> float:
 ## with the great stroke that lifts him the ground bursts: stones, dust, and a wall of wind that runs out on all sides
 var air_ := 0.0; var wake_: WingWake; var puff_ := 0.0
 func lift(g: Vector3) -> void:
-	var S: Special = Game.hero.great; var k := clampf(1.3 - g.distance_to(target()) / 90.0, .15, 1.0); S.put(0, Transform3D(Basis(), g), Vector4(19.0, 4.6, 0, .9), 1.7, Color(.8, .78, .75)); S.put(0, Transform3D(Basis(), g), Vector4(11.0, 2.4, 0, .8), 1.2, Color(.8, .78, .75), .12); Game.shake(.65 * k); Game.rumble(.9 * k, .35); Snd.at("sfx_slam", g, 5, .55); wing(7)
+	var S: Special = Game.hero.great; var k := clampf(1.3 - g.distance_to(target()) / 90.0, .15, 1.0); S.put(0, Transform3D(Basis(), g), Vector4(19.0, 4.6, 0, .9), 1.7, Color(.8, .78, .75)); S.put(0, Transform3D(Basis(), g), Vector4(11.0, 2.4, 0, .8), 1.2, Color(.8, .78, .75), .12); Game.shake(.65 * k); Game.rumble(.9 * k, .35); Snd.at("sfx_slam", g, 5, .55); wing(7); Game.blast(g, 3.6, 120.0); shed(g, 50.0, 5, 1.4); windy = maxf(windy, 1.2 * k)
+	for i in 24: var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); S.fling(g + o * randf_range(.5, 4.5) + Vector3(0, .3, 0), o * randf_range(2.0, 9.0) + Vector3(0, randf_range(7.0, 16.0), 0), randf_range(.5, 2.1))
 	for i in 54: var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); var r := randf_range(.8, 4.5); Game.fx.put(5, g + o * r + Vector3(0, .2, 0), o * randf_range(1.5, 8.0) + Vector3(0, randf_range(5.0, 14.0), 0), randf_range(.12, .75) * (1.0 if randf() < .3 else .55), .08, randf_range(1.1, 2.2), Color(.30, .27, .27) * randf_range(.7, 1.3), 13.0, randf_range(-7, 7), .15)
-	for i in 30: var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, g + o * randf_range(1.0, 5.0) + Vector3(0, .5, 0), o * randf_range(3.0, 11.0) + Vector3(0, randf_range(.6, 4.0), 0), 1.4, randf_range(4.0, 7.5), randf_range(1.4, 2.8), Color(.50, .46, .44, .42), .1, randf_range(-.6, .6), 1.7)
+	for i in 30: var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, g + o * randf_range(1.0, 5.0) + Vector3(0, .5, 0), o * randf_range(3.0, 11.0) + Vector3(0, randf_range(.6, 4.0), 0), 1.4, randf_range(4.0, 7.5), randf_range(1.4, 2.8), Color(S.earth(g).lerp(Color(.50, .46, .44), .5), .58), .1, randf_range(-.6, .6), 1.7)
 ## his breath steams out of his nostrils when he lets it go
 func steam(dt: float) -> void:
 	puff_ -= dt; if u.fire > .1 or u.fly > .5 or puff_ > 0.0 or u.breath > -.1 or pos.distance_to(target()) > 120.0: return
 	puff_ = .05; var m := u.muzzle(); Game.fx.put(0, m, u.ahead() * randf_range(2.5, 4.5) + vel * .6 + Vector3(0, .7, 0), .28, 1.5, randf_range(.6, 1.1), Color(.84, .84, .86, .22), -.5, randf_range(-1, 1), 1.4)
 ## a foot comes down: stones jump, dust flies, one feels it in the knees
-func stomp(p: Vector3, w: float, _l: String) -> void:
-	var d := p.distance_to(target()); var k := clampf(1.0 - d / 60.0, 0.0, 1.0); Snd.at("sfx_slam", p, -9 + 4.0 * w, randf_range(.62, .74)); Game.shake(.16 * w * k); Game.rumble(.35 * k * w, .12); for i in int(7 * w): var a := randf() * TAU; Game.fx.put(0, p + Vector3(cos(a) * 1.6, .3, sin(a) * 1.6), Vector3(cos(a) * 3.4, .9, sin(a) * 3.4) * w, .5, 2.6, 1.2, Color(.50, .46, .46, .34), -.2, 0, 1.6)
-	for i in int(4 * w): Game.fx.put(5, p + Game.fx.rv(1.0) * Vector3(1, 0, 1), Vector3(randf_range(-2, 2), randf_range(2, 4.5), randf_range(-2, 2)), randf_range(.08, .2), .05, 1.0, Color(.30, .27, .28), 12, randf_range(-8, 8), .2)
-## the stroke down: one hears it, and near the ground one sees it
+var windy := 0.0; var deeps := 0
+func stomp(p: Vector3, w: float, l: String) -> void:
+	var d := p.distance_to(target()); var k := clampf(1.0 - d / 70.0, 0.0, 1.0); var S: Special = Game.hero.great; var e := S.earth(p); Snd.at("sfx_slam", p, -6 + 4.0 * w, randf_range(.56, .68)); Game.shake(.24 * w * k); Game.rumble(.45 * k * w, .14); Game.blast(p, .55 + .45 * w, 22.0 + 10.0 * w); if Game.main.press: Game.main.press.blow(p, 3.2, 1.0)
+	if d < 90.0 and st != "perch": Touchdown.crack(p, 1.9 + .5 * w)
+	for i in int(13 * w): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, p + o * 1.5 + Vector3(0, .25, 0), o * randf_range(2.6, 5.6) * w + Vector3(0, randf_range(.4, 1.8), 0), .5, randf_range(2.0, 3.6), randf_range(.9, 1.6), Color(e.lerp(Color(.5, .46, .46), .35), .42), -.15, randf_range(-.6, .6), 1.8)
+	for i in int(5 * w): S.fling(p + Game.fx.rv(1.2) * Vector3(1, 0, 1) + Vector3(0, .2, 0), Vector3(randf_range(-2.4, 2.4), randf_range(2.2, 5.4) * w, randf_range(-2.4, 2.4)), randf_range(.14, .46))
+	shed(p, 17.0 + 5.0 * w, 2, .8); for q in Game.things: if is_instance_valid(q) and q.global_position.distance_to(p) < 16.0 and q is RigidBody3D: q.sleeping = false; q.apply_central_impulse(Vector3(randf_range(-.6, .6), 2.6 * w, randf_range(-.6, .6)) * q.mass)
+## leaves torn out of the trees near by
+func shed(p: Vector3, r: float, n: int, s: float) -> void:
+	if Game.inside: return
+	var m := 0
+	for q in Game.main.flora.trees(p, r):
+		if q[1] in ["dead", "bush"] or randf() < .25: continue
+		m += 1; var top: Vector3 = q[0] + Vector3(0, 4.6 * q[3], 0); var aw := (top - p); aw.y = 0.0; aw = aw.normalized()
+		for i in n: Game.fx.put(4, top + Game.fx.rv(1.7 * q[3]), aw * randf_range(3.0, 9.0) * s + Vector3(0, randf_range(-.5, 2.5), 0) + Game.fx.rv(1.2), randf_range(.16, .30), .12, randf_range(1.6, 3.2), q[4] * randf_range(.75, 1.15), 1.1, randf_range(-5, 5), 1.3)
+		if m < 3: Snd.at("sfx_bush_%d" % (1 + randi() % 2), top, -4 + 5.0 * s, .8)
+		if m > 9: break
+## the stroke down: a wall of air strikes the ground and runs out over the land
 func gust(e: float) -> void:
-	wing(-5.0 + 9.0 * e if pos.distance_to(target()) < 60.0 else -9.0); var g := step_floor(pos)
-	if pos.y - g < 20.0: var k := (1.0 - (pos.y - g) / 20.0) * e; for i in int(16 * k): var a := randf() * TAU; Game.fx.put(0, Vector3(pos.x + cos(a) * 5, g + .4, pos.z + sin(a) * 5), Vector3(cos(a) * 13, .7, sin(a) * 13) * (.5 + .5 * k), .8, 3.6, 1.1, Color(.55, .52, .55, .34 * k), 0, 0, 1.3)
+	wing(-3.0 + 9.0 * e if pos.distance_to(target()) < 70.0 else -8.0); var g := step_floor(pos); var up := pos.y - g; if up > 46.0: return
+	var k := (1.0 - up / 46.0) * clampf(e, .25, 1.2); var at_ := Vector3(pos.x, g, pos.z); Game.blast(at_, 2.9 * k, 52.0 + 50.0 * k); shed(at_, 40.0 * k + 6.0, 3, .6 + .7 * k); var S: Special = Game.hero.great; var c := S.earth(at_).lerp(Color(.55, .52, .55), .4); var d := at_.distance_to(target()); windy = maxf(windy, k * clampf(1.25 - d / 48.0, 0.0, 1.0)); Game.shake(.20 * k * clampf(1.0 - d / 80.0, 0.0, 1.0))
+	if up < 32.0:
+		var q := pow(1.0 - up / 32.0, .55) * clampf(e, .3, 1.2); S.put(0, Transform3D(Basis(), at_), Vector4(14.0 + 14.0 * q, 2.2 + 2.4 * q, 0, .85 * q), 1.5, Color(.8, .78, .75)); if Game.main.press: Game.main.press.blow(at_, 15.0, .55 * q)
+		for i in int(34 * q): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, at_ + o * randf_range(4.0, 8.0) + Vector3(0, .4, 0), o * randf_range(9.0, 17.0) * (.5 + .5 * q) + Vector3(0, randf_range(.3, 1.6), 0), .8, randf_range(3.2, 5.4), randf_range(1.0, 1.7), Color(c, .50 * q), 0, randf_range(-.5, .5), 1.3)
+		for i in int(30 * q): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); if World.under(at_.x, at_.z) in [0, 2]: Game.fx.put(4, at_ + o * randf_range(3, 9) + Vector3(0, .3, 0), o * randf_range(8, 16) + Vector3(0, randf_range(1.0, 5.0), 0), randf_range(.10, .20), .08, randf_range(1.0, 2.2), Color(.42, .60, .26) * randf_range(.7, 1.2), 1.6, randf_range(-6, 6), 1.5)
+	if World.water(pos.x, pos.z) > 0.0 or World.h(pos.x, pos.z) < 0.0: Game.fx.ring(Vector3(pos.x, maxf(0.0, World.water(pos.x, pos.z)) + .05, pos.z), 9.0 * k); Game.fx.splash(Vector3(pos.x, maxf(0.0, World.water(pos.x, pos.z)), pos.z), 2.2 * k)
+## and whoever stands in it leans against it, his hair and his clothes fly, and he is pushed back
+func press_on(dt: float, h: Player) -> void:
+	windy = maxf(0.0, windy - dt * 1.15); h.locks.extra = Vector3.ZERO; if windy < .02 or h.lock or h.mount: return
+	var aw := h.global_position - pos; aw.y = 0.0; aw = aw.normalized(); h.gale = aw * windy * 1.1; h.locks.extra = (aw + Vector3(0, .25, 0)) * windy; if h.st in ["ground", "air"]: h.move_and_collide(aw * windy * 3.4 * dt)
 ## he sits there and looks; whoever comes near is greeted
 var rising := -1.0; var roared := false
 func perched(dt: float, h: Player) -> void:

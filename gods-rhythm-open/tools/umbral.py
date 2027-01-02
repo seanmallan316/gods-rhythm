@@ -109,13 +109,52 @@ for i, v in enumerate(tz):
 for i in range(8):
     for k_ in range(6): a, b = b0 + i * 6 + k_, b0 + i * 6 + (k_ + 1) % 6; mi += [(a, a + 6, b), (b, a + 6, b + 6)]
 mp, mc, mi = np.array(mp, float), np.array(mc, float), np.array(mi, int); fn = np.cross(mp[mi[:, 1]] - mp[mi[:, 0]], mp[mi[:, 2]] - mp[mi[:, 0]]); mn = np.zeros_like(mp); [np.add.at(mn, mi[:, k_], fn) for k_ in range(3)]; mn = un(mn)
+# ---- the living skeleton: where a handful of stiff bones told the skin what to do, now chains of small ones lie along a curve. The old bones stay as what the will moves; umbral.gd lays the chains along them, and the flesh follows the chains
+def cat(a_, b_, c_, d_, t): return .5 * (2 * b_ + (c_ - a_) * t + (2 * a_ - 5 * b_ + 4 * c_ - d_) * t * t + (3 * b_ - a_ - 3 * c_ + d_) * t ** 3)
+v3 = lambda n: np.array(J[n] if n in J else B[n][0], float); FINE = {}; FB = []; LINKS = []
+def curve(pts, m=60, round_=1.0): # pts with one more at either end; gives points, and for each the joint it follows and how far on it is
+    o = []
+    for k_ in range(1, len(pts) - 2):
+        for t in np.linspace(0, 1, m, endpoint=False): l_ = pts[k_] * (1 - t) + pts[k_ + 1] * t; o.append((l_ * (1 - round_) + cat(*pts[k_ - 1:k_ + 3], t) * round_, k_ - 1, t))
+    o.append((pts[-2], len(pts) - 4, 1.0)); return o
+def nodes(o, n): # n of them, the same way apart
+    X_ = np.array([q[0] for q in o]); s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X_, axis=0), axis=1))]; r_ = []
+    for v in np.linspace(0, s_[-1], n): i = min(np.searchsorted(s_, v), len(o) - 1); r_.append((o[i][0], o[i][1], o[i][2], v))
+    return r_, X_, s_
+W0_ = W.copy(); Wf = []
+def chain(key, members, parts, span=.10):
+    """members: the old bones whose share is dealt out; parts: [(name, nodes, X, s)] one behind the other"""
+    share = sum(W0_[:, ib[m]] for m in members); XX = np.vstack([p_[2] for p_ in parts]); base = 0.; SS, NS, NN = [], [], []
+    for nm, nd, X_, s_ in parts:
+        SS.append(s_ + base); FINE[nm] = []
+        for i, q in enumerate(nd): b_ = f'{nm}{i:02d}'; FB.append((b_, q[0])); FINE[nm].append([b_, None, int(q[1]), float(q[2])]); NS.append(q[3] + base); NN.append(len(FB) - 1)
+        base += s_[-1] + 1e-4
+    SS = np.concatenate(SS); NS = np.array(NS); tr = cKDTree(XX); sp = SS[tr.query(P2)[1]]; mid = {}
+    for m in members: a_, b_ = B[m]; mid[m] = SS[tr.query((a_ + b_) / 2)[1]]
+    se = sum(W0_[:, ib[m]] * mid[m] for m in members) / np.maximum(share, 1e-6); sp = np.clip(sp, se - span, se + span); j_ = np.clip(np.searchsorted(NS, sp) - 1, 0, len(NS) - 2); f_ = np.clip((sp - NS[j_]) / np.maximum(NS[j_ + 1] - NS[j_], 1e-6), 0, 1)
+    M_ = np.zeros((len(P2), len(NS))); r_ = np.arange(len(P2)); M_[r_, j_] = 1 - f_; M_[r_, j_ + 1] += f_; Wf.append(M_ * share[:, None])
+    for m in members: W[:, ib[m]] = 0
+body_ = [v3(n) for n in ('tEnd', 't6', 't5', 't4', 't3', 't2', 't1', 'hip', 'spine', 'chest', 'neck1', 'neck2', 'neck3', 'head')]; up_ = body_[-1] + (body_[-1] - body_[-2]) * .6; out_ = body_[0] + (body_[0] - body_[1]) * .6
+full = [out_] + body_ + [up_]; tail_ = curve(full[:9])[::-1]; trunk_ = curve(full[6:13]); neck_ = curve(full[10:])
+tn, tX, ts = nodes(tail_, 29); un, uX, us = nodes(trunk_, 11); nn_, nX, ns = nodes(neck_, 13)
+chain('body', ['t1', 't2', 't3', 't4', 't5', 't6', 'hip', 'spine', 'chest', 'neck1', 'neck2', 'neck3'], [('tl', [(q[0], q[1], q[2], ts[-1] - q[3]) for q in tn[:0:-1]], tX[::-1], ts[-1] - ts[::-1]), ('tr', un, uX, us), ('nk', nn_[1:], nX, ns)])
+FINE['tl'] = FINE['tl'][::-1]
+for sd, g_ in (('L', 1), ('R', -1)):
+    m_ = np.array([g_, 1, 1]); S_, E_, H_ = [np.array(wing[i]) * m_ for i in range(3)]; f2 = np.array(tips[1]) * m_ - H_; f2 /= np.linalg.norm(f2)
+    an_, aX, as_ = nodes(curve([S_ - (E_ - S_) * .5, S_, E_, H_, H_ + f2 * .12], round_=.6), 10); chain('a' + sd, [f'w{sd}a', f'w{sd}b'], [('a' + sd, an_, aX, as_)], .2)
+    for i in range(4): t_ = np.array(tips[i]) * m_; X_ = np.array([H_ + (t_ - H_) * v for v in np.linspace(0, 1, 60)]); s_ = np.linspace(0, np.linalg.norm(t_ - H_), 60); chain(f'f{sd}{i + 1}', [f'w{sd}{i + 1}'], [(f'f{sd}{i + 1}', [(H_ + (t_ - H_) * v, 0, v, v * s_[-1]) for v in np.linspace(0, 1, 8)], X_, s_)], .2)
+for l in ('FL', 'FR', 'HL', 'HR'): # the toes
+    d_ = np.array(J[l + 'd'], float); m_ = ss(d_[2] - .015, d_[2] + .045, P2[:, 2]) * W[:, ib[l + 'c']]; W[:, ib[l + 'c']] -= m_; FB.append((l + 't', d_)); Wf.append(m_[:, None])
+W = np.hstack([W] + Wf); W /= W.sum(1, keepdims=True); nc = len(names); names = names + [b_[0] for b_ in FB]; ib = {n: i for i, n in enumerate(names)}
+for b_, q in FB: B[b_] = (q, q); UP[b_] = ''
+print('fine bones', len(FB), {k: len(v) for k, v in FINE.items()})
 # ---- saved
-fl = P2[:, 1].min(); off_ = lambda v: [round(float(v[0]), 4), round(float(v[1] - fl), 4), round(float(v[2]), 4)]; O = {n: off_(B[n][0]) for n in names}; O.update({k: off_(v) for k, v in J.items() if k not in O}); [O.update({f'w{s_}{i + 1}e': off_(np.array(tips[i]) * [g_, 1, 1])}) for s_, g_ in (('L', 1), ('R', -1)) for i in range(4)]; O['tall'] = round(float(np.ptp(P2[:, 1])), 4)
+fl = P2[:, 1].min(); off_ = lambda v: [round(float(v[0]), 4), round(float(v[1] - fl), 4), round(float(v[2]), 4)]; O = {n: off_(B[n][0]) for n in names}; O.update({k: off_(v) for k, v in J.items() if k not in O}); [O.update({f'w{s_}{i + 1}e': off_(np.array(tips[i]) * [g_, 1, 1])}) for s_, g_ in (('L', 1), ('R', -1)) for i in range(4)]; O['tall'] = round(float(np.ptp(P2[:, 1])), 4); O['fine'] = {k: [[q[0], q[2], round(q[3], 5)] for q in v] for k, v in FINE.items()}
 def four(W): o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); return o, w / w.sum(1, keepdims=True)
 o, w = four(W); mw = np.zeros((len(mp), len(names))); mw[np.arange(len(mp)), [ib[b] for b in mb]] = 1; mo, mw = four(mw); P2[:, 1] -= fl; mp[:, 1] -= fl; G = Glb(); [G.mat(k, baseColorFactor=[1, 1, 1, 1]) for k in ('skin', 'maw')]; ids = {n: i for i, n in enumerate(names)}
 for n in names: r = O[UP[n]] if UP[n] else [0, 0, 0]; d = dict(name=n, translation=[round(O[n][k] - r[k], 5) for k in range(3)]); ch = [ids[y] for y in names if UP[y] == n]; d.update(dict(children=ch) if ch else {}); G.j['nodes'].append(d)
 ibm = np.tile(np.eye(4), (len(names), 1, 1))
 for n in names: ibm[ids[n], 3, :3] = -np.array(O[n])
-me = G.mesh('umbral', [dict(p=P2, n=N2, c=col, i=I2.ravel(), u=U2, jt=o, w=w, mat='skin'), dict(p=mp, n=mn, c=mc, u=np.zeros((len(mp), 2)), i=mi.ravel(), jt=mo, w=mw, mat='maw')], node=False); G.j['skins'] = [dict(joints=list(range(len(names))), inverseBindMatrices=G.acc(ibm.reshape(-1, 16), 'MAT4'))]; G.j['nodes'].append(dict(name='body', mesh=me, skin=0)); G.j['scenes'][0]['nodes'] = [0, len(names)]
+me = G.mesh('umbral', [dict(p=P2, n=N2, c=col, i=I2.ravel(), u=U2, jt=o, w=w, mat='skin'), dict(p=mp, n=mn, c=mc, u=np.zeros((len(mp), 2)), i=mi.ravel(), jt=mo, w=mw, mat='maw')], node=False); G.j['skins'] = [dict(joints=list(range(len(names))), inverseBindMatrices=G.acc(ibm.reshape(-1, 16), 'MAT4'))]; G.j['nodes'].append(dict(name='body', mesh=me, skin=0)); G.j['scenes'][0]['nodes'] = [0] + list(range(nc, len(names))) + [len(names)]
 G.save(GAME + '/things/umbral.glb'); json.dump(O, open(GAME + '/things/umbral.json', 'w')); Image.fromarray(z['a']).save(GAME + '/tex/umbral_c.webp', quality=92); Image.fromarray(z['b'], 'RGBA').resize((1024, 1024), Image.BOX).save(GAME + '/tex/umbral_n.webp', quality=92, exact=True); print(len(I2), '+', len(mi), 'faces,', len(names), 'bones,', os.path.getsize(GAME + '/things/umbral.glb') // 1024, 'KB')
 if os.environ.get('LOOK'): np.savez(os.environ['LOOK'], P=P2, I=I2, U=U2, W=W, names=names, mp=mp, mi=mi, mc=mc)
