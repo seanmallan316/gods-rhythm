@@ -254,7 +254,7 @@ func morning() -> void:
 	if Game.stage == 1 and F("saltdone") and F("netdone") and F("pipdone"): go(2)
 	else: Game.hud.goal(); Game.keep()
 func taken() -> void:
-	busy = true; Snatch.warm(); Game.sky.storm_to = .6; await say(v(P, "4cc1fa4f faa69783")); busy = true; Game.hero.lock = true; Game.sky.storm_to = 1.0; Game.sky.forced = true; var sn := Snatch.new(); add_child(sn); await sn.play(); Game.hero.lock = true
+	busy = true; Snatch.warm(); Game.sky.storm_to = 0.0; await say(v(P, "4cc1fa4f faa69783")); busy = true; Game.hero.lock = true; Game.sky.storm_to = 0.0; Game.sky.forced = true; var sn := Snatch.new(); add_child(sn); await sn.play(); Game.hero.lock = true
 	await say([M + "629bd27e", T + "f2619f18", T + "90cdcedb"]); Game.hero.lock = true; await sn.rise(); Game.hero.lock = false
 	Game.put("helix"); Game.sky.forced = false; Game.sky.storm_to = .2; go(4); Game.hud.toast("The Helix hums. Hold {helix} and play its four notes. The Singing Stone stands north, in the meadow.", 8)
 func aboard() -> void: pass

@@ -38,18 +38,18 @@ func play() -> void:
 		people(dt); dragon(dt); rubble(dt); Game.hero.inv = 1.0
 		var n := 0 if c < 3.1 else 1 if c < 5.2 else 2 if c < 7.0 else 3 if c < 8.3 else 4 if c < 12.2 else 5 if c < 14.6 else 6 if c < 17.4 else 7 if c < 20.3 else 8 if c < 21.9 else 9 if tau < -.55 else 10 if tau < 1.5 else 11 if tau < 4.3 else 12; var q := []; var hd := u.head_at(); var b := u.at("chest"); var two := pip.global_position.lerp(h.global_position, .5)
 		match n:
-			0: q = [two + Vector3(-.5, .95, -3.0 + .1 * c), two + Vector3(0, 1.0 + .15 * smoothstep(1.3, 2.2, c), 0), 4.0, 47.0] # the two of them, from the sea side
+			0: q = [two + Vector3(.35, 1.0, -2.35 + .06 * c), two + Vector3(0, 1.0 + .15 * smoothstep(1.3, 2.2, c), 0), 4.0, 47.0] # the two of them, from the sea side
 			1: var a := c - 3.1; q = [top + Vector3(0, 1.5, 0), top + Vector3(-9.0 + 8.0 * a, 7.0 + 1.2 * sin(a * 2.0), 10.0), 4.0, 62.0] # what they see: clouds, nothing but clouds
 			2: q = [mari.global_position.lerp(teo.global_position, .5) + Vector3(.3, 1.9, -3.5), mari.global_position.lerp(teo.global_position, .5) + Vector3(0, 1.25, 0), 4.0, 46.0] # and the two below
 			3: q = [pip.global_position + Vector3(-.25, .98, -1.35 + .12 * (c - 7.0)), pip.body.bone("Head") + Vector3(0, .05, 0), 99.0, 36.0] # not a sound
 			4: var a := smoothstep(8.3, 11.6, c); q = [gr(T + F * 21.0 + N * 13.0) + Vector3(0, 2.0, 0), (T + Vector3(0, 11.0, 0)).lerp(b, lerpf(.9, .55, a)), 7.0, 58.0 - 6.0 * a] # out of the cloud, on to the roof
 			5: q = [gr(T + F * 11.5 - N * 5.0) + Vector3(0, 6.0, 0), hd.lerp(b, .25), 7.0, 50.0] # he looks down and roars
 			6: q = [Vector3(T.x + 4.6, lerpf(deck - 1.6, deck - 7.4, smoothstep(14.8, 17.2, c)), T.z + 7.4), Vector3(T.x, lerpf(deck + .6, deck - 5.2, smoothstep(14.8, 17.2, c)), T.z + 3.0), 5.0, 47.0] # the ladder
-			7: q = [pip.global_position + F * 3.9 - N * 1.1 + Vector3(0, .45, 0), pip.global_position - F * 6.0 + Vector3(0, 4.3, 0), 99.0, 68.0] # they run; he watches
+			7: q = [pip.global_position + F * 3.9 - N * 1.1 + Vector3(0, .8, 0), pip.global_position - F * 6.0 + Vector3(0, 4.3, 0), 99.0, 68.0] # they run; he watches
 			8: q = [hd + (F * 5.6 + N * 2.6 + Vector3(0, -1.0, 0)) * (1.0 - .09 * (c - 20.3)), hd + Vector3(0, -.1, 0), 9.0, 33.0] # he has chosen
-			9: q = [pip.global_position + F * 3.6 + N * .9 + Vector3(0, .5, 0), pip.global_position - F * 5.0 + Vector3(0, 2.6, 0), 99.0, 62.0] # over the running boy it grows dark
+			9: q = [pip.global_position + F * 3.6 + N * .9 + Vector3(0, .95, 0), pip.global_position - F * 5.0 + Vector3(0, 2.6, 0), 99.0, 62.0] # over the running boy it grows dark
 			10: var a := smoothstep(-.55, 1.5, tau); q = [gr(P0 - N * 6.2 + F * (.5 + 5.0 * a)) + Vector3(0, 1.2, 0), P0.lerp(fist, .85) + Vector3(0, .5 + .8 * a, 0), 99.0, 54.0] # from the side: the foot closes, and he is off the ground
-			11: var a := smoothstep(1.5, 4.3, tau); q = [fist + Basis(Vector3.UP, u.face) * Vector3(-2.5 + .5 * a, .05 - .4 * a, 1.8 + .9 * a), fist + Vector3(0, .32 + .6 * a, 0), 99.0, 48.0 + 8.0 * a]
+			11: var a := smoothstep(1.5, 4.3, tau); q = [fist + Basis(Vector3.UP, u.face) * Vector3(-2.5 + .5 * a, .05 - .4 * a, 1.8 + .9 * a), fist + Vector3(0, -.20 + .5 * a, 0), 99.0, 48.0 + 8.0 * a]
 			12: var a := smoothstep(4.3, 7.4, tau); q = [h.global_position - (F + N * .8).normalized() * (3.6 + .5 * a) + Vector3(.5, 1.5, 0), h.global_position + (b - h.global_position).limit_length(12.0) * .5 + Vector3(0, .6, 0), 7.0, 54.0]
 		if n in [7, 9, 10, 11]: Game.sky.was = [] # the eye runs with them: nothing blurs that stands still in the picture
 		if n in [2, 4, 5, 7, 9, 10, 12]: q[0].y = maxf(q[0].y, World.h(q[0].x, q[0].z) + .45)
@@ -113,7 +113,7 @@ func people(dt: float) -> void:
 	if did_.has(pip) and tau < .02: var v := run(pip, did_[pip], Vector3(299.6, 0, 1124.1), runner(), .0); act(pip, "run", 1.35 * clampf(v / 4.2, .6, 1.6), .15); turn(pip, fr + .05 * sin(c * 7.0), dt, 7.0); A[pip].scare_to = 0.0
 	if did_.has(h):
 		var v := run(h, did_[h], Vector3(300.2, 0, 1124.3), 4.6, -.9, T0 + .9 - did_[h]); act(h, "sprint" if v > 2.2 else "combatidle", clampf(v / 5.2, .7, 1.3) if v > 2.2 else 1.0, .2); turn(h, fr if tau < .8 else atan2(fist.x - h.global_position.x, fist.z - h.global_position.z), dt, 5.0)
-	for e in [[mari, 15.6, mari_, 3.5, 2.6], [teo, 16.0, teo_, 2.7, 4.6]]:
+	for e in [[mari, 18.6, mari_, 3.6, 3.4], [teo, 18.2, teo_, 2.9, 5.0]]:
 		if c > e[1]: var v := run(e[0], e[1], e[2], e[3], e[4], T0 + .6 - e[1]); act(e[0], "run" if v > 1.2 else "idle", clampf(v / 3.0, .6, 1.2), .25); turn(e[0], fr if tau < .6 else atan2(fist.x - e[0].global_position.x, fist.z - e[0].global_position.z), dt, 4.0)
 	# in the claw
 	if tau >= .02 or grip > .6:
@@ -138,7 +138,7 @@ func beat(e: float) -> void:
 func kneel() -> void:
 	Game.slow(1.0, 0.0); Game.hud.speak("", ""); Snd.hush(); Game.main.finale.music = "-"; Snd.music("", 2.5, 2.5); Game.hud.film_to = 1.0; u.visible = false; wake.visible = false; pip.global_basis = Basis(); A[pip].held_to = 0.0; A[pip].held = 0.0; A[pip].rung_to = 0.0; A[pip].scare_to = 0.0; pip.hid = true; pip.visible = false; pip.speaking = false; pip.home = was[pip][0]; pip.global_position = pip.home; pip.body.rotation = Vector3(0, pip.face, 0)
 	var o := P0 - F * 6.0; var nw := atan2((F + N).x, (F + N).z)
-	for e in [[h, Vector3.ZERO, 0.0], [mari, -F * 1.7 - N * 1.6, .35], [teo, -F * 1.5 + N * 1.7, -.3]]: var f = e[0]; f.global_position = gr(o + e[1]); f.face = nw + e[2]; f.body.rotation = Vector3(0, f.face, 0); act(f, "idle", .6, .1)
+	for e in [[h, Vector3.ZERO, 0.0], [mari, -F * 2.5 - N * 2.3, .35], [teo, -F * 2.3 + N * 2.5, -.3]]: var f = e[0]; f.global_position = gr(o + e[1]); f.face = nw + e[2]; f.body.rotation = Vector3(0, f.face, 0); act(f, "idle", .6, .1)
 	h.poser.scare = 0.0; h.poser.scare_to = 0.0; A[mari].slump = -1.0; A[teo].slump = 1.0; h.poser.slump = 1.0; for f in [mari, teo]: A[f].scare_to = 0.0; A[f].scare = 0.0; A[f].kn = .25; A[f].kn_to = 1.0
 	h.poser.kneel = .25; h.poser.kneel_to = 1.0; h.lastface = h.face; h.go("ground"); h.reset_physics_interpolation(); h.set_physics_process(true); var fw := (F + N).normalized(); var sd := fw.cross(Vector3.UP); var tm := 0.0
 	while tm < 4.2: # from before them, low; behind them the broken tower
