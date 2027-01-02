@@ -9,6 +9,7 @@ func run(what: String, view: String, every: float) -> void:
 	if what in ["cruise", "hover", "turn", "dive", "land", "fall", "fire", "rise"]: p.y = 34.0; u.fly = 1.0; u.fly_to = 1.0; u.fold = 0.0; u.fold_to = 0.0
 	if what in ["still", "aloft"]: await still(what, fl); return
 	if what == "maw": await maws(fl); return
+	if what == "raw": await raw(fl); return
 	if what == "show": dur = 17.0
 	var lead := 2.0 if what in ["cruise", "turn", "walk", "run", "hover"] else .4
 	u.global_position = p
@@ -80,7 +81,16 @@ func maws(fl: MeshInstance3D) -> void:
 	for j in [0.0, .5, 1.0]:
 		for i in 120: u.jaw_to = j; u.gz = Vector2.ZERO; u.gzt = 9.0; u.pose(dt)
 		var h := u.at("head", Vector3(0, -.01, .09)); var b := Basis(Vector3.UP, u.sk.get_bone_global_pose(u.B.head).basis.get_euler().y + u.face)
-		for q in [["side", Vector3(-1, .0, .05)], ["quarter", Vector3(-.75, -.05, .75)], ["front", Vector3(-.15, -.12, 1)], ["under", Vector3(-.5, -.75, .6)]]:
-			cam.fov = 26; cam.look_at_from_position(h + b * (q[1] as Vector3).normalized() * 15.0, h); for i in 3: await get_tree().process_frame
+		for q in [["side", Vector3(-1, .0, .05)], ["quarter", Vector3(-.75, -.05, .75)], ["front", Vector3(-.15, -.12, 1)], ["under", Vector3(-.5, -.75, .6)]] if not Shot.has("neck") else [["side", Vector3(-1, .1, .05)], ["quarter", Vector3(-.75, .2, .75)], ["front", Vector3(.7, .5, -.7)], ["under", Vector3(1, .15, .2)]]:
+			cam.fov = 26; var far := 1.0 if not Shot.has("neck") else 2.2; var hc := h - Vector3(0, 3.0 * (far - 1.0), 0); cam.look_at_from_position(hc + b * (q[1] as Vector3).normalized() * 15.0 * far, hc); for i in 3: await get_tree().process_frame
 			await Shot.snap(str(Shot.o.dir) + "/f_%d_%s.png" % [int(j * 10), q[0]])
+	get_tree().quit()
+
+## any sculpture from a file, from eight sides
+func raw(fl: MeshInstance3D) -> void:
+	fl.visible = false; u.visible = false; var g := GLTFDocument.new(); var st := GLTFState.new(); g.append_from_file(str(Shot.o.glb), st); var m: Node3D = g.generate_scene(st); add_child(m); var l := DirectionalLight3D.new(); l.rotation = Vector3(-.7, .5, 0); l.light_energy = 1.3; add_child(l); var l2 := DirectionalLight3D.new(); l2.rotation = Vector3(.3, -2.2, 0); l2.light_energy = .5; add_child(l2)
+	var e: Environment = (get_parent().find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.9, .9, .92); e.ambient_light_energy = .8; cam.fov = 30
+	for q in [["1", Vector3(0, 0, 1)], ["2", Vector3(.7, .1, .7)], ["3", Vector3(1, 0, 0)], ["4", Vector3(.6, .3, -.8)], ["5", Vector3(.02, 1, .1)], ["6", Vector3(.3, -.7, .8)], ["7", Vector3(-1, 0, .02)], ["8", Vector3(-.4, -.2, 1)]]:
+		cam.look_at_from_position((q[1] as Vector3).normalized() * float(Shot.o.get("z", "4.0")), Vector3.ZERO); for i in 3: await get_tree().process_frame
+		await Shot.snap(str(Shot.o.dir) + "/f_%s.png" % q[0])
 	get_tree().quit()

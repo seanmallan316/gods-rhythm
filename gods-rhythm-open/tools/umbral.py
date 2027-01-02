@@ -23,7 +23,7 @@ _, wd = np.unique(P.round(5), axis=0, return_inverse=True); wd = wd.ravel(); ew 
 foot_ = (P[:, 1] < P[:, 1].min() + .05) & (np.abs(P[:, 0]) < .2) & (P[:, 2] > -.20) & (P[:, 2] < .15); core = (s[k] > .45) & (near < .10) & (P[:, 1] < .03); gl, gt = [dijkstra(skin_, directed=False, indices=np.unique(wd[m_]), min_only=True)[wd] for m_ in (foot_, core)]
 hl = (P[:, 1] < -.18) & (gl < gt * .9) & (gl < .30); print('of the legs', hl.sum(), 'torn before', (tail & hl).sum(), 'tail', (tail & ~hl).sum()); tail &= ~hl
 d = P[:, [0, 2]] - Q[k]; T = -D[k]; L = np.c_[T[:, 1], -T[:, 0]]; X = np.c_[(d * L).sum(1), P[:, 1], z0 - (s[k] - s[k0]) + (d * T).sum(1)]; NX = np.c_[(N[:, [0, 2]] * L).sum(1), N[:, 1], (N[:, [0, 2]] * T).sum(1)]; w = (tail * ss(0, .10, s[k] - s[k0]))[:, None]; w = np.where(tail[:, None], np.maximum(w, 0), 0); P = P * (1 - w) + X * w; N = un(N * (1 - w) + NX * w)
-J = dict(hip=(0, -.13, -.07), spine=(0, -.08, .05), chest=(0, -.05, .19), neck1=(0, .01, .29), neck2=(0, .11, .29), neck3=(0, .20, .28), head=(0, .275, .31), jaw=(0, .268, .372), nose=(0, .27, .50), throat=(0, .02, .43))
+J = dict(hip=(0, -.13, -.07), spine=(0, -.08, .05), chest=(0, -.05, .19), neck1=(0, .01, .29), neck2=(0, .11, .285), neck3=(0, .205, .266), head=(0, .283, .31), jaw=(0, .2605, .358), nose=(0, .2935, .589), maw=(0, .262, .475), throat=(0, .02, .43))
 legs = dict(FL=[(.115, -.07, .27), (.12, -.20, .29), (.115, -.37, .34), (.115, -.455, .44)], HL=[(.10, -.14, .02), (.115, -.26, .07), (.11, -.35, -.05), (.11, -.455, .04)])
 wing = [(.14, .025, .17), (.32, .11, .10), (.435, .31, .05)]; tips = [(.92, .446, .09), (.945, .18, .08), (.91, -.057, .06), (.71, -.267, .03)]; tl = [(0, -.17, -.16), (0, -.22, -.34), (0, -.28, -.54), (0, -.33, -.74), (0, -.37, -.93), (0, -.40, -1.10), (0, -.44, -1.28)]
 # the tail is set on its bones, its middle on their line; and the stiff rags the sculptor hung under it, which stood like planks when it swung, are drawn up into it
@@ -116,6 +116,37 @@ for i, v in enumerate(tz):
 for i in range(8):
     for k_ in range(6): a, b = b0 + i * 6 + k_, b0 + i * 6 + (k_ + 1) % 6; mi += [(a, a + 6, b), (b, a + 6, b + 6)]
 mp, mc, mi = np.array(mp, float), np.array(mc, float), np.array(mi, int); fn = np.cross(mp[mi[:, 1]] - mp[mi[:, 0]], mp[mi[:, 2]] - mp[mi[:, 0]]); mn = np.zeros_like(mp); [np.add.at(mn, mi[:, k_], fn) for k_ in range(3)]; mn = un(mn)
+# ---- the head: a sculpture of its own (uhead.glb), made with the jaws wide open, so that palate, tongue, gums, teeth and gullet are really there. The old head and neck are taken off; the new neck is bent to stand on the shoulders
+HF, HS = 30000, 2048; hk = f'{SRC}/uhead_{HF}_{HS}.npz'
+if not os.path.exists(hk): hp, hn, hu, hi_, hc, hnm, hmr = load(SRC + '/uhead.glb'); l_ = thin(hp, hn, hi_, HF); q_, n_, u_, t_, a_, b_ = bake((hp.astype(float), hn.astype(float), hu.astype(float), hi_.astype(int), hc, hnm, hmr), l_, HS); np.savez(hk, q=q_, n=n_, u=u_, t=t_, a=np.asarray(a_), b=np.asarray(b_))
+hz = np.load(hk); HP, HN, HU, HI = hz['q'].astype(float), hz['n'].astype(float), hz['u'].astype(float), hz['t'].astype(int); HK = .30; yH, zH = J['head'][1], J['head'][2]
+def line(pts, n=400): pts = np.array(pts, float); tt, _ = splprep(pts.T, s=0, k=3); o = np.array(splev(np.linspace(0, 1, n), tt)).T; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(o, axis=0), axis=1))]; g = np.gradient(o, axis=0); return o, l, g / np.linalg.norm(g, axis=1, keepdims=True)
+Ao, Al, At = line([(.06, .068), (0, .065), (-.10, .058), (-.29, -.01), (-.46, -.18), (-.60, -.33), (-.68, -.42)]) # (z, y): the middle of the neck in the sculpture, from the skull down
+Bo, Bl, Bt = line([(.328, .2839), (.31, .283), (.283, .272), (.264, .225), (.270, .155), (.284, .09), (.290, .03)]) # and where it shall stand on him
+yz = HP[:, [2, 1]]; k_ = cKDTree(Ao).query(yz)[1]; t0 = np.clip(Al[k_] - Al[np.argmin(np.abs(Ao[:, 0]))], 0, None); L0 = Al[-1] - Al[np.argmin(np.abs(Ao[:, 0]))]; u0 = t0 / L0; ax = np.abs(HP[:, 0]); z_, y_ = HP[:, 2], HP[:, 1]
+stiff = np.maximum(ss(.215, .26, ax) * (z_ > -.72), ss(-.012, .012, y_ - (.305 + .35 * np.maximum(0, -z_ - .15))) * (z_ > -.72)); u0 = u0 * (1 - stiff) # horns and the spikes of the cheek stay with the skull
+_, hw_ = np.unique(HP.round(5), axis=0, return_inverse=True); hw_ = hw_.ravel(); nH = hw_.max() + 1; e_ = np.concatenate([np.c_[hw_[HI[:, a_]], hw_[HI[:, b_]]] for a_, b_ in ((0, 1), (1, 2), (2, 0))]); HA = coo_matrix((np.ones(len(e_) * 2), (np.r_[e_[:, 0], e_[:, 1]], np.r_[e_[:, 1], e_[:, 0]])), (nH, nH)).tocsr(); HA.data[:] = 1; Hd = np.maximum(np.asarray(HA.sum(1)).ravel(), 1)
+def soft(v, n, k=.6): # smoothed over the skin
+    c_ = np.maximum(np.bincount(hw_, minlength=nH), 1); v = np.stack([np.bincount(hw_, v[:, i], nH) for i in range(v.shape[1])], 1) / c_[:, None] if v.ndim > 1 else np.bincount(hw_, v, nH) / c_
+    for _ in range(n): m_ = HA @ v; v = v * (1 - k) + k * (m_ / (Hd[:, None] if v.ndim > 1 else Hd))
+    return v[hw_]
+u0 = soft(u0, 24)
+# the jaw: everything below the line from the hinge through the middle of the open mouth; at the corner of the mouth the skin stretches
+Hz, Hy = .16, -.01; dz, dy = z_ - Hz, y_ - Hy; rr = np.hypot(dz, dy); ph = np.degrees(np.arctan2(dy, dz)); hw2 = 10 - 6 * ss(.2, .45, rr); jw = ss(-9.5 + hw2, -9.5 - hw2, ph) * ss(-128, -78, ph) * ss(.03, .13, rr) * (ph < 20); jw = np.where(ph > 20, 0, jw); jw = soft(jw, 5)
+ja = np.radians(-29); al_ = dz * np.cos(ja) + dy * np.sin(ja); gro = jw * .17 * np.maximum(al_, 0); hx = HP.copy(); hx[:, 2] += gro * np.cos(ja); hx[:, 1] += gro * np.sin(ja) # the lower jaw is drawn a little longer, so that the teeth meet
+# from the sculpture's neck to his
+uA = np.clip(u0, 0, 1); iA0 = np.argmin(np.abs(Ao[:, 0])); iB0 = np.argmin(np.abs(Bo[:, 0] - zH)); la = Al[iA0] + uA * L0; lb = Bl[iB0] + uA * (Bl[-1] - Bl[iB0]); ip = lambda l, v, x: np.stack([np.interp(x, l, v[:, i]) for i in range(2)], 1); a0, aT, b0_, bT = ip(Al, Ao, la), ip(Al, At, la), ip(Bl, Bo, lb), ip(Bl, Bt, lb); aT /= np.linalg.norm(aT, axis=1, keepdims=True); bT /= np.linalg.norm(bT, axis=1, keepdims=True)
+rg = 1 - ss(0, .06, uA); aT = aT * (1 - rg)[:, None] + np.array([-1., 0]) * rg[:, None]; bT = bT * (1 - rg)[:, None] + np.array([-1., 0]) * rg[:, None]; aT /= np.linalg.norm(aT, axis=1, keepdims=True); bT /= np.linalg.norm(bT, axis=1, keepdims=True)
+o_ = hx[:, [2, 1]] - a0; th, nh = (o_ * aT).sum(1), o_[:, 0] * -aT[:, 1] + o_[:, 1] * aT[:, 0]; fat = 1 + .75 * ss(.42, 1, uA); q2 = b0_ + (bT * th[:, None] + np.c_[-bT[:, 1], bT[:, 0]] * (nh * fat)[:, None]) * HK
+HX = np.c_[HP[:, 0] * HK * fat, q2[:, 1], q2[:, 0]]; cr_ = aT[:, 0] * bT[:, 1] - aT[:, 1] * bT[:, 0]; dt_ = (aT * bT).sum(1); HM = np.c_[HN[:, 0], HN[:, 2] * cr_ + HN[:, 1] * dt_, HN[:, 2] * dt_ - HN[:, 1] * cr_]; HM = un(HM)
+# colour of a corner: r = flesh of the mouth, the more the deeper: there the fire shines through
+hpic = pick(np.asarray(Image.fromarray(hz['a']), float), HU) / 255; flesh_ = ss(.16, .34, (hpic[:, 0] - hpic[:, 1]) / np.maximum(hpic[:, 0], .05)) * (ax < .22) * (z_ > .08) * (ph > -43) * (ph < 40) * (y_ < .115); deep_ = soft(flesh_ * ss(.80, .22, z_), 2); HC = np.c_[deep_, np.zeros((len(HP), 2)), np.zeros(len(HP))]
+# bones
+HW = np.zeros((len(HP), len(names))); nd_ = np.array([np.linalg.norm(Bo - np.array([J[n][2], J[n][1]]), axis=1).argmin() for n in ('head', 'neck3', 'neck2')]); pos = np.r_[Bl[nd_], Bl[-1]] # head, neck3, neck2, neck1 along the line
+hh_ = 1 - ss(.02, .20, uA); mids = [(pos[1] + pos[2]) / 2, (pos[2] + pos[3]) / 2]; w2_ = ss(mids[0] - .03, mids[0] + .03, lb); w1_ = ss(mids[1] - .02, mids[1] + .03, lb); HW[:, ib['neck3']] = (1 - hh_) * (1 - w2_); HW[:, ib['neck2']] = (1 - hh_) * w2_ * (1 - w1_); HW[:, ib['neck1']] = (1 - hh_) * w2_ * w1_; HW[:, ib['head']] = hh_ * (1 - jw); HW[:, ib['jaw']] = hh_ * jw; HW = soft(HW, 3); HW /= HW.sum(1, keepdims=True)
+# the old head goes
+up_ = (W[:, [ib[n] for n in ('neck2', 'neck3', 'head', 'jaw')]].sum(1) > .35) & (P2[:, 1] > .078) | (W[:, [ib['head'], ib['jaw']]].sum(1) > .3); I2 = I2[~up_[I2].any(1)]; print('old head gone', up_.sum(), 'left', len(I2), 'new', len(HI), 'jaw', round(float(jw.sum())), 'flesh', round(float(flesh_.sum())), 'nose at', HX[:, 2].max().round(3))
+n0h = len(P2); f0h = len(I2); P2, N2, U2, I2, W, col = np.vstack([P2, HX]), np.vstack([N2, HM]), np.vstack([U2, HU]), np.vstack([I2, HI + n0h]), np.vstack([W, HW]), np.vstack([col, HC])
 # ---- the living skeleton: where a handful of stiff bones told the skin what to do, now chains of small ones lie along a curve. The old bones stay as what the will moves; umbral.gd lays the chains along them, and the flesh follows the chains
 def cat(a_, b_, c_, d_, t): return .5 * (2 * b_ + (c_ - a_) * t + (2 * a_ - 5 * b_ + 4 * c_ - d_) * t * t + (3 * b_ - a_ - 3 * c_ + d_) * t ** 3)
 v3 = lambda n: np.array(J[n] if n in J else B[n][0], float); FINE = {}; FB = []; LINKS = []
@@ -129,11 +160,11 @@ def nodes(o, n): # n of them, the same way apart
     for v in np.linspace(0, s_[-1], n): i = min(np.searchsorted(s_, v), len(o) - 1); r_.append((o[i][0], o[i][1], o[i][2], v))
     return r_, X_, s_
 # belly and breast belong to the ribs: only what lies close about the bones of a leg goes with the leg. What is given back is shared out along the trunk, and the seam smoothed over the skin
-free_ = np.zeros(len(P2))
+free_ = np.zeros(len(P2)); isH = np.arange(len(P2)) >= n0h
 for l in ('FL', 'FR', 'HL', 'HR'):
     dl = np.full(len(P2), 9.)
     for k_ in 'abc': s_, e = [np.array(q_, float) for q_ in B[l + k_]]; L_ = e - s_; t_ = np.clip((P2 - s_) @ L_ / (L_ @ L_), 0, 1); dl = np.minimum(dl, np.linalg.norm(P2 - s_ - t_[:, None] * L_, axis=1))
-    r0, r1 = (.050, .088) if l[0] == 'F' else (.066, .108); keep_ = 1 - ss(r0, r1, dl) * ss(B[l + 'b'][0][1] - .07, B[l + 'b'][0][1] + .01, P2[:, 1])
+    r0, r1 = (.050, .088) if l[0] == 'F' else (.066, .108); keep_ = np.where(isH, 1., 1 - ss(r0, r1, dl) * ss(B[l + 'b'][0][1] - .07, B[l + 'b'][0][1] + .01, P2[:, 1]))
     for k_ in 'abc': i_ = ib[l + k_]; free_ += W[:, i_] * (1 - keep_); W[:, i_] *= keep_
 ds_ = np.stack([np.exp(-((P2[:, 2] - z_) / .075) ** 2) + 1e-5 for z_ in (-.07, .05, .19)], 1); ds_ /= ds_.sum(1, keepdims=True); W[:, [ib[b_] for b_ in ('hip', 'spine', 'chest')]] += free_[:, None] * ds_; print('given back to the ribs', round(float(free_.sum())))
 _, wp_ = np.unique(P2.round(5), axis=0, return_inverse=True); wp_ = wp_.ravel(); n_ = wp_.max() + 1; e_ = np.concatenate([np.c_[wp_[I2[:, a_]], wp_[I2[:, b_]]] for a_, b_ in ((0, 1), (1, 2), (2, 0))]); A_ = coo_matrix((np.ones(len(e_) * 2), (np.r_[e_[:, 0], e_[:, 1]], np.r_[e_[:, 1], e_[:, 0]])), (n_, n_)).tocsr(); A_.data[:] = 1; dg_ = np.maximum(np.asarray(A_.sum(1)).ravel(), 1)[:, None]; cn_ = np.maximum(np.bincount(wp_, minlength=n_), 1)[:, None]; G0 = np.stack([np.bincount(wp_, W[:, q_], n_) for q_ in range(W.shape[1])], 1) / cn_; near_ = np.bincount(wp_, free_, n_)[:, None] / cn_[:]; near_ = np.minimum(1, near_ * 4)
@@ -171,12 +202,13 @@ print('fine bones', len(FB), {k: len(v) for k, v in FINE.items()})
 # ---- saved
 fl = P2[:, 1].min(); off_ = lambda v: [round(float(v[0]), 4), round(float(v[1] - fl), 4), round(float(v[2]), 4)]; O = {n: off_(B[n][0]) for n in names}; O.update({k: off_(v) for k, v in J.items() if k not in O}); [O.update({f'w{s_}{i + 1}e': off_(np.array(tips[i]) * [g_, 1, 1])}) for s_, g_ in (('L', 1), ('R', -1)) for i in range(4)]; O['tall'] = round(float(np.ptp(P2[:, 1])), 4); O['fine'] = {k: [[q[0], q[2], round(q[3], 5)] for q in v] for k, v in FINE.items()}
 def four(W): o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); return o, w / w.sum(1, keepdims=True)
-o, w = four(W); mw = np.zeros((len(mp), len(names))); mw[np.arange(len(mp)), [ib[b] for b in mb]] = 1; mo, mw = four(mw); P2[:, 1] -= fl; mp[:, 1] -= fl; G = Glb(); [G.mat(k, baseColorFactor=[1, 1, 1, 1]) for k in ('skin', 'maw')]; ids = {n: i for i, n in enumerate(names)}
+o, w = four(W); P2[:, 1] -= fl; G = Glb(); [G.mat(k, baseColorFactor=[1, 1, 1, 1]) for k in ('skin', 'maw')]; ids = {n: i for i, n in enumerate(names)}
 for n in names: r = O[UP[n]] if UP[n] else [0, 0, 0]; d = dict(name=n, translation=[round(O[n][k] - r[k], 5) for k in range(3)]); ch = [ids[y] for y in names if UP[y] == n]; d.update(dict(children=ch) if ch else {}); G.j['nodes'].append(d)
 ibm = np.tile(np.eye(4), (len(names), 1, 1))
 for n in names: ibm[ids[n], 3, :3] = -np.array(O[n])
 air_ = np.c_[(1 - col[:, 1]) * -P2[:, 2] + col[:, 1] * (.5 - P2[:, 1]), np.abs(P2[:, 0])]  # how the air runs over him when he lies stretched out: along the body, across the wing from its front edge to the torn one; and how far out
 el_ = np.linalg.norm(P2[I2[:, 0]] - P2[I2[:, 1]], axis=1)[col[I2[:, 0], 1] > .9]; print('wing mesh width', el_.mean().round(4), np.percentile(el_, 90).round(4))
-me = G.mesh('umbral', [dict(p=P2, n=N2, c=col, i=I2.ravel(), u=U2, u2=air_, jt=o, w=w, mat='skin'), dict(p=mp, n=mn, c=mc, u=np.zeros((len(mp), 2)), u2=np.zeros((len(mp), 2)), i=mi.ravel(), jt=mo, w=mw, mat='maw')], node=False); G.j['skins'] = [dict(joints=list(range(len(names))), inverseBindMatrices=G.acc(ibm.reshape(-1, 16), 'MAT4'))]; G.j['nodes'].append(dict(name='body', mesh=me, skin=0)); G.j['scenes'][0]['nodes'] = [0] + list(range(nc, len(names))) + [len(names)]
-G.save(GAME + '/things/umbral.glb'); json.dump(O, open(GAME + '/things/umbral.json', 'w')); Image.fromarray(z['a']).save(GAME + '/tex/umbral_c.webp', quality=92); Image.fromarray(z['b'], 'RGBA').resize((1024, 1024), Image.BOX).save(GAME + '/tex/umbral_n.webp', quality=92, exact=True); print(len(I2), '+', len(mi), 'faces,', len(names), 'bones,', os.path.getsize(GAME + '/things/umbral.glb') // 1024, 'KB')
-if os.environ.get('LOOK'): np.savez(os.environ['LOOK'], P=P2, I=I2, U=U2, W=W, names=names, mp=mp, mi=mi, mc=mc)
+part = lambda a, b, f, m: dict(p=P2[a:b], n=N2[a:b], c=col[a:b], i=(f - a).ravel(), u=U2[a:b], u2=air_[a:b], jt=o[a:b], w=w[a:b], mat=m)
+me = G.mesh('umbral', [part(0, n0h, I2[:f0h], 'skin'), part(n0h, len(P2), I2[f0h:], 'maw')], node=False); G.j['skins'] = [dict(joints=list(range(len(names))), inverseBindMatrices=G.acc(ibm.reshape(-1, 16), 'MAT4'))]; G.j['nodes'].append(dict(name='body', mesh=me, skin=0)); G.j['scenes'][0]['nodes'] = [0] + list(range(nc, len(names))) + [len(names)]
+G.save(GAME + '/things/umbral.glb'); json.dump(O, open(GAME + '/things/umbral.json', 'w')); Image.fromarray(z['a']).save(GAME + '/tex/umbral_c.webp', quality=92); Image.fromarray(z['b'], 'RGBA').resize((1024, 1024), Image.BOX).save(GAME + '/tex/umbral_n.webp', quality=92, exact=True); Image.fromarray(hz['a']).save(GAME + '/tex/umbral_hc.webp', quality=92); Image.fromarray(hz['b'], 'RGBA').save(GAME + '/tex/umbral_hn.webp', quality=92, exact=True); print(len(I2), 'faces,', len(names), 'bones,', os.path.getsize(GAME + '/things/umbral.glb') // 1024, 'KB')
+if os.environ.get('LOOK'): np.savez(os.environ['LOOK'], P=P2, I=I2, U=U2, W=W, names=names, n0h=n0h)

@@ -16,14 +16,14 @@ var vel := Vector3.ZERO; var acc := Vector3.ZERO; var turnv := 0.0; var lastp :=
 var floor_at := Callable(); var on_step := Callable(); var on_stroke := Callable(); var feet := {}; var S2 := {}; var tail := PackedVector3Array(); var tailq := PackedVector3Array(); var tlen := PackedFloat32Array(); var azx := {}; var breath := 0.0; var shock := 0.0; var jolt := 0.0; var flin := -1.0; var ampv := 0.0
 func _ready() -> void:
 	J = JSON.parse_string(FileAccess.get_file_as_string("res://things/umbral.json")); model = (load("res://things/umbral.glb") as PackedScene).instantiate(); add_child(model); sk = model.find_children("*", "Skeleton3D", true, false)[0]; mi = model.find_children("*", "MeshInstance3D", true, false)[0]; size = TALL / float(J.tall); model.scale = Vector3.ONE * size; mi.extra_cull_margin = 16.0
-	skin = Kit.sm("umbral"); skin.set_shader_parameter("tex", load("res://tex/umbral_c.webp")); skin.set_shader_parameter("nrm", load("res://tex/umbral_n.webp")); skin.set_shader_parameter("grain", load("res://tex/noise.png")); maw = Kit.sm("maw"); mi.set_surface_override_material(0, skin); mi.set_surface_override_material(1, maw)
+	skin = Kit.sm("umbral"); skin.set_shader_parameter("tex", load("res://tex/umbral_c.webp")); skin.set_shader_parameter("nrm", load("res://tex/umbral_n.webp")); skin.set_shader_parameter("grain", load("res://tex/noise.png")); maw = Kit.sm("umbral"); maw.set_shader_parameter("head", 1.0); maw.set_shader_parameter("tex", load("res://tex/umbral_hc.webp")); maw.set_shader_parameter("nrm", load("res://tex/umbral_hn.webp")); maw.set_shader_parameter("grain", load("res://tex/noise.png")); mi.set_surface_override_material(0, skin); mi.set_surface_override_material(1, maw)
 	for i in sk.get_bone_count(): B[sk.get_bone_name(i)] = i
 	for k in ["a", "b", "1", "2", "3", "4"]: var d := wing_dir("wL", k); azx[k] = atan2(d.y, d.x)
 	grow(); for l in LEGS: feet[l] = {"w": Vector3.ZERO, "k": -1.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "dur": .6, "was": 0.0, "yaw": 0.0, "yf": 0.0, "yt": 0.0, "new": true}
 func j(n: String) -> Vector3: return Beast.v3(J[n])
 func at(n: String, o := Vector3.ZERO) -> Vector3: return sk.global_transform * (sk.get_bone_global_pose(B[n]) * o)
 func throat_at() -> Vector3: return at("neck1", j("throat") - j("neck1"))
-func muzzle() -> Vector3: return at("head", j("nose") - j("head") + Vector3(0, -.03, .01))
+func muzzle() -> Vector3: return at("head", (j("nose") - j("head")).lerp(j("maw") - j("head"), smoothstep(.15, .5, jaw))) # shut: his nostrils; open: between the jaws
 func ahead() -> Vector3: return (sk.global_basis * sk.get_bone_global_pose(B.head).basis * Vector3(0, -.10, 1)).normalized()
 func head_at() -> Vector3: return at("head", Vector3(0, .02, .05))
 func wing_dir(w: String, k: String) -> Vector3: var e: Vector3 = j(w + "b") if k == "a" else j(w + "1") if k == "b" else j(w + k + "e"); return e - j(w + k)
@@ -234,7 +234,7 @@ func neck(up: float) -> void:
 		X.append(spring("nx%d" % i, x, [.95, 1.15, 1.45, 1.9][i] * (1.0 + 1.1 * bow_to + .7 * fire_to), [.50, .44, .40, .62][i], -.35 if i < 2 else .1)); carry = clampf(X[i] - x, -.6, .6); Y.append(spring("ny%d" % i, carry2 * [.0, .5, .6, -.4][i] * loose + (look_to.x + gx) * wy[i] + (sin(P_ - .9) * .16 * (1.0 - .5 * i / 3.0) - sin(P_ - 1.6 - i * .55) * .110) * mv * (1.0 - fly) + sin(t * .41 - i * .7) * .045 * (1.0 - .5 * fly) + clampf(turnv * .44, -.62, .62) * fly * wy[i] + (.30 * lie if i == 0 else .12 * lie * i), [.80, .95, 1.2, 1.6][i], [.52, .46, .42, .62][i])); carry2 = clampf(float(S2["ny%d" % i][0]) - float(S2["ny%d" % i][2]), -.5, .5)
 	var last := Quaternion.IDENTITY; var level := -bank * .75 * fly
 	for i in 4: var lean_ := clampf(X[i] + up * [.72, .88, 1.0, 1.0][i], -1.1, 2.5); var q := Quaternion(Vector3.BACK, level * wy[i]) * Quaternion(Vector3.UP, Y[i]) * Quaternion(Vector3.RIGHT, lean_); sk.set_bone_pose_rotation(B[NK[i] if i < 3 else "head"], last.inverse() * q); last = q
-	sk.set_bone_pose_rotation(B.jaw, Quaternion(Vector3.RIGHT, jaw * .66))
+	sk.set_bone_pose_rotation(B.jaw, Quaternion(Vector3.RIGHT, lerpf(-.585, .12, jaw)))
 # ---------------------------------------------------------------- all of him, once a step
 func pose(dt: float) -> void:
 	dt = clampf(dt, .0005, .05); dt_ = dt; t += dt; var p := global_position; if lastp == Vector3.INF or p.distance_to(lastp) > 25.0: lastp = p; lastv = vel; lastf = face; tail.clear(); for l in LEGS: feet[l].new = true
@@ -259,4 +259,6 @@ func pose(dt: float) -> void:
 	sk.set_bone_pose_position(B.hip, j("hip") + Vector3(-roll * .25 + sway_, lift + sink_ + .022 * cos(TAU * (gait - .93)) * run_, surge)); sk.set_bone_pose_rotation(B.hip, Quaternion.from_euler(Vector3(-rear * .62 + crouch * .06 - ris * .10 + gal * .10, sin(P) * .175 * mv - turnv * .10 * (1.0 - fly) - bend * .55, roll + lie * .30))); sk.set_bone_pose_rotation(B.spine, Quaternion.from_euler(Vector3(-rear * .20 - breath * .012 - .05 * drive(cyc - .04) * amp * fly * effort - arch_ + bow * .10 + gal * .15 + .060 * sin(P * 2.0 - .4) * wk, -sin(P - .6) * .215 * mv + turnv * .09 + bend, -roll * .7 + lie * .12)))
 	sk.set_bone_pose_rotation(B.chest, Quaternion.from_euler(Vector3(rear * .10 + breath * .014 + .07 * drive(cyc - .02) * amp * fly * effort - throat * (1.0 - fire) * .10 + fire * .07 - arch_ * .8 + bow * .16 + gal * .12 - .084 * sin(P * 2.0 + .5) * wk, -sin(P - 1.3) * .190 * mv + turnv * .09 + bend, -roll * .5 + lie * .10)))
 	var up := pitch + rear * .72 + breath * .0; neck(up); wings(); walk(dt); tails(dt); flesh(dt)
-	var g := skin; g.set_shader_parameter("throat", throat + fire * .9); g.set_shader_parameter("ember", ember + .25 * chew + fire * .8); g.set_shader_parameter("flash", flash); g.set_shader_parameter("healed", healed); g.set_shader_parameter("body_", Vector4(breath * .5 + .5 + throat * (1.0 - fire) * 1.5, maxf(0.0, drive(cyc)) * amp * fly * effort, shock, fire)); maw.set_shader_parameter("healed", healed); maw.set_shader_parameter("fire", clampf(throat * .8 + jaw * .62 * ember + fire * 1.4, 0.0, 2.2))
+	var body := Vector4(breath * .5 + .5 + throat * (1.0 - fire) * 1.5, maxf(0.0, drive(cyc)) * amp * fly * effort, shock, fire)
+	for g: ShaderMaterial in [skin, maw]: g.set_shader_parameter("throat", throat + fire * .9); g.set_shader_parameter("ember", ember + .25 * chew + fire * .8); g.set_shader_parameter("flash", flash); g.set_shader_parameter("healed", healed); g.set_shader_parameter("body_", body); g.set_shader_parameter("gale_", gale)
+	maw.set_shader_parameter("glow_", clampf(throat * .9 + jaw * .05 * ember + fire * 1.7, 0.0, 2.6))
