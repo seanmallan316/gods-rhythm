@@ -32,7 +32,7 @@ func run(what: String, view: String, every: float) -> void:
 			"show": # everything after everything: the joins are where one sees a machine
 				u.face += dt * (.5 if a > 4.0 and a < 7.0 else -.6 if a > 11.0 and a < 13.0 else 0.0); var go := 0.0 if a < 1.0 else 3.4 if a < 8.0 else 13.0 if a < 13.0 else 0.0; sp_ = move_toward(sp_, go, dt * 5.0); v = Vector3(sin(u.face), 0, cos(u.face)) * sp_
 			"threat": u.fold_to = 0.0 if a > 0 and a < 4.0 else 1.0; u.rear_to = .5 if a > .6 and a < 3.0 else 0.0; u.jaw_to = 1.0 if a > .9 and a < 2.6 else 0.0
-		p += v * dt; p.y = maxf(p.y, 0.0); u.global_position = p; u.pose(dt); tm += dt
+		p += v * dt; p.y = maxf(p.y, 0.0); u.global_position = p; var us := Time.get_ticks_usec(); u.pose(dt); cost += Time.get_ticks_usec() - us; tm += dt
 		if u.fire > .35 and u.fire_to > .5: br.blow(dt, u.muzzle(), (u.ahead() + Vector3(0, -.25, 0)).normalized(), 30.0)
 		elif br.on: br.stop()
 		if view == "lab": note(); continue
@@ -43,10 +43,11 @@ func run(what: String, view: String, every: float) -> void:
 			if "fire" in what: L = 66.0; c += Vector3(0, 0, 9)
 			cam.look_at_from_position(c + d.normalized() * L, c); for i in 2: await get_tree().process_frame
 			await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % n); n += 1
+	if view == "lab": print("COST %.2f ms a step" % (cost / 1000.0 / (LAB.size() / (u.sk.get_bone_count() * 3 + 9.0))))
 	if view == "lab": var fo := FileAccess.open(str(Shot.o.dir) + "/%s.bin" % what, FileAccess.WRITE); fo.store_buffer(LAB.to_byte_array()); fo.close(); var fn := FileAccess.open(str(Shot.o.dir) + "/%s.txt" % what, FileAccess.WRITE); for i in u.sk.get_bone_count(): fn.store_line(u.sk.get_bone_name(i) + " " + str(u.sk.get_bone_parent(i)))
 	get_tree().quit()
 ## the dragon lab: where every bone is, sixty times a second, for tools/dragon_lab.py to measure
-var LAB := PackedFloat32Array()
+var LAB := PackedFloat32Array(); var cost := 0
 func note() -> void:
 	var X := u.sk.global_transform
 	for i in u.sk.get_bone_count(): var q := (X * u.sk.get_bone_global_pose(i)).origin; LAB.append_array([q.x, q.y, q.z])

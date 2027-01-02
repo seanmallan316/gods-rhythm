@@ -26,6 +26,13 @@ d = P[:, [0, 2]] - Q[k]; T = -D[k]; L = np.c_[T[:, 1], -T[:, 0]]; X = np.c_[(d *
 J = dict(hip=(0, -.13, -.07), spine=(0, -.08, .05), chest=(0, -.05, .19), neck1=(0, .01, .29), neck2=(0, .11, .29), neck3=(0, .20, .28), head=(0, .275, .31), jaw=(0, .268, .372), nose=(0, .27, .50), throat=(0, .02, .43))
 legs = dict(FL=[(.115, -.07, .27), (.12, -.20, .29), (.115, -.37, .34), (.115, -.455, .44)], HL=[(.10, -.14, .02), (.115, -.26, .07), (.11, -.35, -.05), (.11, -.455, .04)])
 wing = [(.14, .025, .17), (.32, .11, .10), (.435, .31, .05)]; tips = [(.92, .446, .09), (.945, .18, .08), (.91, -.057, .06), (.71, -.267, .03)]; tl = [(0, -.17, -.16), (0, -.22, -.34), (0, -.28, -.54), (0, -.33, -.74), (0, -.37, -.93), (0, -.40, -1.10), (0, -.44, -1.28)]
+# the tail is set on its bones, its middle on their line; and the stiff rags the sculptor hung under it, which stood like planks when it swung, are drawn up into it
+tv = tail & (P[:, 2] < -.14); xs_ = np.arange(-.16, P[tv, 2].min(), -.03); cs_ = []
+for v in xs_:
+    m_ = P[tv & (np.abs(P[:, 2] - v) < .035)]; a_, b_ = np.percentile(m_[:, 0], [3, 97]); cx, hw = (a_ + b_) / 2, (b_ - a_) / 2; e_ = m_[np.abs(m_[:, 0] - cx) > .80 * hw]; cs_.append((cx, np.percentile(e_[:, 1], 85), hw))
+cs_ = np.array(cs_); sm_ = lambda v: np.convolve(np.pad(v, 2, mode='edge'), [.1, .2, .4, .2, .1], 'valid'); cs_ = np.stack([sm_(cs_[:, i]) for i in range(3)], 1); at_ = lambda z_, i: np.interp(-z_, -xs_, cs_[:, i]); cx, cy, hw = [at_(P[:, 2], i) for i in range(3)]; print('tail middle', cs_[::6].round(3).tolist())
+u_ = (P[:, 0] - cx) / np.maximum(hw, 1e-4); deep = hw * np.sqrt(np.clip(1.25 - u_ * u_, .02, 1)); rag = tv & (P[:, 1] < cy - deep * (2.3 - 1.18 * ss(.38, .47, -P[:, 2])) - .008); P[rag, 1] = (cy - deep * .72)[rag]; P[rag, 0] = (cx + np.clip(u_, -.8, .8) * hw)[rag]; print('rags', rag.sum(), 'of', tv.sum()); P[:, 0] -= tv * cx * ss(.14, .36, -P[:, 2])
+zs_ = np.linspace(-.16, P[tv, 2].min() + .01, 7); tl = [(0, float(at_(v, 1)) * ss(.14, .30, -v) + (-.17) * (1 - ss(.14, .30, -v)), float(v)) for v in zs_]; print('tail bones', np.round(tl, 3).tolist())
 # where the feet really stand
 fl = P[:, 1].min(); low = P[(P[:, 1] < fl + .05) & (np.abs(P[:, 0]) < .25) & (P[:, 2] > -.2)]; off = {}
 for l, zz in (('F', .25), ('H', -.2)):
