@@ -206,6 +206,7 @@ func _ready() -> void:
 				var fl := FileAccess.open(dir + "/poi.json", FileAccess.WRITE); fl.store_string(JSON.stringify(o)); fl.close()
 			"duel": var du := Duel.new(); add_child(du); await du.run(q[1], q[2], float(q[3]))
 			"rolls": var dr := Duel.new(); add_child(dr); await dr.rolls(float(q[1]))
+			"drop": var dd := Duel.new(); add_child(dd); await dd.drop(q[1], float(q[2]), float(q[3]), int(q[4]))
 			"flyin": var dv := Duel.new(); add_child(dv); await dv.fly(float(q[1]))
 			"skyfight": var ds := Duel.new(); add_child(ds); await ds.sky(float(q[1]), q[2])
 			"tale": var dt_ := Duel.new(); add_child(dt_); await dt_.tale(q[1])

@@ -71,6 +71,12 @@ func skin(at: Transform3D, n: Net) -> PackedVector3Array:
 func sewn(w: Array) -> Vector3:
 	var o := Vector3.ZERO; var v := Vector3(w[2][0], w[2][1], w[2][2]); for k in 4: if w[1][k] > .001: o += (X[int(w[0][k])] * v) * w[1][k]
 	return o
+## what the wind does to cloth behind one who falls: it pulls, but not like a rope; the sheet fills, empties, and waves run along it to the edge
+func flap(air: Vector3, u: float, v: float, side: Vector3, back: Vector3, cape: bool) -> Vector3:
+	var s := air.length(); var d := air / maxf(s, .01); var k := clampf(s / 26.0, 0.0, 1.0); var c := u * 2.0 - 1.0; var n := side.cross(d).normalized()
+	if not cape: return d * s * .10 + back * sin(clock * 19.0 + u * 9.0) * 22.0 * k * v
+	var w := sin(v * 8.5 - clock * 15.0 + c * 1.6) + .55 * sin(v * 15.0 - clock * 24.0 - c * 2.7); var z := sin(v * 5.0 - clock * 8.3 + 1.0)
+	return d * (7.0 + 15.0 * k) + n * w * 95.0 * k * (.25 + v) + side * (c * (34.0 + 16.0 * z) * (1.0 - .35 * v) + z * 30.0 * v) * k
 func bp(n: String) -> Vector3: return sk.global_transform * bone(b[n]).origin
 func _physics_process(dt0: float) -> void:
 	if not visible or not body.is_visible_in_tree(): fresh = true; return
@@ -80,7 +86,7 @@ func _physics_process(dt0: float) -> void:
 	var hips := bp("Hips"); var chest := bp("Spine"); var back := -(body.global_basis.z.normalized()); var side := (bp("LeftArm") - bp("RightArm")).normalized(); var upv := (chest - hips).normalized(); back = side.cross(upv).normalized() * -1.0; if back.dot(-body.global_basis.z) < 0.0: back = -back
 	var legs := []; for s in ["Left", "Right"]: legs.append([bp(s + "UpLeg"), bp(s + "Leg"), .115 * kk]); legs.append([bp(s + "Leg"), bp(s + "Foot"), .088 * kk])
 	var arms := []; for s in ["Left", "Right"]: arms.append([bp(s + "Arm"), bp(s + "ForeArm"), .062 * kk]); arms.append([bp(s + "ForeArm"), bp(s + "Hand"), .054 * kk])
-	var wd = Vector3(1, 0, .42).normalized() * (1.1 + 1.3 * maxf(0, sin(clock * .7) * sin(clock * .23 + 1.0)) + Game.sky.storm * 5.0) * (1.0 if not Game.inside else .06) + storm_v; storm_v = storm_v.lerp(Vector3.ZERO, minf(1.0, dt * 2.5)); var gl := spread > .5; var hl := bp("LeftHand"); var hr := bp("RightHand"); var floor_ := World.h(g.x, g.z) + .03 if not Game.inside else g.y + .02
+	var drop := smoothstep(0.0, 1.0, maxf(poser.fall, poser.trail)) if poser else 0.0; var wd = Vector3(1, 0, .42).normalized() * (1.1 + 1.3 * maxf(0, sin(clock * .7) * sin(clock * .23 + 1.0)) + Game.sky.storm * 5.0) * (1.0 if not Game.inside else .06) + storm_v; storm_v = storm_v.lerp(Vector3.ZERO, minf(1.0, dt * 2.5)); var gl := spread > .5; var hl := bp("LeftHand"); var hr := bp("RightHand"); var floor_ := World.h(g.x, g.z) + .03 if not Game.inside else g.y + .02
 	for n in nets:
 		if not fresh and (beat + n.kind) % 2: n.half = 1.0; continue
 		n.half = 0.0; var W := n.W; var N := W * n.H; var p := n.p; var q := n.q; n.old = p.duplicate(); var cape := n.kind == 0
@@ -90,7 +96,8 @@ func _physics_process(dt0: float) -> void:
 		for i in W: var t := sewn(n.pins[i]); p[i] = t; q[i] = t; n.top[i] = t
 		var grav := Vector3(0, -9.6 if calm < .5 else -.7, 0) * dt * dt; var damp := .945 if calm < .5 else .82
 		for i in range(W, N):
-			var c := i % W; var r := i / W; var pv := p[i]; var v := (pv - q[i]) * damp; var gust := .55 + .45 * sin(clock * 2.6 + r * .8 + c * .5) + .30 * sin(clock * 6.3 - r * .7 + c * .9); var air = wd * gust - vel; var f = air * (.62 if cape else .30) * (.4 + r / float(n.H)); if gl and cape: f += Vector3(0, 26.0 * (1.0 - absf(c / (W - 1.0) - .5) * .8), 0) + air * .4
+			var c := i % W; var r := i / W; var pv := p[i]; var v := (pv - q[i] - vel * dt * drop) * damp + vel * dt * drop; var gust := .55 + .45 * sin(clock * 2.6 + r * .8 + c * .5) + .30 * sin(clock * 6.3 - r * .7 + c * .9); var air = wd * gust - vel; var f = air * (.62 if cape else .30) * (.4 + r / float(n.H)); if drop > .01: f = f.lerp(flap(air, c / (W - 1.0), r / (n.H - 1.0), side, back, cape), drop)
+			if gl and cape: f += Vector3(0, 26.0 * (1.0 - absf(c / (W - 1.0) - .5) * .8), 0) + air * .4
 			q[i] = pv; p[i] = pv + v + grav + f * dt * dt * (1.0 if calm < .5 else .25)
 		# standing or walking upright it wants to fall in even folds behind him; the faster he goes, the freer it is
 		if cape and not gl and calm < .5 and upv.y > .8:
@@ -122,6 +129,7 @@ func _physics_process(dt0: float) -> void:
 			var t0 := n.top[i % W]; var dd := v - t0; var ln := dd.length(); var mx := n.len_[i] * kk * 1.03; if ln > mx: v = t0 + dd * (mx / ln)
 			p[i] = v
 		var wk := smoothstep(0.0, 1.0, poser.wing) if poser else 0.0
+		if not cape: wk = maxf(wk, drop * .88)
 		if wk > .001: # while he flies the cloth is a wing, not a rag; it only remembers where it is, for when he folds it
 			var T := skin(sk.global_transform, n); for i in range(W, N): p[i] = p[i].lerp(T[i], wk); q[i] = p[i] - vel * dt * .92
 		if cape and wk < .999: # under the mantle it lies still on his back
@@ -139,5 +147,6 @@ func _process(_dt: float) -> void:
 			n.mi.visible = true; n.mat.set_shader_parameter("flash", body.flash); var W := n.W; var o := n.out; var df := PackedVector3Array(); df.resize(W); for i in W: var s := sewn(n.pins[i]); df[i] = s - n.old[i].lerp(n.p[i], (f + n.half) * .5); o[i] = s
 			for i in range(W, W * n.H): o[i] = n.old[i].lerp(n.p[i], (f + n.half) * .5) + df[i % W] * maxf(0.0, 1.0 - (i / W) * .16)
 			var wk := smoothstep(0.0, 1.0, poser.wing) if poser else 0.0
+			if n.kind == 1 and poser: wk = maxf(wk, smoothstep(0.0, 1.0, maxf(poser.fall, poser.trail)) * .88)
 			if wk > .001: var T := skin(sk.get_global_transform_interpolated(), n); for i in range(W, W * n.H): o[i] = o[i].lerp(T[i], wk)
 			n.out = o; n.mat.set_shader_parameter("pts", o); if n.kind == 0: n.mat.set_shader_parameter("taut", wk)

@@ -7,6 +7,7 @@ func run(what: String, view: String, every: float) -> void:
 	add_child(cam); cam.fov = 34; cam.far = 1500; u = Umbral.new(); add_child(u); u.top_level = true; u.floor_at = ground_; br = Breath.new(); br.floor_at = ground_; add_child(br); var fm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded; varying vec3 w; void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment(){ vec2 g = abs(fract(w.xz / 5.0) - .5); ALBEDO = mix(vec3(.25,.27,.31), vec3(.42,.44,.48), step(.47, max(g.x, g.y))); }"; fm.shader = sh
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(900, 900); fl.mesh = pm; fl.material_override = fm; add_child(fl); var tm := 0.0; var p := Vector3.ZERO; var v := Vector3.ZERO; var dur := 6.0; var dt := 1.0 / 60.0; var snap := 0.0
 	if what in ["cruise", "hover", "turn", "dive", "land", "fall", "fire", "rise"]: p.y = 34.0; u.fly = 1.0; u.fly_to = 1.0; u.fold = 0.0; u.fold_to = 0.0
+	if what in ["still", "aloft"]: await still(what, fl); return
 	var lead := 2.0 if what in ["cruise", "turn", "walk", "run", "hover"] else .4
 	u.global_position = p
 	while tm < dur + lead:
@@ -42,3 +43,17 @@ func run(what: String, view: String, every: float) -> void:
 var tv := Vector3.ZERO
 func takeoff(a: float, dt: float) -> void: tv = Flight.takeoff(u, a, dt, tv)
 func landing(a: float, dt: float) -> void: tv = Flight.landing(u, a, dt, tv, u.global_position.y)
+
+## clean pictures of him on a plain ground, the same pose from every side
+func still(what: String, fl: MeshInstance3D) -> void:
+	fl.visible = false; var lt := float(Shot.o.get("lt", ".5")); var air := what == "aloft"; var dt := 1.0 / 60.0; var p := Vector3(0, 40.0 if air else 0.0, 0)
+	for q in [["sun_c", Vector3(1.0, .90, .78) * lt], ["amb_u", Vector3(.15, .17, .24) * lt], ["amb_d", Vector3(.07, .06, .08) * lt], ["fill_c", Vector3(.16, .16, .20) * lt], ["sun_d", Vector3(.35, .62, .70).normalized()], ["mood", Vector4(0, 0, 1, 0)]]: RenderingServer.global_shader_parameter_set(q[0], q[1])
+	var env: Environment = (get_parent().find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment; env.background_color = Color(.60, .64, .69); u.ember_to = .9; u.ember = .9
+	if air: u.fly = 1.0; u.fly_to = 1.0; u.fold = 0.0
+	u.fold_to = 0.0
+	for i in 260: u.global_position = p; u.pose(dt); p += Vector3(0, 0, 20.0 * dt) if air else Vector3.ZERO
+	var c := p + Vector3(0, 11.5 if not air else 9.0, 0)
+	for q in [["1_front", Vector3(0, .06, 1), 64.0], ["2_quarter", Vector3(.8, .20, .9), 70.0], ["3_side", Vector3(1, .05, 0), 70.0], ["4_back", Vector3(-.55, .30, -1), 72.0], ["5_top", Vector3(.01, 1, -.22), 72.0]]:
+		cam.look_at_from_position(c + (q[1] as Vector3).normalized() * q[2], c); for i in 4: await get_tree().process_frame
+		await Shot.snap(str(Shot.o.dir) + "/f_%s.png" % q[0])
+	get_tree().quit()

@@ -107,7 +107,8 @@ func hang(sk: Skeleton3D, w: float) -> void:
 	lean(sk, "neck", -.20 * w); lean(sk, "Head", (-.30 + .25 * slip) * w)
 func freefall(sk: Skeleton3D, w: float, lw: float) -> void:
 	var k := sk.global_transform.affine_inverse() * body.model.global_transform; square(sk, lw); var g := clampf(gale_, 0.0, 1.0); var arch := (1.0 - track) * (1.0 - ready_)
-	for n in ["Spine02", "Spine01", "Spine"]: lean(sk, n, (-.115 * arch + .030 * track + .05 * ready_ + .10 * flop * sin(clock * 7.3)) * w)
+	lay(sk, "Hips", Vector3(0, .99, .10 * arch - .02).normalized(), w) # the hips are the lowest point of the bow
+	for n in ["Spine02", "Spine01", "Spine"]: lay(sk, n, Vector3(.06 * bankf, .99, {"Spine02": -.02, "Spine01": -.14, "Spine": -.26}[n] * arch + .05 * track + .10 * ready_ + .16 * flop * sin(clock * 7.3)).normalized(), w)
 	lean(sk, "neck", (-.30 * arch - .22 * track + .05 * ready_) * w); lean(sk, "Head", (-.40 * arch - .30 * track + .18 * ready_) * w)
 	for s in [["Right", -1.0], ["Left", 1.0]]:
 		var o: float = s[1]; var b := sin(clock * 11.3 + o * 1.9) * .6 + sin(clock * 17.1 + o) * .4; var jit := b * .030 * g; var row := sin(clock * 6.1 + o * 1.6); var t := bankf * o # the wind shakes what sticks out
