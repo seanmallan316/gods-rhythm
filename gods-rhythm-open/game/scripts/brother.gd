@@ -10,8 +10,8 @@ func _ready() -> void:
 func alive() -> bool: return not free and on and hp > 0.0
 func near_enough() -> bool: return Game.hero.global_position.distance_to(pos) < SEE
 func here(on_: bool) -> void:
-	if on_ and u == null: u = Umbral.new(); add_child(u); u.top_level = true; u.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; u.fold = 1.0; u.face = 0.0; u.hang = 1.0; u.floor_at = step_floor; u.on_step = stomp; u.on_stroke = gust; breath = Breath.new(); breath.floor_at = step_floor; add_child(breath)
-	elif not on_ and u: u.queue_free(); u = null; breath.queue_free(); breath = null
+	if on_ and u == null: u = Umbral.new(); add_child(u); u.top_level = true; u.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; u.fold = 1.0; u.face = 0.0; u.hang = 1.0; u.floor_at = step_floor; u.on_step = stomp; u.on_stroke = gust; breath = Breath.new(); breath.floor_at = step_floor; add_child(breath); wake_ = WingWake.new(u); add_child(wake_)
+	elif not on_ and u: u.queue_free(); u = null; breath.queue_free(); breath = null; wake_.queue_free(); wake_ = null
 ## where a stone from the sling should go, and where a blade can reach him
 func aim() -> Vector3: return u.throat_at() if u else pos
 func heart(p: Vector3) -> Vector3:
@@ -55,7 +55,7 @@ func _physics_process(dt: float) -> void:
 	if u == null: on = false; return
 	t += dt; u.spoke = true
 	if st != "beaten": # what he does not ask for anew each moment he lets be
-		u.ember_to = .6; u.jaw_to = 0.0; u.throat_to = 0.0; u.fire_to = 0.0; u.flare_to = 0.0; u.tuck_to = 0.0; u.limp_to = 0.0; u.gear_to = 0.0; u.crouch_to = 0.0; u.lie_to = 0.0; u.bow_to = 0.0; u.push = 0.0
+		u.ember_to = .6; u.jaw_to = 0.0; u.throat_to = 0.0; u.fire_to = 0.0; u.flare_to = 0.0; u.tuck_to = 0.0; u.limp_to = 0.0; u.gear_to = 0.0; u.crouch_to = 0.0; u.lie_to = 0.0; u.bow_to = 0.0; u.push = 0.0; u.throw_to = 0.0
 	u.curl = lerpf(u.curl, 0.0, dt * 3); u.whip = lerpf(u.whip, 0.0, dt * 2.2); u.hang = move_toward(u.hang, 1.0 if st == "perch" and rising < 0.0 else 0.0, dt * .8); blowing = false
 	if st == "perch": perched(dt, h)
 	elif not busy: call(st, dt, h)
@@ -63,6 +63,8 @@ func _physics_process(dt: float) -> void:
 	if u == null: return
 	if not blowing and breath.on: breath.stop()
 	u.face = face; u.global_position = pos; u.pose(dt); var gp := pos; if st == "down": gp = u.throat_at(); gp.y = floor_(gp)
+	if air_ <= .06 and u.fly > .06 and u.fly_to > .5: lift(Vector3(pos.x, step_floor(pos), pos.z))
+	air_ = u.fly; wake_.step(dt); steam(dt)
 	global_position = gp; solid(st in ["down", "stand", "swipe", "sweep", "gdraw", "gfire"])
 ## the ground under his feet and his tail; asked once for every two paces, for it does not change
 var breath: Breath; var blowing := false; var spots := {}; var spd := 0.0; var turn_ := 0.0; var climb_ := 0.0; var tv := Vector3.ZERO
@@ -71,6 +73,16 @@ func step_floor(p: Vector3) -> float:
 	var k := Vector2i(int(floor(p.x * .5)), int(floor(p.z * .5))); if not spots.has(k): if spots.size() > 900: spots.clear()
 	if not spots.has(k): spots[k] = floor_(p)
 	return spots[k]
+## with the great stroke that lifts him the ground bursts: stones, dust, and a wall of wind that runs out on all sides
+var air_ := 0.0; var wake_: WingWake; var puff_ := 0.0
+func lift(g: Vector3) -> void:
+	var S: Special = Game.hero.great; var k := clampf(1.3 - g.distance_to(target()) / 90.0, .15, 1.0); S.put(0, Transform3D(Basis(), g), Vector4(19.0, 4.6, 0, .9), 1.7, Color(.8, .78, .75)); S.put(0, Transform3D(Basis(), g), Vector4(11.0, 2.4, 0, .8), 1.2, Color(.8, .78, .75), .12); Game.shake(.65 * k); Game.rumble(.9 * k, .35); Snd.at("sfx_slam", g, 5, .55); wing(7)
+	for i in 54: var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); var r := randf_range(.8, 4.5); Game.fx.put(5, g + o * r + Vector3(0, .2, 0), o * randf_range(1.5, 8.0) + Vector3(0, randf_range(5.0, 14.0), 0), randf_range(.12, .75) * (1.0 if randf() < .3 else .55), .08, randf_range(1.1, 2.2), Color(.30, .27, .27) * randf_range(.7, 1.3), 13.0, randf_range(-7, 7), .15)
+	for i in 30: var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, g + o * randf_range(1.0, 5.0) + Vector3(0, .5, 0), o * randf_range(3.0, 11.0) + Vector3(0, randf_range(.6, 4.0), 0), 1.4, randf_range(4.0, 7.5), randf_range(1.4, 2.8), Color(.50, .46, .44, .42), .1, randf_range(-.6, .6), 1.7)
+## his breath steams out of his nostrils when he lets it go
+func steam(dt: float) -> void:
+	puff_ -= dt; if u.fire > .1 or u.fly > .5 or puff_ > 0.0 or u.breath > -.1 or pos.distance_to(target()) > 120.0: return
+	puff_ = .05; var m := u.muzzle(); Game.fx.put(0, m, u.ahead() * randf_range(2.5, 4.5) + vel * .6 + Vector3(0, .7, 0), .28, 1.5, randf_range(.6, 1.1), Color(.84, .84, .86, .22), -.5, randf_range(-1, 1), 1.4)
 ## a foot comes down: stones jump, dust flies, one feels it in the knees
 func stomp(p: Vector3, w: float, _l: String) -> void:
 	var d := p.distance_to(target()); var k := clampf(1.0 - d / 60.0, 0.0, 1.0); Snd.at("sfx_slam", p, -9 + 4.0 * w, randf_range(.62, .74)); Game.shake(.16 * w * k); Game.rumble(.35 * k * w, .12); for i in int(7 * w): var a := randf() * TAU; Game.fx.put(0, p + Vector3(cos(a) * 1.6, .3, sin(a) * 1.6), Vector3(cos(a) * 3.4, .9, sin(a) * 3.4) * w, .5, 2.6, 1.2, Color(.50, .46, .46, .34), -.2, 0, 1.6)
@@ -92,10 +104,10 @@ func perched(dt: float, h: Player) -> void:
 func wake(h: Player) -> void:
 	busy = true; rising = -1.0; roared = false; tv = Vector3.ZERO; Game.put("met_umbral"); var air := airborne(); var fr := (h.global_position - perch); fr.y = 0; fr = fr.normalized(); var s := fr.cross(Vector3.UP); face = atan2(fr.x, fr.z); u.face = face; Snd.play("scene_boss", 2); h.face = atan2(-fr.x, -fr.z)
 	var top := perch + Vector3(0, 11.0, 0); Game.sky.storm_to = .30; Game.sky.forced = true
-	Film.roll(9.4, func(a: float) -> Array:
+	Film.roll(10.8, func(a: float) -> Array:
 		if a < 2.6: var w := smoothstep(0.0, 2.6, a); return [perch + fr * (74.0 - 12.0 * w) + s * 26.0 + Vector3(0, -26.0 + 18.0 * w, 0), top, 40.0]
 		if a < 5.8: var w := smoothstep(2.6, 5.8, a); return [perch + fr * (31.0 - 5.0 * w) - s * (10.0 - 6.0 * w) + Vector3(0, 9.0 + 3.0 * w, 0), perch + fr * 5.0 + s * 4.6 + Vector3(0, 13.4, 0), 36.0]
-		var w := smoothstep(5.8, 9.4, a); return [perch + fr * 62.0 + s * 18.0 + Vector3(0, 2.0, 0), pos + Vector3(0, 9.0 + 2.0 * w, 0), 58.0],
+		var w := smoothstep(5.8, 10.8, a); return [perch + fr * 62.0 + s * 18.0 + Vector3(0, 2.0, 0), pos + Vector3(0, 9.0 + 2.0 * w, 0), 58.0],
 		[[.4, func(): Snd.say("the_umbralith_1" if air else "the_umbralith_2"); Game.hud.speak("The Umbralith", Game.story.lines["the_umbralith_1" if air else "the_umbralith_2"][1]); said["1"] = 1; said["2"] = 1], [2.7, func(): Film.title("The Umbralith", "Brother of the Moralith. Once he sang")], [5.3, func(): Game.hud.speak("", ""); Snd.hush(); roared = true; Snd.play("sfx_dragon_roar", 4); Film.kick(1.4); Game.rumble(1.0, 1.0)], [6.7, func(): roared = false; rising = 0.0]],
 		func(): Game.hud.speak("", ""); start())
 func start() -> void:
@@ -201,7 +213,7 @@ func leave(dt: float, _h: Player) -> void:
 # ---------------------------------------------------------------- on the ground
 func walk(dt: float, yaw: float, sp: float) -> void: turn_ = lerpf(turn_, clampf(angle_difference(face, yaw) * 1.3, -.75, .75), 1.0 - exp(-dt * 3.0)); face = wrapf(face + turn_ * dt, -PI, PI); spd = move_toward(spd, sp, dt * 5.0); pos += Vector3(sin(face), 0, cos(face)) * spd * dt; pos.y = lerpf(pos.y, floor_(pos), dt * 8); u.fly_to = 0.0
 func stand(dt: float, h: Player) -> void:
-	var d := h.global_position - pos; var l := Vector2(d.x, d.z).length(); var yaw := atan2(d.x, d.z); walk(dt, yaw, (9.5 if l > 30.0 else 4.6) if l > 18.0 else 0.0); u.fold_to = .9; u.look_to = Vector2(clampf(angle_difference(face, yaw), -1.1, 1.1), .25); if h.gone: reset(); return
+	var d := h.global_position - pos; var l := Vector2(d.x, d.z).length(); var yaw := atan2(d.x, d.z); walk(dt, yaw, (13.0 if l > 32.0 else 3.8) if l > 18.0 else 0.0); u.fold_to = .9; u.look_to = Vector2(clampf(angle_difference(face, yaw), -1.1, 1.1), .25); if h.gone: reset(); return
 	if (airborne() or l > 46.0 or step > 8) and t > .4: spd = 0.0; tv = Vector3.ZERO; become("leave"); return
 	if t > 1.1 and (l < 22.0 or t > 3.6) and spd < 5.0:
 		step += 1
@@ -234,7 +246,7 @@ func reset() -> void:
 # ---------------------------------------------------------------- the end of his quarrel
 func beaten() -> void:
 	if free: return
-	hp = 0.0; free = true; on = false; busy = true; fires.clear(); become("beaten"); for k in ["fire_to", "flare_to", "tuck_to", "limp_to", "gear_to", "crouch_to", "bow_to", "push", "rear_to"]: u.set(k, 0.0)
+	hp = 0.0; free = true; on = false; busy = true; fires.clear(); become("beaten"); for k in ["fire_to", "flare_to", "tuck_to", "limp_to", "gear_to", "crouch_to", "bow_to", "push", "rear_to", "throw_to"]: u.set(k, 0.0)
 	u.lie_to = 1.0; u.fly_to = 0.0; Game.foes.erase(self); Game.put("brother"); var h: Player = Game.hero; Game.slow(.2, .4); Game.hud.speak("", ""); await get_tree().create_timer(.8, false).timeout
 	while is_instance_valid(Film.now) or Game.story.busy: await get_tree().process_frame
 	if h.gone: return

@@ -57,7 +57,7 @@ func beating(dt: float) -> void:
 	amp = lerpf(amp, 0.0 if sailing else lerpf(.50, 1.0, clampf(effort, 0.0, 1.0)), E(dt, 3.0 if sailing else 4.5))
 ## every bone of the wing is given by three angles: how high it stands, how far it lies swept back in the plane of the wing, how it is turned about its own length
 const FOLDED := {"a": [-60.0, -98.0], "b": [-76.0, 86.0], "1": [-80.0, -80.0], "2": [-82.0, -73.0], "3": [-84.0, -65.0], "4": [-86.0, -57.0]}
-const UP := {"a": 40.0, "b": -6.0, "1": 60.0, "2": 52.0, "3": 43.0, "4": 32.0}; const SHUT := {"a": 74.0, "b": -22.0, "1": 84.0, "2": 74.0, "3": 62.0, "4": 48.0}; const TENT := {"a": [74.0, -38.0, 0.0], "b": [70.0, 30.0, 0.0], "1": [-58.0, -92.0, -16.0], "2": [-64.0, -80.0, -14.0], "3": [-70.0, -67.0, -10.0], "4": [-74.0, -54.0, -6.0]}; const LAG := {"a": 0.0, "b": .045, "1": .105, "2": .115, "3": .125, "4": .135}
+const UP := {"a": 40.0, "b": -6.0, "1": 60.0, "2": 52.0, "3": 43.0, "4": 32.0}; const SHUT := {"a": 74.0, "b": -22.0, "1": 84.0, "2": 74.0, "3": 62.0, "4": 48.0}; const TENT := {"a": [60.0, -50.0, 0.0], "b": [60.0, 24.0, 0.0], "1": [-58.0, -90.0, -36.0], "2": [-64.0, -77.0, -34.0], "3": [-70.0, -63.0, -30.0], "4": [-74.0, -49.0, -24.0]}; const LAG := {"a": 0.0, "b": .045, "1": .105, "2": .115, "3": .125, "4": .135}
 func wings() -> void:
 	var cg := sk.get_bone_global_pose(B.chest).basis.get_rotation_quaternion(); var hover := clampf(pitch / .75, 0.0, 1.0); var A := deg_to_rad(lerpf(36.0, 60.0, clampf(effort, 0.0, 1.1))) * amp; var load_ := [0.0, 0.0]; var i := 0
 	for s in [1.0, -1.0]:
@@ -75,7 +75,7 @@ func wings() -> void:
 				var rs := cos(TAU * (gait - .78 - LAG[k] * .9)); gh = lerpf(gh, deg_to_rad(34.0 if not hand else 6.0) + deg_to_rad(30.0 if not hand else 48.0) * rs, run_); gb = lerpf(gb, deg_to_rad(UP[k]) * (.62 - .30 * rs), run_); gt = lerpf(gt, -deg_to_rad(40.0), run_)
 			hi = lerpf(gh, hi, fly); back = lerpf(gb, back, fly); tw = lerpf(gt, tw, fly)
 			var cl := smoothstep(.0, .80, fold) if not hand else smoothstep(.22, 1.0, fold); cl *= (1.0 - fly) * (1.0 - run_ * .94); var F: Array = FOLDED[k]; var TN: Array = TENT[k]; var shake := (breath * .02 + shock * .10) * (1.0 if not hand else 1.6)
-			hi = lerpf(hi, deg_to_rad(lerpf(F[0], TN[0], tent)) + shake + sin(gait * TAU * 2.0 - LAG[k] * 14.0) * .035 * tent, cl); back = lerpf(back, float(azx[k]) - deg_to_rad(lerpf(F[1], TN[1], tent)), cl); tw = lerpf(tw, 0.0, cl); dip = deg_to_rad(TN[2]) * tent * cl
+			hi = lerpf(hi, deg_to_rad(lerpf(F[0], TN[0], tent)) + shake + sin(gait * TAU * 2.0 - LAG[k] * 14.0) * .035 * tent, cl); back = lerpf(back, float(azx[k]) - deg_to_rad(lerpf(F[1], TN[1], tent)), cl); tw = lerpf(tw, 0.0, cl); dip = deg_to_rad(TN[2]) * tent * cl + .62 * hangs * fly # standing on his tail he still strokes up and down, not to and fro
 			if lie > .01: var o := 1.0 if s > 0 else .55; hi = lerpf(hi, deg_to_rad(lerpf(-62.0, -46.0 if not hand else -20.0, o)), lie); back = lerpf(back, deg_to_rad(UP[k]) * lerpf(1.5, .55, o), lie); tw = lerpf(tw, 0.0, lie) # fallen: one wing sprawls over the stones
 			G[k] = cg * Quaternion(Vector3.RIGHT, dip) * Quaternion(Vector3.BACK, s * hi) * Quaternion(Vector3.UP, s * back) * Quaternion(Vector3.RIGHT, PI * .5 + tw)
 			var pq: Quaternion = cg if k == "a" else G.a if k == "b" else G.b; sk.set_bone_pose_rotation(B[w + k], pq.inverse() * G[k])
@@ -114,7 +114,7 @@ func walk(dt: float) -> void:
 			var hg := sk.get_bone_global_pose(B.chest if fr else B.hip); var ob := j(l + "a") - j("chest" if fr else "hip"); var sway := spring("leg" + l, clampf(-heave * .012 - acc.y * .002, -.06, .06), 1.1, .30)
 			var air := Vector3(.01 * sd, -.155, .075) if fr else Vector3(.015 * sd, -.115, -.235); var land_ := Vector3(.03 * sd, -.24, .17) if fr else Vector3(.045 * sd, -.25, .15); var loose := Vector3(.06 * sd, -.20 + .05 * sin(t * 6.0 + sd), .02 + .09 * sin(t * 5.0 + sd * 2.0)); var q := air.lerp(land_, maxf(gear, curl)).lerp(loose, limp) + Vector3(0, sway, sway * .6)
 			var upr := hangs * (1.0 - limp) * (1.0 - maxf(gear * .6, curl)); var goal := hg * (ob + q)
-			if upr > .01: var yb := Basis(Vector3.UP, face); var wj := sk.global_transform * (hg * ob); var sw := sin(cyc * TAU + sd * .5) * .018 - heave * .004; goal = goal.lerp(sk.global_transform.affine_inverse() * (wj + yb * (Vector3(.02 * sd, -.215 - sway, .075 + sw) if fr else Vector3(.035 * sd, -.285 - sway, -.045 + sw * 1.6)) * size), upr)
+			if upr > .01: var yb := Basis(Vector3.UP, face); var wj := sk.global_transform * (hg * ob); var sw := sin(cyc * TAU + sd * .5) * .018 - heave * .004; goal = goal.lerp(sk.global_transform.affine_inverse() * (wj + yb * (Vector3(.02 * sd, -.285 - sway, .085 + sw) if fr else Vector3(.030 * sd, -.405 - sway, -.030 + sw * 1.6)) * size), upr)
 			loc = loc.lerp(goal, fly); roll = lerpf(roll, lerpf(lerpf(.95 if fr else 1.45, -.35, maxf(gear, curl)), (1.25 if fr else 1.0) + pitch, upr), fly); yl *= 1.0 - fly
 		leg(l, loc, roll, yl)
 # ---------------------------------------------------------------- the tail: a chain that is dragged

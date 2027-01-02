@@ -210,6 +210,15 @@ func _ready() -> void:
 			"leapfilm": var dl := Duel.new(); add_child(dl); await dl.leapfilm()
 			"great": var dg := Duel.new(); add_child(dg); await dg.great(q[1], float(q[2]), float(q[3]), int(q[4]), float(q[5]) if q.size() > 5 else 0.0, float(q[6]) if q.size() > 6 else 0.0)
 			"greats": var dq := Duel.new(); add_child(dq); await dq.greats(q[1], q.size() > 2)
+			"dragonfilm": var dk := Duel.new(); add_child(dk); await dk.dragonfilm(q[1])
+			"flat": # where is there a long level place without trees
+				var best := []
+				for gx in range(-2600, 2600, 60):
+					for gz in range(-2600, 2600, 60):
+						var h0 := World.h(gx, gz); if h0 < 3.0 or h0 > 90.0: continue
+						var lo := 1e9; var hi := -1e9; for i in range(-5, 6): for k_ in range(-3, 3): var y := World.h(gx + i * 9.0, gz + k_ * 9.0); lo = minf(lo, y); hi = maxf(hi, y)
+						if hi - lo < 2.6: best.append([hi - lo, gx, gz])
+				best.sort_custom(func(x, y): return x[0] < y[0]); for e in best.slice(0, 40): print("FLAT %.2f at %d %d h %.1f %s under %d water %.1f" % [e[0], e[1], e[2], World.h(e[1], e[2]), World.region(Vector3(e[1], 0, e[2])), World.under(e[1], e[2]), World.water(e[1], e[2])])
 			"flyin": var dv := Duel.new(); add_child(dv); await dv.fly(float(q[1]))
 			"skyfight": var ds := Duel.new(); add_child(ds); await ds.sky(float(q[1]), q[2])
 			"tale": var dt_ := Duel.new(); add_child(dt_); await dt_.tale(q[1])

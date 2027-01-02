@@ -117,6 +117,7 @@ func eye(u: PackedFloat32Array, cam: Camera3D, c: Dictionary) -> void:
 	if h.skyf > .1: L[0][1] = hp + Vector3(0, 1.3, 0); L[0][2] = 2.3 # his cape stands high above him
 	for f in Game.foes: if is_instance_valid(f) and f.global_position.distance_to(hp) < 32: L.append([f, f.global_position + Vector3(0, f.high * .5, 0), maxf(f.high, f.rad * 2) * .62])
 	for t in Game.things: if is_instance_valid(t) and not t.sleeping and t.linear_velocity.length() > 3.0: L.append([t, t.global_position, .7])
+	var bu: Brother = Game.main.brother; if bu and bu.u: L.insert(1, [bu, bu.pos + Vector3(0, 7.0, 0), 19.0]); L = L.filter(func(e): return e[0] != bu or e[2] > 18.0) # the dragon stays sharp, the land behind him runs
 	var k := {}; var m := 0
 	for e in L:
 		var id: int = e[0].get_instance_id(); k[id] = e[1]; if m >= 6 or not went.has(id): continue

@@ -5,7 +5,7 @@ class_name Flight
 ## Down: he glides in, throws his breast up against the wind, wings wide and tail spread, hind legs forward; two braking beats; hind feet, then the fore feet hard; the shock runs out through neck and tail; then the wings are folded.
 const UPT := .74; const TOT := 4.1; const SINK := .42
 static func takeoff(u: Umbral, a: float, dt: float, v: Vector3) -> Vector3:
-	var f := Vector3(sin(u.face), 0, cos(u.face)); u.fold_to = 0.0; u.crouch_to = 1.25 if a < SINK else -.55 if a < 1.0 else 0.0; u.push = .9 if a > .3 else 0.0; u.rear_to = clampf((a - .20) * 2.6, 0.0, .95) if a < UPT + .12 else 0.0; u.throw_to = 1.0 if a > .10 and a < 2.6 else 0.0; u.jaw_to = .8 if a > .15 and a < 1.5 else 0.0
+	var f := Vector3(sin(u.face), 0, cos(u.face)); u.fold_to = 0.0; u.crouch_to = .90 if a < SINK else -.55 if a < 1.0 else 0.0; u.push = .9 if a > .3 else 0.0; u.rear_to = clampf((a - .20) * 2.6, 0.0, .95) if a < UPT + .12 else 0.0; u.throw_to = 1.0 if a > .10 and a < 2.6 else 0.0; u.jaw_to = .8 if a > .15 and a < 1.5 else 0.0
 	if a < SINK: u.cyc = .965; u.amp = 1.0; u.sailing = false # the wings stand high and wait
 	elif a < SINK + .50: u.cyc = fposmod(.965 + (a - SINK) / .50 * .44, 1.0); u.amp = 1.0; u.sailing = false # the great stroke
 	if a > UPT - .10: u.fly_to = 1.0

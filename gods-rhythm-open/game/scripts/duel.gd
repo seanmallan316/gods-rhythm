@@ -254,3 +254,39 @@ func greats(which: String, air := false) -> void:
 		print("GREAT %s%s: gathered %.2f, let go %s, lasted %.2f s, moved %.1f m, fell %.0f m, harm %s, then %s, life %.0f" % [arm, " in the air" if air else "", kk, ran, t1, p0.distance_to(h.global_position), y0 - h.global_position.y, L, h.st, h.hp])
 		for f in F: if is_instance_valid(f): Game.foes.erase(f); f.queue_free()
 		await wait(.3)
+
+## test only, for a film: the dragon goes through everything he can do, seen from the side, as in the user's own film of him
+func dragonfilm(part: String) -> void:
+	h = Game.hero; var b: Brother = Game.main.brother; Game.stage = 13; for k in ["passed", "k_done"]: Game.put(k)
+	var g := Vector3(838, 0, -75); Game.put_hero(World.on(g.x, g.z + 30, .3)); h.visible = false; h.lock = true; await wait(.4); b.set_physics_process(false); b.here(true); var u := b.u; u.hang = 0.0; u.hangs = 0.0; var dir := Vector3(1, 0, 0) if part != "b" else Vector3(1, 0, .2).normalized(); b.st = "stand"; b.spots.clear(); b.face = atan2(dir.x, dir.z); u.face = b.face; b.pos = g - dir * 30.0 if part == "a" else g + Vector3(-36, 34, 0); b.pos.y = b.floor_(b.pos) + (0.0 if part == "a" else 34.0); u.fold_to = 1.0; u.fold = 1.0; u.fly = 0.0 if part == "a" else 1.0; u.fly_to = u.fly; if part == "b": u.fold_to = 0.0; u.fold = 0.0
+	u.global_position = b.pos; u.settle(); Game.sky.storm_to = 0.0; var tm := 0.0; var v := Vector3.ZERO; var dt := 1.0 / 60.0; var at := b.pos; var tv := Vector3(14, 0, 2.8); var down := -1.0
+	var side := Vector3(-dir.z, 0, dir.x); var T := 13.0 if part == "a" else 17.0; var went := false
+	while tm < T:
+		await get_tree().physics_frame; tm += dt; u.ember_to = .9; u.jaw_to = 0.0; u.throat_to = 0.0; u.fire_to = 0.0; u.bow_to = 0.0; u.rear_to = 0.0; u.crouch_to = 0.0; u.throw_to = 0.0; u.push = 0.0; u.look_to = Vector2.ZERO
+		if part == "a":
+			if tm < 3.6: v = v.lerp(dir * 3.5, 1 - exp(-dt * 3)); u.jaw_to = .15 + .5 * smoothstep(.5, 1.2, tm) * smoothstep(3.6, 2.6, tm); u.ember_to = 1.6
+			elif tm < 7.0: v = v.lerp(dir * 13.0, 1 - exp(-dt * 1.3))
+			elif tm < 7.55: v = v.lerp(dir * 2.0, 1 - exp(-dt * 4.0)); u.crouch_to = .5
+			else: tv = Flight.takeoff(u, tm - 7.55, dt, tv if went else Vector3.ZERO); went = true; v = tv
+			b.pos += v * dt; if u.fly_to < .5: b.pos.y = lerpf(b.pos.y, b.floor_(b.pos), dt * 8)
+		else:
+			var hh := b.pos.y - b.floor_(b.pos)
+			if down < 0.0 or tm - down < 1.6:
+				tv = Flight.landing(u, tm, dt, tv, hh); b.pos += tv * dt; if u.fly_to < .5 and down < 0.0: down = tm
+			else:
+				var a := tm - down - 1.6; u.fold_to = 1.0
+				if a < 2.4: u.throat_to = clampf(a * .9, 0.0, 1.4); u.jaw_to = .3
+				elif a < 5.2:
+					u.throat_to = 1.0; u.fire_to = 1.0; u.jaw_to = 1.0; u.ember_to = 1.8; u.look_to = Vector2(sin((a - 2.4) * 1.5) * .35, .0); if u.fire > .55: b.blowing = true; b.breath.blow(dt, u.muzzle(), (u.ahead() + Vector3(0, -.18, 0)).normalized(), 34.0)
+				elif a < 6.0: pass
+				elif a < 6.7: u.rear_to = .30; u.jaw_to = .9; u.ember_to = 1.5
+				elif a < 7.5: u.bow_to = 1.0; u.crouch_to = .7; u.jaw_to = 1.0 if a < 7.15 else 0.0
+			if u.fire_to < .5 and b.breath.on: b.breath.stop()
+		u.face = b.face; u.global_position = b.pos; u.pose(dt); b.vel = v
+		if b.air_ <= .06 and u.fly > .06 and u.fly_to > .5: b.lift(Vector3(b.pos.x, b.step_floor(b.pos), b.pos.z))
+		b.air_ = u.fly; b.wake_.step(dt); b.steam(dt); h.global_position = b.pos + side * 24.0; h.global_position.y = b.floor_(h.global_position) + .2; h.velocity = Vector3.ZERO
+		at = at.lerp(b.pos + dir * 2.5, 1 - exp(-dt * 5.0)); var c := Vector3(at.x, at.y * .92 + b.floor_(b.pos) * .08 + 7.6, at.z); var e := at + side * 31.0 + dir * 5.0; e.y = b.floor_(b.pos) + 4.2 + maxf(0.0, b.pos.y - b.floor_(b.pos)) * .35
+		if part == "b": e = at + side * 27.0 + dir * 17.0; e.y = b.floor_(b.pos) + 4.0 + (b.pos.y - b.floor_(b.pos)) * .3
+		if part == "b" and down > 0.0 and tm - down > 1.5: e = at + side * 26.0 + dir * 17.0; e.y = b.floor_(b.pos) + 4.0; c = at + dir * 7.0 + Vector3(0, 7.0, 0)
+		Game.cam.shot = [e, c, 5.0 if tm > .3 else 99.0, 46.0]
+	h.visible = true

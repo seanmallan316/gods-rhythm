@@ -1,12 +1,12 @@
 shader_type spatial; render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_mix, fog_disabled;
 // the air he flies through. kind 0: long threads of wind, 1: wisps of cloud that rush by, 2: the vapour that peels off his hands, 3: the air torn off him as he falls: off his feet in twisting ropes, off hands, knees and shoulders in threads, and round his breast where it parts
 #include "lit.gdshaderinc"
-uniform int kind = 0; uniform float power = 0.0; uniform vec3 flow = vec3(0.0, 0.0, 1.0); uniform float drift = 0.0; uniform vec4 hist[56]; uniform vec4 at[9];
+uniform int kind = 0; uniform float power = 0.0; uniform vec3 flow = vec3(0.0, 0.0, 1.0); uniform float drift = 0.0; uniform vec4 hist[56]; uniform float fat = 1.0; uniform vec4 at[9];
 varying float a0; varying vec2 q; varying vec4 h; varying vec3 wp;
 vec4 hash4(float n) { return fract(sin(vec4(n, n + 17.3, n + 41.7, n + 83.1) * vec4(12.9898, 78.233, 37.719, 93.989)) * 43758.5453); }
 void vertex() {
 	q = UV; vec3 f = flow, r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r), o; h = hash4(float(INSTANCE_ID) + 5.0); a0 = power;
-	if (kind == 2) { int k = INSTANCE_ID * 28 + min(int(UV.x * 27.0 + .5), 27), k2 = INSTANCE_ID * 28 + min(int(UV.x * 27.0 + .5) + 1, 27); vec4 P = hist[k], P2 = hist[k2]; vec3 d = P.xyz - P2.xyz, t = normalize(cross(length(d) > .001 ? normalize(d) : f, P.xyz - INV_VIEW_MATRIX[3].xyz)); float w = mix(.008, .038, UV.x); o = P.xyz + t * (UV.y - .5) * 2.0 * w; a0 *= P.w * pow(1.0 - UV.x, 1.6) * smoothstep(0.0, .10, UV.x) * smoothstep(1.5, 4.0, distance(P.xyz, INV_VIEW_MATRIX[3].xyz)); }
+	if (kind == 2) { int k = INSTANCE_ID * 28 + min(int(UV.x * 27.0 + .5), 27), k2 = INSTANCE_ID * 28 + min(int(UV.x * 27.0 + .5) + 1, 27); vec4 P = hist[k], P2 = hist[k2]; vec3 d = P.xyz - P2.xyz, t = normalize(cross(length(d) > .001 ? normalize(d) : f, P.xyz - INV_VIEW_MATRIX[3].xyz)); float w = mix(.008, .038, UV.x) * fat; o = P.xyz + t * (UV.y - .5) * 2.0 * w; a0 *= P.w * pow(1.0 - UV.x, 1.6) * smoothstep(0.0, .10, UV.x) * smoothstep(1.5, 4.0, distance(P.xyz, INV_VIEW_MATRIX[3].xyz)); }
 	else if (kind == 3) {
 		int n = INSTANCE_ID, k = n < 32 ? n / 16 : n < 44 ? 2 + (n - 32) / 6 : n < 60 ? 4 + (n - 44) / 4 : 8; bool foot = n < 32, hull = k == 8; vec4 A = at[k]; float s = UV.x, side = (k & 1) == 0 ? 1.0 : -1.0, T = drift * (1.0 + .5 * h.w);
 		float L = mix(1.1, 3.4, h.y) * (foot ? 1.45 : hull ? 1.0 : .8) * (.45 + .55 * power), an = h.x * 6.2832 + (foot ? side * (s * 5.2 - T * 5.0) : sin(T * 3.0 + h.z * 9.0) * .5), rad = foot ? .055 + .05 * h.z + s * (.10 + .30 * h.z) : .03 + .06 * h.z + s * .16; vec3 dir = r * cos(an) + u * sin(an);

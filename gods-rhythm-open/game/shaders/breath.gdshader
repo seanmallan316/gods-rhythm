@@ -11,5 +11,5 @@ void fragment() {
 	float body = (1.0 - r * r) * 1.25 + (n - .5) * mix(.55, 1.9, smoothstep(0.0, .6, a)) - smoothstep(.45, 1.0, a) * 1.05; float al = smoothstep(.10, .55, body); if (al < .004) discard;
 	float heat = clamp(body * mix(1.25, .62, smoothstep(.04, .55, a)) * (1.0 - smoothstep(.30, .88, a) * .95) + .10 * (1.0 - a), 0.0, 1.2); // hottest in the middle and while it is young
 	vec3 c = mix(vec3(.030, .022, .020), vec3(.42, .040, .006), smoothstep(.02, .26, heat)); c = mix(c, vec3(1.25, .25, .025), smoothstep(.20, .50, heat)); c = mix(c, vec3(1.75, .66, .10), smoothstep(.46, .80, heat)); c = mix(c, vec3(2.3, 1.55, .62), smoothstep(.82, 1.12, heat) * (1.0 - smoothstep(.10, .34, a)));
-	float op_ = mix(.62, .55, smoothstep(.35, .85, a)); float fade = smoothstep(0.0, .05, a) * (1.0 - smoothstep(.78, 1.0, a)); ALBEDO = c * al * fade * .74; ALPHA = al * fade * op_;
+	float op_ = mix(.62, .55, smoothstep(.35, .85, a)); float fade = smoothstep(0.0, .012, a) * (1.0 - smoothstep(.78, 1.0, a)); ALBEDO = c * al * fade * .74; ALPHA = al * fade * op_;
 }

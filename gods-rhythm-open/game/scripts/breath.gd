@@ -4,7 +4,7 @@ class_name Breath extends Node3D
 const N := 190
 var mm := MultiMesh.new(); var mi := MultiMeshInstance3D.new(); var P := []; var on := false; var t := 0.0; var due := 0.0; var lamp := OmniLight3D.new(); var lamp2 := OmniLight3D.new(); var force := 0.0; var floor_at := Callable(); var lit_ := 0.0; var struck := Vector3.INF; var clock := 0.0; var gas := 0.0
 func _ready() -> void:
-	top_level = true; var q := QuadMesh.new(); q.size = Vector2(2, 2); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = N; mm.visible_instance_count = 0; mi.multimesh = mm; mi.material_override = Kit.sm("breath"); (mi.material_override as ShaderMaterial).set_shader_parameter("grain", load("res://tex/noise.png")); mi.custom_aabb = AABB(Vector3(-400, -400, -400), Vector3(800, 800, 800)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	top_level = true; var q := QuadMesh.new(); q.size = Vector2(2, 2); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = N; mm.visible_instance_count = 0; mi.multimesh = mm; mi.material_override = Kit.sm("breath"); (mi.material_override as ShaderMaterial).set_shader_parameter("grain", load("res://tex/noise.png")); mi.custom_aabb = AABB(Vector3(-9999, -999, -9999), Vector3(19999, 2999, 19999)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	for l in [lamp, lamp2]: l.light_color = Color(1.0, .52, .18); l.light_energy = 0.0; l.shadow_enabled = false; l.omni_attenuation = 1.2; add_child(l)
 	lamp.omni_range = 46.0; lamp2.omni_range = 30.0
 ## m: between the teeth; d: where the throat points; far: how far until something stops it
@@ -12,7 +12,7 @@ func blow(dt: float, m: Vector3, d: Vector3, far: float) -> void:
 	on = true; t += dt; force = move_toward(force, 1.0, dt * 4.5); var n := 74.0 * (.55 + .45 * Game.quality) * (1.0 if t > .12 else .4); due += dt * n; var puls := .88 + .12 * sin(t * 27.0) + .08 * sin(t * 61.0)
 	while due > 1.0:
 		due -= 1.0; if P.size() >= N: P.pop_front()
-		var r := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)); var v := (d + r * .040).normalized() * randf_range(40.0, 50.0) * (.55 + .45 * force) * puls; P.append([m + d * randf_range(.2, 1.6) + r * .12, v, 0.0, randf_range(.95, 1.55), randf(), randf_range(.30, .46), randf_range(2.6, 4.4), 0.0])
+		var r := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)); var v := (d + r * .040).normalized() * randf_range(40.0, 50.0) * (.55 + .45 * force) * puls; P.append([m + d * randf_range(-.2, .9) + r * .12, v, 0.0, randf_range(.95, 1.55), randf(), randf_range(.34, .52), randf_range(2.6, 4.4), 0.0])
 	struck = m + d * far
 func stop() -> void: on = false; t = 0.0; force = 0.0
 func _process(dt: float) -> void:
