@@ -13,7 +13,7 @@ uniform float age = 1.0; uniform float behind = 0.0; uniform float eye = 1.0; //
 // how far the stones, boards and straw of each surface stand out, in metres
 const float RELIEF[20] = { .0, .0, .0, .070, .060, .02, .02, .050, .055, .060, .012, .012, .020, .0, .045, .060, .035, .055, .0, .03 };
 vec3 bent(vec3 n, vec3 p, float h) { vec3 a = dFdx(p), b = dFdy(p), u = cross(b, n), v = cross(n, a); float d = dot(a, u); vec3 g = sign(d) * (dFdx(h) * u + dFdy(h) * v); return normalize(abs(d) * n - g); }
-uniform float belly = 0.0; // the boat's sail: how full of wind
+uniform float tree = 0.0; /* 1: it is the wood of a living tree and bends with its crown */ uniform float belly = 0.0; // the boat's sail: how full of wind
 vec4 quat(mat3 m) { float t = m[0][0] + m[1][1] + m[2][2]; vec4 q; if (t > 0.0) { float s = sqrt(t + 1.0) * 2.0; q = vec4((m[1][2] - m[2][1]) / s, (m[2][0] - m[0][2]) / s, (m[0][1] - m[1][0]) / s, s * .25); } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) { float s = sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]) * 2.0; q = vec4(s * .25, (m[1][0] + m[0][1]) / s, (m[2][0] + m[0][2]) / s, (m[1][2] - m[2][1]) / s); } else if (m[1][1] > m[2][2]) { float s = sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]) * 2.0; q = vec4((m[1][0] + m[0][1]) / s, s * .25, (m[2][1] + m[1][2]) / s, (m[2][0] - m[0][2]) / s); } else { float s = sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]) * 2.0; q = vec4((m[2][0] + m[0][2]) / s, (m[2][1] + m[1][2]) / s, s * .25, (m[0][1] - m[1][0]) / s); } return q; }
 mat3 unquat(vec4 q) { vec3 a = q.xyz * 2.0, b = q.xyz * a, c = q.xxy * a.yzz, d = q.www * a; return mat3(vec3(1.0 - b.y - b.z, c.x + d.z, c.y - d.y), vec3(c.x - d.z, 1.0 - b.x - b.z, c.z + d.x), vec3(c.y + d.y, c.z - d.x, 1.0 - b.x - b.y)); }
 void vertex() {
@@ -23,6 +23,7 @@ void vertex() {
 	}
 	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); turn = quat(mat3(MODEL_MATRIX[0].xyz / sc.x, MODEL_MATRIX[1].xyz / sc.y, MODEL_MATRIX[2].xyz / sc.z)); on = NORMAL / sc; ao_lit.z = UV2.x; op = (kd == 3 || kd == 4 || kd == 8 || kd == 9) && !sculpt ? VERTEX : VERTEX * sc; vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb * 1.275; ao0 = COLOR.a; lit0 = 0.0; if (sculpt) { vc = COLOR.rgb * 1.08; ao0 = .72 + .28 * smoothstep(-.6, .6, NORMAL.y); lit0 = COLOR.a; ao_lit.z = UV2.x < -.5 ? 21.0 : UV2.x; }
 	if (kd == 28) { vec2 W = gust(o.xz, TIME).xz; float a = COLOR.a, os = sin(TIME * 3.1 + o.x * 3.8 + o.y * 1.8) * .6 + sin(TIME * 5.3 + o.x * 6.7) * .4; o.xz += (W * .30 + vec2(0.0, 1.0) * os * (.06 + .12 * length(W))) * a; o.y += length(W) * a * .09 * (1.6 + os); o += shoved(o) * (.3 + a) * .8; VERTEX = (inverse(MODEL_MATRIX) * vec4(o, 1.0)).xyz; ao0 = 1.0; }
+	if (tree > .5) { o += bowed(MODEL_MATRIX[3].xyz, o); VERTEX = (inverse(MODEL_MATRIX) * vec4(o, 1.0)).xyz; }
 	wp = o;
 }
 void fragment() {
