@@ -12,7 +12,7 @@ func blow(dt: float, m: Vector3, d: Vector3, far: float) -> void:
 	on = true; t += dt; force = move_toward(force, 1.0, dt * 4.5); var n := 74.0 * (.55 + .45 * Game.quality) * (1.0 if t > .12 else .4); due += dt * n; var puls := .88 + .12 * sin(t * 27.0) + .08 * sin(t * 61.0)
 	while due > 1.0:
 		due -= 1.0; if P.size() >= N: P.pop_front()
-		var r := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)); var v := (d + r * .040).normalized() * randf_range(40.0, 50.0) * (.55 + .45 * force) * puls; P.append([m + d * randf_range(-.2, .9) + r * .12, v, 0.0, randf_range(.95, 1.55), randf(), randf_range(.34, .52), randf_range(2.6, 4.4), 0.0])
+		var r := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)); var v := (d + r * .040).normalized() * randf_range(40.0, 50.0) * (.55 + .45 * force) * puls; P.append([m + d * randf_range(-.1, .3) + r * .12 - v * dt * randf(), v, 0.0, randf_range(.95, 1.55), randf(), randf_range(.34, .52), randf_range(2.6, 4.4), 0.0])
 	struck = m + d * far
 func stop() -> void: on = false; t = 0.0; force = 0.0
 func _process(dt: float) -> void:

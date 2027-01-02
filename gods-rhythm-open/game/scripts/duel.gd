@@ -340,3 +340,19 @@ func galefilm() -> void:
 		b.pos += v * dt; b.vel = v; u.face = b.face; u.global_position = b.pos; u.pose(dt); b.wake_.step(dt); b.press_on(dt, h); at = at.lerp(b.pos, 1 - exp(-dt * 3.0))
 		var c := h.global_position + side * 5.6 + Vector3(2.6 - tm * .12, 1.5, 0); c.y = maxf(c.y, World.h(c.x, c.z) + 1.0); Game.cam.shot = [c, at + Vector3(0, 1.5, 0), 99.0 if tm < .2 else 4.0, 66.0]
 	Game.cam.shot = []
+## test only: he soars over the islands, the eye behind him: a few strokes, a long glide, a steep turn one way, a dive, up again and round the other way
+func soarfilm() -> void:
+	h = Game.hero; var b: Brother = Game.main.brother; Game.stage = 13; for k in ["passed", "k_done"]: Game.put(k)
+	h.body.visible = false; h.lock = true; await wait(.3); b.set_physics_process(false); b.here(true); b.spots.clear(); var u := b.u; u.hang = 0.0; u.hangs = 0.0; u.fly = 1.0; u.fly_to = 1.0; u.fold_to = 0.0; u.fold = 0.0
+	var at_ := Game.hero.global_position; b.pos = Vector3(at_.x, maxf(at_.y, 0.0) + 62.0, at_.z); var face_ := 2.3; var tv := 0.0; var climb := 0.0; var sp := 24.0; var tm := 0.0; var dt := 1.0 / 60.0; var eye := b.pos - Vector3(sin(face_), -.25, cos(face_)) * 40.0; var look := b.pos; u.face = face_; u.global_position = b.pos; u.settle(); b.st = "circle"; var roll_ := 0.0
+	while tm < 21.0:
+		await get_tree().physics_frame; tm += dt
+		var want := .0 if tm < 3.2 else .72 if tm < 7.6 else -.1 if tm < 9.6 else .0 if tm < 12.4 else -.85 if tm < 17.4 else .15
+		var wc := 1.5 if tm < 2.6 else -1.0 if tm < 9.0 else -19.0 if tm < 11.2 else 10.0 if tm < 13.6 else .5; u.tuck_to = 1.0 if tm > 9.2 and tm < 10.9 else 0.0; u.push = .8 if tm < 2.2 or tm > 11.3 and tm < 13.8 or tm > 17.6 else 0.0
+		tv = lerpf(tv, want, 1.0 - exp(-dt * 1.7)); climb = lerpf(climb, wc, 1.0 - exp(-dt * 1.5)); sp = lerpf(sp, 24.0 - climb * .5, 1.0 - exp(-dt * .8)); face_ += tv * dt; var g := maxf(World.h(b.pos.x + sin(face_) * 30.0, b.pos.z + cos(face_) * 30.0), 0.0) + 17.0
+		b.vel = Vector3(sin(face_) * sp, climb, cos(face_) * sp); b.pos += b.vel * dt; if b.pos.y < g: b.pos.y = lerpf(b.pos.y, g, 1.0 - exp(-dt * 2.0))
+		b.face = face_; u.face = face_; u.global_position = b.pos; u.jaw_to = .9 if tm > 11.6 and tm < 13.2 else .0; u.ember_to = 1.2; u.pose(dt); b.air_ = u.fly; b.wake_.step(dt); h.global_position = b.pos + Vector3(0, 30, 0); h.velocity = Vector3.ZERO
+		if tm > 11.6 and tm - dt <= 11.6: Snd.at("sfx_dragon_roar", b.pos, 8, 1.0)
+		var back := Vector3(sin(face_ - tv * .55), 0, cos(face_ - tv * .55)); var to := b.pos - back * (34.0 + 8.0 * sin(tm * .35)) + Vector3(cos(face_), 0, -sin(face_)) * (9.0 * sin(tm * .42 + .4)) + Vector3(0, 7.0 + 5.0 * sin(tm * .5) - climb * .25, 0); eye = eye.lerp(to, 1.0 - exp(-dt * 2.6)) + b.vel * dt * .62; eye.y = maxf(eye.y, maxf(World.h(eye.x, eye.z), 0.0) + 3.0); look = look.lerp(b.pos + b.vel * .22 + Vector3(0, 1.5, 0), 1.0 - exp(-dt * 7.0)); roll_ = lerpf(roll_, -tv * .22, 1.0 - exp(-dt * 1.6))
+		Game.cam.shot = [eye, look, 99.0, 52.0]; Game.cam.global_position = eye; Game.cam.look_at(look); Game.cam.rotate_object_local(Vector3.BACK, roll_)
+	Game.cam.shot = []; b.here(false)

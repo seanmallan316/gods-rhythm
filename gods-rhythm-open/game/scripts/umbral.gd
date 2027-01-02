@@ -65,7 +65,8 @@ func wings() -> void:
 		var w := "wL" if s > 0 else "wR"; var G := {}; var turn = bank * s * .10
 		for k in ["a", "b", "1", "2", "3", "4"]:
 			var ph: float = cyc - LAG[k]; var st := stroke(ph); var fl := flexed(ph) * amp * lerpf(.62, .92, clampf(effort, 0.0, 1.0)); var hand: bool = k in ["1", "2", "3", "4"]
-			var hi = deg_to_rad(7.0 + 3.0 * sin(t * .9 + i)) + A * st * (1.0 if st > 0 else .92) + turn; if hand: hi += A * .20 * (st - stroke(cyc)) - deg_to_rad(lerpf(16.0, 74.0, hover)) * fl + .05 * sin(t * 1.7 - LAG[k] * 20.0 + i * 2.0) * (1.0 - amp)
+			var gull: float = (1.0 - amp) * (13.0 if k == "a" else 2.0 if k == "b" else -12.0 - 4.0 * LAG[k] * 7.0) # gliding: the arm raised, the hand bent down like a gull's
+			var hi = deg_to_rad(7.0 + gull + 3.0 * sin(t * .9 + i)) + A * st * (1.0 if st > 0 else .92) + turn; if hand: hi += A * .20 * (st - stroke(cyc)) - deg_to_rad(lerpf(16.0, 74.0, hover)) * fl + .05 * sin(t * 1.7 - LAG[k] * 20.0 + i * 2.0) * (1.0 - amp)
 			var back := deg_to_rad(UP[k]) * (1.0 - (.55 if hand else .25) * hover) * maxf(fl, .05 + .04 * sin(t * .6 + i)) + deg_to_rad(4.0 + 13.0 * st * lerpf(1.0, 1.8, hover)) * amp; back = lerpf(back, deg_to_rad(SHUT[k]), tuck); var tw := deg_to_rad(20.0 if hand else 9.0) * drive(ph) * amp
 			hi = lerpf(hi, deg_to_rad(4.0), tuck * .8); if flare > .01: hi = lerpf(hi, deg_to_rad(16.0) + A * st, flare); back = lerpf(back, deg_to_rad(-10.0 if not hand else -4.0), flare * (1.0 - fl)); tw -= flare * .22
 			if limp > .01: hi = lerpf(hi, deg_to_rad([58.0, 66.0, 74.0][0 if k == "a" else 1 if k == "b" else 2]) + sin(t * 9.0 + i * 1.4 + LAG[k] * 30.0) * .12, limp); back = lerpf(back, deg_to_rad(UP[k]) * (.7 + .2 * sin(t * 7.0 + i)), limp)
@@ -148,7 +149,7 @@ func tails(dt: float) -> void:
 	flick *= exp(-dt * 3.2); var n := clampi(int(ceil(dt / .012)), 1, 4); var h := dt / n; var amp_ := lerpf(lerpf(.100, .122, mv), .088, fly) * (1.0 - .35 * run_) * (1.0 - limp); var still := 1.0 - maxf(fly, hang)
 	var W_ := PackedVector3Array(); W_.resize(M); var F := hb # where every joint would like to point
 	for i in range(1, M):
-		var u := i / float(M - 1); var yaw_ := amp_ * (.30 + .95 * u) * sin(tphase - TAU * 1.28 * u) + amp_ * .35 * u * sin(tphase * 1.9 - TAU * 2.1 * u + 1.0) - clampf(turnv, -1.4, 1.4) * .020 * (1.0 - .4 * u) + whip * .058 * (1.0 - .35 * u) + curl * .040 + flick * .085 * smoothstep(.55, 1.0, u)
+		var u := i / float(M - 1); var yaw_ := amp_ * (.30 + .95 * u) * sin(tphase - TAU * 1.28 * u) + amp_ * .35 * u * sin(tphase * 1.9 - TAU * 2.1 * u + 1.0) - clampf(turnv, -1.4, 1.4) * lerpf(.020, .036, fly) * (1.0 - .4 * u) + whip * .058 * (1.0 - .35 * u) + curl * .040 + flick * .085 * smoothstep(.55, 1.0, u)
 		var pit := amp_ * .78 * (.25 + .95 * u) * sin(tphase - TAU * 1.28 * u + 1.45) + (.018 * sin(tphase * .41 - u * 4.0) + lerpf(-.020, .052, smoothstep(.15, .95, u))) * still + HANGS.sample(u) * hang + fly * (-.022 * amp * effort * sin(TAU * (cyc - .08 - u * .55)) * (.35 + u) + .004 * sin(t * 1.1 - u * 4.0)) + flare * (.085 if u < .25 else -.012) + run_ * .026 * sin(TAU * (gait - .1 - u * .6)) * (.4 + u) + crouch * .006
 		F = F * Basis(Vector3.UP, yaw_) * Basis(Vector3.RIGHT, pit); W_[i] = (F * TD[i] + Vector3(0, -.10 * u * still, 0) - bv.limit_length(26.0) * .030 * u * fly).normalized()
 	var low := base.y - ground(base) < size * 1.25; var G := PackedFloat32Array(); G.resize(M) # near the ground it feels the ground, also while he still flies
@@ -246,12 +247,12 @@ func pose(dt: float) -> void:
 	var on := spoke and Snd.talking("The Umbralith"); var mo := Snd.mouth().x if on else 0.0; chew = lerpf(chew, mo, E(dt, 12.0)); jaw = lerpf(jaw, maxf(jaw_to, chew * .62), E(dt, 11.0))
 	# how he lies in the air
 	var f := Vector3(sin(face), 0, cos(face)); var vf := maxf(0.0, vel.dot(f)); var climb := atan2(vel.y, maxf(vf, 5.0)); var slow_ := 1.0 - smoothstep(5.0, 17.0, vf); var want := lerpf(clampf(climb * .98, -1.30, 1.00) + .05, .72 + clampf(climb * .2, -.2, .2) + .38 * hangs, slow_) - clampf(acc.dot(f) * .018, -.25, .25); want = lerpf(want, clampf(climb, -1.35, .9), tuck); want = lerpf(want, 1.12, flare); want = lerpf(want, -.35 + sin(t * 2.3) * .2, limp)
-	pitch = spring("pitch", want * fly, lerpf(.55, .9, tuck), .78) + .105 * sin(TAU * (cyc + .06)) * amp * fly * effort; bank = spring("bank", clampf(-atan(turnv * maxf(vf, 7.0) / 9.0), -1.1, 1.1) * fly + limp * sin(t * 2.9) * .7, .60, .74)
+	pitch = spring("pitch", want * fly, lerpf(.55, .9, tuck), .78) + .105 * sin(TAU * (cyc + .06)) * amp * fly * effort; bank = spring("bank", clampf(-atan(turnv * maxf(vf, 7.0) / 7.6), -1.36, 1.36) * fly + limp * sin(t * 2.9) * .7, .60, .74)
 	var bob := spring("bob", drive(cyc - .05) * amp * fly * effort * 2.1 - .30 * amp * fly, .85, .50); heave = S2["bob"][1] # the stroke lifts him, and he sinks between
 	basis = Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, bank); var com := Vector3(0, .40 * size, .08 * size); model.position = basis.inverse() * (Basis(Vector3.UP, face) * com + Vector3(0, bob, 0)) - com
 	hangs = lerpf(hangs, hangs_(slow_), E(dt, 3.2)); tent = clampf(spring("tent", 1.0 if fly < .3 and fold_to > .5 and lie_to < .1 and Vector2(vel.x, vel.z).length() > 1.0 else 0.0, .55, .8), 0.0, 1.05); throw_ = lerpf(throw_, throw_to, E(dt, 6.5)); var gal := cos(TAU * gait) * run_; var ris := sin(TAU * (gait - .16)) * run_
 	# the trunk
-	var bend := spring("bend", clampf(turnv * .20, -.24, .24) * fly, 1.1, .62, .2); var arch_ := spring("arch", clampf(float(S2["pitch"][1]) * .16, -.22, .22) * fly, 1.2, .65)
+	var bend := spring("bend", clampf(turnv * .32, -.40, .40) * fly, 1.1, .62, .2); var arch_ := spring("arch", clampf(float(S2["pitch"][1]) * .16, -.22, .22) * fly, 1.2, .65)
 	var mv := clampf(vel.length() / 3.0 + absf(turnv), 0.0, 1.0) * (1.0 - fly); var P := gait * TAU; var lift := 0.0; var roll := 0.0
 	for l in LEGS: if feet[l].k >= 0.0: roll += (1.0 if l[1] == "L" else -1.0) * .074 * sin(PI * feet[l].k) * (1.0 if l[0] == "H" else .6)
 	roll = spring("roll", roll * (1.0 - fly), 1.1, .6); lift = -drop * .235 - crouch * .135 - lie * .245 - mv * .012 + breath * .0035
