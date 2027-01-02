@@ -25,16 +25,21 @@ What was learned on the way:
 - Belly and breast belong to the ribs, not to the legs.
 - Dark scales take the light of the sky, not its colour.
 
-## The Moralith, built from the same kit
+## The Moralith, the sea serpent
+
+He is the good brother, but not the same body: a dragon of the sea. **He has no wings and must never get any.** Four short clawed legs, a neck like a tower, and a body about 90 m long with which he slithers through the water like a snake.
 
 | Part | File |
 |---|---|
-| His body and head, bent on to the same joints (`python tools/umbral.py <sculptures> game moralith`) | `tools/umbral.py` (everything under `SEA`), `tools/moralith_marks.txt` |
-| The same movements: `u.who = "moralith"` before he is added | `game/scripts/umbral.gd` |
-| Wet scales, light through the fins, spots that glow, eyes and eyelids (`sea = 1`) | `game/shaders/umbral.gdshader` |
-| How he rises, speaks, looks and sinks; spray, streams of water, tail on the waves | `game/scripts/moralith.gd` |
-| His open hand, in which Asa stands and plays | `tools/keeper_hand.py`, `platform()` in `game/scripts/watch.gd` |
+| His body: head, forepart and tail as three sculptures, joined in one straight line, three repeated pieces in the middle, 64 joints of the spine, jaw, beards, legs (`python tools/serpent.py`) | `tools/serpent.py` -> `things/serpent.glb`, `things/serpent.json`, `tex/serpent_*.webp` |
+| How he moves: the body follows its own way through the water, waves run back along it, the forepart rises like a column, legs fold, steer and paddle | `game/scripts/serpent.gd` |
+| Wet scales, light through the fins, spots that glow, eyes and eyelids | `game/shaders/serpent.gdshader` |
+| The foam along his body and the wake behind his tail | `game/scripts/froth.gd`, `game/shaders/froth.gdshader` |
+| What he does: comes, rises, speaks, listens, dives; the ways he swims (`ROUND`, `BAR`, `RING`) | `game/scripts/moralith.gd` |
+| The coil of his body on which Asa stands and plays | `platform()` in `game/scripts/watch.gd` |
 
-To look at him: every `umove` view with `--who=moralith`; `--aim=<bone> --far= --dx= --dy= --dz=` shows one place from near by.
+To look at him alone: the `smove` view (`game/scripts/serpentview.gd`): rest, swim, turn, rise, stand, dive, ring, maws.
+
+Learned on the way:
 - After cutting a sculpture, throw away the points nobody uses: others take their bones from them.
 - Fins along the back belong to the back, never to the neck.

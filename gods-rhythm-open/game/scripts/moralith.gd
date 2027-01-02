@@ -9,12 +9,12 @@ const ROUND := [Vector3(-78, -11, -26), Vector3(-50, -6, 0), Vector3(-24, 0, 13)
 const BAR := [Vector3(-46, 0, -44), Vector3(-26, 0, -38), Vector3(-4, 0, -43), Vector3(18, 0, -38), Vector3(24, 0, -25), Vector3(8, 0, -20), Vector3(-10, 0, -19), Vector3(-13, 0, -9), Vector3(-6, 0, -5), Vector3(0, 0, -5)]
 ## and when Asa has to prove himself he lies in a ring: the coil before him (COIL) carries Asa
 const RING := [Vector3(14, 0, -20), Vector3(0, 0, -19), Vector3(-13, 0, -14), Vector3(-19, 0, -2), Vector3(-17, 0, 9), Vector3(-9, 0, 15.5), Vector3(0, 0, 16.5), Vector3(8, 0, 14.5), Vector3(13, 0, 7), Vector3(12, 0, -2), Vector3(6, 0, -6), Vector3(0, 0, -5)]; const COIL := Vector3(0, 0, 16.5)
-var u: Serpent; var t := randf() * 9.0; var talk := 0.0; var eyes := 0.0; var wetness := 1.0; var F := Vector3.BACK; var L := Vector3.RIGHT; var phase := ""; var risen := 0.0; var broke := false; var lastup := 0.0; var coil_s := 0.0; var calm := 0.0; var roar := 0.0
+var u: Serpent; var froth: Froth; var t := randf() * 9.0; var talk := 0.0; var eyes := 0.0; var wetness := 1.0; var F := Vector3.BACK; var L := Vector3.RIGHT; var phase := ""; var risen := 0.0; var broke := false; var lastup := 0.0; var coil_s := 0.0; var calm := 0.0; var roar := 0.0
 ## the great head speaks: jaws in time with the voice, the head turned to Asa, a mood in every sentence
 const MOODS := {"": [.0, .0, .0, .6], "joy": [-.10, .10, .6, 1.2], "laugh": [-.16, .10, .6, 1.5], "sad": [.24, -.05, -.2, .5], "cry": [.28, -.05, -.2, .7], "fear": [-.06, -.35, .5, 1.0], "anger": [.10, .85, -1.0, 1.7], "shout": [-.12, .70, -.6, 2.0], "wonder": [-.10, .25, 1.0, .9], "tender": [.16, .45, .4, .6], "solemn": [.05, .15, -.3, .7], "whisper": [.18, .60, .1, .5], "tease": [.0, .3, .5, 1.0], "firm": [.02, .5, -.6, 1.2], "weak": [.30, -.1, .0, .35]} # head down, reach, sail (raised in wrath and in joy), liveliness
 var feel := [0.0, 0.0, 0.0, .6]; var aim := Vector2.ZERO; var push := 0.0; var beat := 0.0; var blinkt := 3.0; var blink := 0.0
 func muzzle() -> Vector3: return u.muzzle()
-func _ready() -> void: F = global_basis.z.normalized(); L = Vector3(F.z, 0, -F.x); u = Serpent.new(); add_child(u); u.visible = false; u.face = F
+func _ready() -> void: F = global_basis.z.normalized(); L = Vector3(F.z, 0, -F.x); u = Serpent.new(); add_child(u); froth = Froth.new(); add_child(froth); u.visible = false; u.face = F
 func here(v: Vector3) -> Vector3: return Vector3(global_position.x, 0, global_position.z) + L * v.x + F * v.z + Vector3(0, v.y, 0)
 func ways(a: Array) -> PackedVector3Array:
 	var o := PackedVector3Array(); for v in a: o.append(here(v))
@@ -50,7 +50,7 @@ func _process(dt: float) -> void:
 	blinkt -= dt; if blinkt < 0.0: blinkt = randf_range(3.0, 7.0); blink = 1.0
 	blink = maxf(0.0, blink - dt * 1.9); u.lid = sin(blink * PI); u.eyes = eyes * .8 + talk * .5 + maxf(-float(feel[2]), 0.0) * .4; u.ember = .75 + .25 * talk + .35 * maxf(-float(feel[2]), 0.0); u.sail_to = clampf(.72 + absf(feel[2]) * .3 + cry * .4 + .05 * sin(t * .5) - (.25 if phase == "down" else 0.0), 0.0, 1.15)
 	u.wave_to = (.62 if phase != "swim" and phase != "down" else 1.0) * (1.0 - .6 * calm); u.pose(dt); risen = u.rise; if climb > 1.0 or phase == "swim": wetness = 1.0
-	wetness = maxf(0.0, wetness - dt * .075); u.wet_ = wetness; water(dt, climb)
+	wetness = maxf(0.0, wetness - dt * .075); u.wet_ = wetness; water(dt, climb); froth.lie(u, dt)
 	if phase == "rise" and not broke and u.rise > 1.5: broke = true; surge(1.0); Snd.play("sfx_rogue_wave", -4, .8)
 	if on and talk > .35 and randf() < dt * 40.0 * talk: var mz := muzzle(); var f = (u.ahead() + Vector3(0, -.2, 0)).normalized(); Game.fx.put(1, mz + L * randf_range(-.8, .8) + Vector3(0, randf_range(-.5, .3), 0), f * randf_range(4, 9) + Vector3(randf_range(-1, 1), randf_range(0, 2), randf_range(-1, 1)), .16, .06, 1.1, Color(.86, .97, 1, .85), 9); if randf() < .35: Game.fx.put(0, mz, f * randf_range(2, 5), .5, 2.4, 1.3, Color(.85, .95, 1, .16), 0, 0, 1.2)
 	h0 = h0
@@ -62,10 +62,10 @@ func surge(e: float) -> void:
 	for k in 30: var a := k * TAU / 30.0 + randf() * .1; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, c + o * randf_range(4.0, 7.0) + Vector3(0, .5, 0), o * randf_range(8.0, 12.0) * (.5 + .5 * e) + Vector3(0, randf_range(.5, 2.0), 0), 1.6, randf_range(3.6, 5.5), randf_range(1.3, 2.3), Color(.93, .98, 1, .34), .6, randf_range(-.3, .3), .9)
 ## where his back goes through the surface it foams; before his breast a wave stands when he swims; what he has lifted out of the sea runs down from him
 func water(dt: float, climb: float) -> void:
-	var sp := clampf(u.speed / 14.0, 0.0, 1.0); var n := dt * (10.0 + 62.0 * sp + 20.0 * clampf(absf(climb) * .3, 0.0, 1.0))
+	var sp := clampf(u.speed / 14.0, 0.0, 1.0); var n := dt * (4.0 + 22.0 * sp + 20.0 * clampf(absf(climb) * .3, 0.0, 1.0))
 	while n > randf():
 		n -= 1.0; var i := randi_range(0, u.M - 2); var p = u.pts[i]; var g: Array = u.girth(i); var y = u.swell(p); var top = p.y + float(g[1]) * u.size; var bot = p.y - float(g[2]) * u.size
-		if top > y - .3 and bot < y: var s := 1.0 if randf() < .5 else -1.0; var o := Vector3(u.left[i].x, 0, u.left[i].z) * s; var w = p + o * float(g[0]) * u.size * 1.02; w.y = y + .1; var mv = (u.pts[i] - u.pts[mini(i + 1, u.M - 1)]).normalized() * u.speed * .25; Game.fx.put(0, w, o * randf_range(.8, 2.2) + mv + Vector3(0, randf_range(.2, .9), 0), .7, randf_range(1.8, 3.2) * (.7 + .5 * sp), randf_range(.9, 1.6), Color(.95, .99, 1, .30 + .22 * sp), .4, randf_range(-.4, .4), 1.2)
+		if top > y - .3 and bot < y: var s := 1.0 if randf() < .5 else -1.0; var o := Vector3(u.left[i].x, 0, u.left[i].z) * s; var w = p + o * float(g[0]) * u.size * 1.02; w.y = y + .1; var mv = (u.pts[i] - u.pts[mini(i + 1, u.M - 1)]).normalized() * u.speed * .25; Game.fx.put(0, w, o * randf_range(.8, 2.2) + mv + Vector3(0, randf_range(.2, .9), 0), .7, randf_range(2.4, 4.4) * (.7 + .5 * sp), randf_range(.9, 1.6), Color(.95, .99, 1, .12 + .12 * sp), .4, randf_range(-.4, .4), 1.2)
 		if sp > .3 and top > y and bot < y and randf() < .4: var s := 1.0 if randf() < .5 else -1.0; Game.fx.put(1, Vector3(p.x, y + .2, p.z) + u.left[i] * s * float(g[0]) * u.size, u.left[i] * s * randf_range(1.0, 3.5) + Vector3(0, randf_range(1.5, 4.5), 0), randf_range(.14, .30), .05, randf_range(.5, 1.0), Color(.92, .98, 1, .9), 9)
 	if sp > .25 and u.rise < 3.0: # the wave before him
 		var c = u.at("head", Vector3(0, -.06, .16)); var y = u.swell(c)
