@@ -4,7 +4,7 @@ var u: Umbral; var br: Breath; var cam := Camera3D.new(); var n := 0
 func ground_(_p: Vector3) -> float: return 0.0
 func run(what: String, view: String, every: float) -> void:
 	for q in [["sun_c", Vector3(.95, .84, .72)], ["amb_u", Vector3(.30, .32, .42)], ["amb_d", Vector3(.16, .14, .16)], ["fill_c", Vector3(.20, .19, .22)], ["sun_d", Vector3(.5, .7, .5).normalized()], ["haze_c", Vector3(.3, .3, .4)]]: RenderingServer.global_shader_parameter_set(q[0], q[1])
-	add_child(cam); cam.fov = 34; cam.far = 1500; u = Umbral.new(); add_child(u); u.top_level = true; u.floor_at = ground_; br = Breath.new(); br.floor_at = ground_; add_child(br); var fm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded; varying vec3 w; void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment(){ vec2 g = abs(fract(w.xz / 5.0) - .5); ALBEDO = mix(vec3(.25,.27,.31), vec3(.42,.44,.48), step(.47, max(g.x, g.y))); }"; fm.shader = sh
+	add_child(cam); cam.fov = 34; cam.far = 1500; u = Umbral.new(); u.who = str(Shot.o.get("who", "umbral")); add_child(u); u.top_level = true; u.floor_at = ground_; br = Breath.new(); br.floor_at = ground_; add_child(br); var fm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded; varying vec3 w; void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment(){ vec2 g = abs(fract(w.xz / 5.0) - .5); ALBEDO = mix(vec3(.25,.27,.31), vec3(.42,.44,.48), step(.47, max(g.x, g.y))); }"; fm.shader = sh
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(900, 900); fl.mesh = pm; fl.material_override = fm; add_child(fl); var tm := 0.0; var p := Vector3.ZERO; var v := Vector3.ZERO; var dur := 6.0; var dt := 1.0 / 60.0; var snap := 0.0
 	if what in ["cruise", "hover", "turn", "dive", "land", "fall", "fire", "rise"]: p.y = 34.0; u.fly = 1.0; u.fly_to = 1.0; u.fold = 0.0; u.fold_to = 0.0
 	if what in ["still", "aloft"]: await still(what, fl); return
@@ -44,6 +44,7 @@ func run(what: String, view: String, every: float) -> void:
 			if what in ["takeoff", "land", "fall"]: c = Vector3(p.x, p.y * .8 + 9.0, p.z)
 			if "fire" in what: L = 66.0; c += Vector3(0, 0, 9)
 			if Shot.has("z"): L *= float(Shot.o.z); c += Vector3(0, 1.5, -6)
+			if Shot.has("aim"): c = u.at(str(Shot.o.aim)); L = float(Shot.o.get("far", "20")); d = Vector3(float(Shot.o.get("dx", "1")), float(Shot.o.get("dy", ".2")), float(Shot.o.get("dz", "1")))
 			cam.look_at_from_position(c + d.normalized() * L, c); for i in 2: await get_tree().process_frame
 			await Shot.snap(str(Shot.o.dir) + "/f_%03d.png" % n); n += 1
 	if view == "lab": print("COST %.2f ms a step" % (cost / 1000.0 / (LAB.size() / (u.sk.get_bone_count() * 3 + 9.0))))
