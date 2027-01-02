@@ -178,7 +178,7 @@ func _ready() -> void:
 						h.hpmax = 80.0; h.hp = 80.0; Game.put_hero(World.on(g.x, g.z + 34.0, .3)); await wait(.6); await hush(); Keys.stick = Vector2.ZERO; Game.cam.yaw = 0.0; await fight(60.0); await wait(3.4); await hush(); await wait(1.2); await hush(); h.hpmax = 12.0; h.hp = 12.0
 					elif s0 == 7:
 						if not h.boat: Game.put_hero(st.spots.deck + Vector3(0, 1.6, 0)); await wait(.8); note_ = "near %s" % (Game.near.label if Game.near else "NOTHING"); Keys.press("use"); await wait(.6); note_ += ", aboard %s" % (h.boat != null)
-						if h.boat: Game.boat.global_position = Vector3(760, 0, 1700); await wait(2.0); await hush(26.0); note_ += ", dragon seen %s" % Game.flag("moralith"); Game.boat.global_position = Vector3(1900, 0, 1500); await wait(1.0)
+						if h.boat: Game.boat.global_position = Vector3(760, 0, 1700); await wait(2.0); await hush(70.0); note_ += ", dragon seen %s" % Game.flag("moralith"); Game.boat.global_position = Vector3(1900, 0, 1500); await wait(1.0)
 					elif s0 == 12: Game.put_hero(World.on(World.places.fortress.x, World.places.fortress.z + 30.0, .4)); await wait(1.0); note_ = "walked %s" % (await walk(g, 24.0, 1.9)); Keys.press("use"); await wait(2.2); await hush(); await wait(.8); await hush()
 					elif "ladder" in T0[0]: # really climbs it
 						Game.put_hero(World.on(300, 1134, .3)); Game.cam.yaw = 0.0; await wait(.8); Keys.stick = Vector2(0, -1); var tc := 0.0

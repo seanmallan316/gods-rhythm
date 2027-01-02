@@ -27,7 +27,7 @@ func _physics_process(dt: float) -> void:
 	call -= dt; if call < 0: call = randf_range(7, 15); var c: Lumari = pod[randi() % 3]; Snd.at("sfx_dolphin_1", c.global_position, 0, randf_range(.72, .98)); if randf() < .5: Game.fx.ring(Vector3(c.global_position.x, c.top(c.global_position) + .05, c.global_position.z), 2.0)
 	for l in pod: if not l.puppet: mind(l, h, dt)
 	shine()
-	if not Game.flag("lumari") and here > 3.0 and pod[0].global_position.distance_to(h.global_position) < 11.0 and not Game.story.busy: Game.put("lumari"); Snd.play("sfx_learned_1", -2); Game.hud.found("The Lumari", "Shining friends from the deep. Whenever you sail or swim in the open sea, they watch over you.", "Moralith"); Game.keep()
+	if not Game.flag("lumari") and here > 3.0 and pod[0].global_position.distance_to(h.global_position) < 11.0 and not Game.story.busy: Game.put("lumari"); Snd.play("sfx_learned_1", -2); Game.hud.found("The Lumari", "Shining friends from the deep. Whenever you sail or swim in the open sea, they watch over you.", "The Lumari"); Game.keep()
 func arrive(h: Player) -> void:
 	for l in pod: var q := sea_spot(h.global_position, Game.cam.yaw * -1.0 + PI * .5 + l.i * .5, 22.0 + l.i * 4.0); if q == Vector3.INF: here = .5; return
 	for l in pod: var q := sea_spot(h.global_position, Game.cam.yaw * -1.0 + PI * .5 + l.i * .5, 22.0 + l.i * 4.0); l.global_position = q; l.vel = (h.global_position - q).normalized() * 8.0; l.fwd = l.vel.normalized(); l.visible = true; l.airy = false; l.prey = null; l.reset_physics_interpolation()
