@@ -31,7 +31,7 @@ func _process(dt: float) -> void:
 	var e: float = feel[3]; if mt.x > push + .32 and beat <= 0.0: beat = .7
 	push = lerpf(push, mt.x, 1.0 - exp(-dt * 4.0)); beat = maxf(0.0, beat - dt); var nd := sin((1.0 - beat / .7) * PI) if beat > 0.0 else 0.0; talk = lerpf(talk, mt.x, 1.0 - exp(-dt * 9.0))
 	# so large a jaw is never quite still, and never as quick as a man's
-	u.jaw_to = .05 + .03 * sin(t * .9) + talk * (.40 + .14 * minf(e, 1.8)) if on else .02 + .02 * sin(t * .8); if rise > .05 and up > .2: u.jaw_to = .75 * smoothstep(.2, .5, up) * smoothstep(1.0, .9, up)
+	u.jaw_to = .05 + .03 * sin(t * .9) + talk * (.50 + .16 * minf(e, 1.8)) if on else .02 + .02 * sin(t * .8); if rise > .05 and up > .2: u.jaw_to = .75 * smoothstep(.2, .5, up) * smoothstep(1.0, .9, up)
 	u.deep_light = lerpf(u.deep_light, talk * .55 + (.16 if rise > .05 else 0.0), 1.0 - exp(-dt * 8.0))
 	# he looks at Asa
 	if Game.hero and up > .3: var q := Game.hero.global_position + Vector3(0, 1, 0) - u.head_at(); var d := Vector2(q.dot(R), q.dot(F)); aim = aim.lerp(Vector2(clampf(atan2(d.x, maxf(d.y, .5)), -.80, .80), clampf(atan2(-q.y, maxf(d.length(), 3.0)) * (.30 if Game.cam.shot else .95), -.15, .16 if Game.cam.shot else .46)), 1.0 - exp(-dt * .9))
@@ -43,7 +43,8 @@ func _process(dt: float) -> void:
 	if on and talk > .35 and randf() < dt * 40.0 * talk: var mz := muzzle(); var f := (u.ahead() + Vector3(0, -.2, 0)).normalized(); Game.fx.put(1, mz + R * randf_range(-.8, .8) + Vector3(0, randf_range(-.5, .3), 0), f * randf_range(4, 9) + Vector3(randf_range(-1, 1), randf_range(0, 2), randf_range(-1, 1)), .16, .06, 1.1, Color(.86, .97, 1, .85), 9); if randf() < .35: Game.fx.put(0, mz, f * randf_range(2, 5), .5, 2.4, 1.3, Color(.85, .95, 1, .16), 0, 0, 1.2)
 ## the sea gives way: a wall of spray runs out over the water
 func surge(e: float) -> void:
-	var c := u.global_position + F * 4.0; c.y = sea(); Game.blast(c, 2.2 * e, 70.0); Game.shake(.35 * e); Game.rumble(.6 * e, .5); if Game.hero and Game.hero.great: Game.hero.great.put(0, Transform3D(Basis(), c), Vector4(20.0 + 10.0 * e, 4.2 * e, 0, .8), 1.9, Color(.86, .95, 1.0))
+	var c := u.global_position + F * 4.0; c.y = sea(); Game.blast(c, 2.2 * e, 70.0); Game.shake(.35 * e); Game.rumble(.6 * e, .5);
+	for k in 40: var a := k * TAU / 40.0 + randf() * .1; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, c + o * randf_range(6.0, 9.0) + Vector3(0, .5, 0), o * randf_range(9.0, 13.0) * (.5 + .5 * e) + Vector3(0, randf_range(.5, 2.0), 0), 1.6, randf_range(3.6, 5.5), randf_range(1.3, 2.3), Color(.93, .98, 1, .34), .6, randf_range(-.3, .3), .9) # mist that runs out low over the water
 	for i in int(90 * e): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(1, c + o * randf_range(3.0, 7.0), o * randf_range(3.0, 9.0) + Vector3(0, randf_range(5.0, 16.0) * e, 0), randf_range(.24, .60), .08, randf_range(1.2, 2.6), Color(.9, .98, 1, .95), 10)
 	for i in int(44 * e): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); Game.fx.put(0, c + o * randf_range(3.0, 7.0), o * randf_range(5.0, 11.0) + Vector3(0, randf_range(2.0, 9.0) * e, 0), 1.6, randf_range(4.0, 8.0), randf_range(1.2, 2.2), Color(.93, .98, 1, .42), 2.0, 0, 1.1)
 	Game.fx.ring(c + Vector3(0, .05, 0), 12.0 * e)

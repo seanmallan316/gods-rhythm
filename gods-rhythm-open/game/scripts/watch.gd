@@ -35,8 +35,8 @@ func emerge(far: float) -> Vector3:
 	busy = true; var h: Player = Game.hero; h.lock = true; if h.boat: h.boat.v = 0.0
 	if h.mount: h.mount.v = 0.0
 	Game.hud.film_to = 1.0; var w := way(); var s := w.cross(Vector3.UP); at = h.global_position - w * far; at.y = 0.0; moral = Moralith.new(); moral.position = at; moral.rotation.y = atan2(w.x, w.z); add_child(moral); Game.story.moral = moral; Game.sky.forced = true; Game.sky.storm_to = .55; Snd.play("sfx_moralith", 3, .8); Game.shake(.4); Game.rumble(.8, .8)
-	var hp := Vector3(h.global_position.x, maxf(h.global_position.y, 1.0), h.global_position.z); shot(hp + w * 11.0 + s * 4.0 + Vector3(0, 3.6, 0), at + Vector3(0, 5, 0), 2.5, 46.0, true); var tm := 0.0
-	while tm < 7.6: await get_tree().process_frame; tm += get_process_delta_time(); var k := clampf(tm / 7.6, 0, 1); moral.up = Moralith.rising(tm / 5.6); moral.eyes = smoothstep(.5, 1.0, k); Game.shake(.25 * (1.0 - k)); hold(); shot(hp + w * (11.0 + k * 2.0) + s * (4.0 - 2.0 * k) + Vector3(0, 3.6 - .8 * k, 0), at + Vector3(0, 5.0 + 8.0 * k, 0), 2.5, 46.0)
+	var hp := Vector3(h.global_position.x, maxf(h.global_position.y, 1.0), h.global_position.z); shot(hp + w * 11.0 + s * 8.5 + Vector3(0, 3.6, 0), at + Vector3(0, 5, 0), 2.5, 46.0, true); var tm := 0.0
+	while tm < 7.6: await get_tree().process_frame; tm += get_process_delta_time(); var k := clampf(tm / 7.6, 0, 1); moral.up = Moralith.rising(tm / 5.6); moral.eyes = smoothstep(.5, 1.0, k); Game.shake(.25 * (1.0 - k)); hold(); shot(hp + w * (11.0 + k * 2.0) + s * (8.5 + .8 * k) + Vector3(0, 3.6 - .8 * k, 0), at + Vector3(0, 5.0 + 8.0 * k, 0), 2.5, 46.0)
 	return w
 func hold() -> void: var h: Player = Game.hero; h.lock = true; h.inv = maxf(h.inv, 1.0); if h.mount and h.mount.wing: h.mount.v = 0.0; h.mount.vy = 0.0
 func sink_() -> void:

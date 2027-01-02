@@ -1,7 +1,7 @@
 class_name Maestro extends Foe
 ## The Maestro. About him stands a wall of silence; no blow goes through it. But among the dark notes he throws there are golden ones, which he stole: struck back at him they break the wall,
 ## he goes down on one knee, and in his breast his own forgotten song lights up. That is where he can be reached.
-const PART := .20; const WALL := [2, 3, 3]
+const PART := .25; const WALL := [2, 3, 3]
 var wall := 2; var wallm: MeshInstance3D; var wm: ShaderMaterial; var spot: Weak; var open := 0.0; var left := 0.0; var bumped := 0; var step := 0; var fell := 0; var act := 0; var pipes := []; var pipet := 5.0; var twins := []; var ended := false; var wallt := 0.0; var said := {}; var called := false
 func _ready() -> void:
 	super(); wallm = MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 2.25; s.height = 4.5; s.radial_segments = 40; s.rings = 20; wallm.mesh = s; wm = Kit.sm("hush"); wallm.material_override = wm; wallm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(wallm); wallm.position.y = 1.7; spot = Weak.make(Color(1.0, .74, .30), .62, true); add_child(spot)
