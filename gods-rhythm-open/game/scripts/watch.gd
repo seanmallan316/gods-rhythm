@@ -1,5 +1,5 @@
 class_name Watch extends Node3D
-## The Moralith keeps the sea before the Silent Kingdom. Whoever still has things to do is turned back, whatever carries him. When everything is done he wants to hear it: Asa stands in his hand, plays him what he was given on the way,
+## The Moralith keeps the sea before the Silent Kingdom. Whoever still has things to do is turned back, whatever carries him. When everything is done he wants to hear it: Asa stands on a coil of his body, plays him what he was given on the way,
 ## and shows him the pearl of Caer Maren. Then the way is open.
 const O := Vector3(2330, 0, -1880); const R := 600.0
 var moral: Moralith; var busy := false; var cool := 0.0; var want := ""; var coil: Node3D; var at := Vector3.ZERO; var carrier := ""; var tries := 0; var nag := 0.0; var pearl: Node3D; var pearls := false; var heard := 0
@@ -31,17 +31,18 @@ func _physics_process(dt: float) -> void:
 func home() -> void: cool = 4.0; var b: Vector3 = Game.main.places.landing(Game.main.places.shrines[0][1]); Game.put_hero(World.on(b.x, b.z, .4)); Game.hud.toast("The sea would not let you stay there. The Moralith guards the way to the Silent Kingdom.", 6)
 func shot(a: Vector3, b: Vector3, k: float, fov: float, cut := false) -> void: var q := [a, b, k, fov]; Game.story.keep_shot = q; Game.cam.shot = q; if cut: Game.cam.position = a; Game.cam.look_at(b); Game.cam.fov = fov; Game.cam.reset_physics_interpolation()
 ## he comes up out of the sea before Asa
-func emerge(far: float) -> Vector3:
+func emerge(far: float, ring := false) -> Vector3:
 	busy = true; var h: Player = Game.hero; h.lock = true; if h.boat: h.boat.v = 0.0
 	if h.mount: h.mount.v = 0.0
-	Game.hud.film_to = 1.0; var w := way(); var s := w.cross(Vector3.UP); at = h.global_position - w * far; at.y = 0.0; moral = Moralith.new(); moral.position = at; moral.rotation.y = atan2(w.x, w.z); add_child(moral); Game.story.moral = moral; Game.sky.forced = true; Game.sky.storm_to = .55; Snd.play("sfx_moralith", 3, .8); Game.shake(.4); Game.rumble(.8, .8)
+	Game.hud.film_to = 1.0; var w := way(); var s := w.cross(Vector3.UP); at = h.global_position - w * far; at.y = 0.0; moral = Moralith.new(); moral.position = at; moral.rotation.y = atan2(w.x, w.z); add_child(moral); moral.lie(Moralith.RING if ring else Moralith.BAR, ring); moral.rise(); Game.story.moral = moral; Game.sky.forced = true; Game.sky.storm_to = .55; Snd.play("sfx_moralith", 3, .8); Game.shake(.4); Game.rumble(.8, .8)
 	var hp := Vector3(h.global_position.x, maxf(h.global_position.y, 1.0), h.global_position.z); shot(hp + w * 11.0 + s * 8.5 + Vector3(0, 3.6, 0), at + Vector3(0, 5, 0), 2.5, 46.0, true); var tm := 0.0
-	while tm < 7.6: await get_tree().process_frame; tm += get_process_delta_time(); var k := clampf(tm / 7.6, 0, 1); moral.up = Moralith.rising(tm / 5.6); moral.eyes = smoothstep(.5, 1.0, k); Game.shake(.25 * (1.0 - k)); hold(); shot(hp + w * (11.0 + k * 2.0) + s * (8.5 + .8 * k) + Vector3(0, 3.6 - .8 * k, 0), at + Vector3(0, 5.0 + 8.0 * k, 0), 2.5, 46.0)
+	while tm < 7.6: await get_tree().process_frame; tm += get_process_delta_time(); var k := clampf(tm / 7.6, 0, 1); moral.eyes = smoothstep(.5, 1.0, k); Game.shake(.25 * (1.0 - k)); hold(); shot(hp + w * (11.0 + k * 2.0) + s * (8.5 + .8 * k) + Vector3(0, 3.6 - .8 * k, 0), at + Vector3(0, 5.0 + 8.0 * k, 0), 2.5, 46.0)
 	return w
 func hold() -> void: var h: Player = Game.hero; h.lock = true; h.inv = maxf(h.inv, 1.0); if h.mount and h.mount.wing: h.mount.v = 0.0; h.mount.vy = 0.0
-func sink_() -> void:
-	var tm := 0.0; Snd.play("sfx_moralith", -2, .9); while tm < 2.6: await get_tree().process_frame; tm += get_process_delta_time(); moral.up = 1.0 - ease(tm / 2.6, 2.2); moral.eyes = 1.0 - tm / 2.6; hold()
-	Game.fx.splash(at, 4.0); moral.queue_free(); moral = null; Game.story.moral = null
+func sink_(side := 1.0) -> void:
+	var tm := 0.0; var w := way(); var s := w.cross(Vector3.UP); Snd.play("sfx_moralith", -2, .9); moral.go_down(side); shot(at + w * 42.0 + s * 9.0 * side + Vector3(0, 9.0, 0), at - w * 6.0 - s * 6.0 * side + Vector3(0, 5.0, 0), 1.6, 50.0, true)
+	while tm < 9.0 and not moral.gone(): await get_tree().process_frame; tm += get_process_delta_time(); moral.eyes = clampf(1.0 - tm / 3.0, 0.0, 1.0); hold()
+	moral.queue_free(); moral = null; Game.story.moral = null
 func release() -> void: Game.story.keep_shot = []; Game.cam.shot = []; Game.hud.film_to = 0.0; Game.hud.unreel(); Game.hero.lock = false; Game.sky.forced = false; Game.sky.storm_to = 0.0; busy = false
 func turned() -> void: var h: Player = Game.hero; var w := way(); var y := atan2(w.x, w.z); (h.boat if h.boat else h.mount if h.mount else h).face = y; if h.boat: h.boat.v = 9.0
 func refuse() -> void:
@@ -50,24 +51,23 @@ func refuse() -> void:
 # ---------------------------------------------------------------- the proof
 const SONGS := [["breath", "the_moralith_g5", "the song the Singing Stone gave you"], ["still", "the_moralith_g6", "the song the Sea Elder gave you"], ["morning", "the_moralith_g7", "the song Neve gave you under the ice"]]
 func trial() -> void:
-	var h: Player = Game.hero; carrier = "boat" if h.boat else "mount" if h.mount and h.mount.wing else ""; var w: Vector3 = await emerge(40.0); var s := w.cross(Vector3.UP); shot(at + w * 21.0 - s * 7.0 + Vector3(0, 12.0, 0), at + Vector3(0, 14.4, 0), 1.2, 38.0, true); await Game.story.say(["the_moralith_g3", "the_moralith_g4"]); hold()
+	var h: Player = Game.hero; carrier = "boat" if h.boat else "mount" if h.mount and h.mount.wing else ""; var w: Vector3 = await emerge(44.0, true); var s := w.cross(Vector3.UP); shot(at + w * 21.0 - s * 7.0 + Vector3(0, 12.0, 0), at + Vector3(0, 14.4, 0), 1.2, 38.0, true); await Game.story.say(["the_moralith_g3", "the_moralith_g4"]); hold()
 	Game.hud.fade(1); await get_tree().create_timer(.8, false).timeout; platform(w); var c := coil.global_position; var b = h.boat; var m = h.mount; h.boat = null; h.mount = null
 	if b: b.left(); b.v = 0.0; b.global_position = Vector3(c.x, 0, c.z) + s * 15.0 + w * 4.0; b.face = atan2(-w.x, -w.z)
-	if m: m.freed(); m.rider = false; m.fly_to = 0.0; m.global_position = c + w * 3.6 + s * 1.3 + Vector3(0, .1, 0); m.face = atan2(-w.x, -w.z); m.home = m.global_position; m.goal = m.home; m.wait = 999.0; m.set_physics_process(false); m.pitch = 0.0; m.bank = 0.0; m.v = 0.0
-	h.velocity = Vector3.ZERO; h.global_position = c + Vector3(0, .1, 0) + w * .6; h.face = atan2(-w.x, -w.z); h.lastface = h.face; h.go("ground"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI; Game.cam.pitch = -.20; await get_tree().create_timer(.4, false).timeout; Game.hud.fade(0); shot(c + w * 13.5 + s * 5.5 + Vector3(0, 4.6, 0), at + Vector3(0, 5.0, 0), 1.5, 57.0, true); shot(c + w * 11.5 + s * 3.5 + Vector3(0, 3.6, 0), at + Vector3(0, 5.4, 0), .45, 57.0); Snd.play("sfx_moralith", -8, 1.1); await get_tree().create_timer(3.6, false).timeout; heard = 0; ask()
-func platform(w: Vector3) -> void: # he lifts his open hand out of the sea
-	coil = Node3D.new(); add_child(coil); coil.global_position = at + w * 25.0 + Vector3(0, 2.3, 0); coil.rotation.y = atan2(w.x, w.z); var a: Node3D = (load("res://things/keeper_hand.glb") as PackedScene).instantiate(); var m := Kit.sm("umbral"); m.set_shader_parameter("sea", 1.0); m.set_shader_parameter("ember", .8); m.set_shader_parameter("tex", load("res://tex/keeper_hand_c.webp")); m.set_shader_parameter("nrm", load("res://tex/keeper_hand_n.webp")); m.set_shader_parameter("grain", load("res://tex/noise.png"))
-	for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false): mi.material_override = m
-	coil.add_child(a); var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; coil.add_child(b); var cs := CollisionShape3D.new(); var y := CylinderShape3D.new(); y.radius = 3.4; y.height = 2.0; cs.shape = y; cs.position.y = -.98; b.add_child(cs)
-	var e := StaticBody3D.new(); e.collision_layer = 16; e.collision_mask = 0; coil.add_child(e)
-	for k in 12: var wl := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.7, 5.0, .4); wl.shape = bx; var q := k * TAU / 12.0; wl.position = Vector3(sin(q) * 2.7, 2.5, cos(q) * 2.7); wl.rotation.y = q; e.add_child(wl) # and holds him safe in it
+	if m: m.freed(); m.rider = false; m.fly_to = 0.0; m.global_position = c + s * 3.2 + Vector3(0, .05, 0); m.face = atan2(-w.x, -w.z); m.home = m.global_position; m.goal = m.home; m.wait = 999.0; m.set_physics_process(false); m.pitch = 0.0; m.bank = 0.0; m.v = 0.0
+	h.velocity = Vector3.ZERO; h.global_position = c + Vector3(0, .1, 0) - s * .6; h.face = atan2(-w.x, -w.z); h.lastface = h.face; h.go("ground"); h.safe = h.global_position; h.reset_physics_interpolation(); Game.cam.yaw = h.face + PI; Game.cam.pitch = -.20; await get_tree().create_timer(.4, false).timeout; Game.hud.fade(0); shot(c + w * 13.5 + s * 5.5 + Vector3(0, 4.6, 0), at + Vector3(0, 5.0, 0), 1.5, 57.0, true); shot(c + w * 11.5 + s * 3.5 + Vector3(0, 3.6, 0), at + Vector3(0, 5.4, 0), .45, 57.0); Snd.play("sfx_moralith", -8, 1.1); await get_tree().create_timer(3.6, false).timeout; heard = 0; ask()
+func platform(w: Vector3) -> void: # a coil of his own body, turned on its side so that the broad flank is a floor
+	coil = Node3D.new(); add_child(coil); coil.global_position = moral.back_at(moral.coil_s); coil.rotation.y = atan2(w.x, w.z)
+	var b := StaticBody3D.new(); b.collision_layer = 8; b.collision_mask = 0; coil.add_child(b); var cs := CollisionShape3D.new(); var y := BoxShape3D.new(); y.size = Vector3(11.0, 2.0, 3.6); cs.shape = y; cs.position.y = -1.0; b.add_child(cs)
+	var e := StaticBody3D.new(); e.collision_layer = 16; e.collision_mask = 0; coil.add_child(e) # and he may not fall off
+	for q in [[Vector3(0, 2.5, 1.75), Vector3(9.0, 5.0, .4)], [Vector3(0, 2.5, -1.75), Vector3(9.0, 5.0, .4)], [Vector3(3.9, 2.5, 0), Vector3(.4, 5.0, 4.0)], [Vector3(-3.9, 2.5, 0), Vector3(.4, 5.0, 4.0)]]: var wl := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = q[1]; wl.shape = bx; wl.position = q[0]; e.add_child(wl)
 func ask() -> void:
 	var h: Player = Game.hero; var c := coil.global_position; var w := way(); var s := w.cross(Vector3.UP); shot(at + w * 20.0 + s * 6.0 * (1.0 if heard % 2 else -1.0) + Vector3(0, 12.0, 0), at + Vector3(0, 14.2, 0), 1.2, 38.0, true); await Game.story.say([SONGS[heard][1]]); Game.story.keep_shot = []; Game.cam.shot = []; Game.hud.film_to = 0.0; Game.hud.unreel(); h.lock = false; Game.cam.yaw = h.face + PI; Game.cam.pitch = -.20
 	want = SONGS[heard][0]; tries = 0; nag = 16.0; Game.hud.follow = ""; Game.hud.all_songs = false; tell()
 func tell() -> void: Game.hud.toast(Keys.say("Hold {helix} and play %s." % SONGS[heard][2]), 9)
 func listen(dt: float, h: Player) -> void:
 	nag -= dt; if nag < 0.0 and not Game.hud.hx and not Game.story.busy: nag = 16.0; tries += 1; Game.hud.toast(Keys.say("Hold {helix} and play %s." % SONGS[heard][2]), 9) if tries < 2 else Game.hud.toast(Keys.say("It is the " + str(Game.story.SONGS[want][0]) + ". Hold {helix} and choose it from your songs."), 8)
-	if coil and (h.global_position.distance_to(coil.global_position) > 4.6 or h.global_position.y < coil.global_position.y - 1.6) and not h.lock: h.velocity = Vector3.ZERO; h.global_position = coil.global_position + Vector3(0, .3, 0); h.go("air"); h.reset_physics_interpolation(); Game.fx.splash(h.global_position, 1.0)
+	if coil and (h.global_position.distance_to(coil.global_position) > 5.6 or h.global_position.y < coil.global_position.y - 1.6) and not h.lock: h.velocity = Vector3.ZERO; h.global_position = coil.global_position + Vector3(0, .3, 0); h.go("air"); h.reset_physics_interpolation(); Game.fx.splash(h.global_position, 1.0)
 ## the whole of a song has been played before him (story.gd played())
 func sang(k: String) -> void:
 	var h: Player = Game.hero; if k != want: want = ""; await Game.story.say(["the_moralith_g8"]); want = SONGS[heard][0]; nag = 12.0; tries += 1; Game.hud.follow = ""; return
@@ -75,7 +75,7 @@ func sang(k: String) -> void:
 	shot(c + w * 11.0 - s * 4.5 + Vector3(0, 4.0, 0), at + Vector3(0, 5.2, 0), 1.0, 57.0, true)
 	match k:
 		"breath": Snd.play("amb_wind_1", 2); for i in 70: var a := randf() * TAU; var r := randf_range(2, 9); Game.fx.put(4, c + Vector3(cos(a) * r, randf_range(0, 3), sin(a) * r), Vector3(-sin(a) * 9, randf_range(3, 8), cos(a) * 9), .12, .1, 2.4, [Color(1, .9, .6), Color(.8, .95, 1), Color(.7, .9, .5)][i % 3], -.4, randf_range(-5, 5), .1)
-		"still": Game.sky.storm_to = 0.0; Game.sky.storm = minf(Game.sky.storm, .25); Game.fx.ring(Vector3(c.x, .1, c.z), 9.0)
+		"still": moral.calm = 1.0; Game.sky.storm_to = 0.0; Game.sky.storm = minf(Game.sky.storm, .25); Game.fx.ring(Vector3(c.x, .1, c.z), 9.0)
 		"morning": create_tween().tween_property(Game.sky, "hour", 32.0 if Game.sky.hour > 8.0 else 8.0, 3.2)
 	Game.fx.bloom(c, 9.0); await get_tree().create_timer(3.2, false).timeout; heard += 1
 	if heard < SONGS.size(): ask(); return

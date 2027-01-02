@@ -106,7 +106,8 @@ func eye(u: PackedFloat32Array, cam: Camera3D, c: Dictionary) -> void:
 	var b := cam.global_basis; var ty := tan(deg_to_rad(cam.fov) * .5); var n := [cam.global_position, -b.z, b.x * ty * u[15], b.y * ty]; var now := Time.get_ticks_usec(); var dt := clampf((now - wast) * .000001, .004, .1) if not Shot.has("dir") else 1.0 / 60; wast = now; var h: Player = Game.hero; var hp = h.get_global_transform_interpolated().origin
 	mist = move_toward(mist, 0.0 if Game.inside or under > .5 or sunk else clampf(.16 + .75 * u[4] + .30 * night + .45 * storm + (.35 if Game.main.lands in ["The Whispering Woods", "The Hush Fortress", "The Drowned Choir"] else 0.0) + .5 * clampf(1.0 - absf(hour - 6.8) / 1.6, 0, 1), 0, 1.3), dt * .5)
 	var same: bool = was.size() == 4 and was[0].distance_to(n[0]) < 4.0 and was[1].dot(n[1]) > .8; if not same: was = n
-	var ex := [float(Game.main.relief), wetland, mist if Game.main.relief < 4 else 0.0, hp.y]; for i in 4: var v: Vector3 = n[i]; var p: Vector3 = was[i]; u[44 + i * 4] = v.x; u[45 + i * 4] = v.y; u[46 + i * 4] = v.z; u[47 + i * 4] = ex[i]; u[60 + i * 4] = p.x; u[61 + i * 4] = p.y; u[62 + i * 4] = p.z
+	var ca := Game.cam.global_position; var land := smoothstep(-9.0, -3.0, World.h(ca.x, ca.z)) # puddles lie on the land, not on the faces of the swell
+	var ex := [float(Game.main.relief), wetland * land, mist if Game.main.relief < 4 else 0.0, hp.y]; for i in 4: var v: Vector3 = n[i]; var p: Vector3 = was[i]; u[44 + i * 4] = v.x; u[45 + i * 4] = v.y; u[46 + i * 4] = v.z; u[47 + i * 4] = ex[i]; u[60 + i * 4] = p.x; u[61 + i * 4] = p.y; u[62 + i * 4] = p.z
 	if h.st == "glide" and not cam.shot: rushk = lerpf(rushk, 1.0 + 2.2 * smoothstep(10.0, 38.0, h.air_v), 1.0 - exp(-dt * 3.0)) # the shutter stays open longer, the faster he flies
 	elif h.st == "chute": rushk = lerpf(rushk, .6, 1.0 - exp(-dt * 3.0))
 	else: rushk = lerpf(rushk, 1.0, 1.0 - exp(-dt * 5.0))

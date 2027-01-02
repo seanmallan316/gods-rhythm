@@ -292,21 +292,24 @@ func serpent() -> void:
 	Game.put("moralith"); busy = true; Game.hud.film_to = 1.0; var b: Node3D = Game.boat; var h: Player = Game.hero; h.lock = true; b.v = minf(b.v, 2.0); Game.sky.forced = true; Game.sky.storm_to = .75
 	var f := Vector3(sin(b.face), 0, cos(b.face)); var r := Vector3(f.z, 0, -f.x); var p := b.global_position + f * 36.0 + r * 7.0; p.y = 0
 	moral = Moralith.new(); moral.position = p; moral.rotation.y = atan2(b.global_position.x - p.x, b.global_position.z - p.z); add_child(moral); Snd.play("sfx_moralith", 0, .7)
-	# first only the sea: it darkens, it heaves
-	var tm := 0.0
-	while tm < 2.4: await get_tree().process_frame; var dt := get_process_delta_time(); tm += dt; Game.cam.shot = [b.global_position - f * 10.5 - r * 7.4 + Vector3(0, 3.4, 0), p + Vector3(0, 3.0, 0), 3.0, 42.0]; Game.shake(.10 + tm * .06); if randf() < dt * 14: Game.fx.splash(p + Vector3(randf_range(-7, 7), 0, randf_range(-5, 5)), 1.0 + tm * .5)
-	Snd.play("sfx_moralith", 4); Game.sky.flash = 1.0; Snd.play("sfx_thunder_near_1", -2); Game.shake(.9); Game.rumble(1.0, .8); Film.title("The Moralith", "Keeper of the deep since the first tide"); tm = 0.0
-	while tm < 9.6: await get_tree().process_frame; tm += get_process_delta_time(); var k := clampf(tm / 9.6, 0, 1); moral.up = Moralith.rising(tm / 7.0); moral.eyes = smoothstep(2.0, 4.0, tm); b.bv += sin(tm * 3.0) * .22 * (1.0 - k); Game.cam.shot = [b.global_position - f * (10.5 + 2.5 * k) - r * (7.4 + 1.2 * k) + Vector3(0, 3.2 - 1.2 * k, 0), p + Vector3(0, 4.0 + 9.0 * k, 0), 3.2, 44.0 + 4.0 * k]; if k < .7: Game.shake(.35)
-	busy = false; var c0 := [b.global_position - f * 6.0 - r * 6.4 + Vector3(0, 1.5, 0), p + Vector3(0, 13.6, 0), 1.6, 43.0]; var c1 := [p + (b.global_position - p).normalized() * 21.5 + r * 6.0 + Vector3(0, 12.0, 0), p + Vector3(0, 14.6, 0), 1.4, 37.0]; var c2 := [b.global_position + f * 4.6 + r * 2.6 + Vector3(0, 2.6, 0), b.global_position + Vector3(0, 2.1, 0) - f * .8, 1.8, 34.0]
-	var to_ := (b.global_position - p).normalized(); var c5 := [p + to_ * 9.0 - r * 47.0 + Vector3(0, 9.0, 0), p - to_ * 9.0 + Vector3(0, 9.0, 0), .5, 44.0]; var c3 := [p + (b.global_position - p).normalized() * 17.5 - r * 11.0 + Vector3(0, 11.6, 0), p + Vector3(0, 14.4, 0), 1.4, 38.0]
+	# first only the sea: it darkens. Then something long cuts through it, from side to side, and goes once round the boat
+	var M: Moralith = moral; var B := b.global_position; B.y = 0.0; var to_ := M.F; var l_ := M.L; var tm := 0.0; var n := 0; M.come(Moralith.ROUND, 17.0)
+	while not M.there() and tm < 24.0:
+		await get_tree().process_frame; var dt := get_process_delta_time(); tm += dt; b.v = 0.0; var hd := M.u.front(); var a: Array; var want := 0 if tm < 5.6 else 1 if tm < 11.4 else 2
+		if want == 0: a = [B + to_ * 11.0 + l_ * 5.0 + Vector3(0, 3.4, 0), p + l_ * 2.0 + to_ * 10.0 + Vector3(0, 2.0, 0), 3.0, 46.0] # over Asa's shoulder: a row of spines comes out of the swell
+		elif want == 1: a = [B - to_ * 6.0 + l_ * 46.0 + Vector3(0, 40.0 - tm * .8, 0), B + to_ * 2.0 + Vector3(0, 0, 0), 2.0, 50.0] # from above: how long he is, and how he winds
+		else: a = [B + to_ * 4.5 - l_ * 2.6 + Vector3(0, 3.0, 0), hd.lerp(B - l_ * 22.0, .35) + Vector3(0, 1.4, 0), 2.6, 50.0] # on the deck: he slides past as near as a street
+		Game.cam.shot = a; if want != n: n = want; cut_to(a); if want == 1: Snd.play("sfx_rogue_wave", -6, .9)
+		Game.shake(.06 + .16 * smoothstep(40.0, 16.0, hd.distance_to(B))); b.bv += sin(tm * 2.6) * .10 * smoothstep(44.0, 18.0, hd.distance_to(B))
+	M.rise(); Snd.play("sfx_moralith", 4); Game.sky.flash = 1.0; Snd.play("sfx_thunder_near_1", -2); Game.shake(.9); Game.rumble(1.0, .8); Film.title("The Moralith", "Keeper of the deep since the first tide"); tm = 0.0; cut_to([b.global_position + to_ * 12.0 - l_ * 9.0 + Vector3(0, 3.4, 0), p + Vector3(0, 4.0, 0), 3.2, 46.0])
+	while tm < 7.0: await get_tree().process_frame; tm += get_process_delta_time(); var k := clampf(tm / 7.0, 0, 1); moral.eyes = smoothstep(1.0, 2.6, tm); b.bv += sin(tm * 3.0) * .22 * (1.0 - k); Game.cam.shot = [b.global_position + to_ * (12.0 + 2.5 * k) - l_ * (9.0 + 1.5 * k) + Vector3(0, 3.4 - 1.0 * k, 0), p + Vector3(0, 4.0 + 7.5 * k, 0), 3.0, 46.0 + 3.0 * k]; if k < .5: Game.shake(.35)
+	busy = false; var near := [p + to_ * 21.0 + l_ * 7.0 + Vector3(0, 13.0, 0), p + Vector3(0, 15.0, 0), 1.3, 40.0]; var near2 := [p + to_ * 19.0 - l_ * 10.0 + Vector3(0, 12.6, 0), p + Vector3(0, 15.2, 0), 1.3, 40.0]; var high := [p + to_ * 30.0 + l_ * 13.0 + Vector3(0, 24.0, 0), p - to_ * 2.0 - l_ * 4.0 + Vector3(0, 9.0, 0), 1.0, 50.0]; var wide := [p + to_ * 24.0 + l_ * 40.0 + Vector3(0, 17.0, 0), p + to_ * 8.0 - l_ * 10.0 + Vector3(0, 6.0, 0), .5, 48.0]
 	var says := v(D, "0e2314d2 98890e24 7eb8d202 a90d8cba 66a8fd5b")
 	for i in says.size():
-		keep_shot = [c1, c3, c5, c1, c3][i]; Game.cam.shot = keep_shot
-		if i in [2, 3]: cut_to(keep_shot)
-		await say([says[i]]); h.lock = true
-	keep_shot = []; song("roots"); tm = 0.0; Snd.play("sfx_moralith", 0, .85)
-	while tm < 4.0: await get_tree().process_frame; tm += get_process_delta_time(); moral.up = 1.0 - ease(tm / 4.0, 2.2); moral.eyes = 1.0 - tm / 4.0; Game.cam.shot = [c0[0], p + Vector3(0, 13.6 - tm * 2.6, 0), 1.6, 43.0]; b.bv += sin(tm * 3.4) * .12
-	Game.fx.splash(p, 4.0); moral.queue_free(); moral = null; Game.hud.film_to = 0.0; Game.hud.unreel(); Game.cam.shot = []; h.lock = false; Game.sky.storm_to = 0.0; Game.sky.forced = false; if Game.stage == 7: go(8)
+		keep_shot = [near, high, wide, near2, near][i]; Game.cam.shot = keep_shot; cut_to(keep_shot); await say([says[i]]); h.lock = true
+	keep_shot = []; song("roots"); tm = 0.0; Snd.play("sfx_moralith", 0, .85); M.go_down(1.0); cut_to([b.global_position + to_ * 9.0 - l_ * 8.0 + Vector3(0, 4.6, 0), p + l_ * 4.0 + Vector3(0, 9.0, 0), 1.6, 48.0])
+	while tm < 9.5 and not M.gone(): await get_tree().process_frame; tm += get_process_delta_time(); moral.eyes = clampf(1.0 - tm / 3.0, 0.0, 1.0); Game.cam.shot = [b.global_position + to_ * 9.0 - l_ * 8.0 + Vector3(0, 4.6, 0), p + l_ * (4.0 + tm * 1.5) + Vector3(0, maxf(2.0, 10.0 - tm * 1.6), 0), 1.6, 48.0]; b.bv += sin(tm * 3.4) * .10
+	moral.queue_free(); moral = null; Game.hud.film_to = 0.0; Game.hud.unreel(); Game.cam.shot = []; h.lock = false; Game.sky.storm_to = 0.0; Game.sky.forced = false; if Game.stage == 7: go(8)
 ## where the Moralith waits: on the way from Asa to the last island, out in the sea
 func gate_at() -> Vector3: var o: Vector3 = World.places.organ; var p: Vector3 = Game.hero.global_position; var d := Vector3(p.x - o.x, 0, p.z - o.z); return Vector3(o.x, 0, o.z) + (d.normalized() if d.length() > 1.0 else Vector3.BACK) * 590.0
 func played(k: String) -> void: # a whole song from the Helix

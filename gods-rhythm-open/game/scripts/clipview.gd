@@ -89,6 +89,7 @@ func _ready() -> void:
 	if Shot.has("modelview"): model(); return
 	Kit.start(); var q := str(Shot.o.clipview).split(":"); var C := q[1].split("+") if q.size() > 1 else PackedStringArray(); var n := 12; var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.35, .42, .5); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = .7; add_child(e); var s := DirectionalLight3D.new(); s.rotation = Vector3(-.8, .6, 0); add_child(s)
 	if q[0] == "umove": var uv := UmbralView.new(); add_child(uv); uv.run(q[1], q[2] if q.size() > 2 else "side", float(q[3]) if q.size() > 3 else .1); return
+	if q[0] == "smove": var sv := SerpentView.new(); add_child(sv); sv.run(q[1], q[2] if q.size() > 2 else "side", float(q[3]) if q.size() > 3 else .5); return
 	if q[0] == "stances": stances(C); return
 	if q[0] == "cast": cast(); return
 	if q[0] == "faces": faces(C); return
